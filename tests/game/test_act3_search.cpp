@@ -255,11 +255,6 @@ void run_wisp_inside_case(const Act3SearchCase& row) {
 }
 
 void run_shaman_case(const Act3SearchCase& row) {
-    // Monster has no unit flag 0x02 (selectable) separate from corpse_used/shatter.
-    if (row.param6 == 0) {
-        std::printf("SKIP: %s (Monster has no selectable flag 0x02)\n", row.name);
-        return;
-    }
     d2d::test::TestData fixture = make_fixture(kWispBase, kFetishBase, kBlowgunBase);
     auto& data = fixture.data;
     data.monsters.types[kShamanRow].diff[0].aip = { 100, row.param0, 200, 0, 10, 0, 0, 0 };
@@ -452,20 +447,17 @@ void test_shaman_extra_cases() {
 }  // namespace
 
 int main() try {
-    std::ptrdiff_t replayed = 0;
     for (const auto& row : kCases) {
         if (row.kind == kKindWispCand) run_wisp_cand_case(row);
         else if (row.kind == kKindWispInside) run_wisp_inside_case(row);
         else if (row.kind == kKindShaman) run_shaman_case(row);
         else if (row.kind == kKindTentacle) run_tentacle_case(row);
         else assert(false && "unknown case kind");
-        if (!(row.kind == kKindShaman && row.param6 == 0)) ++replayed;
     }
-    assert(replayed == std::ssize(kCases) - 1);
     test_wisp_extra_cases();
     test_shaman_extra_cases();
 
-    std::printf("test_act3_search: ok (%td oracle cases + extra checks)\n", replayed);
+    std::printf("test_act3_search: ok (%td oracle cases + extra checks)\n", std::ssize(kCases));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_act3_search: %s\n", error.what());

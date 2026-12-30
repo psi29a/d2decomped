@@ -652,8 +652,11 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // shows its loading screen for the act's load (ClientSession::act_loading).
         if (const auto* travel = std::get_if<cmd::Waypoint>(&command)) {
             // FUN_0054c5d0 tests the clock before the target (FUN_00549570), speaking
-            // event 0x13 (FUN_00553380 at 0x54c61c) and ending interaction (FUN_00554190);
-            // server-side interaction teardown isn't ported (the client closes its panel on click).
+            // event 0x13 (FUN_00553380 at 0x54c61c) and ending interaction (FUN_00554190).
+            // Level 0 is the panel shut with no travel (FUN_00584f60 ends it too); after a travel's
+            // own 0x49 ended it, d2d's client's report of the shut panel does nothing.
+            if (travel->level == 0 && !actor->waypoint_open) return true;
+            actor->waypoint_open = false;
             if (d2d::rules::waypoint_refused(actor->hostile_at, now_ms)) {
                 fight.impossible(now_ms);                                      // FUN_00553380(player, 0x13, player)
                 return true;
@@ -788,8 +791,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // skill (FUN_00620250) first, set as a skill starts (FUN_00580a70)
         // and cleared as its mode ends (FUN_0057f020): the attacks, the
         // casts, the throw and the sequences here.
-        // ponytail: the walk up to a skill's target holds the skill too
-        // (FUN_00580a70 sets it before the walk); d2d switches there.
+        // The walk up to a skill's target holds none, so it switches there:
+        // FUN_00548a50 starts it with skill 0 and the walk's start clears the
+        // used skill (FUN_0057f090, 0x57f11f; tools/emu/skill_walk_hold.py).
         // 0x623300, 0x623350: the kept pair, read and set.
         if (std::holds_alternative<cmd::SwapWeapons>(command)) {
             namespace body = d2d::d2s::body_location;
@@ -848,7 +852,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (std::holds_alternative<cmd::CloseStorage>(command)) {
-            actor->storage_open = false;   // FUN_00554190, as FUN_00564d50 (0x12) and FUN_00566ae0 (0x17) end the interaction
+            // FUN_00554190, as FUN_00564d50 (0x12) and FUN_00566ae0 (0x17) end the interaction
+            (std::get<cmd::CloseStorage>(command).cube ? actor->cube_open : actor->storage_open) = false;
             tome_rebuild();
             return;
         }
@@ -899,6 +904,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         if (const auto* use = std::get_if<cmd::UseItem>(&command)) {
             const auto found = std::ranges::find(actor->character.items, use->item, &d2d::d2s::Item::id);
             if (found != actor->character.items.end() && (found->code == "tsc" || found->code == "tbk")) read_portal(found, now_ms);
+            else if (found != actor->character.items.end() && found->code == "box") {   // the Cube opened (FUN_005bf0c0)
+                // Busy with the stash, that interaction ends (its tomes rebuilt); busy otherwise, nothing.
+                if (std::exchange(actor->storage_open, false)) tome_rebuild();
+                if (!player_busy(*actor)) {
+                    actor->cube_open = true;   // FUN_00554120(player, 4, id), till its close button
+                    tome_rebuild();
+                }
+            }
             else if (found != actor->character.items.end() && found->code == d2d::rules::GoldenBirdQuest::kPotion) {   // the Potion of Life (0x55e44e)
                 if (!hosted_quests && d2d::rules::GoldenBirdQuest::drink(quests())) {
                     actor->character.stats.values[d2d::d2s::kMaxLife] += std::int64_t(d2d::rules::GoldenBirdQuest::kLifeBonus) << 8;
@@ -1416,11 +1429,18 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 actor->player.walking = false;
                 if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }
-        } else if (skill && !live && fight.summon_skill(*skill) && (in_moor || skill->in_town)) {   // Raise Skeleton: the corpse there
+        } else if (skill && fight.summon_skill(*skill) && (in_moor || skill->in_town)) {   // Raise Skeleton: the corpse there
+            // At a unit too: a summon's range is none, so it casts from where the player stands (no walk).
             // In town as any InTown skill (Skills +5 bit 0, FUN_0056f640's only town test): the golems,
             // the Valkyrie, the Druid's summons, the Shadows.
             actor->interact_npc = actor->pick_item = -1;
-            if (fight.cast_summon(use_skill.skill, use_skill.x, use_skill.y, now_ms, use_skill.unit_type == 4 ? use_skill.unit : -1)) actor->player.walking = false;
+            // The unit a start may ask for (FUN_0056cc60 drops a dead or untargetable one): a live monster, or a
+            // hostile player out of town. The cast goes to its spot (FUN_0056d2c0).
+            const bool at_player = pvp && !in_town(level_of(static_cast<const Player&>(*struck_player)));
+            const float at_x = live ? float(target->unit.x) : at_player ? float(struck_player->player.x) : use_skill.x;
+            const float at_y = live ? float(target->unit.y) : at_player ? float(struck_player->player.y) : use_skill.y;
+            if (fight.cast_summon(use_skill.skill, at_x, at_y, now_ms, use_skill.unit_type == 4 ? use_skill.unit : -1, live || at_player))
+                actor->player.walking = false;
         } else if (skill && direct && !skill->passive && !skill->target_corpse && !skill->target_ally && !skill->target_pet
                    && skill->range == "h2h" && skill_built(*skill)) {
             if (actor->pmode >= 0) return;

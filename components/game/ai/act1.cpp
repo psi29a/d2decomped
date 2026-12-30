@@ -77,15 +77,6 @@ struct Act1Ai : ThinkCtx {
         input.home_dist = d2d::rules::point_apart(subtile(monster.home_x) - x, subtile(monster.home_y) - y, (type_info.size >> 1) + 1);
         input.target_home_dist = d2d::rules::point_apart(subtile(monster.home_x) - target_x, subtile(monster.home_y) - target_y, (target->size >> 1) + 1);
     }
-    // A fetish's 0xe: the corpse its shaman raises, while that unit is
-    // still about (FUN_005f53e0: FUN_00552f60 finds it by id; dead or raised).
-    void fetish() {
-        if (*input.command == 14)
-            if (const auto raised = std::ranges::find_if(pack, [&](const Monster& other) { return other.id == monster.command_corpse && !other.gone; }); raised != pack.end()) {
-                input.command_unit = true;
-                kin = int(raised - pack.begin());
-            }
-    }
     // Square on (FUN_005f9490): along the axis it's nearer the target's.
     void gargoyle_aim() {
         const bool down = std::abs(target_x - x) < std::abs(target_y - y);
@@ -111,7 +102,7 @@ constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "FoulCrowNest", .prep = &part_as<ThinkCtx, &ThinkCtx::nest> },
     { .ai_name = "BloodRaven", .prep = &part_as<Act1Ai, &Act1Ai::blood_raven> },
     { .ai_name = "GargoyleTrap", .prep = &part_as<ThinkCtx, &ThinkCtx::nest>, .aim = &part_as<Act1Ai, &Act1Ai::gargoyle_aim> },
-    { .ai_name = "Fetish", .prep = &part_as<Act1Ai, &Act1Ai::fetish> },
+    { .ai_name = "Fetish", .prep = &part_as<ThinkCtx, &ThinkCtx::shaman_command> },
     { .ai_name = "Andariel", .skill = &part_as<Act1Ai, &Act1Ai::andariel_skill> },
     { .ai_name = "GoodNpcRanged", .thinks_alone = true, .search = &part_as<Act1Ai, &Act1Ai::no_search> },
 });

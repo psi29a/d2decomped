@@ -748,9 +748,9 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
             if (town && town->start.first >= 0) arrive(town, town->start.first, town->start.second, "the last portal");
             save_due = true;
             if (player_busy(*actor)) return true;
-            // ponytail: a LAN joiner (own_screen) gets no 0x61: d2d's view carries
-            // none, so they stay in the game instead of seeing the ending and leaving.
-            if (!actor->own_screen) { actor->cutscene = true; actor->movie = d2d::rules::EveQuest::kEndMovie; }
+            // A LAN joiner's goes to their machine (ClientSession::lan_publish).
+            actor->cutscene = true;
+            actor->movie = d2d::rules::EveQuest::kEndMovie;
             d2d::rules::quest::set(quests(), d2d::rules::EveQuest::kQuest, 10);
             return true;
         }

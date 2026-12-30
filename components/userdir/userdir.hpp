@@ -41,15 +41,19 @@ namespace d2d::userdir {
 
 namespace fs = std::filesystem;
 
+// The folder for `app`'s saves, settings and logs: the environment's, else the system's per-user place above.
 inline fs::path user_dir(std::string_view app) {
     // D2D_USER_DIR, set: the whole user dir. The headless test scripts keep
     // each run apart from the real one with it (on Windows, d2d's dir doesn't
     // follow HOME). Windows reads it wide: a path outside the code page
-    // stays whole.
+    // stays whole. RecompLauncher (assets/recomplauncher.json) names the
+    // folder it backs up and keeps through updates in RECOMPLAUNCHER_DATA.
 #if defined(_WIN32)
-    if (const wchar_t* forced = ::_wgetenv(L"D2D_USER_DIR"); forced && *forced) return fs::path(forced);
+    for (const wchar_t* name : { L"D2D_USER_DIR", L"RECOMPLAUNCHER_DATA" })
+        if (const wchar_t* forced = ::_wgetenv(name); forced && *forced) return fs::path(forced);
 #else
-    if (const char* forced = std::getenv("D2D_USER_DIR"); forced && *forced) return fs::path(forced);
+    for (const char* name : { "D2D_USER_DIR", "RECOMPLAUNCHER_DATA" })
+        if (const char* forced = std::getenv(name); forced && *forced) return fs::path(forced);
 #endif
 #if defined(_WIN32)
     fs::path base(".");

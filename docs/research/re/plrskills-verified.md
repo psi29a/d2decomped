@@ -46,10 +46,27 @@ differ. The light colour is read by the 3D drivers only (lighting.md), and
 so is the mode test on shift 104. The oracle's unit is never the local player,
 so those two were read, not run.
 
+## Maul's and Feral Rage's charges (FUN_004d9480, setfunc 16)
+
+States.txt rows 117 `maul` and 120 `feralrage` are `nooverlays`, `setfunc` 16.
+It reads the state list's stats 169 (0xa9, `skill_frenzy`: the charges), 350
+(the skill) and 351 (its level); max is the skill's calc at +0x13c (`calc2`)
+and nothing changes when it is under 1. The runs are the Overlay.txt rows
+overlay1..overlay2 and overlay3..overlay4 (`maul1`..`maul5`, `maul1back`..).
+Max and the charges are held to the first run's length, for both runs. Each
+run shows the row at overlay1 + (charges - 1) x its length / max (toward zero),
+added as kind 3 if missing, and the run's other rows come off; an index past
+the run shows none. `tools/emu/state_charge_overlays_sync.py` runs it and
+writes `tests/stacked_overlays_cases.inc` (`rules::stacked_overlay_rows`,
+`test_stacked_overlays`).
+
+In d2d the player and the other players carry it in the View (`View::stacks`,
+`test_stacked_overlays_view`); a joined game.exe host's players by their 0xa8 /
+0xaa state lists. Only a player can have the two states (Skills.txt rows 232
+and 233, the Druid's), so no monster, merc or pet does.
+
 ## Not covered
 
-- `nooverlays` for maul and feralrage: `dress` loops all four, where
-  `FUN_004d9480` (setfunc 16, not one of these) adds them by skill level.
 - Other players' Hurricane: `state_loops` holds the local player's only,
   where setfunc 7 runs for any unit.
 - `FUN_004d9b20` sets only the state on a dead unit for a `notondead` state.

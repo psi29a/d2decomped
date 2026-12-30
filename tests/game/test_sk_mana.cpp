@@ -95,7 +95,7 @@ struct Rig {
         const float x = actor->player.x + 3, y = actor->player.y;
         if (self_cast(*skill)) return fight.cast(id, now);
         if (fight.missile_skill(*skill) || Fight::spot_skill(*skill)) return fight.cast_missile(id, x, y, now);
-        if (fight.summon_skill(*skill)) return !skill->target_corpse && fight.cast_summon(id, x, y, now);
+        if (fight.summon_skill(*skill)) return !skill->target_corpse && fight.cast_summon(id, x, y, now, -1, true);   // a unit named: Bone Prison's start
         if (!skill_built(*skill) || skill->attack_no_mana) return false;
         actor->attack_skill = id; actor->attack_mon = 0;
         (void)fight.start_swing(now);

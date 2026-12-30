@@ -70,15 +70,15 @@ Cinematics menu (`CinematicsSelection[EXP]` panels).
   server sends it the first time each act opens, while the client isn't
   busy (pcdata +0x4c, set to 1 with it, off on C->S 0x48): Warriv's caravan {2} and Meshif's
   boat {3} (`FUN_005467e0`), the hellgate from the Durance {4}
-  (`FUN_00546ac0`), Tyrael's portal {5} (d2d's reading of `FUN_005b5880`, LoD: ACT04END,
-  then D2X_INTRO; that function sets no +0x4c and sends no 0x61, town-npcs.md
-  "A busy player"), the last portal {7} (`FUN_0058e740`). `FUN_005467e0`
+  (`FUN_00546ac0`), Tyrael's portal {5} (`FUN_005b5880`, LoD: ACT04END,
+  then D2X_INTRO), the last portal {7} (`FUN_0058e740`). `FUN_005467e0`
   also has a {5} for Tyrael (0x16f) as a caravan, but the client's menu
   table (0x7253e0) gives him no travel entry. d2d's own quests and a host's
   0x61 both go through the player's `movie`, which the screen takes
   (`World::take_movie`): local co-op's players share it, a co-op partner's
   ending plays there and takes them alone out of the game, and a LAN joiner
-  gets none yet (d2d's view has no movie).
+  gets the two portals' ({5}, {7}) in the host's Movie frame, and no other yet
+  (`World::start_movie`).
 
 ## Cinematics menu (LoD: `FUN_00431600` → `FUN_004313d0`)
 

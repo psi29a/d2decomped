@@ -17,4 +17,16 @@ inline constexpr int kCofEffect = -2;    // the COF's, whatever the layer's item
 // The unit's effect over the layer's; kNoEffect: the COF's.
 [[nodiscard]] int layer_effect(int unit, int layer);
 
+// The light a composite's layers draw at, one layer at a time (FUN_00470ec0). `see_through`: the layer has an effect
+// (FUN_004db360) or a transparent COF record. Returns the layer's light and keeps it for the layers after it.
+class CursorLight {
+public:
+    constexpr CursorLight(int light, bool hovered) : light_(light), hovered_(hovered) {}
+    [[nodiscard]] int layer(bool see_through);
+
+private:
+    int light_;
+    bool hovered_;
+};
+
 }  // namespace d2d::rules

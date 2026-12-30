@@ -733,7 +733,7 @@ public:
 #ifdef Q_OS_ANDROID
         upgrade_->setHidden(true);
 #else
-        upgrade_->setHidden(QString::fromUtf8(d2::kUpdateApiUrl).isEmpty());
+        upgrade_->setHidden(QString::fromUtf8(d2::kUpdateApiUrl).isEmpty() || qEnvironmentVariableIntValue("RECOMPLAUNCHER") == 1);   // RecompLauncher updates its own copy
 #endif
         updater_ = new Updater(this);
         connect(upgrade_, &QPushButton::clicked, updater_, &Updater::check);
@@ -950,7 +950,7 @@ private:
             if (d2d::extras::in_look(extra.name)) look_parts.emplace_back(box, std::string(extra.name));
         }
         // look_3d and its parts are one write: all kept, or none and every box stays as it was.
-        if (look) connect(look, &QCheckBox::toggled, &dialog, [this, look, look_parts](bool checked) {
+        if (look) connect(look, &QCheckBox::toggled, &dialog, [this, look, look_parts = std::move(look_parts)](bool checked) {
             const std::string setting = checked ? "1" : "0";
             std::vector<std::pair<std::string, std::string>> values{ { std::string(d2d::extras::kLook), setting } };
             for (const auto& [part, name] : look_parts) values.emplace_back(name, setting);

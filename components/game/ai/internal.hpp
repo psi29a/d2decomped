@@ -169,6 +169,19 @@ struct ThinkCtx {
     void charge_line() {
         input.usable = line_usable(target_x, target_y, [this](int at_x, int at_y) { return wallc01(at_x, at_y); });
     }
+    // A fetish's command from its shaman (FUN_005f53e0, FUN_005e1250) names a unit, found by its id, dead or not
+    // (FUN_00552f60): 1 the shaman's target, 0xe the corpse it raises. One that's gone is no command.
+    void shaman_command() {
+        if (*input.command == 1) {
+            const auto sent = std::ranges::find_if(foes, [&](const Foe& foe) { return foe.id == monster.command_foe && !(foe.monster && foe.monster->gone); });
+            input.command_unit = sent != foes.end();
+            if (input.command_unit) second = &*sent;
+        } else if (*input.command == 14) {
+            const auto raised = std::ranges::find_if(pack, [&](const Monster& other) { return other.id == monster.command_corpse && !other.gone; });
+            input.command_unit = raised != pack.end();
+            if (input.command_unit) kin = int(raised - pack.begin());
+        }
+    }
     // A nest's init (the crow nests, gargoyle traps, sarcophagi), taken at its first think: the frame.
     void nest() {
         if (monster.ai_state == 0) monster.ai_state = frame;

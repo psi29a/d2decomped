@@ -510,6 +510,15 @@ drawn, so a hovered monster stands out in the dark. Objects then also
 draw in mode 7 instead of 5 (3 / 4 by their draw type); mode 7's table
 isn't traced. d2d: `Unit::highlight`, last frame's hovered unit.
 
+A unit of type 0..2 (`FUN_004db180`) goes on to `FUN_00470ec0`, which asks a
+layer at a time. A layer with no effect (`FUN_004db360` answers 0) and no
+transparent COF record (`FUN_004db050`) draws in mode 7 at twice the light,
+held to 0x40..0xff; a see-through one (an ethereal weapon, a COF's
+transparent layer) keeps its own mode. The doubled light goes back into the
+light argument (0x4713d0), so it doubles again at the next such layer, and
+the see-through layers after it draw at it too. `rules::CursorLight`;
+`tools/emu/cursor_layer_light.py`: tests/test_cursor_light.cpp.
+
 Found on the way: `FUN_00476ea0` loads `Data\Global\Monsters\RandTransforms.dat`
 (0x1e00: 30 colour tables for monsters) and `GreenBlood.dat` (256, the
 censored blood, when a unit's +0x1a2 is set and a setting file says '1').

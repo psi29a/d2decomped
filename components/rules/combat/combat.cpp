@@ -661,6 +661,11 @@ int sequence_sias(bool use_attack_rate, std::string_view seqtrans) {
     return use_attack_rate && seqtrans != "SC" ? -kSequenceRatePenalty : 0;
 }
 
+// FUN_00623f50's last branch: stat 69 alone, 15..175 (tools/emu/leap_rate.py).
+int other_rate_speed(int speed, int other_rate) {
+    return std::clamp(speed * std::clamp(other_rate, 15, 175) / 100, 0, 0x7fff);
+}
+
 int cast_speed(int rate, int fcr) {
     return std::clamp(rate * std::min(100 + effective_speed(fcr), 175) / 100, 0, 0x7fff);
 }
@@ -1220,8 +1225,9 @@ Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, 
 }
 
 // FUN_0057c6c0 as a hit record resolves: the wearer's event 5 / 6 hooks run in the order FUN_005c0c30 walks them, each its
-// handler's draw on the wearer's seed (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze, Howl and skill on
-// hit's draws kept for Fight::land; then the leech. FUN_0057dbf0 only stores the record: a stored one (Swing::stored)
+// handler's draw on the wearer's seed (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze's and Howl's
+// draws kept for Fight::land, a skill on hit cast in its place (Fighter::skill_hook: FUN_005c0470 casts before it
+// returns, so Crushing Blow, FUN_005bffc0, older than it reads the life the cast left); then the leech. FUN_0057dbf0 only stores the record: a stored one (Swing::stored)
 // comes here from FUN_0057d4f0, past its reach check (FUN_00622c40), so one dropped before that draws nothing.
 // FUN_0057c6c0 returns before the walk for a unit that is no foe of the striker's (FUN_00554200, 0x57c6d5..0x57c6f5).
 // A hook the order lacks (gear that went on without its hook) rolls after them, as before; PvP rolls no freeze, Howl or
@@ -1229,6 +1235,8 @@ Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, 
 void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int clvl, Rng& rng) {
     if (!blow.hit || !struck.takes_blow) return;
     const bool player = struck.unit_type == 0;
+    int life_fine = struck.life_fine >= 0 ? struck.life_fine : struck.hit_points * 256;   // as the walk leaves it, the crush aside
+    int crush_life = life_fine;                                                           // as Crushing Blow's hook finds it
     if (fighter.hit_events && !fighter.hook_order.empty()) {
         std::vector<ItemHook> steps;
         for (auto hook : fighter.hook_order) {
@@ -1242,7 +1250,14 @@ void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int 
             }
             steps.push_back(hook);
         }
-        blow.hook_rolls = roll_hit_hooks(steps, { .missile = blow.missile, .monster = !player, .special = struck.special, .wearer_level = clvl, .other_level = struck.level }, rng);
+        const auto crush_place = std::ranges::find(steps, kStatCrushingBlow, &ItemHook::stat) - steps.begin();
+        SkillHook cast;
+        if (fighter.skill_hook)
+            cast = [&](const ItemHook& hook, int roll) {
+                life_fine = std::max(fighter.skill_hook(hook, roll), 0);
+                if (&hook - steps.data() < crush_place) crush_life = life_fine;
+            };
+        blow.hook_rolls = roll_hit_hooks(steps, { .missile = blow.missile, .monster = !player, .special = struck.special, .wearer_level = clvl, .other_level = struck.level }, rng, cast);
     }
     const auto rolled = [&](int stat, int chance) {
         const auto* done = rolled_hook(blow.hook_rolls, stat);
@@ -1250,17 +1265,16 @@ void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int 
     };
     // Crushing Blow (FUN_005bffc0, before LAB_0057c852 takes the hit's damage): the life the target has BEFORE the hit, in
     // 256ths, / the divisor, less the raw damage resist's share (100 at most, none at 0 or less: not resisted's).
-    const int life_fine = struck.life_fine >= 0 ? struck.life_fine : struck.hit_points * 256;
     int crushing_fine = 0;
     if (rolled(kStatCrushingBlow, fighter.crushing)) {
         blow.crushing = true;
-        crushing_fine = life_fine / (struck.crush_divisor * (blow.missile ? 2 : 1));
+        crushing_fine = crush_life / (struck.crush_divisor * (blow.missile ? 2 : 1));
         // The unit's own damage resist: FUN_005bffc0 runs apart from FUN_0057c1e0, so no bypass (`struck`, unbypassed).
         if (struck.res[0] > 0) crushing_fine -= mul_div(crushing_fine, std::min(struck.res[0], 100), 100);
     }
     // The leech cuts the physical to the life the crush left: FUN_0057c6c0 reads stat 6 at 0x57c7f8, after the strike events.
     Target after_crush = struck;
-    after_crush.life_fine = life_fine - crushing_fine;
+    after_crush.life_fine = std::max(life_fine - crushing_fine, 0);
     const int fine = std::max(blow.phys_fine, 0);
     blow.life = leech_fine(fine, after_crush, fighter.life_steal, struck.life_steal_divisor);
     blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, struck.mana_steal_divisor);

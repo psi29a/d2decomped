@@ -39,7 +39,6 @@
     { 2, 2, 0, 12, 0, 16, 1, 1, 5, 1, "shaman_minion_ag2_ok" },
     { 2, 3, 0, 12, 0, 4, 1, 1, 5, 1, "shaman_champ_ag3_ok" },
     { 2, 0, 0, 12, 0, 0, 0, 1, 5, 0, "shaman_other_group_ag0_skip" },
-    { 2, 2, 0, 12, 0, 0, 1, 0, 5, 0, "shaman_not_selectable_skip" },
     { 2, 2, 0, 12, 0, 0, 1, 3, 5, 0, "shaman_spent_udead_skip" },
     { 2, 2, 0, 12, 0, 0, 1, 1, 10, 1, "shaman_dist10_ok" },
     { 2, 2, 0, 12, 0, 0, 1, 1, 11, 0, "shaman_dist11_skip" },

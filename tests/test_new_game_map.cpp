@@ -80,6 +80,9 @@ int main() try {
     const d2d::d2s::Header made = save_of({ 0x80, 0, 0 }, 0);
     assert(seeds.would_be(made, 0, true) == 0x10 && seeds.would_be(made, 0, true) == 0x10);
     const auto first = seeds.start(made, 0, true), kept = seeds.start(save, 0, true), second = seeds.start(save, 1, true), hosted = seeds.start(save, 0, false);
+    // Hosting, the map laid out behind the menus is the one the game then has, whatever the save's.
+    const auto ahead = seeds.would_be(save, 0, false), then = seeds.start(save, 0, false);
+    assert(ahead == 0x13 && then == ahead);
     assert(first == 0x10 && kept == 0x111 && second == 0x11 && hosted == 0x12);
     d2d::d2s::MapSeeds fixed(0x90000333, [] { return drawn++; });   // --seed's as it's given
     const auto one = fixed.start(made, 0, true), two = fixed.start(save, 0, true), three = fixed.start(save, 1, false);

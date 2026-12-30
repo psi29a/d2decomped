@@ -159,7 +159,6 @@ Foe make_foe(const Monster& target_mon) {
 }
 
 void run_charge_case(const GameData& data, Level& level, int cls, int want_mode) {
-    if (cls < 0 || std::size_t(cls) >= data.monsters.types.size()) return;
     Monster attacker = make_mon(1, cls, kSelfSubX, kSelfSubY, 0);
     attacker.mode = "RN";
     attacker.charging = 1;
@@ -202,16 +201,10 @@ void run_melee_case(GameData& data, Level& level, const AiBaseIdCase& row) {
     assert((attacker.mode == "A1") == (row.want_ret != 0));
 }
 
-std::pair<int, int> replay_oracle_cases(GameData& data, Level& level) {
+int replay_oracle_cases(GameData& data, Level& level) {
     int replayed = 0;
-    int skipped = 0;
     for (const auto& row : kCases) {
         if (row.kind == kKindChargeMode) {
-            if (row.cls < 0 || std::size_t(row.cls) >= data.monsters.types.size()) {
-                // OOB attacker types are rejected by think() before charge_swing; verified by oracle.
-                ++skipped;
-                continue;
-            }
             run_charge_case(data, level, row.cls, row.want_ret);
             ++replayed;
         } else if (row.kind == kKindInMelee) {
@@ -219,7 +212,7 @@ std::pair<int, int> replay_oracle_cases(GameData& data, Level& level) {
             ++replayed;
         }
     }
-    return { replayed, skipped };
+    return replayed;
 }
 
 void run_behavioral_checks() {
@@ -340,10 +333,10 @@ int main() try {
     init_data(data);
     Level level = make_open_level();
 
-    const auto [replayed, skipped] = replay_oracle_cases(data, level);
-    assert(replayed == 17 && skipped == 2 && replayed + skipped == int(std::size(kCases)));
+    const int replayed = replay_oracle_cases(data, level);
+    assert(replayed == int(std::size(kCases)));
     run_behavioral_checks();
-    std::printf("test_ai_charge_melee_baseid: ok (%d replayed, %d skipped, 4 behavioral checks)\n", replayed, skipped);
+    std::printf("test_ai_charge_melee_baseid: ok (%d replayed, 4 behavioral checks)\n", replayed);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_ai_charge_melee_baseid: %s\n", error.what());

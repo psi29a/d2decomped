@@ -2,7 +2,7 @@
 #pragma once
 
 #include "common.hpp"
-#include "panels/panels.hpp"
+#include "panels/automap.hpp"
 #include "scene.hpp"
 
 #include <automap_step.hpp>

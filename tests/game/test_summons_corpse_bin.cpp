@@ -8,9 +8,7 @@
 //   with empty-mon_bin fallback
 // - Fight::pet_breath checks pet.target_hero < 0, bounds-checks pet.target, and uses
 //   mode-only liveness (!gone && mode != "DT" && mode != "DD", FUN_005541b0)
-// Note: player/null/allow_dt cases and kKindTargetPos (FUN_0056d2c0 hash-table lookup)
-// are verified directly by tools/emu/summons_corpse_bin.py; the replay counts them as
-// skipped rather than claiming they ran in Fight.
+// tools/emu/summons_corpse_bin.py runs more cases than it writes here (its d2d_has).
 // Zero-MPQ regression test using d2d::test::TestData.
 
 #include <ai/units.hpp>
@@ -38,7 +36,6 @@
 #include <exception>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -72,7 +69,6 @@ constexpr int kKindCorpse = 0;
 constexpr int kKindAlive = 1;
 constexpr int kKindRaiseLook = 2;
 constexpr int kKindDualWield = 3;
-constexpr int kKindTargetPos = 4;
 
 constexpr int kModeDT = 0;
 constexpr int kModeDD = 12;
@@ -278,11 +274,10 @@ int expected_single_wield_rate() {
     return 20;
 }
 
-std::pair<int, int> replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameData& data) {
+int replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameData& data) {
     const auto& raise = data.skills.rows[kRaiseSkillId];
     const auto& shadow = data.skills.rows[kShadowSkillId];
     int replayed = 0;
-    int skipped = 0;
 
     for (const auto& row : kCases) {
         fight.monsters.clear();
@@ -292,10 +287,6 @@ std::pair<int, int> replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameDa
         owner.seed.high = 0;
 
         if (row.kind == kKindCorpse) {
-            if (row.null_unit || row.unit_type != 1 || row.allow_dt != 0) {
-                ++skipped;
-                continue;
-            }
             Monster corpse = make_mon(1, row.cls, mode_name(row.mode), 0, row.gone != 0, 10.f, 10.f);
             fight.monsters.push_back(corpse);
             if (row.mode == kModeDD && !row.gone) {
@@ -307,8 +298,11 @@ std::pair<int, int> replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameDa
             }
             ++replayed;
         } else if (row.kind == kKindAlive) {
-            if (row.null_unit || row.unit_type != 1) {
-                ++skipped;
+            if (row.unit_type == 0) {                                  // a player: the same rule, in Fight::may_strike
+                Fight::Hero struck;
+                struck.pmode = row.mode;
+                assert(fight.may_strike(struck) == (row.want_ret == 0));
+                ++replayed;
                 continue;
             }
             // Game.exe FUN_005541b0 returns 1=dead/gone, 0=alive; mode-only (HP ignored).
@@ -319,10 +313,6 @@ std::pair<int, int> replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameDa
             assert(fired == (row.want_ret == 0));
             ++replayed;
         } else if (row.kind == kKindRaiseLook) {
-            if (row.null_unit) {
-                ++skipped;
-                continue;
-            }
             data.mon_bin.clear();  // empty mon_bin falls back to raw IDs
             const int id = fight.summon_one(raise, row.cls, 3, fight.calc_env(), 10.f, 10.f, kNowMs);
             assert(id >= 0);
@@ -348,10 +338,6 @@ std::pair<int, int> replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameDa
             }
             ++replayed;
         } else if (row.kind == kKindDualWield) {
-            if (row.null_unit || row.unit_type != 1) {
-                ++skipped;
-                continue;
-            }
             data.mon_bin.clear();
             const int id = fight.summon_one(shadow, row.cls, 1, fight.calc_env(), 10.f, 10.f, kNowMs);
             if (row.cls < 0 || std::size_t(row.cls) >= data.monsters.types.size()) {
@@ -366,12 +352,9 @@ std::pair<int, int> replay_oracle_cases(Fight& fight, Fight::Hero& owner, GameDa
                 }
             }
             ++replayed;
-        } else if (row.kind == kKindTargetPos) {
-            // FUN_0056d2c0 hash-table lookup verified directly by tools/emu/summons_corpse_bin.py.
-            ++skipped;
         }
     }
-    return { replayed, skipped };
+    return replayed;
 }
 
 void run_behavioral_checks(Fight& fight, Fight::Hero& owner, GameData& data) {
@@ -499,10 +482,12 @@ int main() try {
     fight.skill_level = [](int id) { return id == kSkeletonMasterySkillId ? 5 : 0; };
     fight.skill_base = fight.skill_level;
 
-    const auto [replayed, skipped] = replay_oracle_cases(fight, owner, data);
-    assert(replayed == 22 && skipped == 18 && replayed + skipped == int(std::size(kCases)));
+    fight.players_hostile = [](const Fight::Hero&, const Fight::Hero&) { return true; };
+    const int replayed = replay_oracle_cases(fight, owner, data);
+    fight.players_hostile = {};
+    assert(replayed == int(std::size(kCases)));
     run_behavioral_checks(fight, owner, data);
-    std::printf("test_summons_corpse_bin: ok (%d replayed, %d skipped, 6 behavioral checks)\n", replayed, skipped);
+    std::printf("test_summons_corpse_bin: ok (%d replayed, 6 behavioral checks)\n", replayed);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_summons_corpse_bin: %s\n", error.what());
