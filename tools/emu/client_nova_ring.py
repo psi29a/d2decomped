@@ -58,10 +58,10 @@ class Game:
         """One ring: the 64 requests FUN_004c70d0 makes."""
         e = self.e
         self.at, self.sent = at, []
-        e.w32(self.target, kind)
-        e.w32(self.target + 0x2C, self.path if path else 0)
-        e.w32(self.path + 0xC, at[0])
-        e.w32(self.path + 0x10, at[1])
+        target = e.view("unit", self.target)
+        target.type, target.path = kind, self.path if path else 0
+        spot = e.view("static_path", self.path)
+        spot.x, spot.y = at
         e.call(RING, row, -1, skill, level, velocity, ecx=self.unit, edx=self.target, limit=200000)
         check("returned", e.mu.reg_read(UC_X86_REG_EIP), emu.RET_MAGIC)
         return self.sent

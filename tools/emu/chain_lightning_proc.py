@@ -87,8 +87,8 @@ def main():
     game, unit, target = (e.alloc(0x200) for _ in range(3))
     paths = [e.alloc(0x100), e.alloc(0x100)]
     for one, path in ((unit, paths[0]), (target, paths[1])):
-        e.w32(one, 1 if one == target else 0)          # a player's proc at a monster
-        e.w32(one + 0x2C, path)
+        spot = e.view("unit", one)
+        spot.type, spot.path = int(one == target), path   # a player's proc at a monster
     e.hook(0x625480, lambda e: 0, 3)                   # the caster's stat 0x13
     rand = random.Random(151)
     cases = [(((rand.randrange(100, 900), rand.randrange(100, 900)), (rand.randrange(100, 900), rand.randrange(100, 900))), k % 8 != 0)

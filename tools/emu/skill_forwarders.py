@@ -108,7 +108,7 @@ def pet_cap(g, bug):
     for pick in range(4 ** 3):
         for values in ((5, -3, 0), (0, 0, 0), (2, 9, 4)):
             level = {skill: levels[(pick // 4 ** i) % 4] for i, skill in enumerate(listed)}
-            value = dict(zip(listed, values))
+            value = dict(zip(listed, values, strict=True))
             g.answers = {"node": lambda unit, skill, level=level: 0 if level[skill] is None else 0x50000 + skill,
                          "level": lambda unit, node, bonus, level=level: level[node - 0x50000],
                          "calc": lambda unit, field, skill, lvl, value=value: value[skill]}

@@ -160,12 +160,12 @@ def main():
     game.no_target()
     everything = list(cases())
     results = [game.start(case) for case in everything]
-    differ = sum(result != model(case) for case, result in zip(everything, results))
+    differ = sum(result != model(case) for case, result in zip(everything, results, strict=True))
     need(differ == 0, f"{differ} of {len(everything)} cases differ")
     print(f"ok: {len(fixed)} starts on the row's range and {len(everything)} more as the reading says")
     if "--mutation-check" in sys.argv[1:]:
         for mutant in MUTANTS:
-            caught = sum(result != model(case, mutant) for case, result in zip(everything, results))
+            caught = sum(result != model(case, mutant) for case, result in zip(everything, results, strict=True))
             need(caught > 0, f"mutant {mutant} not caught")
             print(f"ok: mutant {mutant} caught ({caught} cases)")
 

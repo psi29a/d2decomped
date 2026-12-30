@@ -80,7 +80,7 @@ entry per (item id, skill):
 Checked: `tools/emu/item_skill_grant.py` (3000 sequences on a made-up list
 and table; `--mutation-check` 6 ways). d2d's `charged_skills` gives the same
 entries in the same order for one grant per (item, skill)
-(tests/test_item_skill_grant.cpp, 200 frozen runs).
+(tests/game/test_item_skill_grant.cpp, 200 frozen runs).
 
 **A repeat differs, not changed.** An item with two stat 204 entries of one
 skill at different levels: each grant here overwrites, so the last granted

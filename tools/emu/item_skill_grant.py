@@ -11,7 +11,7 @@ Hooked, arguments checked: the pool alloc and free (FUN_0040b430 / FUN_0040b480)
 (FUN_00643bc0 / FUN_00643c50, unit, 0, -1). The CRT memset runs. The guards are run too: a null unit, a unit
 that isn't a player, level 0 or less, a skill outside the table, no skill list.
 
-d2d's side is charged_skills (tests/test_item_skill_grant.cpp): `inc` freezes grant sequences with no two grants of
+d2d's side is charged_skills (tests/game/test_item_skill_grant.cpp): `inc` freezes grant sequences with no two grants of
 one (item, skill), the only kind d2d is claimed for; a repeat overwrites level and charges here, and d2d keeps the
 first (docs/research/re/skills-core-verified.md).
 """
@@ -81,8 +81,8 @@ class Game:
         """A skill node of that row and item."""
         e = self.e
         node = e.alloc(0x40)
-        e.w32(node, self.rows + skill * ROW)
-        e.w32(node + 0x34, item)
+        entry = e.view("skill_entry", node)
+        entry.row, entry.item = self.rows + skill * ROW, item
         return node
 
     def reset(self, left=(0, -1), right=(0, -1), used=None):
@@ -91,11 +91,11 @@ class Game:
         e.brk = self.brk
         e.mu.mem_write(self.unit, bytes(0x100))
         e.mu.mem_write(self.list, bytes(0x40))
-        e.w32(self.unit + 0xA8, self.list)
-        e.w32(self.list + 8, self.node(*left))
-        e.w32(self.list + 0xC, self.node(*right))
+        e.view("unit", self.unit).skills = self.list
+        hands = e.view("skill_list", self.list)
+        hands.left, hands.right = self.node(*left), self.node(*right)
         if used is not None:
-            e.w32(self.list + 0x10, self.node(used, -1))
+            hands.used = self.node(used, -1)
 
     def grant(self, item, skill, level, charges, remove=0, unit=None):
         """One FUN_00647320 call; answers the hooked calls it made."""
@@ -185,9 +185,9 @@ def guards(game):
     for spoil in ("null", "type", "list"):
         game.reset()
         if spoil == "type":
-            game.e.w32(game.unit, 1)
+            game.e.view("unit", game.unit).type = 1
         if spoil == "list":
-            game.e.w32(game.unit + 0xA8, 0)
+            game.e.view("unit", game.unit).skills = 0
         check(spoil, game.grant(1, 2, 3, 4, unit=0 if spoil == "null" else None), [])
         check(spoil + " list", game.entries(), [])
     return 3

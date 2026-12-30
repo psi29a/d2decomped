@@ -42,10 +42,9 @@ class Game:
         self.caster, self.unit, self.row = e.alloc(0x100), e.alloc(0x100), e.alloc(0x1A8)
         self.caster_room, self.unit_room = e.alloc(0x10), e.alloc(0x10)
         self.player, self.now, self.data_word = player, {}, 0
-        e.w32(self.unit, 0 if player else 1)
-        e.w32(self.unit + 4, 77)
-        e.w32(self.caster + 0xC, 111)
-        e.w32(self.unit + 0xC, 222)
+        unit = e.view("unit", self.unit)
+        unit.type, unit["class"], unit.id = 0 if player else 1, 77, 222
+        e.view("unit", self.caster).id = 111
 
         def answering(address, nstack, fn):
             """Hook one callee to fn(emu)."""
@@ -113,8 +112,8 @@ class Game:
         mode = {0: 1, 1: 0, 2: 0x11 if self.player else 0xC}[case["mode"]]
         if not self.player and case["mode"] == 0:
             mode = 1
-        e.w32(self.unit + 0x10, mode)
-        e.w32(self.unit + 0xC4, case["flag4"] << 2 | case["flag8"] << 3)
+        unit = e.view("unit", self.unit)
+        unit.mode, unit.flags = mode, case["flag4"] << 2 | case["flag8"] << 3
         answer = e.call(FILTER, case["filter"], ecx=self.caster, edx=self.unit, limit=20000)
         check("returned", e.mu.reg_read(UC_X86_REG_EIP), emu.RET_MAGIC)
         return answer

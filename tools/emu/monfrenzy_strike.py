@@ -104,7 +104,7 @@ class Game:
             e.w32(row + 0x19C, levtohit)
             e.mu.mem_write(row + 0x1A5, bytes([50]))   # its SrcDam, not the game's 128: the strike must not read it
         e.mu.mem_write(self.unit, bytes(0x200))
-        e.w32(self.unit, 1)
+        e.view("unit", self.unit).type = 1
         self.now = {"skill": skill, "level": level, "hit": hit, "elements": 0}
         done = e.call(STRIKE, self.target, skill, level, ecx=self.game, edx=self.unit, limit=2_000_000)
         need(e.mu.reg_read(UC_X86_REG_EIP) == emu.RET_MAGIC and done == 1, "the strike did not return 1")
