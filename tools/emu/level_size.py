@@ -15,7 +15,6 @@ FUN_00642ae0 (an act's level made when it isn't in its list). The claim, d2d's d
 """
 import argparse
 import random
-import struct
 import sys
 
 import emu
@@ -61,22 +60,25 @@ class Rig:
         return self.other
 
     def place(self, level, number, place, following):
-        self.e.mu.mem_write(level + 0x1C, struct.pack("<2i", *place))
-        self.e.w32(level + 0x1D0, number)
-        self.e.w32(level + 0x1AC, following)
+        view = self.e.view("drlg_level", level)
+        view.x, view.y = place
+        view.id, view.next = number, following
 
     def run(self, case):
         """game.exe's answer for one case."""
         e, self.made = self.e, False
-        e.mu.mem_write(self.row + 0xC, struct.pack("<6i2iI", *case["widths"], *case["heights"], *case["offset"], case["depend"]))
-        e.mu.mem_write(self.act + 0x450, bytes([case["difficulty"]]))
-        e.w32(self.act + 0x47C, self.listed[0])
+        row, act, level = e.view("level_def", self.row), e.view("drlg_act", self.act), e.view("drlg_level", self.level)
+        row.width, row.width_n, row.width_h = case["widths"]
+        row.height, row.height_n, row.height_h = case["heights"]
+        row.offset_x, row.offset_y = case["offset"]
+        row.depend = case["depend"]
+        act.difficulty, act.levels = case["difficulty"], self.listed[0]
         for index, (number, place) in enumerate(case["levels"]):
             self.place(self.listed[index], number, place, self.listed[index + 1] if index + 1 < len(self.listed) else 0)
         self.place(self.other, case["depend"], case["made"], 0)
-        e.w32(self.level + 0x1D0, 9)
+        level.id = 9
         e.call(FUNC, ecx=self.act, edx=self.level, require_return=True)
-        return struct.unpack("<4i", e.read(self.level + 0x1C, 16)), self.made
+        return (level.x, level.y, level.w, level.h), self.made
 
 
 def compare(rig, count, mutation=None):
