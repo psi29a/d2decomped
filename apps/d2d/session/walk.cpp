@@ -18,6 +18,7 @@
 #include "session/autosave.hpp"
 #include "session/item_reconcile.hpp"
 #include "session/lan_ignore.hpp"
+#include "session/lan_left.hpp"
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
@@ -628,7 +629,11 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
                 if (!d2d::client::lan_line_ignored(lan_ignored, *message)) add_chat(message->name + text(0xfd0) + message->text, 0, message->name.size());
                 break;
             case ev::Message::joined: if (message->name != character.name) add_chat(named(0xe39), 4); break;             // "%s joined our world..."
-            case ev::Message::left: add_chat(named(0xe3a), 4); break;                                                      // "%s left our world..."
+            case ev::Message::left: {                                                                                     // "%s left our world..." / " dropped due to timeout."
+                auto line = named(lan_left_string(message->sub));
+                add_chat(message->sub == 1 ? message->name + line : line, 4);
+                break;
+            }
             case ev::Message::slain: add_chat(message->name + (message->text.empty() ? text(0xe41) : text(0xe3f) + message->text), 4); break;   // " was slain." / " was slain by " + the killer
             case ev::Message::party: {                                                                                    // 0x5a event 7: its colour byte by type (FUN_005a5690, jump table 0x5a5720)
                 const int sub = message->sub;

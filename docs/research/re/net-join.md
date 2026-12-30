@@ -1061,6 +1061,10 @@ returned B3 chunks.
   On the wire the order is: B3 chunks, then B0, then a frame with [05][06].
 - **Socket loss**: the lib's disconnect callback injects `[70]`. The client record stays until
   sends fail 3 times. `FUN_0052caf0` then calls `FUN_00539da0`, which saves and removes it.
+- **What the others read.** 0x5a, gold: event 3 after a leave, string 0xe3a "%s left our world..."; event 0 from
+  `FUN_0052caf0`, the name and string 0xe37 " dropped due to timeout.". d2d's LAN host says the same
+  (apps/d2d/session/lan_left.hpp): a joiner who said goodbye left, any other was dropped. The lines are
+  checked by `tools/emu/host_session.py`.
 
 ### The client's leave flags
 

@@ -605,8 +605,8 @@ struct ClientSession {
     std::size_t lan_cue_from = 0;                          // split levels: this turn's sounds start here in cues.due
     // A joiner's character, built and sent to them (their machine keeps it). False if it couldn't be.
     bool lan_send_save(LanPlayer& lan_player);
-    // A joiner gone: out of the World, never saved on this machine.
-    void lan_remove(LanPlayer& lan_player, const std::string& why);
+    // A joiner gone: out of the World, never saved on this machine. `dropped`: its connection failed.
+    void lan_remove(LanPlayer& lan_player, const std::string& why, bool dropped);
     // --connect: this d2d plays in a d2d host's game. Its World doesn't tick; the host's Views
     // come in and are taken as publish takes the local one, its commands go out over the socket.
     std::optional<d2d::net::lan::Client> lan_client;

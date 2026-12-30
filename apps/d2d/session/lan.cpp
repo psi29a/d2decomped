@@ -8,6 +8,7 @@
 #include "load.hpp"
 #include "panels/panels.hpp"
 #include "session/lan_cues.hpp"
+#include "session/lan_left.hpp"
 #include "session/lan_recovery.hpp"
 #include "ui.hpp"
 
@@ -98,7 +99,7 @@ auto ClientSession::lan_poll() -> void {
                     lan_send_save(*found);
                     lan_host->close(event.client);
                 }
-                lan_remove(*found, event.reason);
+                lan_remove(*found, event.reason, !event.goodbye);
                 lan_players.erase(found);
             }
         }
@@ -123,10 +124,10 @@ auto ClientSession::lan_send_save(LanPlayer& lan_player) -> bool {
         return sent;
     }
 
-auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why) -> void {
+auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why, bool dropped) -> void {
         const auto* saved_store = std::exchange(world.characters, nullptr);   // their save is theirs: none written here
         if (const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; }); found != world.players.end())
-            world.announce({ ev::Message::left, (*found)->character.name, {} });
+            world.announce(lan_left((*found)->character.name, dropped));
         world.leave(lan_player.id);
         world.characters = saved_store;
         // FUN_0052c900: a player gone, everyone still in is saved too.
