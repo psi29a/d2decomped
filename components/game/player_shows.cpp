@@ -90,14 +90,20 @@ void vine_trail(const SightLayer& sights, const d2d::rules::Skill& skill, const 
     pod(sights, stands->first, unit, step.facing);
 }
 
-// cltdo 6 (FUN_004f25a0): a cltmissilea 15 pixels up.
-// ponytail: the client counts its own blades, one in prgcalc1 + 1 frames, each for that row's Range (33 frames); these are the
-// server's, one in prgcalc1 for its row's 40. Missing: a blade of the client's own, with the server's collision told to it.
-void blade_look(const GameData& game_data, const d2d::rules::Skill& skill, Missile& blade) {
-    const auto shown = game_data.missiles.find(skill.clt_missile_abc[0]);
-    if (shown == game_data.missiles.end()) return;
-    blade.look = &shown->second;
-    blade.motion.position = { 0, 0, 15 };
+// cltdo 6 (FUN_004f25a0), a client frame of the channel: with `count` (the skill entry's +0x18) under 1 a cltmissilea of the
+// client's own, 15 pixels up, sent (off_x, off_y) subtiles to the target, and the count is `every` (prgcalc1); else it drops by one.
+Missile* blade_throw(const SightLayer& sights, const d2d::rules::Skill& skill, const ShownUnit& unit, int off_x, int off_y, int every, int& count) {
+    if (every <= 0) return nullptr;
+    if (count >= 1) {
+        --count;
+        return nullptr;
+    }
+    count = every;
+    auto* blade = sights.lay(skill.clt_missile_abc[0], unit.level, unit.x, unit.y);
+    if (!blade) return nullptr;
+    blade->motion.position = { 0, 0, 15 };
+    SightLayer::send(*blade, off_x, off_y);
+    return blade;
 }
 
 }  // namespace d2d::game
