@@ -329,9 +329,9 @@ hooked; `--mutation-check` 6 ways).
   Meshif {3}, Tyrael's branch {5}), `FUN_00546ac0` ({4}, the hellgate) and
   `FUN_005b4a80` (the classic Diablo end); `FUN_0058e740` (the last portal,
   {7}) sets it after its own `FUN_00535060` answered 0 and
-  `FUN_00554190`. `FUN_005b5880` (Tyrael's portal, OperateFn 73) writes no
-  +0x4c and sends no 0x61 (disassembled 0x5b5880..0x5b58d6): d2d's `movie = 5`
-  at that portal (act4.cpp) has no counterpart there; not changed.
+  `FUN_00554190`. So does `FUN_005b5880` (Tyrael's portal, OperateFn 73), the
+  first time (word 0x1c bit 0 clear), with a client (`FUN_005531c0`) not busy:
+  0x5b5941..0x5b5980, +0x4c = 1, S->C 0x5d {0x17, 2} and 0x61 {5}.
 - **It is cleared** by C->S 0x48 (`FUN_0054c590`, names.tsv): an answer 2 when
   already 0, else `FUN_005350b0` (+0x4c = 0, fatal "line 0x1c7" if it was 0).
 - **Callers** (game-calls.tsv): the NPC talk (`FUN_00548b00` case 1 and

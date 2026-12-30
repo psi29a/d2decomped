@@ -661,6 +661,11 @@ int sequence_sias(bool use_attack_rate, std::string_view seqtrans) {
     return use_attack_rate && seqtrans != "SC" ? -kSequenceRatePenalty : 0;
 }
 
+// FUN_00623f50's last branch: stat 69 alone, 15..175 (tools/emu/leap_rate.py).
+int other_rate_speed(int speed, int other_rate) {
+    return std::clamp(speed * std::clamp(other_rate, 15, 175) / 100, 0, 0x7fff);
+}
+
 int cast_speed(int rate, int fcr) {
     return std::clamp(rate * std::min(100 + effective_speed(fcr), 175) / 100, 0, 0x7fff);
 }

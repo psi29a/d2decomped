@@ -151,10 +151,13 @@ auto ClientSession::lan_leave() -> void {
         lan_client.reset();
     }
 
+// Each joiner's pending cinematic, then its View, after the host's tick.
 auto ClientSession::lan_publish() -> void {
         if (!lan_host || !scene) return;
         for (auto& lan_player : lan_players) {
             const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; });
+            // S->C 0x61 to its client (FUN_0053d940), whichever level's turn it is; its movie flag goes off next tick.
+            if (found != world.players.end() && (*found)->movie >= 0 && lan_host->send_movie(lan_player.client, (*found)->movie)) (*found)->movie = -1;
             // Split levels: this turn's level only (a leaver: on its new level's). World::tick leaves the others out of `players`.
             const bool on_turn = found != world.players.end() && world.here(**found);
             // The tick's sounds (publish takes them after): this turn's, and what other levels' turns put on the joiner itself.
@@ -231,9 +234,13 @@ auto ClientSession::lan_take_npcs() -> void {
         }
     }
 
+// One joiner frame: the host's cinematic (S->C 0x61), its Views and its save.
 auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint32_t frame_ms) -> void {
         if (!lan_client) return;
         auto events = lan_client->poll();
+        // S->C 0x61: the screen's player's cinematic, as a game.exe host's (walk.cpp); the ending leaves the game.
+        for (const auto& event : events)
+            if (event.type == d2d::net::lan::Client::Event::Type::Movie) hero.movie = event.movie;
         drain_lan_events(events, lan_lost,
             [&](std::vector<std::uint8_t>& bytes) {
                 // A View that doesn't apply (TCP keeps them in order, so a bug) leaves us behind the

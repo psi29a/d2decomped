@@ -546,7 +546,9 @@ main menu.
   `Screen::Endgame` in endgame2's layout. A local co-op partner's D2X_OUT
   plays on the shared screen and they alone leave (`coop_ending`; no
   endgame screen, d2d's call). A host's 0x61 goes the same way
-  (netgame.cpp). ponytail: a LAN joiner gets bit 10 and no 0x61, and stays.
+  (netgame.cpp). A LAN joiner's is left pending by the World and sent by the
+  LAN host as its `Movie` frame (`Host::send_movie`, FUN_0053d940's message);
+  the joiner plays it, leaves and gets the endgame screen.
   Without bit 13 the portal plays `Fight::impossible`. The screen's skip
   for a character already titled past the game's difficulty isn't kept:
   the portal needs this game's first clear.

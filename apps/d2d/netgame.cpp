@@ -18,6 +18,7 @@
 #include <join.hpp>
 #include <log.hpp>
 #include <monster_ids.hpp>
+#include <player_relations.hpp>
 #include <shake.hpp>
 #include <tcp.hpp>
 
@@ -95,7 +96,7 @@ NetGame::NetGame(d2d::net::JoinSession joined, d2d::net::TcpConnection socket, c
 auto NetGame::join(const std::string& host, const std::filesystem::path& game_exe, std::vector<std::uint8_t> save,
                    const std::filesystem::path& log_path, int timeout_ms, const d2d::d2s::ItemTables* item_tables, bool auto_party,
                    std::vector<std::pair<int, int>> send_bits, std::vector<std::array<std::uint8_t, 16>> monster_parts,
-                   std::uint8_t language)
+                   std::uint8_t language, const std::filesystem::path& ignore_file)
     -> std::expected<std::unique_ptr<NetGame>, JoinError> {
     const auto tables = d2d::net::d2gs::load_exe_tables(game_exe);
     if (!tables) return std::unexpected(JoinError{ tables.error() });
@@ -108,6 +109,7 @@ auto NetGame::join(const std::string& host, const std::filesystem::path& game_ex
     game->item_tables = item_tables;
     game->auto_party = auto_party;
     game->stat_send_bits = std::move(send_bits);   // before the first 0xaa: join pumps the world in
+    if (!ignore_file.empty()) game->ignored.open(ignore_file);   // and the first 0x26 (FUN_00611560 reads it as it's made)
     game->monster_parts = std::move(monster_parts);   // and the first 0xac (the bosses near where we land)
     game->log.note("joining " + host + " as " + game->session.name());
     const auto deadline = steady_ms() + std::uint32_t(timeout_ms);
@@ -201,6 +203,13 @@ auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs:
 auto NetGame::relation(std::uint32_t player, int flag) -> void {   // FUN_0049b990 (session/roster_click.cpp)
     const auto click = d2d::client::roster_box_click(roster, self_id, player, flag);
     if (click.sent.type == 0) return;
+    // FUN_00479e20: the ignore list takes the name, or drops it, by the flag alone. A listed player who joins again has a
+    // new record with no flags (FUN_0047a6f0 doesn't ask the list), so as in game.exe their button starts off and it
+    // takes a click on and one off to hear them.
+    if (flag == int(d2d::rules::kRelationSquelched)) {
+        const auto& name = roster.find(player)->name;
+        if (!(click.sent.enable ? ignored.add(name) : ignored.remove(name))) d2d::log::warn("net: the ignore list wasn't saved");
+    }
     if (const auto unit = units.find(key(0, player)); unit != units.end()) unit->second.flags = roster.find(player)->flags;
     send({ d2d::net::d2gs::c2s::relation(std::uint8_t(click.sent.type), click.sent.enable, player) });
     if (click.leaves_party) out_of_party();                       // after the send, 0x47a05b
@@ -315,6 +324,7 @@ auto NetGame::pump(std::uint32_t now_ms, std::uint32_t elapsed_ms) -> void {
     }
 }
 
+// The unit's states' stat lists (0xa8 / 0xaa) summed: the rates FUN_00623f50 reads.
 auto NetGame::Unit::animation_stats() const -> d2d::net::d2gs::s2c::AnimationStats {
     d2d::net::d2gs::s2c::AnimationStats total;
     for (const auto& [state, stats] : animation_states) {
@@ -322,6 +332,7 @@ auto NetGame::Unit::animation_stats() const -> d2d::net::d2gs::s2c::AnimationSta
         total.attack_rate += stats.attack_rate;
         total.ias += stats.ias;
         total.frw += stats.frw;
+        total.other_rate += stats.other_rate;
     }
     return total;
 }
@@ -839,6 +850,12 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto speaker = units.find(key(0, read_u32(packet, 2))); speaker != units.end()) phrases.push_back({ speaker->second.cls, read_u16(packet, 6) - 0x19, read_u32(packet, 2) });
         break;
     case 0x26:   // chat / overhead: +1 type (1 to all, 2 a whisper, 5 overhead), +10 name\0, the message\0; 0x45dfc0
+        // FUN_0049f490 drops a line from a player on the ignore list: by the unit's name (+3 type 0, +4 id), else +10's.
+        if (size >= 12) {
+            const auto* record = packet[3] == 0 ? roster.find(read_u32(packet, 4)) : nullptr;
+            const auto* text = reinterpret_cast<const char*>(packet.data());
+            if (ignored.ignores(record ? std::string_view(record->name) : std::string_view(text + 10, strnlen(text + 10, size - 10)))) break;
+        }
         if (size >= 12 && packet[1] == 5) {                   // +3 unit type, +4 id (FUN_0049f410)
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::size_t message_at = 10 + strnlen(text + 10, size - 10) + 1;
