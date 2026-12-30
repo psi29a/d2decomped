@@ -1,4 +1,4 @@
-![D2Decomped](assets/icon/hero.png)
+[![D2Decomped](assets/icon/hero.png)](https://psi29a.github.io/d2decomped/)
 
 # D2Decomp
 
@@ -9,7 +9,8 @@
 
 D2Decomp is a cross-platform, open-source reimplementation of the Diablo II:
 Lord of Destruction game engine. It aims to reproduce the original game's
-behavior, using version 1.14d as its reference. The long-term goal is a
+behavior, using version 1.14d as its reference. The project's website is
+[psi29a.github.io/d2decomped](https://psi29a.github.io/d2decomped/). The long-term goal is a
 drop-in replacement, with optional features beyond the original game.
 
 ## Why
