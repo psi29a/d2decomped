@@ -777,6 +777,10 @@ flag 0x2000, set by what isn't traced.
   `& 0x80000001`): +0x38 steps by the rate from 0 a frame (FUN_00623e00) and
   an event is read at the step's row, so the kick comes at row 9 and the
   flight at 14 at the plain rate (bugs.md 131).
+- Its reach is its start's alone (srvstfunc 12, FUN_005c9030: whole
+  subtiles, the range squared; server-skills-verified.md): the do has no
+  range test, so the flight goes wherever the target has gone since
+  (`tools/emu/dragon_flight_reach.py`, `test_dragon_flight_reach`).
 - d2d: the player's on its sequence's events (`Fight::strike`,
   `rules::seq_step_row`, `test_dragon_flight_events`); `Fight::spot` alone
   does both (no sequence). A Shadow Warrior's or Master's plays its
