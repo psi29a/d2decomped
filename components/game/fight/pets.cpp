@@ -1312,6 +1312,19 @@ auto Fight::pet_blade(Pet& pet, std::uint32_t now_ms) -> void {
         launch(row->second, *skill1, std::max(pet.level, 1), x, y, 0, 0, 10, now_ms).rider = pet.monster.id;
     }
 
+// The corpse a pet's think sees: near the owner for Fenris (10) and the
+// cycle vines (their skill's calc), near itself for the Death Sentry.
+auto Fight::pet_corpse(const Pet& pet) -> int {
+        const auto& monster = pet.monster;
+        const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+        const auto* summoning = game_data->skills.get(pet.skill);
+        const int corpse_reach = summoning && type_info.ai_name != "DruidWolf" ? std::clamp(d2d::rules::eval_calc(game_data->skills, summoning->calc[0], calc_env(), summoning->id, monster.stats.level), 5, 0x32) : 10;
+        const bool by_self = type_info.ai_name == "DeathSentry";
+        int corpse = corpse_near(by_self ? monster.unit.x : actor->player.x, by_self ? monster.unit.y : actor->player.y);
+        if (corpse >= 0 && !by_self && std::hypot(monsters[std::size_t(corpse)].unit.x - actor->player.x, monsters[std::size_t(corpse)].unit.y - actor->player.y) * 5 > float(corpse_reach)) corpse = -1;
+        return corpse;
+    }
+
 // A traced pet's frame outside an attack (rules::traced_pet_ai): a walk
 // goes on, then at its think the AI's rules::*_think on a PetScene, its
 // follows and follow-or-fight tests by rules::PetFollow as NecroPet's. The
@@ -1356,13 +1369,10 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         const bool own_search = type_info.ai_name == "Vines" || type_info.ai_name == "AssassinSentry" || type_info.ai_name == "DeathSentry";
         int second_gap = 0x7fffffff;
         const int second = own_search ? pet_second_foe(monster, size, crowd, second_gap, search.players) : found;
-        // The corpse: near the owner for Fenris (10) and the cycle vines
-        // (their skill's calc), near itself for the Death Sentry.
+        // The corpse (pet_corpse), and the reach the Death Sentry's blast halves (scene.radius).
         const auto* summoning = game_data->skills.get(pet.skill);
         const int corpse_reach = summoning && type_info.ai_name != "DruidWolf" ? std::clamp(d2d::rules::eval_calc(game_data->skills, summoning->calc[0], calc_env(), summoning->id, monster.stats.level), 5, 0x32) : 10;
-        const bool by_self = type_info.ai_name == "DeathSentry";
-        int corpse = corpse_near(by_self ? unit.x : actor->player.x, by_self ? unit.y : actor->player.y);
-        if (corpse >= 0 && !by_self && std::hypot(monsters[std::size_t(corpse)].unit.x - actor->player.x, monsters[std::size_t(corpse)].unit.y - actor->player.y) * 5 > float(corpse_reach)) corpse = -1;
+        const int corpse = pet_corpse(pet);
         std::array<int, 6> index{ -1, -1, -1, found, second, corpse };   // by PetUnit: a unit's index (a corpse a monster's)
         d2d::rules::PetScene scene;
         scene.cls = monster.npc.hc_idx; scene.owner_id = 1; scene.owner_mode = actor->owner_mode; scene.town = town; scene.frame = int(now_ms / 40);

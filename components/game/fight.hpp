@@ -1311,6 +1311,8 @@ struct Fight {
     void necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
     bool pet_walking(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
     void pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
+    // The corpse a pet's think sees (PetUnit::nearby): an index in monsters, or -1.
+    [[nodiscard]] int pet_corpse(const Pet& pet);
     // The owner's other pets, the merc among them, within 2 of this one: a think's mode 4 crowd.
     [[nodiscard]] int pet_crowd(const Pet& pet) const;
     // What a pet's mode 5 search takes: the monsters, then the players its owner is hostile to; an index of
