@@ -40,6 +40,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -160,6 +161,7 @@ struct Fight {
         int strafe_left = 0, strafe_at = -1;       // Strafe's arrows to come (one a restarted swing) and the next one's target
         int channel = -1, last_frame = -1;     // Inferno's skill while its cast lasts
         int blade_wait = 0;                    // Blade Fury throws once the frame is past it (the skill entry's +0x18)
+        int blade_count = 0;                   // and the client's own frames to its next blade (blade_throw)
         bool channel_armed = false;            // its do has run once (the skill entry's +0x18, FUN_005c8ca0): a flame each do from then
         // The monster being attacked (walked up to, then struck), the player's
         // non-walking mode (A1 attack, GH get-hit, BL block, DT dying, DD dead;
@@ -237,8 +239,9 @@ struct Fight {
         // A trap (do 45) shoots instead: its skill (a monster skill whose
         // missile carries the player's), at its level, `shots` times.
         struct Charge { int skill = 0, level = 0, count = 0; std::uint32_t until = 0; };   // see `charges`
+        // `most`: Feral Rage's and Maul's calc2 at the cast, `level` their charges (Fight::frenzy).
         // `given`: its aurastats as another unit's cast set them (Enchant), else they're the holder's own to work out.
-        struct SelfState { int skill = 0, level = 0; std::uint32_t until = 0; std::uint64_t instance = 0; std::optional<std::array<int, 6>> given{}; };
+        struct SelfState { int skill = 0, level = 0; std::uint32_t until = 0; std::uint64_t instance = 0; std::optional<std::array<int, 6>> given{}; int most = 0; };
         struct Pet {
             Monster monster; int skill = 0, level = 0; int target = -1; int shot_skill = -1, shot_level = 0, shots = 0;   // level: its skill's at the cast
             int listed = 0;                     // Hero::list_serial when it entered the player's list
@@ -531,6 +534,8 @@ struct Fight {
     std::unordered_map<const Level*, std::vector<Monster>> kept;   // the other levels', while the player is away
     std::unordered_map<const Level*, std::vector<Missile>> kept_missiles;   // a level's in flight while another has its turn (World::swap_to)
     std::unordered_map<const Level*, std::vector<Missile>> kept_pending;    // and its `pending`
+    std::unordered_map<const Level*, std::uint32_t> fought_at;     // when each level last had its frame, ms (stand_down)
+    std::unordered_set<const Level*> away_on;                      // the levels with monsters put away (bring_back)
     Spawning spawning;                                   // the game's rooms in play and what they spawned (new_game)
     std::vector<Missile> missiles;         // in flight in the Blood Moor
     int missile_sounds = 0;                // the last Missile::sound handed out
@@ -640,6 +645,8 @@ struct Fight {
     [[nodiscard]] int cast_light(const d2d::rules::Skill& skill) const;   // the caster's light from its start to its do
     void light_monster_cast(Monster& monster, const d2d::rules::Skill& skill) const;
     void sanctuary_gleams(std::uint32_t now_ms);
+    void town_sights(std::uint32_t now_ms);   // a town's frame of the state functions' sights
+    void blade_sights(std::uint32_t now_ms);  // a client frame of the actor's Blade Fury, its blades the client's own
     void falling_rock(const d2d::rules::Skill& skill, int lvl, float x, float y, std::uint32_t now_ms);
     void release_sights(const d2d::rules::Skill& skill, int lvl, int radius, float x, float y, std::uint32_t now_ms);
     [[nodiscard]] bool dead() const;
@@ -740,9 +747,10 @@ struct Fight {
     void hit(std::uint32_t now_ms, float reach = -1.f);   // reach < 0: game.exe's (FUN_0057ec10); else the cells
     // The swing's blow on the hostile player it's at (attack_player), into their player_blows.
     // A missile's blow on `target` (strike's, the defender's rolls on `struck_seed`); `function`: the row's damage function.
+    // `struck_monster`: the monster it is at, -1 a player: its owner's skills on hit are cast at it as the hooks run.
     d2d::rules::Blow missile_hit_blow(Missile& missile, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int& freeze,
                                       d2d::rules::MissileRoll* roll, bool direct, d2d::rules::MissileFunction& function,
-                                      const d2d::rules::HitLengths& lengths = {});
+                                      const d2d::rules::HitLengths& lengths = {}, int struck_monster = -1, std::uint32_t now_ms = 0);
     void hit_player(std::uint32_t now_ms, float reach);
     // A blow on a player into their player_blows, the actor's leech with it; true when it hit.
     bool land_on_player(Hero& struck, const d2d::rules::Blow& blow);
@@ -766,8 +774,8 @@ struct Fight {
     // Talon's last kick reads there (rules::knockback_calc).
     // `stored`: kept for the skill's do, its strike hooks not run yet.
     Hero::BuiltBlow build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column, bool stored = false);
-    // A stored blow's strike hooks, now that it resolves on `target` (FUN_0057d4f0 -> FUN_0057c6c0).
-    void resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target);
+    // A stored blow's strike hooks, now that it resolves on `target` (FUN_0057d4f0 -> FUN_0057c6c0); `struck_monster` as above.
+    void resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target, int struck_monster, std::uint32_t now_ms);
     [[nodiscard]] d2d::rules::UnitKey player_key() const { return { 0, actor->id }; }   // the player as unit lists name it
 
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot
@@ -1190,8 +1198,8 @@ struct Fight {
     [[nodiscard]] int trap_shot(const d2d::rules::Skill& skill) const;
     // Casting one at (tx, ty) (the corpse there for Raise Skeleton), or at
     // ground item `item` (its unit id; Iron Golem's): its mana and SC, the
-    // summon on the action frame.
-    bool cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item = -1);
+    // summon on the action frame. `unit`: a unit was named (Bone Prison needs one).
+    bool cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item = -1, bool unit = false);
     // The unraised corpse within 2 cells of (x, y) nearest it, or -1; with a corpse skill's start, one its test passes.
     [[nodiscard]] int corpse_near(float x, float y, d2d::rules::ServerStartFunction start = d2d::rules::ServerStartFunction::kNone) const;
     [[nodiscard]] bool corpse_takes(d2d::rules::ServerStartFunction start, const Monster& corpse) const;
@@ -1266,6 +1274,8 @@ struct Fight {
     // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
     // (Fighter::hook_order), off the filing as it stands.
     [[nodiscard]] std::vector<d2d::rules::ItemHook> hit_hook_order(bool merc) const;
+    // `fighter`'s (the player's or the merc's) skills on hit cast at monster `struck_monster` inside their hooks.
+    void cast_in_hooks(d2d::rules::Fighter& fighter, std::size_t struck_monster, bool merc, std::uint32_t now_ms);
     // Both wearers' hook filings and gear auras brought up to what they wear now.
     void gear_worn(std::uint32_t now_ms);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`
@@ -1311,6 +1321,8 @@ struct Fight {
     void necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
     bool pet_walking(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
     void pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const Crowd& crowd);
+    // The corpse a pet's think sees (PetUnit::nearby): an index in monsters, or -1.
+    [[nodiscard]] int pet_corpse(const Pet& pet);
     // The owner's other pets, the merc among them, within 2 of this one: a think's mode 4 crowd.
     [[nodiscard]] int pet_crowd(const Pet& pet) const;
     // What a pet's mode 5 search takes: the monsters, then the players its owner is hostile to; an index of
@@ -1479,6 +1491,11 @@ struct Fight {
     // The player went to `to`: an outdoor level's monsters come back, the last one's are kept as they were;
     // nothing in flight follows.
     void enter(const Level* destination);
+    // Back on a level no player was on for a while: a swing or a cast that ran out meanwhile is over, and struck no one.
+    void stand_down(std::uint32_t now_ms);
+    // Rooms just freed (sweep_idle_rooms), and rooms up again: their monsters put away, and back.
+    void put_away(std::span<const std::pair<const Level*, std::size_t>> freed, std::uint32_t frame, std::uint32_t now_ms);
+    void bring_back(std::uint32_t frame);
     // Another level's turn (lan-host stage 9, World::swap_to): its monsters
     // and missiles in, this one's kept, nobody's target dropped.
     void take_turn(const Level* destination);

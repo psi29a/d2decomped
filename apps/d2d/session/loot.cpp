@@ -144,7 +144,7 @@ namespace {
         case 4: return "Magic " + name;
         case 5: return "Set " + name;
         case 6: return "Rare " + name;
-        case 7: return shown_unique(tables, item.item.code, choice.rgb) ? "Unique " + name : name;
+        case 7: return shown_unique(tables, item.item.code, choice.rgb) ? "Unique " + name : std::move(name);
         case 8: return "Crafted " + name;
         default: return name;
     }

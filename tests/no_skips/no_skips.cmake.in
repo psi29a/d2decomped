@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ctest reads this as it starts. The paths are the tests' own: what the build was configured with (it goes over the
+# environment, tests/CMakeLists.txt), else the environment's. With the game's files there every test has what it
+# needs: a skip, whole (exit 77) or in part (a "SKIP" line), fails.
+# D2D_ALLOW_SKIPS is for where that isn't so (validate-linux.sh's container: no emulator, no Vulkan).
+set(mpq_dir "@D2_MPQ_DIR@")
+if (NOT mpq_dir)
+    set(mpq_dir "$ENV{D2_MPQ_DIR}")
+endif()
+set(patch_installer "@D2_PATCH_INSTALLER@")
+if (NOT patch_installer)
+    set(patch_installer "$ENV{D2_PATCH_INSTALLER}")
+endif()
+if (NOT DEFINED ENV{D2D_ALLOW_SKIPS} AND mpq_dir AND patch_installer AND EXISTS "${mpq_dir}/d2data.mpq" AND EXISTS "${patch_installer}")
+    set_tests_properties(@d2d_no_skip_tests@ PROPERTIES SKIP_RETURN_CODE -1 FAIL_REGULAR_EXPRESSION "SKIP[ :]")
+endif()

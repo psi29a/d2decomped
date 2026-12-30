@@ -13,7 +13,7 @@ namespace d2d::client {
  * bindings and duplicate buttons are omitted; an invalid target retains the selection instruction.
  */
 [[nodiscard]] inline std::string identify_prompt(const pad::Bindings& bindings, bool valid) {
-    const auto icon_of = [&](pad::Action action) {
+    const auto icon_of = [&](pad::Action action) -> std::string {
         const auto button = pad::button_of(bindings, action);
         return button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
     };

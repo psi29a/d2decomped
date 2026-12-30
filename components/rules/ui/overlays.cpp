@@ -46,10 +46,29 @@ void aura_overlays_rotate(std::span<AuraOverlay> list, int from) {
 // FUN_004d9920: an aura state on a unit that has another one (FUN_0063a250, asked with this one off)
 // makes no cast node; else castoverlay (+0xa) is kind 4, or 9, carrying overlay1 / 2 (+2 / +4), which
 // FUN_00470c30 makes as the cast first wraps. tools/emu/plrskills.py runs both.
-// ponytail: a nooverlays state (States +0x14 bit 3: bone and cyclone armor, maul, feralrage) makes
-// none of these; d2d's dress still loops maul's and feralrage's, their setfunc FUN_004d9480 unported.
+// A nooverlays state (States +0x14 bit 3: bone and cyclone armor, maul, feralrage) makes none of these; the armors'
+// setfuncs add their own (rules::ArmorOverlays).
 int state_cast_row(const std::array<int, 5>& rows, bool aura, bool other_aura) {
     return aura && other_aura ? -1 : rows[4];
+}
+
+// FUN_004d9480: the runs are Overlay.txt rows overlay1..overlay2 and overlay3..overlay4. `max` and `count` are
+// both held to the first run's length (the second's is not read for that); each run with a first row from 0 up to
+// its last shows the row at (count - 1) x its length / max, truncated toward zero, and takes the others off. An
+// index outside the run (count 0) shows none; max under 1 does nothing. tools/emu/state_charge_overlays_sync.py.
+std::array<int, 2> stacked_overlay_rows(const std::array<int, 5>& rows, int count, int max) {
+    std::array<int, 2> shown{ -1, -1 };
+    const int length = rows[1] - rows[0] + 1;
+    max = std::min(max, length);
+    count = std::min(count, length);
+    if (max <= 0) return shown;
+    for (std::size_t run = 0; run < shown.size(); ++run) {
+        const int first = rows[run * 2], last = rows[run * 2 + 1];
+        if (first < 0 || first > last) continue;
+        const int span = last - first + 1, index = (count - 1) * span / max;
+        if (index >= 0 && index < span) shown[run] = first + index;
+    }
+    return shown;
 }
 
 // 0x4d8c79..0x4d8ca2 (and 0x4d8f22..): 3, one less under (max / 3) x 2, one less again under max / 3, the third

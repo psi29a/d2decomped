@@ -22,7 +22,7 @@
 // World::Player sent_log (a copy of the quest bits the client was told), relations, body (a corpse's raised share), store
 // (the NPC window's stock); World::day, doors_laid, wanted_near, objects_inited, greeted_with, group_last,
 // announced; Fight::area_seen and pending; Spawning::marker_records. Host settings and pointers, not state: World::direct_casts,
-// dismiss_effects, autoloot_gold, characters, host_warps, auto_party, game_data, actor (a pointer), turn_done (a callback),
+// dismiss_effects, ladder_runewords, autoloot_gold, characters, host_warps, auto_party, game_data, actor (a pointer), turn_done (a callback),
 // elsewhere (a pointer list filled during a turn) and the references of Loot and Fight.
 // World::cues (the sounds due) is NOT hashed: written in, it made the two-run control fail at tick 141 (a class line, sound
 // 2219, is due in the run whose clock origin is off the tick grid and not in the other; cause not found, U).

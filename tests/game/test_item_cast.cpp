@@ -19,6 +19,7 @@
 #include <level_ids.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <spawning.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -31,6 +32,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -38,6 +40,7 @@
 namespace fs = std::filesystem;
 using namespace d2d::game;
 
+// The item casts' checks in turn (FUN_005fda80).
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
@@ -80,6 +83,7 @@ int main() try {
     target.hit_points = target.stats.hit_points = 5000;
     target.unit.x = actor->player.x + 4; target.unit.y = actor->player.y;
     set_mode(data, target, "NU", now);
+    const Monster victim = target;                          // a second one, after `monsters` is cleared
     const float player_x = actor->player.x, player_y = actor->player.y, target_x = target.unit.x, target_y = target.unit.y;
     // What the cast made waits in Fight::pending for the next update.
     const auto all_from = [&](float x, float y) {
@@ -131,6 +135,56 @@ int main() try {
             assert(!moved || std::hypot(actor->player.x - first_cx, actor->player.y - first_cy) > 0.1f);
             std::printf("teleport with a unit on the first roll (%d, %d): moved %d\n", first_x, first_y, int(moved));
         }
+    }
+
+    // +8 & 2 starts: Bone Prison (19, LAB_005c3270) wants a target unit; Hydra (14, FUN_005c9220) a point in the
+    // caster's near rooms.
+    {
+        auto& struck = fight.monsters.emplace_back(victim);
+        struck.unit.x = actor->player.x + 1; struck.unit.y = actor->player.y;
+        actor->pmode = -1;
+        fight.pending.clear();
+        const bool no_unit = fight.item_cast({ .skill = skill_id("Bone Prison"), .level = 3, .item_flag = true }, now);
+        assert(!no_unit && actor->pets.empty());
+        const bool on_unit = fight.item_cast({ .skill = skill_id("Bone Prison"), .level = 3, .target = 0, .item_flag = true }, now);
+        assert(on_unit);
+        actor->pets.clear();
+        // A point the caster sees but no near room holds: only the start refuses it.
+        const auto& hydra = *data.skills.get(skill_id("Hydra"));
+        std::optional<std::pair<float, float>> distant;
+        for (int step = 8; step < 60 && !distant; ++step)
+            for (const auto& [across, down] : { std::pair{ 1, 0 }, std::pair{ -1, 0 }, std::pair{ 0, 1 }, std::pair{ 0, -1 }, std::pair{ 1, 1 }, std::pair{ -1, -1 } }) {
+                const float to_x = actor->player.x + float(across * step), to_y = actor->player.y + float(down * step);
+                if (fight.start_sight_open(hydra, to_x, to_y, std::pair{ actor->player.x, actor->player.y })
+                    && !leap_point_open(data, open, actor->player.x, actor->player.y, int(std::floor(to_x * 5)), int(std::floor(to_y * 5)), false, &fight.spawning)) {
+                    distant = std::pair{ to_x, to_y };
+                    break;
+                }
+            }
+        assert(distant);
+        const bool far_hydra = fight.item_cast({ .skill = hydra.id, .level = 3, .item_flag = true, .spot = distant }, now);
+        assert(!far_hydra && actor->pets.empty());
+        const bool near_hydra = fight.item_cast({ .skill = skill_id("Hydra"), .level = 3, .target = 0, .item_flag = true }, now);
+        assert(near_hydra);
+        actor->pets.clear();
+        fight.monsters.clear();
+    }
+
+    // The merc's Chilling Armor (Fortitude when struck): its aurastats go on; Cyclone Armor's pool
+    // with it (test_merc_armors spends one).
+    {
+        actor->merc_st.level = 30; actor->merc_st.def = 200; actor->merc_st.life = 500;
+        auto& merc = actor->merc.emplace(victim);
+        merc.hit_points = 500;
+        const auto before = fight.merc_fighter().armor;
+        const bool cyclone = fight.item_cast({ .skill = skill_id("Cyclone Armor"), .level = 5, .merc = true, .item_flag = true }, now);
+        assert(cyclone && actor->merc_self_states.size() == 1);
+        actor->merc_self_states.clear();
+        const bool chilling = fight.item_cast({ .skill = skill_id("Chilling Armor"), .level = 5, .merc = true, .item_flag = true }, now);
+        assert(chilling && actor->merc_self_states.size() == 1);
+        assert(before && fight.merc_fighter().armor && fight.merc_fighter().armor->pct > before->pct);
+        actor->merc.reset();
+        actor->merc_self_states.clear();
     }
 
     // In town a skill not InTown doesn't go.

@@ -842,9 +842,14 @@ auto ClientSession::take_focus(int id) -> void {
         focused().charged = skillbar.items();         // the last owner's charged entries, kept
         // Whatever the last owner had open shuts (it's theirs, not the next one's).
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
+        waypoint = {};
         report_storage_closes();                      // as the last owner's
+        // What the last owner still has queued stays theirs: the tick gives `net` to whoever has the screen then.
+        const auto last_seat = std::ranges::find(coop, focus_id(), &CoopPlayer::id);
+        auto& last_orders = last_seat == coop.end() ? lead_orders : last_seat->orders;
+        for (auto& command : net.receive()) last_orders.push_back(std::move(command));
         quest_log.open = false; automap.open = false; skillbar.picking = 0;
-        npc_menu = {}; speech = {}; waypoint = {}; store = {}; use_item = {}; menu_after_speech = -1;
+        npc_menu = {}; speech = {}; store = {}; use_item = {}; menu_after_speech = -1;
         focus = id == hero.id ? 0 : id;
         auto& owner = focused();
         static_cast<Character&>(character) = owner.character;
@@ -863,10 +868,10 @@ auto ClientSession::take_focus(int id) -> void {
         d2d::log::info("co-op: the screen is {}'s", owner.character.name);
     }
 
-// The queue on `net` takes whoever has the screen when the tick drains it, which may have
-// changed by then. A LAN client's go through `net` to the host (one player, its own).
+// The screen's player's go on `net` with their panels' other commands, so all run in the order given
+// (take_focus moves what's left to them). A LAN client's go through `net` to the host (one player, its own).
 auto ClientSession::order_as(int player_id, Command command) -> void {
-        if (lan_client) net.send(command);
+        if (lan_client || player_id == focus_id()) net.send(command);
         else if (player_id == hero.id) lead_orders.push_back(std::move(command));
         else if (const auto seat = std::ranges::find(coop, player_id, &CoopPlayer::id); seat != coop.end())
             seat->orders.push_back(std::move(command));
@@ -878,12 +883,21 @@ auto ClientSession::order_as(int player_id, Command command) -> void {
 // next frame still make a close; and again just before the stash or the Cube opens, so a close
 // and a reopen in one frame (the Quest Log's key, then a right-click on the Cube) still make
 // one. A joined game's Cube close goes to its host (net.cpp); its stash close isn't sent there.
+// The waypoint panel's shutting is heard the same way (C->S 0x49, level 0) and the Cube's opening.
 auto ClientSession::report_storage_closes() -> void {
         const bool report = have_world && !net_game;
         if (std::exchange(stash_was_open, stash_open) && !stash_open && report) order_as(focus_id(), cmd::CloseStorage{ false });
+        const int waypoint_npc = std::exchange(waypoint_was_npc, waypoint.open ? waypoint.npc : -1);
+        if (waypoint_npc >= 0 && !waypoint.open && report) order_as(focus_id(), cmd::Waypoint{ waypoint_npc, 0 });
+        const bool cube_opened = !cube_was_open && cube_open;
         const bool cube_closed = std::exchange(cube_was_open, cube_open) && !cube_open;
         if (cube_closed) transmute_flash.stop();                       // FUN_0048a050 clears 0x7bcc10
         if (cube_closed && report) order_as(focus_id(), cmd::CloseStorage{ true });
+        // Opened here without a command: the World hears it as the use it is (C->S 0x20). A joined
+        // game's host opened it itself.
+        if (cube_opened && report)
+            if (const auto box = std::ranges::find(character.items, std::string_view("box"), &d2d::d2s::Item::code); box != character.items.end())
+                order_as(focus_id(), cmd::UseItem{ box->id });
     }
 
 // FUN_004c2970 -> FUN_0048a540: the client player's Horadric Staff or Khalim's Will put in the Cube (made

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """game.exe's player mana check and payment as the oracle: FUN_0056c160 (the
-check the skill start runs, flag 0 of FUN_0056f640) and FUN_0056bfe0 (the
+check the skill start runs, flag 0 of FUN_0056f640), FUN_006440f0 (startmana,
+which the skill's status FUN_00647960 asks as well) and FUN_0056bfe0 (the
 payment, in the start after a srvstfunc or in the do FUN_0056f7f0 at the
 action frame).
 
@@ -11,8 +12,9 @@ action frame).
     uv run python sk_mana.py diff cases.tsv game.tsv d2d.tsv
 
 A case is `id skill lvl mana` (mana in 256ths). `game` prints `id check paid`:
-check = FUN_0056c160's answer for a player whose current skill is the case's
-skill at the case's level with the case's mana, paid = what FUN_0056bfe0 then
+check = 1 when FUN_0056c160 and FUN_006440f0 both pass a player (out of state
+inferno) whose current skill is the case's skill at the case's level with the
+case's mana, paid = what FUN_0056bfe0 then
 takes off stat 8 (0 when the check failed: the start refuses the skill and
 nothing is cast). `game --raw` adds FUN_0056bfe0's own return value. d2d's
 side prints `id -1 -1` for a skill no cast path of the build starts (a
@@ -23,13 +25,13 @@ record for the check, none for the payment so the item-charge branch is
 skipped), FUN_00643ad0 (the record's item owner: -1, not a charge),
 FUN_00644140 (the record's Skills.txt row), FUN_006442a0 (its level),
 FUN_00625480 (stat 8: the case's mana), FUN_0063a400 (shapeshifted: no),
-FUN_00639df0 (state 0x72 blood_mana: no) and FUN_006272b0 (the stat add:
+FUN_00639df0 (states 0x72 blood_mana and 0xc inferno: no) and FUN_006272b0 (the stat add:
 recorded). The arithmetic (Skills +0x186 minmana, +0x188 manashift, +0x18a
 mana, +0x18c lvlmana) runs natively.
 
 `gen N SEED`: every skill row x levels 1..60 x the mana values around the
 thresholds (0, formula - 1, formula, formula + 1, minmana x 256 - 1, x 256,
-x 256 + 1), then N random cases (levels 1..99, mana 0..0x20000).
+x 256 + 1, and the same three of startmana), then N random cases (levels 1..99, mana 0..0x20000).
 
 Tags: the offsets are V (the run reads the rows through them and the check
 and payment come out as combat.md describes); the hook list is V (the run
@@ -52,9 +54,9 @@ def formula(row, lvl):
 
 
 def thresholds(row, lvl):
-    """The mana values `gen` tries for one row and level: around the formula and the minmana floor."""
-    price, floor = formula(row, lvl), row["minmana"] << 8
-    return sorted(value for value in {0, price - 1, price, price + 1, floor - 1, floor, floor + 1} if value >= 0)
+    """The mana values `gen` tries for one row and level: around the formula, the minmana floor and startmana."""
+    around = (formula(row, lvl), row["minmana"] << 8, row["startmana"] << 8)
+    return sorted({0} | {at + off for at in around for off in (-1, 0, 1) if at + off >= 0})
 
 
 class Oracle:
@@ -65,6 +67,7 @@ class Oracle:
         self.skills, self.count = e.r32(tables + 0xb98), e.r32(tables + 0xba0)
         self.unit = e.alloc(0x200)
         e.view("unit", self.unit).type = 0                       # a player
+        self.entry = e.alloc(0x40)
         self.skill = self.lvl = self.mana = 0
         self.current = FAKE
         self.added = None
@@ -88,9 +91,13 @@ class Oracle:
                 "srvdo": signed(row.srvdo, 16), "usemanaondo": (row.flags & 0x20) != 0}
 
     def run(self, skill, lvl, mana):
+        """The checks' answer (both must pass), what the payment takes and its return."""
         self.skill, self.lvl, self.mana = skill, lvl, mana
         self.current = FAKE
         check = self.e.call(0x56c160, ecx=self.unit) & 0xFFFFFFFF
+        self.e.view("skill_entry", self.entry).row = self.skills + skill * RECORD
+        if not self.e.call(0x6440f0, regs={"esi": self.unit, "edi": self.entry}, require_return=True):
+            check = 0
         self.current, self.added = 0, None
         ret = self.e.call(0x56bfe0, skill, lvl, ecx=0, edx=self.unit) & 0xFFFFFFFF
         paid = -self.added if self.added is not None else 0

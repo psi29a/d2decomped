@@ -9,6 +9,7 @@
 #include <item_events.hpp>
 #include <rules.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -27,6 +28,12 @@ struct Row {
 
 const Row kRows[] = {
 #include "item_hook_order_cases.inc"
+};
+
+// The same walks with casts that draw (place + 1 steps of the striker's seed) and halve the struck unit's life, inside
+// FUN_005c0470: `crush` is the life FUN_005bffc0 writes, 256ths.
+const Row kCastRows[] = {
+#include "item_hook_cast_cases.inc"
 };
 
 using d2d::rules::HookOutcome;
@@ -56,6 +63,49 @@ int main() try {
         assert(crush == row.out[1] && wounds == row.out[2] && freeze == row.out[3] && howl == row.out[4] && casts == row.out[5]);
     }
     std::printf("OK: %zu hook lists draw as game.exe's walk does\n", std::size(kRows));
+
+    // A skill on hit cast inside its hook (Fighter::skill_hook): its draws before the older hooks', and an older Crushing
+    // Blow on the life it left.
+    int moved = 0;
+    for (const auto& row : kCastRows) {
+        d2d::rules::Fighter wearer;
+        int casts = 0, life = 100 << 8;
+        for (int place = 0; place < row.in[5]; ++place) {
+            const ItemHook hook{ row.in[6 + 3 * place], row.in[7 + 3 * place], row.in[8 + 3 * place] };
+            wearer.hook_order.push_back(hook);
+            if (hook.stat == d2d::rules::kStatCrushingBlow) wearer.crushing = hook.value;
+            if (hook.stat == d2d::rules::kStatOpenWounds) wearer.open_wounds = hook.value;
+            if (hook.stat == d2d::rules::kStatFreeze) wearer.item_freeze = hook.value;
+            if (hook.stat == d2d::rules::kStatHowl) wearer.item_howl = hook.value;
+        }
+        Rng seed{ static_cast<std::uint32_t>(row.in[0]) };
+        int crush_life = life;                                     // as Crushing Blow's hook finds it
+        wearer.skill_hook = [&](const ItemHook& hook, int roll) {
+            if (!d2d::rules::event_cast_rolled(hook.value, roll, true, true, false).cast) return life;
+            const int place = (hook.layer & 0x3f) - 1;
+            casts |= 1 << place;
+            for (int step = 0; step <= place; ++step) static_cast<void>(seed.next());
+            life /= 2;
+            const auto crush = std::ranges::find(wearer.hook_order, d2d::rules::kStatCrushingBlow, &ItemHook::stat);
+            if (place < crush - wearer.hook_order.begin()) crush_life = life;
+            return life;
+        };
+        d2d::rules::Target target;
+        target.level = row.in[4]; target.special = row.in[2] != 0;
+        target.hit_points = target.max_hp = 100;
+        target.crush_divisor = row.in[2] != 0 ? 8 : 4;             // FUN_005bffc0: a champion or unique 8 (Monster::crush_divisor)
+        d2d::rules::Blow blow{ .hit = true, .missile = row.in[1] == 6 };
+        d2d::rules::strike_hooks(blow, wearer, target, row.in[3], seed);
+        assert(int(seed.low) == row.out[0] && casts == row.out[5]);
+        assert((blow.crushing ? crush_life - blow.crush_fine : 0) == row.out[1]);
+        assert(int(blow.bleed) == row.out[2]);
+        const auto* freeze = d2d::rules::rolled_hook(blow.hook_rolls, d2d::rules::kStatFreeze);
+        const auto* howl = d2d::rules::rolled_hook(blow.hook_rolls, d2d::rules::kStatHowl);
+        assert((freeze ? freeze->result : 0) == row.out[3] && int(howl && howl->result > 0) == row.out[4]);
+        moved += crush_life != 100 << 8 && blow.crushing;
+    }
+    assert(moved > 0);                                             // some Crushing Blows came after a cast
+    std::printf("OK: %zu walks with casts inside them\n", std::size(kCastRows));
 
     // player_blow takes Crushing Blow's draw where its hook stands: after the freeze's, not first.
     d2d::rules::Target target;

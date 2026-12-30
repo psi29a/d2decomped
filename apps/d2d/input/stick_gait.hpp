@@ -16,22 +16,22 @@ inline constexpr std::uint32_t kToggleMs = 500;         // a toggle the hero has
 struct StickGait {
     bool eased = false;                                 // the toggle is on, but the tilt walks
     bool moving = false;                                // the stick was tilted last frame
-    std::uint32_t low_since = 0;                        // 0: not below kWalkTilt
+    std::optional<std::uint32_t> low_since;             // none: not below kWalkTilt
     std::optional<bool> toggled;                        // the last toggle's running, till the hero's is that too
-    std::uint32_t toggled_at = 0;                       // the first step after it; 0: none yet
+    std::optional<std::uint32_t> toggled_at;            // the first step after it
 
     /** What to set the hero's running to now, or nothing to leave it. `running`: as the hero is. */
     [[nodiscard]] std::optional<bool> step(bool running, bool active, float tilt, std::uint32_t now_ms);
     /** The toggle's press: the running to set, or nothing when the hero walks already. */
     [[nodiscard]] std::optional<bool> toggle(bool running);
     /** The held Run key is up: the hero walks, and no tilt brings the run back. */
-    void run_ended() { eased = false; low_since = 0; toggled.reset(); }
+    void run_ended() { eased = false; low_since.reset(); toggled.reset(); }
 };
 
 inline std::optional<bool> StickGait::step(bool running, bool active, float tilt, std::uint32_t now_ms) {
     if (toggled) {
-        if (toggled_at == 0) toggled_at = now_ms == 0 ? 1 : now_ms;
-        if (running == *toggled || now_ms - toggled_at >= kToggleMs) toggled.reset();
+        if (!toggled_at) toggled_at = now_ms;
+        if (running == *toggled || now_ms - *toggled_at >= kToggleMs) toggled.reset();
         else running = *toggled;                        // the command is still on its way to the hero
     }
     const bool started = active && !moving;
@@ -39,21 +39,21 @@ inline std::optional<bool> StickGait::step(bool running, bool active, float tilt
     if (eased) {
         if (active && tilt < kRunTilt) return std::nullopt;
         eased = false;
-        low_since = 0;
+        low_since.reset();
         return true;
     }
-    if (!active || !running || tilt >= (started ? kRunTilt : kWalkTilt)) { low_since = 0; return std::nullopt; }
-    if (low_since == 0) low_since = now_ms == 0 ? 1 : now_ms;
-    if (!started && now_ms - low_since < kEaseMs) return std::nullopt;
+    if (!active || !running || tilt >= (started ? kRunTilt : kWalkTilt)) { low_since.reset(); return std::nullopt; }
+    if (!low_since) low_since = now_ms;
+    if (!started && now_ms - *low_since < kEaseMs) return std::nullopt;
     eased = true;
     return false;
 }
 
 inline std::optional<bool> StickGait::toggle(bool running) {
-    low_since = 0;
+    low_since.reset();
     const bool is_on = eased || toggled.value_or(running);
     toggled = !is_on;
-    toggled_at = 0;
+    toggled_at.reset();
     if (std::exchange(eased, false)) return std::nullopt;
     return toggled;
 }

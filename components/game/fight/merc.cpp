@@ -531,6 +531,12 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 else if (skill && spot_skill(*skill)) spot(*skill, now_ms, caster);
                 else if (skill && self_cast(*skill)) {                    // Frozen Armor: its state on the merc for auralen frames
                     const int length = d2d::rules::eval_calc(game_data->skills, skill->auralen, merc_calc_env(), skill->id, caster.level);
+                    // An item's state of its group (Chilling Armor) goes off (FUN_0056c740), as merc_add_state takes this one off.
+                    const int group = state_group(skill->aurastate);
+                    std::erase_if(actor->merc_self_states, [&](const SelfState& state) {
+                        const auto* other = game_data->skills.get(state.skill);
+                        return state.skill == skill->id || (group != 0 && other && state_group(other->aurastate) == group);
+                    });
                     actor->merc_buff = { skill->id, caster.level, length > 0 ? now_ms + std::uint32_t(length) * 40 : ~0u };
                 }
                 else {

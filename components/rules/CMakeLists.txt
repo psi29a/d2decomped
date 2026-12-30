@@ -68,6 +68,7 @@ add_library(rules STATIC
     ui/edit_box.cpp
     ui/hire_list.cpp
     ui/hud_glide.cpp
+    ui/ignore_list.cpp
     ui/merc_sheet.cpp
     ui/overlays.cpp
     ui/show_items.cpp

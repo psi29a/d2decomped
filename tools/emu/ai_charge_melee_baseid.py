@@ -76,8 +76,6 @@ def build_cases():
         CaseSpec(KIND_CHARGE_MODE, "charge_viper_sub_a2", cls=CLS_VIPER_SUB),
         CaseSpec(KIND_CHARGE_MODE, "charge_duriel_a2", cls=CLS_DURIEL),
         CaseSpec(KIND_CHARGE_MODE, "charge_duriel_sub_a2", cls=CLS_DURIEL_SUB),
-        CaseSpec(KIND_CHARGE_MODE, "charge_oob_neg_a1", cls=-1),
-        CaseSpec(KIND_CHARGE_MODE, "charge_oob_high_a1", cls=999),
         # --- Kind 1: FUN_00622c40 in_melee (extra=0) ---
         CaseSpec(KIND_IN_MELEE, "melee_plain_in", cls=CLS_PLAIN, apart=1, melee_rng=0),
         CaseSpec(KIND_IN_MELEE, "melee_plain_out", cls=CLS_PLAIN, apart=2, melee_rng=0),

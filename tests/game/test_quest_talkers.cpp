@@ -155,6 +155,27 @@ int main() try {
         if (listed) assert(palace.actor->talking[0] == -1);
         assert(windows(*palace.actor, 0) == (listed ? kShut : std::vector<ev::OpenUI::Kind>{}));
     }
+    // Jerhyn's greeting heard: he may go in now, but nothing in FUN_0059af50 moves him, so his talk goes on
+    // (only a room made, FUN_0059f440, or a player leaving town, FUN_0059f0c0, does).
+    {
+        GameData greeting_data;
+        auto lut = std::make_unique<Level>();
+        with_npc(*lut, d2d::rules::level_ids::kLutGholein, d2d::rules::ActTwoOpening::kJerhyn);
+        lut->npcs.back().palace = 1;
+        const Level* lut_at = lut.get();
+        greeting_data.levels[d2d::rules::level_ids::kLutGholein] = std::move(lut);
+        World greeting(&greeting_data, -1, -1);
+        greeting.level = lut_at;
+        greeting.npc_states.assign(1, UnitState{});
+        greeting.tombs.open = true;
+        greeting.tombs.state = 0;
+        list_talker(greeting, *lut_at, 0);
+        greeting.act2_said(d2d::rules::ActTwoOpening::kJerhyn, d2d::rules::ActTwoOpening::kGreeting);
+        assert(d2d::rules::quest::bit(greeting.game_bits, d2d::rules::ActTwoOpening::kQuest, 13));
+        assert(!greeting.npc_talkers.empty() && greeting.actor->talking[0] == 0);
+        assert(windows(*greeting.actor, 0).empty());
+        assert(!greeting.npc_states[0].hidden);
+    }
     // Tristram's Cain, out of his cage and walking, as a player who missed the rescue reaches Lut Gholein
     // (FUN_00596ca0 -> FUN_005928c0): he goes, unless listed: then his talkers reset and he stays.
     for (const bool listed : { true, false }) {
