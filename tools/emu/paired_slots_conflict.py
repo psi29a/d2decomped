@@ -64,12 +64,15 @@ def setup_call_note():
     return None
 
 
-def model(case, swap_pairs=False, ignore_block=False):
+def model(case, swap_pairs=False, ignore_block=False, same_index_pairs=False):
     a = {int(k): v for k, v in case["a"].items()}
     b = {int(k): v for k, v in case["b"].items()}
     if swap_pairs:
         a, b = b, a
-    if (a[0] and b[8]) or (a[8] and b[0]) or (a[4] and b[0xC]) or (a[0xC] and b[4]):
+    if same_index_pairs:
+        if (a[0] and b[0]) or (a[8] and b[8]) or (a[4] and b[4]) or (a[0xC] and b[0xC]):
+            return 1
+    elif (a[0] and b[8]) or (a[8] and b[0]) or (a[4] and b[0xC]) or (a[0xC] and b[4]):
         return 1
     if a[0x14] and a[0x18] == 0 and b[0x10]:
         return 1
@@ -88,11 +91,7 @@ def predict(case):
 
 def mutated_predict(name, case):
     if name == "sides_swapped_pairs":
-        a = {int(k): v for k, v in case["a"].items()}
-        b = {int(k): v for k, v in case["b"].items()}
-        if (a[0] and b[0]) or (a[8] and b[8]):
-            return 1
-        return model(case)
+        return model(case, same_index_pairs=True)
     if name == "block_ignored":
         return model(case, ignore_block=True)
     if name == "shield_block_ignored":

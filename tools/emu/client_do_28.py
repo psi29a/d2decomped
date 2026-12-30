@@ -60,16 +60,24 @@ class Rig:
     def edx(self, e):
         return e.mu.reg_read(UC_X86_REG_EDX)
 
+    def who(self, value):
+        """The unit pointer a hook received: the unit, null, or something else."""
+        if value == self.unit:
+            return "unit"
+        if value == 0:
+            return "null"
+        return "other"
+
     def _missile(self, e):
-        self.calls.append(("missile", self.ecx(e) == self.unit))
+        self.calls.append(("missile", self.who(self.ecx(e))))
         return self.case["missile"] & 0xFFFFFFFF
 
     def _can(self, e):
-        self.calls.append(("can", self.ecx(e) == self.unit, self.edx(e)))
+        self.calls.append(("can", self.who(self.ecx(e)), self.edx(e)))
         return self.case["can"]
 
     def _launch(self, e):
-        self.calls.append(("launch", self.ecx(e) == self.unit, self.edx(e), e.arg(0), e.arg(1)))
+        self.calls.append(("launch", self.who(self.ecx(e)), self.edx(e), e.arg(0), e.arg(1)))
         return self.case["launch"]
 
 
@@ -98,19 +106,20 @@ def run_case(machine, case):
 def model(case, flag=0x40, zero_launch_ok=False):
     calls = []
     flags = 0x11111111
+    who = "unit" if case["unit"] else "null"
     skill = case["skill"]
     if skill < 0 or skill >= case["skills"] or (not case["row"] and skill == 0):
         return 0, flags, calls
-    calls.append(("missile", case["unit"]))
+    calls.append(("missile", who))
     missile = case["missile"]
     if missile < 0 or missile >= case["missiles"]:
         return 0, flags, calls
     if case["unit"]:
         flags |= flag
-    calls.append(("can", case["unit"], missile))
+    calls.append(("can", who, missile))
     if case["can"] == 0:
         return 0, flags, calls
-    calls.append(("launch", case["unit"], missile, skill, case["extra"]))
+    calls.append(("launch", who, missile, skill, case["extra"]))
     if case["launch"] != 0 or zero_launch_ok:
         return 1, flags, calls
     return 0, flags, calls

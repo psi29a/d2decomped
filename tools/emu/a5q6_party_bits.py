@@ -154,7 +154,7 @@ def mutated_predict(name, case):
     if name == "bit1_ignored":
         return model(dict(case, bits=dict(case["bits"], **{"1": 0})))
     if name == "done_value_ignored":
-        alt = dict(case, bits={k: (2 if v == 1 else v) for k, v in case["bits"].items()})
+        alt = dict(case, bits={k: int(v != 0) for k, v in case["bits"].items()})
         return model(alt)
     raise ValueError(name)
 
