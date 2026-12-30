@@ -1105,6 +1105,7 @@ address	replacement	doc
 004bfa30	d2d draws the item panel's hover from the frame's mouse (session/use_item.cpp)	act1-end.md
 004bfdb0	d2d reads clicks from the frame's mouse state (Mouse), no message to mark as taken	d2win-messages.md
 004c0100	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c5494`
+004c0d20	d2d sums a character's worn items, their sockets and set lists afresh (components/game/character/character.cpp): nothing to apply when one item changes	items.md
 004c0ec0	d2d sums a wearer's stats from the items worn (item_text.cpp gear_props), no per-item stat lists to take off	items.md
 004c1160	d2d keeps the picked skills as ids in SkillBar (apps/d2d/skills/bar.hpp) through an item change; only a charged entry that's gone is dropped (drop_gone)	equipment-check.md
 004c1200	d2d keeps the picked skills as ids in SkillBar (apps/d2d/skills/bar.hpp) through an item change; only a charged entry that's gone is dropped (drop_gone)	equipment-check.md

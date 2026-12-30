@@ -877,6 +877,11 @@ gem-apply type and the fallback dropped, the tail gates inverted, the
 recalc local, the tags and the last flag) and catches each (run
 2026-12-16: `cd tools/emu && .venv/bin/python item_update_apply.py
 --exe /path/to/game.exe --mutation-check`).
+
+d2d has no counterpart, and needs none: the function hangs one changed item's stats on its unit (`FUN_00627910`),
+a filler's on the item it's in (`FUN_0065fec0`) or its set lists (`FUN_00663cc0`), and d2d keeps no such lists.
+`character.cpp` sums every worn item with its sockets and set lists whenever it needs them, by the ports of those three.
+
 ### Verified in the emulator: `FUN_004c1c90` (`client_item_free`)
 
 This is what `tools/emu/client_item_free.py` pins down against game.exe 1.14d.
