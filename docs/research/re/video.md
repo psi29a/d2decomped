@@ -77,7 +77,8 @@ Cinematics menu (`CinematicsSelection[EXP]` panels).
   0x61 both go through the player's `movie`, which the screen takes
   (`World::take_movie`): local co-op's players share it, a co-op partner's
   ending plays there and takes them alone out of the game, and a LAN joiner
-  gets none yet (d2d's view has no movie).
+  gets the two portals' ({5}, {7}) in the host's Movie frame, and no other yet
+  (`World::start_movie`).
 
 ## Cinematics menu (LoD: `FUN_00431600` → `FUN_004313d0`)
 
