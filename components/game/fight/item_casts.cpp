@@ -203,6 +203,19 @@ auto Fight::hit_hook_order(bool merc) const -> std::vector<d2d::rules::ItemHook>
         return d2d::rules::item_hooks(props, kStats, filed);
     }
 
+// FUN_005c0470 casts before it returns to the walk (FUN_005c0c30), so the cast's draws on the wearer's seed come before
+// the older hooks', and their Crushing Blow and the leech find the life it left (rules::strike_hooks).
+auto Fight::cast_in_hooks(d2d::rules::Fighter& fighter, std::size_t struck_monster, bool merc, std::uint32_t now_ms) -> void {
+        fighter.skill_hook = [this, struck_monster, merc, now_ms](const d2d::rules::ItemHook& hook, int roll) {
+            if (!merc || (actor->merc && actor->merc->alive())) {
+                const bool landing = std::exchange(merc_blow, merc);   // a kill of the cast's is its caster's
+                item_event_skill(d2d::rules::event_skill(hook), merc, int(struck_monster), true, true, now_ms, roll);
+                merc_blow = landing;
+            }
+            return monsters[struck_monster].life_fine();
+        };
+    }
+
 auto Fight::worn_event_skills(int stat, bool merc) -> std::vector<d2d::rules::EventSkill> {
         const std::array stats{ stat };
         std::vector<d2d::rules::EventSkill> out;

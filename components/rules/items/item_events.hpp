@@ -11,6 +11,7 @@
 #include <d2s_items.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -129,12 +130,15 @@ struct HitHookIn {
 // freeze's length (0 none), skill on hit's roll (0..99).
 struct HookOutcome {
     int stat = 0, layer = 0, result = -1;
+    bool cast = false;                    // skill on hit: its cast was made (or refused) inside the walk
     friend bool operator==(const HookOutcome&, const HookOutcome&) = default;
 };
 // The wearer's hooks of Crushing Blow (136, FUN_005bffc0), Open Wounds (135, FUN_005bfe60), freeze (134,
 // FUN_005bfc60), Howl (112, FUN_005bfa10) and skill on hit (198, FUN_005c0470) rolled on `seed` in `order`, the
 // order FUN_005c0c30 walks them (item_hooks): one handler after the other, each its own draw. Other stats are left out.
-[[nodiscard]] std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed);
+// `skill_hook` casts a skill on hit as its roll is made, before the next handler draws; without it the caller casts.
+using SkillHook = std::function<void(const ItemHook& hook, int roll)>;
+[[nodiscard]] std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed, const SkillHook& skill_hook = {});
 // The outcome of `stat` (at `layer`, for skill on hit) in `rolled`, or null when its hook wasn't rolled.
 [[nodiscard]] const HookOutcome* rolled_hook(std::span<const HookOutcome> rolled, int stat, int layer = 0);
 

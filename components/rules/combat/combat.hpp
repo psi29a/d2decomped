@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <span>
@@ -82,6 +83,9 @@ struct Fighter {
     // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
     // (item_hooks); empty: Crushing Blow, then Open Wounds, the rest rolled by the caller. player_blow rolls them in this order.
     std::vector<ItemHook> hook_order;
+    // Casts a skill on hit inside its hook (its roll given), before the older hooks draw; the struck unit's life after
+    // it, 256ths. Empty: the caller casts it once the blow lands (Blow::hook_rolls).
+    std::function<int(const ItemHook& hook, int roll)> skill_hook;
     int mastery_crit = 0;                           // stat 344, the weapon's mastery (FUN_00645830)
     int bypass = 0;                                 // the record's 0x100 / 0x200 / 0x400: skill_bypass_undead / _demons / _beasts (103, 104, 106; Sanctuary's)
     int weapon_block = 0;                           // stat 348, two claws only (FUN_0057dca0)

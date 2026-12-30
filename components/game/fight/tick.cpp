@@ -574,7 +574,12 @@ auto Fight::plain_missile_hits(Missile& missile, std::size_t monster_index, std:
         flight.crit = missile.crit;
         auto& own_seed = missile_seed(missile, spawning.game);
         auto& struck_seed = monsters[monster_index].seed;
-        auto blow = missile.by_merc && actor->merc ? d2d::rules::player_blow(merc_fighter(), struck, actor->merc_st.level, owner_seed(missile), flight, &own_seed, &struck_seed)
+        d2d::rules::Fighter shooter;
+        if (missile.by_merc && actor->merc) {
+            shooter = merc_fighter();
+            cast_in_hooks(shooter, std::size_t(monster_index), true, now_ms);
+        }
+        auto blow = missile.by_merc && actor->merc ? d2d::rules::player_blow(shooter, struck, actor->merc_st.level, owner_seed(missile), flight, &own_seed, &struck_seed)
                                                    : d2d::rules::player_blow(d2d::rules::simple_fighter(missile.min, missile.max, missile.attack_rating), struck, missile.by_merc ? actor->merc_st.level : missile.level,
                                                                              owner_seed(missile), {}, &own_seed, &struck_seed);
         if (missile.info) blow.hit_class = missile.info->hit_class;   // an arrow's, not hand to hand's (as a skill's missile, Missiles.txt HitClass)

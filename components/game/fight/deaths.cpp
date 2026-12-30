@@ -930,7 +930,8 @@ auto Fight::levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms) -> 
     }
 
 auto Fight::merc_strike(std::size_t target, const d2d::rules::Swing& swing, std::uint32_t now_ms) -> void {
-        const auto fighter = merc_fighter();
+        auto fighter = merc_fighter();
+        cast_in_hooks(fighter, target, true, now_ms);
         const int thorns = monsters[target].props.thorns;
         // No steal divisor: FUN_0057c420 divides a player's leech by DifficultyLevels' LifeStealDivisor / ManaStealDivisor
         // (0x57c49e..0x57c4ce), a hireling's not (it joins that path at 0x57c4d1); land() heals the merc.
