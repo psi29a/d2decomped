@@ -8,6 +8,7 @@
 #include "frontend/create_rules.hpp"
 #include "frontend/credits_rules.hpp"
 #include "frontend/edit_field.hpp"
+#include "frontend/menu_dim.hpp"
 #include "frontend/title_rules.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
@@ -37,6 +38,12 @@
 #include <vector>
 
 namespace d2d::client {
+
+// Behind every box but the join box and PLEASE WAIT.
+static void dim_menu(const Canvas& framebuffer) {
+    const auto dim = menu_dim(int(kScreenWidth), int(kScreenHeight));
+    framebuffer.darken(dim.left, dim.top, dim.right, dim.bottom, 1, 2);
+}
 
 // FUN_004fd060 adds colour-4 text through FUN_004fc9b0; FUN_004fbf30
 // draws the resulting rows. See frontend-text-box.md for the Latin path.
@@ -363,6 +370,7 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         if (button->label)
             draw_button_label(framebuffer, scene, pal, *button, button->label, button->hovered && button->pressed);
     }
+    if (asks) dim_menu(framebuffer);
     if (select_ui.confirm_delete) {
         // DELETE's question: PopUpOKCancel2 (record 0xd6), the text (0xd9), NO / YES.
         blit_dc6_grid(framebuffer, scene.popup_ok_cancel, pal, 268, rec_top(350, 176), 2);
@@ -686,6 +694,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
 
     // OK's boxes: a refusal (FUN_00433460: records 0xf7, 0xf9, 0xfa) or hardcore's warning (FUN_00430520: 0xcd..0xd0).
     if (create_ui.ask == CreateAnswer::made) return;
+    dim_menu(framebuffer);
     const bool warning = create_ui.ask == CreateAnswer::warn_hardcore;
     blit_dc6_grid(framebuffer, warning ? scene.popup_warning : scene.popup_refusal, pal, 268, rec_top(350, 176), 2);
     // A line at each newline (FUN_004330a0).
@@ -926,6 +935,7 @@ void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
 
 void render_tcpip_popup(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const TcpIpUI& tcpip) {
     if (tcpip.popup.empty()) return;
+    dim_menu(framebuffer);
     // FUN_00433380 on a Sky screen: PopUpOK (0xde), the message (0xe0, Font24), OK (0xe1).
     blit_dc6_grid(framebuffer, scene.popup_ok, scene.pal, 268, rec_top(350, 176), 2);
     draw_text_box(framebuffer, scene, scene.font24, tcpip.popup, 268, 300, 264, 100, 255, 10, 8);

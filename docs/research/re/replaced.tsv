@@ -1218,6 +1218,7 @@ address	replacement	doc
 004f9710	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004f9740	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004f9870	d2d's front end draws each screen's figures in its own render function (apps/d2d/frontend/frontend.cpp)	d2win-messages.md
+004f98e0	d2d's front end draws each screen in its own render function (apps/d2d/frontend/frontend.cpp), in the same order: controls, figures, the dimmed screen, the box, the cursor	d2win-messages.md
 004f9a80	d2d's front end reads SDL events itself in one loop (apps/d2d/main.cpp)	d2win-messages.md
 004f9b60	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
@@ -1225,7 +1226,9 @@ address	replacement	doc
 004f9ca0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9cc0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9f20	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa200	d2d has one list with a scrollbar on a menu, character select's: the wheel moves that (apps/d2d/main.cpp)	d2win-messages.md
 004fa340	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa410	d2d keeps whether the menu cursor shows as cursor_waits (apps/d2d/main.cpp)	d2win-messages.md
 004fa420	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa460	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa470	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
