@@ -1031,7 +1031,7 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
         for (std::size_t k = 0; k < 4; ++k) { fighter.res_total[k] = target.res[2 + k]; fighter.res[k] = std::max(fighter.res_total[k], -100); }
         fighter.res_magic = std::max(target.res[1], -100);               // magic: the same, no cap
         const auto* type_info = mon_type_at(*game_data, monster.type);
-        Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, fighter };
+        Foe foe{ monster.unit.x, monster.unit.y, monster.stats.level, monster.targetable() && monster.mode != "DT", monster.unit.walking, std::move(fighter) };
         foe.size = type_info ? type_info->size : 0; foe.threat = type_info ? type_info->threat : 0; foe.monster = &monster; foe.id = monster.id; foe.room_stamp = monster.unit.room_stamp;
         foe.seed = &monster.seed;
         monster_foe_props(*game_data, monster, foe);

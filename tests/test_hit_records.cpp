@@ -57,7 +57,7 @@ auto line_of(const std::string& text) -> std::string {
         if (kind == 't') {
             keys.at(std::size_t(args.at(0))) = { args.at(1), args.at(2) };
         } else if (kind == 'a') {
-            lists.at(std::size_t(args.at(0))).add(key_of(args[0]), key_of(args.at(1)), args.at(2));
+            lists.at(std::size_t(args.at(0))).add(key_of(args[0]), key_of(args.at(1)), int(args.at(2)));
         } else if (kind == 'f') {
             const int* record = args.at(0) < 0 || args.at(1) < 0 ? nullptr : lists[std::size_t(args[0])].find(key_of(args[0]), key_of(args[1]));
             found += (found.empty() ? "" : " ") + (record ? std::to_string(*record) : std::string("-"));

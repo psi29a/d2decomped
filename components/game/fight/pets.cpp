@@ -206,7 +206,7 @@ auto Fight::pet_foe(Pet& pet) const -> Foe {
         const bool still = type_info.velocity == 0 && type_info.run == 0 && pet.ranged >= 0;   // a Hydra, like a trap, isn't there to hit
         Foe foe{ pet.monster.unit.x, pet.monster.unit.y, pet.monster.stats.level,
                  pet.monster.alive() && pet.monster.mode != "DT" && pet.shot_skill < 0 && !still && !pet.untargetable && pet.where == level,
-                 pet.monster.unit.walking, fighter };
+                 pet.monster.unit.walking, std::move(fighter) };
         foe.pet = true; foe.size = type_info.size; foe.threat = type_info.threat; foe.id = pet.monster.id; foe.listed = pet.listed; foe.room_stamp = pet.monster.unit.room_stamp;
         foe.seed = &pet.monster.seed;
         monster_foe_props(*game_data, pet.monster, foe);
@@ -555,7 +555,7 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
 // A Shadow is of the dual classes (FUN_006235a0, class 0x1a2): its kick keeps the wielded weapon's stats as an Assassin's.
 auto Fight::shadow_blow_fighter(const Pet& pet, bool kick) const -> d2d::rules::Fighter {
         auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, false));
-        return kick ? kicks_with(std::move(fighter), shadow_fighter(pet, shadow_gear_fighter(pet, true))) : fighter;
+        return kick ? kicks_with(std::move(fighter), shadow_fighter(pet, shadow_gear_fighter(pet, true))) : std::move(fighter);
     }
 
 // FUN_0057b7d0 builds a Shadow's blow from its own unit, as any monster's: its MonEquip gear (Pet::gear) at its level

@@ -459,7 +459,7 @@ void draw_hud(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Sta
     fill(1, 1, width - 0x6f, mana_shown, stats.values[kMaxMana], hud.mana_preview);
     at_bottom(scene.globe_glass, 0, 28, height - 5);
     at_bottom(scene.globe_glass, 1, width - 0x6e, height - 9);
-    auto str = [&](int id) {
+    auto str = [&](int id) -> std::string {
         const auto found = lookup_string(scene, std::uint16_t(id));
         return found ? u16_to_utf8(*found) : std::string{};
     };

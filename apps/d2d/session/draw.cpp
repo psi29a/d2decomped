@@ -475,7 +475,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
-            const auto name = [&](pad::Action action) {
+            const auto name = [&](pad::Action action) -> std::string {
                 const auto button = pad::button_of(pad_config.bindings, action);
                 return looting() || button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
             };

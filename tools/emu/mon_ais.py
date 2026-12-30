@@ -519,7 +519,7 @@ def install(e):
         if cur["s"]["ai"] == "ZakarumZealot" and e.mu.reg_read(UC_X86_REG_EDX) == 0:
             return cur["units"]["foe2"] if cur["s"]["foe_kind"] == "pet" and cur["s"]["owner"] else 0   # id -1 (no owner) finds none
         if not cur["s"].get("cmd_unit"): return 0
-        return cur["units"]["foe2" if cur["s"]["command"] == 1 else "kin"]   # its shaman's target, else the corpse it raises (FUN_0058f730's callers)
+        return cur["units"]["foe2" if cur["s"]["ai"] in ("Fetish", "FetishBlowgun") and cur["s"]["command"] == 1 else "kin"]   # a fetish's: its shaman's target; else a corpse
     e.hook(0x552f60, by_id, 1)
     # Coldworm's young (FUN_005f9cf0): FUN_0063efa0(unit, &class, &x, &y, &mode, 0, fn) its spawn's
     # class, spot and mode; FUN_00463740 a room there; FUN_005b2f20 makes it (here: not made,
