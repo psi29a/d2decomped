@@ -91,9 +91,11 @@ the packet, read only.
 | 0x57 | FUN_0045e400 | a monster turned unique: name seed, first three mods, flags 8 and, when told, 4 (`s2c::monster_mods`) | ignored |
 | 0x3e | FUN_0045e130 | an item's stat (`s2c::item_stat`) to FUN_004c1f30, which sets it when told to; quantity above 0 clears item flags 4 and 0x4000 (read, not run) | ignored: a host's quantity or durability change isn't seen until the item is sent again |
 
-The correction FUN_004804e0 (read, not run) leaves a unit other than ours
-where it is while both axes are within 15 subtiles, unless something blocks
-the way between, and skips a dead one and a zero x or y.
+The correction FUN_004804e0 (run by `tools/emu/position_correction.py`) leaves
+a unit other than ours where it is while both axes are within its tolerance,
+unless something blocks the way between, and skips a dead one and a zero x or
+y. The tolerance is 15 subtiles, 5 for a monster in modes 3 to 5 and 7 in
+modes 6 to 11 (position-correction.md).
 
 ## The rest, run in game.exe only
 
