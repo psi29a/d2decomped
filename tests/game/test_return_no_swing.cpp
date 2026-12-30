@@ -31,12 +31,18 @@ using namespace d2d::game;
 
 int main() try {
     const char* root = std::getenv("D2_MPQ_DIR");
-    if (!root || !fs::exists(fs::path(root) / "d2data.mpq")) return D2D_TEST_SKIPPED;
+    if (!root || !fs::exists(fs::path(root) / "d2data.mpq")) {
+        std::printf("SKIP: no d2data.mpq in D2_MPQ_DIR\n");
+        return D2D_TEST_SKIPPED;
+    }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     constexpr int seed = 4660;
     auto data = load_game_data(root, patch ? fs::path(patch) : fs::path{}, seed);
     assert(data);
-    if (!data->patched) return D2D_TEST_SKIPPED;
+    if (!data->patched) {
+        std::printf("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)\n");
+        return D2D_TEST_SKIPPED;
+    }
     d2d::rules::Rng rng(seed);
     auto fresh = new_character(*data, d2d::d2s::kAmazon, "Leader", false, true, rng);
     Character character;
