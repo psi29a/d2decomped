@@ -3,7 +3,7 @@
 // Tyrael's last portal (object 565, OperateFn 72, FUN_0058e740): with word 0x28 bit 13, bit 10 and
 // cinematic 7 (0x58e7ea) to the taker's client; without it nothing but "I can't" (0x58e80e), and a
 // player busy (FUN_00535060: an item in the hand) gets neither. A co-op partner's ending is theirs;
-// a LAN joiner's isn't sent. Made-up rows (test_data.hpp).
+// a LAN joiner's is left for the host to send (test_lan). Made-up rows (test_data.hpp).
 
 #include <character.hpp>
 #include <ds1.hpp>
@@ -21,6 +21,7 @@
 using namespace d2d::game;
 namespace q = d2d::rules::quest;
 
+// FUN_0058e740: who gets bit 10 and cinematic 7.
 int main() try {
     constexpr int kQuest = d2d::rules::EveQuest::kQuest;
     d2d::test::TestData test;
@@ -74,13 +75,13 @@ int main() try {
     assert(world.take_movie() == std::pair(kEnding, lead.id));
     assert(world.take_movie() == std::pair(3, partner.id));
 
-    // A LAN joiner's: bit 10, no movie for the host's screen.
+    // A LAN joiner's: bit 10 and the movie, which the host's screen doesn't take (the LAN host sends it on).
     partner.own_screen = true;
     partner.cutscene = false;
     d2d::rules::quest::set(bits(partner), kQuest, 10, false);
     world.act_as(partner);
     world.act5_operate(0, 4000);
-    assert(partner.movie == -1 && !partner.cutscene && q::bit(bits(partner), kQuest, 10));
+    assert(partner.movie == kEnding && partner.cutscene && q::bit(bits(partner), kQuest, 10));
     assert(world.take_movie() == std::pair(-1, -1));
     std::puts("last portal: ok");
     return 0;
