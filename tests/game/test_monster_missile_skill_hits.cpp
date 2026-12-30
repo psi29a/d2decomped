@@ -1,42 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// The server hit functions of a monster's missile that read its target, through the real
+// The server hit functions of a monster's missile that read its skill or its target, through the real
 // missiles_update; game.exe's own runs of them are tools/emu/monster_hit_rest.py:
 // - hit 10 (FUN_005aa650, the knights' Bone Spirit): a guided one passes by every unit but its target.
+// - hit 13 (FUN_005aa8b0, the glacial spikes): its area over the skill's aurarangecalc, the cold auralencalc
+//   frames long, and no blow of its own.
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <missile_flight.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
+
+#include <test_data.hpp>
 
 #include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <span>
 #include <vector>
 
 using namespace d2d::game;
 
 namespace {
 
+constexpr int kSkill = 100;
+
 // One update frame at `now_ms`, its shooter's unit found.
-void frame(const Level& level, std::vector<Missile>& missiles, std::span<Foe> foes, std::uint32_t now_ms) {
+void frame(const Level& level, std::vector<Missile>& missiles, std::span<Foe> foes, std::uint32_t now_ms, const d2d::rules::SkillTables& skills) {
     d2d::rules::Rng rng(7);
     d2d::rules::Rng owner_seed(3);
     missiles_update(level, missiles, foes, rng, now_ms, [](float, float) { return std::vector<std::array<int, 4>>{}; },
                     [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {},
-                    [&](int) -> d2d::rules::Rng* { return &owner_seed; });
+                    [&](int) -> d2d::rules::Rng* { return &owner_seed; }, NoLeech{}, NoHeal{}, NoUndrawn{}, nullptr, nullptr, &skills);
 }
 
-// A monster's standing missile of `info` at (4.1, 4.1).
+// A monster's standing missile of `info` at (4.1, 4.1), skill kSkill at level 1.
 Missile shot(const GameData::MissileInfo& info) {
     Missile missile;
     missile.info = &info;
     missile.x = missile.y = 4.1f;
     missile.born = 0; missile.dies = 4000;
     missile.owner = 7;
+    missile.skill = kSkill;
+    missile.level = 1;
     missile.src.no_hit_roll = true;
     missile.src.unblockable = true;
     return missile;
@@ -52,11 +62,18 @@ Foe foe_off(int off, int id) {
 
 }  // namespace
 
-// Hit 10 of a monster's missile (FUN_005aa650).
+// Hits 10 and 13 of a monster's missile (FUN_005aa650, FUN_005aa8b0).
 int main() try {
     Level open;
     open.ds1 = d2d::ds1::Map(8, 8, 1, 1);
     open.walk.assign(40 * 40, 0);
+    d2d::test::TestData fixture;
+    auto& skill = fixture.skill(kSkill, "Spike");
+    skill.aurarange = d2d::rules::compile_calc("4", fixture.data.skills.names);
+    skill.auralen = d2d::rules::compile_calc("75", fixture.data.skills.names);
+    skill.etype = 0; skill.emin = 9; skill.emax = 9; skill.hitshift = 8;
+    const auto& skills = fixture.data.skills;
+
     // Hit 10: the unit met first is not its target; it flies on to the one that is. With no target, the first.
     {
         GameData::MissileInfo spirit;
@@ -66,12 +83,26 @@ int main() try {
             std::vector missiles{ shot(spirit) };
             missiles[0].target_id = target;
             missiles[0].src.elements[0] = { 0, 100, 4, 4, 0, "A2" };
-            frame(open, missiles, foes, 40);
+            frame(open, missiles, foes, 40, skills);
             assert(missiles.empty());
             assert(foes[0].damage == (target == 5 ? 0 : 4) && foes[1].damage == (target == 5 ? 4 : 0));
         }
     }
-    std::puts("monster missile skill hits: 10 ok");
+    // Hit 13: the struck unit takes the area's record alone (once), as do those within the skill's 4 subtiles,
+    // chilled for its 75 frames; past them nothing. At the flight's end with no unit, the same.
+    for (const bool touched : { true, false }) {
+        GameData::MissileInfo spike;
+        spike.hit_func = 13; spike.result_flags = 5;
+        std::array foes{ foe_off(touched ? 0 : 1, -2), foe_off(4, -3), foe_off(5, 11) };
+        std::vector missiles{ shot(spike) };
+        missiles[0].src.elements[0] = { 2, 100, 6, 6, 125, "A2" };
+        if (!touched) missiles[0].dies = 40;
+        frame(open, missiles, foes, 40, skills);
+        assert(missiles.empty());
+        for (const auto& foe : std::span(foes).first(2)) assert(foe.damage == 6 && foe.hits == 1 && foe.chill_ticks == 75);
+        assert(foes[2].damage == 0 && foes[2].chill_ticks == 0);
+    }
+    std::puts("monster missile skill hits: 10 and 13 ok");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

@@ -14,6 +14,7 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
 
 #include <algorithm>
 #include <array>
@@ -138,6 +139,7 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
 // life goes up by rules::vortex_heal of Missile::heal, and the draw is on that seed.
 // `view`: the one screen its client shows, a blood splash's (ClientMissiles::view); null, its Range runs out.
 // `undrawn`: a client hit 34 (mephistodonotdraw's end) on its owner, by id: that unit no longer drawn.
+// `skills`: Skills.txt, for the hits that read the missile's skill as they go off (13); null, they read none.
 struct NoOwnerSeed { d2d::rules::Rng* operator()(int /*owner*/) const { return nullptr; } };
 struct NoLeech { void operator()(int /*owner*/, int /*rolled*/) const {} };
 struct NoHeal { void operator()(const Foe& /*foe*/, const Missile& /*missile*/, d2d::rules::Rng& /*seed*/) const {} };
@@ -147,7 +149,8 @@ template <class Reach, class HitsMonster, class OwnerAlive, class FlightOver, cl
 void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Foe> foes, d2d::rules::Rng& game_seed,
                      std::uint32_t now_ms, Reach&& reach, HitsMonster&& hits_monster, OwnerAlive&& owner_alive, FlightOver&& flight_over,
                      OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}, Undrawn&& undrawn = {},
-                     std::vector<d2d::rules::Quake>* quakes = nullptr, const ClientView* view = nullptr) {
+                     std::vector<d2d::rules::Quake>* quakes = nullptr, const ClientView* view = nullptr,
+                     const d2d::rules::SkillTables* skills = nullptr) {
     std::vector<Missile> laid;
     std::vector<int> unseen_owners;
     const ClientMissiles client{ level, now_ms, laid, unseen_owners, &ms_, quakes, view };
@@ -183,7 +186,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // (catapult cold ball: bugs.md); else the avoid / evade (FUN_0057dfb0, can-block 0) and, with none, the
     // record (FUN_0057c6c0) through blast_damage. tools/emu/monster_hits.py, test_missile_hit_rules. The filter's
     // 0x100 takes no unit in a town room (rules::kNotInTown, FUN_0061ab00): the foes all stand in the missile's level.
-    const auto area_hit = [&](Missile& missile) {
+    const auto area_hit = [&](Missile& missile, int cold_length = 0) {
         if (!missile.info || !missile.area_radius || missile.owner < 0 || missile.visual_only) return;
         if (d2d::rules::level_ids::is_town(level.id)) { missile.area_radius.reset(); return; }
         const int radius = *std::exchange(missile.area_radius, std::nullopt);   // once: a unit's hit or its flight's end
@@ -206,7 +209,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const int scale = owner_unit && d2d::rules::monster_crit(missile.src.crit, *owner_unit) ? 2 : 1;
             d2d::rules::Taken taken;
             if (d2d::rules::area_hit_lands(flags, defended.any()))
-                taken = d2d::rules::blast_damage(foe.fighter, physical * scale, element.type, rolled * scale, element.type == 2 ? element.dur : 0, missile.src.prime_evil);
+                taken = d2d::rules::blast_damage(foe.fighter, physical * scale, element.type, rolled * scale,
+                                                 element.type != 2 ? 0 : cold_length > 0 ? cold_length : element.dur, missile.src.prime_evil);
             taken.blocked = defended.blocked;
             taken.dodged = defended.dodged;
             foe.take(taken, missile.owner);
@@ -214,6 +218,22 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             foe.shot_by.push_back(missile.owner);
             foe.struck_by(missile.info->hit_class, scale == 2);
         }
+    };
+    static constexpr int kWentOff = -1000000;         // in `struck`: a once-only hit has gone off
+    // Hit 13 (FUN_005aa8b0: the glacial spikes and the hell meteor), on the unit it struck or where its flight
+    // ended, once: its record (FUN_005a8c70, the element alone) walked over sHitPar1 subtiles (under 1, its
+    // skill's aurarangecalc, at least 1); sHitPar2 frames (under 1, its auralencalc, no floor) over the
+    // record's length when over 0 (FUN_005a8f20: the cold ones; a fire record takes none). FUN_0056bad0
+    // returns 1 whatever it walked, so this returns 1: no blow of the missile's own. With no skill, nothing.
+    // tools/emu/monster_hit_rest.py. The calcs have no unit env, as the casts' others.
+    const auto spike_burst = [&](Missile& missile) {
+        if (!skills || !missile.info || missile.info->hit_func != 13 || missile.owner < 0 || missile.friendly || missile.visual_only) return;
+        const auto* skill = skills->get(missile.skill);
+        if (!skill || std::ranges::contains(*missile.struck, kWentOff)) return;
+        missile.struck->push_back(kWentOff);
+        const auto calc = [&](const d2d::rules::Calc& expr) { return d2d::rules::eval_calc(*skills, expr, {}, skill->id, missile.level); };
+        missile.area_radius = missile.info->hit_par1 > 0 ? missile.info->hit_par1 : std::max(calc(skill->aurarange), 1);
+        area_hit(missile, missile.info->hit_par2 > 0 ? missile.info->hit_par2 : calc(skill->auralen));
     };
     // Hit 56 (FUN_005acc50: diablogeddoncontrol), on the unit it struck or where its flight ended, once (a spent
     // marker in `struck`): with an owner (FUN_00552fd0), the record FUN_005a89a0 rolls for the missile with no
@@ -223,7 +243,6 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // HitSubMissile1 where it is (FUN_0056ede0, its skill and level: no blow, no walk is needed for it). It
     // returns 1 whatever happened: the unit it struck takes no blow of its own and the missile ends.
     // tools/emu/monster_hit_slots.py. Not modelled: FUN_0056ede0's own gate, the owner within 100 subtiles.
-    static constexpr int kWentOff = -1000000;
     const auto armageddon = [&](Missile& missile) {
         if (!missile.info || missile.info->hit_func != 56 || missile.owner < 0 || missile.friendly || missile.visual_only) return;
         if (std::ranges::contains(*missile.struck, kWentOff)) return;
@@ -768,6 +787,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 area_hit(missile);
                 return true;
             }
+            if (hit_func == 13) {                             // returns 1 too: the walk alone
+                spike_burst(missile);
+                return true;
+            }
             if (hit_func == 56 && !missile.friendly) {   // returns 1 too (also with no owner), after its sub
                 armageddon(missile);
                 return true;
@@ -1042,6 +1065,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 for (auto& bolt : std::span(laid).subspan(before)) bolt.unseen = true;
             area_hit(missile);                           // FUN_005adf10(0, 1): hit 1 or 24 with no unit
             armageddon(missile);                         // hit 56 the same
+            spike_burst(missile);                        // and hit 13
         }
         if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) {
             rock_shards(missile);
