@@ -82,7 +82,7 @@ constexpr Row kRows[] = {
     { "Volcano", 5, "clb", "volcano", 1 },
     { "Fire Trauma", 6, "ktr", "bomb in air", 1 },
     { "Shock Field", 6, "ktr", "shock field in air", 5 },
-    { "Blade Fury", 6, "ktr", "bladefragment1", 1 },
+    { "Blade Fury", 6, "ktr", "bladefragment2", 1 },
 };
 
 struct MonsterRow { const char* monster; const char* skill; const char* mode; const char* missile; int least; };
