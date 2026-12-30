@@ -132,7 +132,7 @@ class Rig:
         e.w32(self.target_path, flight_x)
         e.w32(self.target_path + 4, flight_y)
         e.w32(self.caster + 0x38, 0)              # an even row: the flight
-        e.call(DO, DRAGON_FLIGHT, LEVEL, ecx=self.game, edx=self.caster, limit=2_000_000)
+        e.call(DO, DRAGON_FLIGHT, LEVEL, ecx=self.game, edx=self.caster, limit=2_000_000, require_return=True)
         if self.flown not in ([], [(flight_x >> 16, flight_y >> 16)]):
             raise RuntimeError(f"flew to {self.flown}")
         return 1, int(bool(self.flown))
