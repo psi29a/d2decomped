@@ -52,5 +52,8 @@ copies it whatever the player holds.
 `World::save_header` passes the hero's self-cast states to
 `GameData::look_of`, which asks `GameData::transformed_look`
 (`FUN_00645270`) and takes the monster's BaseW from `mon_npc`
-(`tests/game/test_save_look.cpp`). The sprite's weapon class still comes
-from the look bytes (`FUN_00504af0`), not the form's.
+(`tests/game/test_save_look.cpp`). The sprite needs none of it: the draw's
+COF name (`FUN_0046e740` -> `FUN_0064fa00`) runs `FUN_00645270` itself, and
+`FUN_0064f5b0`'s monster case takes BaseW (`hth` in DT and DD without
+compositeDeath), which d2d's `Scene::disguise_anim` draws the form with
+(`cof_weapon_class`).
