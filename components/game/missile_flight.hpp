@@ -139,7 +139,7 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
 // life goes up by rules::vortex_heal of Missile::heal, and the draw is on that seed.
 // `view`: the one screen its client shows, a blood splash's (ClientMissiles::view); null, its Range runs out.
 // `undrawn`: a client hit 34 (mephistodonotdraw's end) on its owner, by id: that unit no longer drawn.
-// `skills`: Skills.txt, for the hits that read the missile's skill as they go off (13); null, they read none.
+// `skills`: Skills.txt, for the hits that read the missile's skill as they go off (4, 13); null, they read none.
 struct NoOwnerSeed { d2d::rules::Rng* operator()(int /*owner*/) const { return nullptr; } };
 struct NoLeech { void operator()(int /*owner*/, int /*rolled*/) const {} };
 struct NoHeal { void operator()(const Foe& /*foe*/, const Missile& /*missile*/, d2d::rules::Rng& /*seed*/) const {} };
@@ -234,6 +234,30 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         const auto calc = [&](const d2d::rules::Calc& expr) { return d2d::rules::eval_calc(*skills, expr, {}, skill->id, missile.level); };
         missile.area_radius = missile.info->hit_par1 > 0 ? missile.info->hit_par1 : std::max(calc(skill->aurarange), 1);
         area_hit(missile, missile.info->hit_par2 > 0 ? missile.info->hit_par2 : calc(skill->auralen));
+    };
+    // Hit 4 (FUN_005b07a0: the archers' exploding and freezing arrows), on the unit it struck or where its
+    // flight ended, once: HitSubMissile1 where it is, with its skill and level. The hit returns 3, so the
+    // arrow's own blow is dealt and it ends. The sub's record is FUN_0064b860's: a MissileSkill row
+    // (explodingarrowexp2, freezingarrowexp3) carries the arrow's skill's element (MonExplodingArrow's),
+    // and its own hit 1 goes off a frame on as its Range ends. tools/emu/monster_hit_rest.py.
+    const auto arrow_burst = [&](Missile& missile) {
+        const auto* sub = missile.info && missile.info->hit_func == 4 ? missile.info->hit_sub_info : nullptr;
+        if (!sub || missile.owner < 0 || missile.friendly || missile.visual_only) return;
+        if (std::ranges::contains(*missile.struck, kWentOff)) return;
+        missile.struck->push_back(kWentOff);
+        Missile blast = missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms);
+        blast.skill = missile.skill;
+        blast.unseen = true;                             // the client's explosion is its own (the arrow's ExplosionMissile)
+        const auto* skill = skills ? skills->get(missile.skill) : nullptr;
+        if (skill && sub->missile_skill)
+            blast.src = missile_blow(*sub, d2d::rules::row_damage(skill->etype, skill->emin, skill->emax, skill->emin_lev, skill->emax_lev,
+                                                                  skill->hitshift, skill->elen, skill->elen_lev, missile.level), missile.src.level);
+        blast.src.crit = missile.src.crit;
+        blast.src.prime_evil = missile.src.prime_evil;
+        if (sub->hit_func == 1)
+            blast.area_radius = d2d::rules::area_hit_radius(sub->hit_par1, skill != nullptr,
+                                                            skill ? d2d::rules::eval_calc(*skills, skill->calc[0], {}, skill->id, missile.level) : 0);
+        laid.push_back(std::move(blast));
     };
     // Hit 56 (FUN_005acc50: diablogeddoncontrol), on the unit it struck or where its flight ended, once (a spent
     // marker in `struck`): with an owner (FUN_00552fd0), the record FUN_005a89a0 rolls for the missile with no
@@ -809,6 +833,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (hit_func == 16 && missile.goo_frames > 0) { foe.goo_frames = missile.goo_frames; return false; }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
             if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
+            if (hit_func == 4) arrow_burst(missile);
             if (hit_func == 2) plague_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
             if (hit_func == 55) {
                 const bool player = !foe.monster && !foe.pet;   // unit type 0 (the merc is a monster)
@@ -852,7 +877,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // sets it (do 26, FUN_005ca1b0: calc1) or the chain itself, and no Missiles row lays a chainlightning.
             // A monster's chainlightning is its A1's MissA1 (+0x28 at 0): the one do-26 skill a MonStats row names is
             // the Wills o' the Wisp's, whose think (FUN_005f39b0) uses no skill. So no monster's chains.
-            const bool ends = hit_func == 2 || hit_func == 12 || (hit_func != 55 && hit_func != 50 && info.collide_kill);   // hit 2 returns 3, hit 50 2 too
+            const bool ends = hit_func == 2 || hit_func == 4 || hit_func == 12 || (hit_func != 55 && hit_func != 50 && info.collide_kill);   // hit 2 returns 3, hit 50 2 too
             // The client's copy meets the unit too (ClientCol, FUN_004d30c0 -> FUN_004d2d70): with
             // CollideKill 0 it flies on, but its ExplosionMissile goes off at its spot first.
             if (!ends && moving && info.client_col && info.explosion && !missile.visual_only) {
@@ -908,6 +933,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
         const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
         const bool monsters = !missile.friendly && !missile.visual_only;   // a player's goes off in Fight::burst
+        if (hit_func == 4) {
+            arrow_burst(missile);
+            return;
+        }
         if (monsters && hit_func == 36) {
             laid.push_back(missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms));
             return;

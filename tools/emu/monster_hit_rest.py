@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The hit functions of a monster's missile that read its target or skill: test_monster_missile_skill_hits'.
+"""The hit functions of a monster's missile that read its skill or target: test_monster_missile_skill_hits'.
 
     D2_MPQ_DIR=... D2_BUILD=... D2_PATCH_INSTALLER=/path/to/LODPatch_114d.exe \
         .venv/bin/python monster_hit_rest.py [--mutation-check]
@@ -17,17 +17,21 @@ at a time and fails unless some case catches each.
   aurarangecalc (+0x64) and at least 1; sHitPar2 (+0x50), under 1 the auralencalc (+0x60, no floor), goes
   in the record's cold (+0x30) or freeze (+0x34) field by the row's EType when over 0 (FUN_005a8f20, run
   for real); HitFlags and ResultFlags OR-ed in. A skill outside the table: 1 and no walk.
+- Hit 4, FUN_005b07a0 (rows 41, 87: explodingarrow, freezingarrow): returns 3. One FUN_0059fa30 per
+  HitSubMissile1..4 over 0 (+0x24..): the owner, this missile, the class, its skill and level; FUN_005adf10
+  runs the made one's hit at once only when the arrow's sHitPar1 is over 0 (it is 0 in both rows).
 """
+import struct
 import sys
 
 import skill_tips
 from unicorn.x86_const import UC_X86_REG_EDX
 
-GLACIAL_SPIKE_ROWS, SPIRIT_ROWS = (96, 271, 336), (86, 193, 329)
+GLACIAL_SPIKE_ROWS, SPIRIT_ROWS, ARROW_ROWS = (96, 271, 336), (86, 193, 329), (41, 87)
 SKILL = 0x40
 RANGE_CALC, LENGTH_CALC = 0x1111, 0x2222
 MUTATIONS = ("pass_target", "strike_others", "town_strikes", "blow_after_walk", "radius_not_clamped",
-             "length_floored", "walk_without_skill", "flags_dropped")
+             "length_floored", "walk_without_skill", "flags_dropped", "arrow_ends_free", "sub_hit_always")
 
 
 class Run:
@@ -41,10 +45,10 @@ class Run:
         self.skill_record = e.r32(tables + 0xB98) + SKILL * 0x23C
         e.w32(self.skill_record + 0x64, RANGE_CALC)
         e.w32(self.skill_record + 0x60, LENGTH_CALC)
-        self.game, self.owner, self.missile, self.target, self.other, self.path = (e.alloc(0x100) for _ in range(6))
+        self.game, self.owner, self.missile, self.target, self.other, self.path, self.made = (e.alloc(0x100) for _ in range(7))
         e.w32(self.missile, 3)
         e.w32(self.missile + 0x2C, self.path)
-        state = self.state = {"owned": 1, "skill": SKILL, "range": 0, "length": 0, "walk": [],
+        state = self.state = {"owned": 1, "skill": SKILL, "range": 0, "length": 0, "walk": [], "made": [], "hit": [],
                               "town": 0, "data": 0, "aimed": 0}
 
         def walk(h):
@@ -59,6 +63,12 @@ class Run:
             h.mu.mem_write(h.arg(1), bytes(0x70))
             return 0
 
+        def maker(h):
+            """FUN_0059fa30: the creation block (EDX); the made unit."""
+            block = h.mu.reg_read(UC_X86_REG_EDX)
+            state["made"].append([h.r32(block + 4 * k) for k in range(0x17)])
+            return self.made
+
         e.hook(0x552FD0, lambda h: self.owner if state["owned"] else 0, 0)
         e.hook(0x64A280, lambda h: state["skill"] & 0xFFFFFFFF, 1)
         e.hook(0x64A210, lambda h: 7, 1)
@@ -67,6 +77,8 @@ class Run:
         e.hook(0x648900, lambda h: 200, 1)
         e.hook(0x5A8C70, fill, 2)
         e.hook(0x56BAD0, walk, 5)
+        e.hook(0x59FA30, maker, 0)
+        e.hook(0x5ADF10, lambda h: state["hit"].append((h.arg(0), h.arg(1))) or 0, 2)
         e.hook(0x620BB0, lambda h: 1, 1)
         e.hook(0x61AB00, lambda h: state["town"], 1)
         e.hook(0x64A730, lambda h: state["data"], 1)
@@ -76,7 +88,8 @@ class Run:
     def on(self, row):
         """Point the missile at Missiles.txt `row` and forget what was recorded; its record's address."""
         self.e.w32(self.missile + 4, row)
-        self.state["walk"].clear()
+        for key in ("walk", "made", "hit"):
+            self.state[key].clear()
         return self.records + row * 0x1A4
 
 
@@ -142,19 +155,42 @@ def spikes(run, defect):
     return count
 
 
+def arrows(run, defect):
+    """Hit 4 over its rows, its own sHitPar1 varied; how many cases ran."""
+    e, state, count = run.e, run.state, 0
+    for row in ARROW_ROWS:
+        record = run.on(row)
+        check(e.r16(record + 0xE), 4, f"row {row}'s hit function")
+        subs = [s for s in struct.unpack("<4h", e.mu.mem_read(record + 0x24, 8)) if s > 0]
+        own = e.r32(record + 0x4C)
+        for par1 in (own, 0, 3):
+            run.on(row)
+            e.w32(record + 0x4C, par1)
+            state.update(owned=1, skill=SKILL)
+            ret = e.call(0x5B07A0, run.target, ecx=run.game, edx=run.missile, limit=100000, require_return=True)
+            made = [(block[0], block[1], block[2], block[4], block[11], block[12]) for block in state["made"]]
+            check(made, [(0, run.owner, run.missile, sub, SKILL, 7) for sub in subs], f"hit 4 row {row}'s subs")
+            check(ret, 2 if defect == "arrow_ends_free" else 3, f"hit 4 row {row}'s return")
+            at_once = par1 > 0 or defect == "sub_hit_always"
+            check(state["hit"], [(run.target, 1)] * len(subs) if at_once else [], f"hit 4 row {row} par {par1}")
+            count += 1
+        e.w32(record + 0x4C, own)
+    return count
+
+
 def main():
     """Run every section, or each mutation over them all."""
     if sys.argv[1:] not in ([], ["--mutation-check"]):
         sys.exit("usage: monster_hit_rest.py [--mutation-check]")
     run = Run()
     if not sys.argv[1:]:
-        for name, section in (("hit 10", spirit), ("hit 13", spikes)):
+        for name, section in (("hit 10", spirit), ("hit 13", spikes), ("hit 4", arrows)):
             print(f"{name}: {section(run, None)} cases ok")
         return
     missed = []
     for defect in MUTATIONS:
         try:
-            spirit(run, defect), spikes(run, defect)
+            spirit(run, defect), spikes(run, defect), arrows(run, defect)
             missed.append(defect)
         except AssertionError as caught:
             print(f"caught {defect}: {caught}")

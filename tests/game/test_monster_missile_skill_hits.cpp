@@ -5,6 +5,8 @@
 // - hit 10 (FUN_005aa650, the knights' Bone Spirit): a guided one passes by every unit but its target.
 // - hit 13 (FUN_005aa8b0, the glacial spikes): its area over the skill's aurarangecalc, the cold auralencalc
 //   frames long, and no blow of its own.
+// - hit 4 (FUN_005b07a0, the archers' arrows): the arrow's blow, then HitSubMissile1 with the arrow's skill's
+//   element, whose hit 1 goes off round where the arrow was.
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
@@ -62,7 +64,7 @@ Foe foe_off(int off, int id) {
 
 }  // namespace
 
-// Hits 10 and 13 of a monster's missile (FUN_005aa650, FUN_005aa8b0).
+// Hits 10, 13 and 4 of a monster's missile (FUN_005aa650, FUN_005aa8b0, FUN_005b07a0).
 int main() try {
     Level open;
     open.ds1 = d2d::ds1::Map(8, 8, 1, 1);
@@ -102,7 +104,26 @@ int main() try {
         for (const auto& foe : std::span(foes).first(2)) assert(foe.damage == 6 && foe.hits == 1 && foe.chill_ticks == 75);
         assert(foes[2].damage == 0 && foes[2].chill_ticks == 0);
     }
-    std::puts("monster missile skill hits: 10 and 13 ok");
+    // Hit 4: the unit struck takes the arrow (4), then the sub's hit 1 goes off round the arrow's spot with the
+    // arrow's skill's 9 fire: the struck unit again and one 5 subtiles off, not one 6 off. At the flight's end
+    // with no unit, the sub alone.
+    for (const bool touched : { true, false }) {
+        GameData::MissileInfo blast;
+        blast.hit_func = 1; blast.hit_par1 = 5; blast.result_flags = 5; blast.range = 1; blast.missile_skill = true;
+        GameData::MissileInfo arrow;
+        arrow.hit_func = 4; arrow.hit_sub_info = &blast; arrow.collide_kill = true;
+        std::array foes{ foe_off(touched ? 0 : 3, -2), foe_off(-5, -3), foe_off(-6, 11) };
+        std::vector missiles{ shot(arrow) };
+        missiles[0].src.elements[0] = { 0, 100, 4, 4, 0, "A2" };
+        if (!touched) missiles[0].dies = 40;
+        frame(open, missiles, foes, 40, skills);
+        assert(missiles.size() == 1 && missiles[0].info == &blast);
+        assert(foes[0].damage == (touched ? 4 : 0) && foes[1].damage == 0);
+        frame(open, missiles, foes, 80, skills);
+        assert(missiles.empty());
+        assert(foes[0].damage == (touched ? 13 : 9) && foes[1].damage == 9 && foes[2].damage == 0);
+    }
+    std::puts("monster missile skill hits: 10, 13 and 4 ok");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
