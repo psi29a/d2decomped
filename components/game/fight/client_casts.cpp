@@ -234,8 +234,7 @@ auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
         if (const auto* shiver = game_data->skills.get(state->skill))
             shiver_sparkle({ *game_data, *level, pending, now_ms }, *shiver, { actor->player.x, actor->player.y, state->level, actor->player.client_seed },
                            { calc(*shiver, shiver->clt_calc[0], state->level), calc(*shiver, shiver->clt_calc[1], state->level), calc(*shiver, shiver->clt_calc[2], state->level) }, actor->player.shiver_frames++);   // the skill's own count (FUN_006444a0)
-    // The druid's vines' vine_beast, on the row the client keeps on each.
-    // ponytail: not seen yet: gamedata_load.cpp keeps no cltmissiled and loads neither its row nor cltmissilec's second.
+    // The druid's vines' vine_beast (FUN_004f0f30), on the row the client keeps on each.
     constexpr int kVineAttack = 294;
     if (const auto* pods = level ? game_data->skills.get(kVineAttack) : nullptr)
         for (auto& pet : actor->pets) {
