@@ -2642,7 +2642,7 @@ The rest weren't compared here.
 |---|---|---|
 | `FUN_00642230` | the Act 2 boss tomb (act +0x94), through `FUN_0061aeb0` | `Act2::join` (`roll_act2_tombs(...).boss`), `components/game/world/quests/act2.cpp` |
 | `FUN_00642630` | a level's first room holding the point, half-open (`FUN_0066b980`) | `room_holding`, `components/game/gamedata/gamedata.cpp` |
-| `FUN_00642750` | LevelDefs +0x34, the level type the automap's lookup keys on (`FUN_00457cf0`) | `automap_cel`, `apps/d2d/panels/panels.cpp` |
+| `FUN_00642750` | LevelDefs +0x34, the level type the automap's lookup keys on (`FUN_00457cf0`) | `automap_cel`, `apps/d2d/panels/automap.cpp` |
 | `FUN_00642860` | a level's Vis / Warp node from LevelDefs +0x48 / +0x68 | `level_vis`, `components/drlg/outdoor_data.cpp` |
 | `FUN_00642a00` | the act's client flag (+0x8c bit 0): `FUN_0061b920`'s ring steps every 5th frame with it, else 7th; d2d has only the client's ring (5), not the flag-clear branch | `step_client_ring`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_00642bb0` | the act's level with that id, made (`FUN_00642ae0`) when there is none | `GameData::level` |
