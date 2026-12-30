@@ -1980,6 +1980,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             for (auto& other : pack)
                 if (&other != &monster && other.alive() && other.leader == int(pack_index(pack, monster))) {
                     other.ai_command = effect.id;
+                    if (effect.id == 1) other.command_foe = target->id;
                     if (effect.id == 14) other.command_corpse = pack[std::size_t(corpse)].id;
                 }
         // The wisps' dance: its finds' AI words (FUN_0058ec00), the blessing.
