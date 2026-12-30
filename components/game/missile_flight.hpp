@@ -822,8 +822,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (info.return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
             // Hits 55 and 50 return 2 whatever their CollideKill (FUN_005acb60, FUN_005ac800): on through.
             // Hit 12 (FUN_005aa730: chain lightning) returns 3 too, with or without a unit to chain to: damage and it ends.
-            // Its chain (the next unit within sHitPar1, a copy with +0x28 less 1) needs data +0x28 over 1, which only
-            // a skill's do sets (do 26, FUN_005ca1b0: calc1). A monster's chainlightning is its A1's MissA1 or MissC
+            // Its chain (the next unit within sHitPar1, a copy with +0x28 less 1) needs data +0x28 over 1: a skill's do
+            // sets it (do 26, FUN_005ca1b0: calc1) or the chain itself, and no Missiles row lays a chainlightning. A monster's chainlightning is its A1's MissA1
             // (+0x28 at 0): the one do-26 skill a MonStats row names is the Wills o' the Wisp's, whose think
             // (FUN_005f39b0) uses no skill. So no monster's chains.
             const bool ends = hit_func == 2 || hit_func == 12 || (hit_func != 55 && hit_func != 50 && info.collide_kill);   // hit 2 returns 3, hit 50 2 too
