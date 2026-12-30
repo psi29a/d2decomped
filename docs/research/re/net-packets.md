@@ -513,7 +513,7 @@ sockets = 0, version 0x60, &err)`; full items `FUN_0062cbe0`, compact
 |---|---|---|
 | +1 | u8 | action (0..4, 0xa..0x10, 0x12; else error 0xf6d) |
 | +2 | u8 | total length (< 0xfd) |
-| +3 | u8 | category (`FUN_00623d60`: ItemsTxt +0x115 via `ITEM_GetItemsTxt_bComponent`, or 6 for a dual-wielded off-hand weapon — oracle: `tools/emu/units_small.py check_item_component`, callees mocked, no d2d code builds this packet to diff against) |
+| +3 | u8 | category (`FUN_00623d60`: ItemsTxt +0x115 via `ITEM_GetItemsTxt_bComponent`, or 6 for a dual-wielded off-hand weapon — oracle: `tools/emu/units_small.py check_item_component`, callees mocked; d2d's `scmd::item_in_world` takes it from its caller) |
 | +4 | u32 | item unit id |
 | +8 | bits | the item |
 
@@ -545,6 +545,23 @@ the item from +13. Actions 5..9, 0x11, 0x13..0x17 (else error 0xfb7).
 | 0x13 | `4c4990` | into the owner's grid; owner an item: socketed **(?)** |
 | 0x14 / 0x15 / 0x16 | `4c4aa0` / `4c4c70` / `4c2340` | placed by the header's mode (grid, body, belt, cursor); 0x16 recreates it with quantity 1 on the cursor **(?)** names |
 | 0x17 | `4c3b00` | weapon switch |
+
+Each has its sender on the server, ECX the client (run: `scmd_senders.py`;
+d2d: `scmd::item_in_world`, `item_owned`, `item_contents`, handed the
+item's bits). 0x9c, through `FUN_0053eae0`: `FUN_0053ec00` 0, `FUN_0053ec20`
+1 (it zeroes the item's place first), `FUN_0053ec90` 2, `FUN_0053ecf0` 3,
+`FUN_0053ed50` 4, `FUN_0053edb0` 0xa, `FUN_0053ee10` 0xd, `FUN_0053ee70` 0xe,
+`FUN_0053eed0` 0xf, `FUN_0053eef0` 0x10, `FUN_0053ef10` 0x12, and
+`FUN_0053ef30` by its code: 0x38 sends 0xb (header only for an unidentified
+item of quality 4 to 9), 0x39 sends 0xc (with data byte +0x47 written as
+the page +0x45, put back after), any other nothing. The seven with EDX a
+player stop the game when ECX isn't that player's client. 0x9d, through
+`FUN_0053cef0`: `FUN_0053d090` 6, `FUN_0053d0b0` 7, `FUN_0053d0d0` 8,
+`FUN_0053d0f0` 9, `FUN_0053d110` 0x17, `FUN_0053d2c0` 0x11, `FUN_0053d350`
+0x14, `FUN_0053d420` 0x15, `FUN_0053d4b0` 0x16. Both add their flags to the
+item's for the writing, then call `FUN_0053ea50`: an item with ItemsTxt
+hasinv and an inventory sends each item in it as 0x9d / 0x13, flag 8 added,
+unless the flags have 0x20.
 
 Where things are: ground 0x9c / 0, 2, 3; inventory, stash, cube 0x9c / 4
 (page in the header); belt 0x9c / 0xe..0x10; body 0x9d / 6..9, 0x11;
@@ -1603,7 +1620,7 @@ stack words in order.
 | `FUN_0053e2c0` | (none) | `FUN_00410eb0(ECX, a0 != 0, 1)`: writes one bit to the bit writer at ECX (`ret 4`). An orphan |
 | `FUN_0053e840` | a0 + 3 | 0xae, u16 a0 at +1, the a0 bytes at EDX from +3, returns 1 (`ret 4`). a0 above 0x1fd is fatal (line 0xe38), the bound the client's size rule for 0xae uses. An orphan |
 | `FUN_0053e8d0` | a0 | queues the a0 bytes at EDX as they are (`FUN_0053b280` with EDI = ECX; `ret 4`). Callers `FUN_00570e30` (`0x5711ac`) and `FUN_005711d0` (`0x5714df`) (run: `scmd_senders.py`; d2d: `scmd::record`) |
-| `FUN_0053ec00` | (none) | a wrapper: `FUN_0053eae0(0, a0, 0)` with ECX and EDX as they came in |
+| `FUN_0053ec00` | (none) | a wrapper: `FUN_0053eae0(0, a0, 0)` with ECX and EDX as they came in (run: `scmd_senders.py`; d2d: `scmd::item_in_world`) |
 
 **`FUN_0053cdf0`** (EDX the unit; a null unit is fatal, line 0x72a) sends up
 to two packets. The first is 10 bytes, 0x7f, sent when `FUN_0053cd80`

@@ -33,7 +33,11 @@ each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90
 0053b400, 0053b470, 0053c1d0, 0053d220, 0053d370, 0053d3c0, 0053d7b0, 0053d850, 0053d880, 0053d900 (0x62_22C0, the
 object's interact type, scripted), 0053da10, 0053da40, 0053db20, 0053dff0, 0053e0a0, 0053e0e0, 0053e110, 0053e8d0,
 0053de20 with 0053ddf0, 0053dec0 with 0053de90, 0053df80 with 0053df50 (the walk 0x55_38D0 and its state test real, the
-state itself 0x62_5B70 scripted), 0053e130 (into the queue's head block, filled with 0xaa).
+state itself 0x62_5B70 scripted), 0053e130 (into the queue's head block, filled with 0xaa),
+0053eae0 through 0053ec00, 0053ec20, 0053ec90, 0053ecf0, 0053ed50, 0053edb0, 0053ee10, 0053ee70, 0053eed0, 0053eef0,
+0053ef10 and 0053ef30, 0053cef0 through 0053d090, 0053d0b0, 0053d0d0, 0053d0f0, 0053d110, 0053d2c0, 0053d350, 0053d420
+and 0053d4b0, each with 0053ea50 after it (the item's bits 0x63_13E0, its category 0x62_3D60 and its ItemsTxt row
+0x63_35F0 scripted; its flags, page byte, place and inventory walk real).
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -77,6 +81,7 @@ MUTATIONS = (
     "stackable-cursor-kept", "stackable-none-minus-one", "equipment-none-zero", "hotkey-skill-16-bit", "hotkey-left-low-byte",
     "player-stat-bound-0x100", "raw-size-byte",
     "everyone-ghosts-too", "everyone-first-only", "places-length-exact", "places-tail-zero", "places-empty-sent",
+    "contents-seal-ignored", "contents-owner-player", "store-page-kept",
 )
 mutation = None
 
@@ -1194,6 +1199,143 @@ def places_cases(rig, rng, count):
         yield 0x53_E130, [shown(records)], (sent(rig, rig.m.read(block + 4 + used, total - used)) if total > used else got)
 
 
+IN_WORLD = {0x53_EC00: 0, 0x53_EC20: 1, 0x53_EC90: 2, 0x53_ECF0: 3, 0x53_ED50: 4, 0x53_EDB0: 0xA, 0x53_EE10: 0xD,
+            0x53_EE70: 0xE, 0x53_EED0: 0xF, 0x53_EEF0: 0x10, 0x53_EF10: 0x12}
+OF_PLAYER = (0x53_EC20, 0x53_EC90, 0x53_ECF0, 0x53_ED50, 0x53_EDB0, 0x53_EE10, 0x53_EE70)  # EDX the client's player
+OWNED = {0x53_D090: 6, 0x53_D0B0: 7, 0x53_D0D0: 8, 0x53_D0F0: 9, 0x53_D110: 0x17, 0x53_D2C0: 0x11, 0x53_D350: 0x14,
+         0x53_D420: 0x15, 0x53_D4B0: 0x16}
+STORE = {0x38: 0xB, 0x39: 0xC}
+
+
+class Items:
+    """Items with their data, path and inventory. The writer 0x63_13E0 answers random bytes and logs what it saw of the
+    item (flags, bytes +0x45 / +0x47, place); the category 0x62_3D60 and the ItemsTxt row 0x63_35F0 are scripted."""
+
+    def __init__(self, rig, rng):
+        self.rig, self.rng, self.bits, self.rows, self.wrote = rig, rng, {}, {}, []
+        rig.script(0x62_3D60, 2, "category", (), lambda e: 0xAB00 | self.rig.m.r32(e.arg(1) + 4) & 0xFF if e.arg(1) else 0x55)
+        rig.script(0x63_13E0, 6, "writer", (), self.write)
+        rig.script(0x63_35F0, 1, "row", (), lambda e: self.rows[e.arg(0)])
+
+    def data(self, item):
+        """What the writer can see of an item."""
+        m = self.rig.m
+        data, path = m.r32(item + 0x14), m.r32(item + 0x2C)
+        return m.r32(data + 0x18), bytes(m.read(data + 0x45, 1)), bytes(m.read(data + 0x47, 1)), m.r32(path + 0xC), m.r32(path + 0x10)
+
+    def write(self, current):
+        """FUN_006313e0(item, buffer, 0xf4, 0, 0, header only)."""
+        item, buffer = current.arg(0), current.arg(1)
+        require([current.arg(i) for i in (2, 3, 4)] == [0xF4, 0, 0], "the writer's arguments")
+        self.wrote.append((item, current.arg(5), self.data(item) if item else None))
+        current.mu.mem_write(buffer, self.bits[item][:0xF4])
+        return len(self.bits[item])
+
+    def make(self, size, inside=None, hasinv=1):
+        """An item of `size` written bytes; `inside` its inventory's items (None: no inventory)."""
+        rig, rng = self.rig, self.rng
+        data = rig.make(rng, rng.randrange(12), 0x100, x18=rng.getrandbits(32) & ~0x10 | rng.choice((0, 0x10)))
+        item = rig.make(rng, 4, 0x100, x14=data, x2c=rig.make(rng, 0, 0x40), x60=0, x4=rng.getrandbits(32))
+        row = rig.make(rng, 0, 0x200)
+        rig.m.mu.mem_write(row + 0x137, bytes([hasinv]))
+        self.rows[rig.m.r32(item + 4)] = row
+        self.bits[item] = rng.randbytes(size)
+        if inside is not None:
+            rig.m.w32(item + 0x60, rig.make(rng, 0x1020304, 0x40, xc=inside[0] if inside else 0))
+            for held, after in zip(inside, [*inside[1:], 0]):
+                rig.m.w32(rig.m.r32(held + 0x14) + 0x64, after)
+        return item
+
+    def piece(self, item):
+        """The item as the test reads it, category:id:bits, and as its packet's middle holds it."""
+        ident = self.rig.m.r32(item + 0xC) if item else 0xFFFFFFFF
+        category = self.rig.m.r32(item + 4) & 0xFF if item else 0x55
+        return category, ident, self.bits[item]
+
+    def packet(self, item, event, owner=None):
+        """One 0x9c, or 0x9d with an `owner` (type, id)."""
+        category, ident, bits = self.piece(item)
+        body = u(ident, 4) + (u(owner[0], 1) + u(owner[1], 4) if owner else b"") + bits
+        return bytes([0x9D if owner else 0x9C, event]) + u(len(body) + 4, 1) + u(category, 1) + body
+
+
+def item_cases(rig, rng, count):
+    """0x9c and 0x9d through every sender: the event, the item's bits under the added flags, what it holds after it."""
+    items = Items(rig, rng)
+    items.bits[0] = b"\x11\x22"
+    senders = [*IN_WORLD, *OWNED, *(-code for code in (*STORE, 0x37, 0x3A))]
+    for index in range(count):
+        for address in senders:
+            code, address = (-address, 0x53_EF30) if address < 0 else (None, address)
+            event = STORE.get(code) if code else IN_WORLD.get(address, OWNED.get(address))
+            owned = address in OWNED
+            limit = 0xFC - (13 if owned else 8)
+            size = pick(index, (limit, limit + 1, 1, 0xF4 if owned else 0xF5), rng, lambda: rng.randrange(1, 40))
+            inside = [items.make(pick(index - 6, (0xEF, 0xF0), rng, lambda: rng.randrange(1, 20)) if index >= 6 else 9)
+                      for _ in range(rng.randrange(1, 4))]
+            inside = rng.choice((inside, inside, None, [])) if index not in (6, 7) else inside
+            hasinv = rng.choice((0, 1, 0xFF, 1)) if index not in (6, 7) else 1
+            item = items.make(size, inside, hasinv)
+            flags = pick(index, (0, 0x20, 0x10, 8, 0xFFFFFFFF), rng, lambda: rng.choice((0, 0x20, rng.getrandbits(32))))
+            if index in (6, 7):
+                flags = 0
+            who = rig.make(rng, 0, 0x100, x14=rig.make(rng, 0, 0x100, x9c=rig.client))
+            before = [items.data(i) for i in (item, *(inside or ()))]
+            items.wrote.clear()
+            rig.viewer, header_only, owner = who, 0, None
+            if code:
+                quality, own = rig.m.r32(rig.m.r32(item + 0x14)), before[0][0]
+                header_only = int(code == 0x38 and 4 <= quality <= 9 and not own & 0x10)
+                got, flags = rig.run(0x53_EF30, [item, rand_word(rng) & ~0xFF | code], rand_word(rng)), 0
+            elif owned:
+                held = index % 5 != 4
+                owner = (rig.m.r32(who), rig.m.r32(who + 0xC)) if held else (6, 0xFFFFFFFF)
+                got = rig.run(address, [item, flags], who if held else 0)
+            elif address == 0x53_EC00:
+                got = rig.run(address, [flags], item)
+            elif address == 0x53_EF10:
+                got, flags = rig.run(address, [item], rand_word(rng)), 0
+            else:
+                got = rig.run(address, [item, flags], who if address in OF_PLAYER else rand_word(rng))
+            sealed = bool(flags & 0x20)
+            told = [] if sealed and not mut("contents-seal-ignored") or not hasinv else inside or []
+            if event is None:
+                check((got, items.wrote), (([], []), []), f"0x53ef30 code {code:#x}")
+                yield 0x53_EF30, [code], got
+                continue
+            want, fatal, wrote = [], [], []
+            seen = before[0]
+            place = (0, 0) if address == 0x53_EC20 else seen[3:]
+            shown_page = seen[2] if code == 0x39 and not mut("store-page-kept") else seen[1]
+            wrote.append((item, header_only, (seen[0] | flags, shown_page, seen[2], *place)))
+            if size > limit:
+                fatal = [(FILE_STR, 0x53_CFA8 if owned else 0x53_EB10, 0x7B4 if owned else 0x78C)]
+            else:
+                want.append(items.packet(item, event, owner))
+                for held, was in zip(told, before[1:]):
+                    wrote.append((held, 0, (was[0] | flags | 8, *was[1:])))
+                    if len(items.bits[held]) > 0xEF:
+                        fatal = [(FILE_STR, 0x53_CFA8, 0x7B4)]
+                        break
+                    parent = rig.m.r32(item + 0xC)
+                    want.append(items.packet(held, 0x13, (0 if mut("contents-owner-player") else 4, parent)))
+            check(got, ([(rig.client, p, len(p)) for p in want], fatal), f"{address:#x} event {event:#x}")
+            check(items.wrote, wrote, f"{address:#x} what the writer saw")
+            if not fatal:
+                after = [items.data(i) for i in (item, *(inside or ()))]
+                check(after, [(*before[0][:3], *place), *before[1:]], f"{address:#x} the items after")
+            pieces = [":".join((f"{c:x}", f"{i:x}", b.hex())) for c, i, b in map(items.piece, (item, *((inside or []) if hasinv else [])))]
+            yield address, [code or 0, *(owner or (0, 0)), int(sealed), *pieces], got
+    for address in OF_PLAYER:                   # another client than its player's stops the game
+        item = items.make(4)
+        who = rig.make(rng, 0, 0x100, x14=rig.make(rng, 0, 0x100, x9c=rig.client + 4))
+        queued, fatals = rig.run(address, [item, 0], who)
+        check((queued, len(fatals)), ([], 1), f"{address:#x} another's client")
+    got = rig.run(0x53_EC00, [0], 0)            # no item: id -1, whatever the writer answers
+    check(got, sent(rig, b"\x9c\x00\x0a\x55" + b"\xff" * 4 + b"\x11\x22"), "0x53ec00 without an item")
+    yield 0x53_EC00, [0, 0, 0, 0, "55:ffffffff:1122"], got
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
     move_cases,
@@ -1202,6 +1344,7 @@ UNIT_GROUPS = (
     copy_cases, chat_cases, event_cases,
     rest_fixed_cases, rest_copy_cases, rest_unit_cases,
     everyone_cases, places_cases,
+    item_cases,
 )
 
 
@@ -1377,6 +1520,8 @@ def inc(count):
     print("// 53d370, 53d3c0: the unit's type and id, the stack word; 53da40: the two ids, the flag; 53d900: the state, the")
     print("// area, the object's id. 53de20, 53dec0, 53df80 (each what its callback queued): the two ids and the flags (the id,")
     print("// party and 0 for 53dec0), then a player each, 1 with a client; 53e130: the records' bytes.")
+    print("// The senders of 0x9c and 0x9d: 53ef30's code (else 0), the owner's type and id (0 0 for 0x9c), 1 when the")
+    print("// flags keep the contents back, then the item and what is in it as category:id:bits; answered a packet each.")
     for line in lines:
         print(f'    "{line}",')
 

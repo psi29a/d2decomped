@@ -252,4 +252,26 @@ struct UnitPlace {
 };
 auto unit_places(std::span<const UnitPlace> units) -> Bytes;
 
+// What 0x9c (up to OntoCursor, but the four of a body) and 0x9d say became of an item; the values are the packets'.
+enum class ItemEvent : std::uint8_t {
+    New = 0x00, PickedUp = 0x01, Dropped = 0x02, InView = 0x03, IntoGrid = 0x04,
+    Equipped = 0x06, HandsSwapped = 0x07, Unequipped = 0x08, BodySwapped = 0x09,
+    Updated = 0x0a, IntoStore = 0x0b, OutOfStore = 0x0c, GridSwapped = 0x0d,
+    IntoBelt = 0x0e, OutOfBelt = 0x0f, BeltSwapped = 0x10, UnequippedIntoGrid = 0x11, OntoCursor = 0x12,
+    Contained = 0x13, Placed14 = 0x14, Placed15 = 0x15, OneOntoCursor = 0x16, WeaponsSwitched = 0x17
+};
+// An item as both packets carry it: `bits` is its network bitstream (net-packets.md), the caller's to write.
+struct ItemPiece {
+    std::uint8_t category = 0;
+    std::uint32_t item_id = kNoUnitId;
+    std::span<const std::uint8_t> bits;
+};
+// 0x9c an item in the world; nullopt where game.exe stops on a fatal error (a packet past 0xfc bytes).
+auto item_in_world(ItemEvent event, const ItemPiece& item) -> std::optional<Bytes>;
+// 0x9d an item a unit has (kNoUnitType / kNoUnitId for nobody); nullopt as item_in_world.
+auto item_owned(ItemEvent event, const ItemPiece& item, std::uint8_t owner_type, std::uint32_t owner_id) -> std::optional<Bytes>;
+// What follows an item's own packet: a 0x9d for each thing inside it. `sealed` is the item's flag 0x20 as sent, which
+// keeps them back. nullopt as item_in_world.
+auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece> inside) -> std::optional<std::vector<Bytes>>;
+
 } // namespace d2d::net::d2gs::scmd

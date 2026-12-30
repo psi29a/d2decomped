@@ -14,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -283,6 +284,52 @@ const std::map<unsigned, std::function<std::string(const std::vector<std::string
       } },
 };
 
+// The senders of 0x9c and 0x9d and what each says became of the item; FUN_0053ef30's two are by their code.
+using scmd::ItemEvent;
+const std::map<unsigned, ItemEvent> kInWorld = {
+    { 0x53ec00, ItemEvent::New }, { 0x53ec20, ItemEvent::PickedUp }, { 0x53ec90, ItemEvent::Dropped },
+    { 0x53ecf0, ItemEvent::InView }, { 0x53ed50, ItemEvent::IntoGrid }, { 0x53edb0, ItemEvent::Updated },
+    { 0x53ee10, ItemEvent::GridSwapped }, { 0x53ee70, ItemEvent::IntoBelt }, { 0x53eed0, ItemEvent::OutOfBelt },
+    { 0x53eef0, ItemEvent::BeltSwapped }, { 0x53ef10, ItemEvent::OntoCursor }, { 0x53ef30, ItemEvent::IntoStore },
+};
+const std::map<unsigned, ItemEvent> kOwned = {
+    { 0x53d090, ItemEvent::Equipped }, { 0x53d0b0, ItemEvent::HandsSwapped }, { 0x53d0d0, ItemEvent::Unequipped },
+    { 0x53d0f0, ItemEvent::BodySwapped }, { 0x53d110, ItemEvent::WeaponsSwitched }, { 0x53d2c0, ItemEvent::UnequippedIntoGrid },
+    { 0x53d350, ItemEvent::Placed14 }, { 0x53d420, ItemEvent::Placed15 }, { 0x53d4b0, ItemEvent::OneOntoCursor },
+};
+
+// A sender's whole answer: the item's packet, then one for each thing in it. The arguments: 53ef30's code (another
+// than its two sends nothing), the owner's type and id, whether the flags keep the contents back, then the item and
+// what it holds, category:id:bits each.
+auto item_answer(unsigned address, const std::vector<std::string>& args) -> std::string {
+    const std::uint32_t code = word_of(args.at(0));
+    if (address == 0x53ef30 && code != 0x38 && code != 0x39) return "-";
+    std::vector<Bytes> bits;
+    std::vector<scmd::ItemPiece> pieces;
+    bits.reserve(args.size());
+    for (std::size_t at = 4; at < args.size(); ++at) {
+        std::stringstream fields(args[at]);
+        std::string category, item_id, hex;
+        std::getline(fields, category, ':');
+        std::getline(fields, item_id, ':');
+        std::getline(fields, hex);
+        const Bytes& written = bits.emplace_back(from_hex(hex));
+        pieces.push_back({ u8(word_of(category)), word_of(item_id), written });
+    }
+    const scmd::ItemPiece& item = pieces.at(0);
+    const auto owned = kOwned.find(address);
+    const bool is_owned = owned != kOwned.end();
+    const ItemEvent in_world = is_owned ? ItemEvent::New : code == 0x39 ? ItemEvent::OutOfStore : kInWorld.at(address);
+    const auto packet = is_owned ? scmd::item_owned(owned->second, item, u8(word_of(args.at(1))), word_of(args.at(2)))
+                                 : scmd::item_in_world(in_world, item);
+    if (!packet) return said(packet, is_owned ? 0x53cfa8 : 0x53eb10);
+    std::string text = to_hex(*packet);
+    const auto contents = scmd::item_contents(item.item_id, word_of(args.at(3)) != 0, std::span(pieces).subspan(1));
+    if (!contents) return said(std::nullopt, 0x53cfa8);
+    for (const Bytes& held : *contents) text += " " + to_hex(held);
+    return text;
+}
+
 // The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
 // `first`, `count` of them: they must be the fill, and read as zeros the rest must match.
 auto with_unwritten_zero(const std::string& want, std::size_t first, std::size_t count) -> std::string {
@@ -333,6 +380,8 @@ auto check_line(const std::string& line) -> bool {
         const Bytes name = args.at(4) == "-" ? Bytes{} : from_hex(args.at(4));
         const auto word = [&](std::size_t index) { return std::uint32_t(std::stoul(args.at(index), nullptr, 16)); };
         got = to_hex(scmd::assign_player(word(0), u8(word(1)), name, u16(word(2)), u16(word(3))));
+    } else if (kInWorld.contains(address) || kOwned.contains(address)) {
+        got = item_answer(address, args);
     } else if (const auto texts = kTextBuilders.find(address); texts != kTextBuilders.end()) {
         got = texts->second(args);
     } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {

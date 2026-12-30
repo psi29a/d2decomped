@@ -19,6 +19,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace d2d::net::d2gs::scmd {
 
@@ -893,6 +894,64 @@ auto unit_places(std::span<const UnitPlace> units) -> Bytes {
         put_u16(out, unit.place.y);
     }
     out.resize(out.size() + kUnwritten, 0);
+    return out;
+}
+
+namespace {
+
+// The packet's length byte once the item is in; past this game.exe stops.
+constexpr std::size_t kItemPacketMost = 0xfc;
+
+// Both packets' first eight bytes: id, event, length (set last), category, u32 item id.
+auto item_head(std::uint8_t id, ItemEvent event, const ItemPiece& item) -> Bytes {
+    Bytes out{ id, static_cast<std::uint8_t>(event), 0, item.category };
+    put_u32(out, item.item_id);
+    return out;
+}
+
+auto item_tail(Bytes out, std::span<const std::uint8_t> bits) -> std::optional<Bytes> {
+    if (out.size() + bits.size() > kItemPacketMost) return std::nullopt;
+    out.insert(out.end(), bits.begin(), bits.end());
+    out[2] = static_cast<std::uint8_t>(out.size());
+    return out;
+}
+
+} // namespace
+
+// FUN_0053eae0 (ECX the client, EDX the item, a0 the event, a1 flags, a2 header only): 0x9c, the event, u8 length,
+// the category (FUN_00623d60), u32 item id (-1 none), the bits FUN_006313e0 writes. a1 goes into the item's flags
+// (+0x18) for the writing and the old ones come back; then its contents (item_contents). Each event has its sender:
+// FUN_0053ec00 New, FUN_0053ec20 PickedUp (which first zeroes the item's place), FUN_0053ec90 Dropped, FUN_0053ecf0
+// InView, FUN_0053ed50 IntoGrid, FUN_0053edb0 Updated, FUN_0053ee10 GridSwapped, FUN_0053ee70 IntoBelt, FUN_0053eed0
+// OutOfBelt, FUN_0053eef0 BeltSwapped, FUN_0053ef10 OntoCursor, and FUN_0053ef30 by its code: 0x38 IntoStore (header
+// only for quality 4 to 9 not identified), 0x39 OutOfStore (written with the page byte +0x47 in +0x45's stead).
+// ponytail: nothing in d2d writes an item's network bits (d2s_write.hpp writes a save's), so no caller has them yet.
+auto item_in_world(ItemEvent event, const ItemPiece& item) -> std::optional<Bytes> {
+    return item_tail(item_head(0x9c, event, item), item.bits);
+}
+
+// FUN_0053cef0 (EDX the owner, a0 the item, a1 the event, a2 flags, a3 header only): 0x9d, as 0x9c, then the owner's
+// type and id and the bits from +0xd. Its senders: FUN_0053d090 Equipped, FUN_0053d0b0 HandsSwapped, FUN_0053d0d0
+// Unequipped, FUN_0053d0f0 BodySwapped, FUN_0053d110 WeaponsSwitched, FUN_0053d2c0 UnequippedIntoGrid, FUN_0053d350
+// Placed14, FUN_0053d420 Placed15, FUN_0053d4b0 OneOntoCursor.
+auto item_owned(ItemEvent event, const ItemPiece& item, std::uint8_t owner_type, std::uint32_t owner_id) -> std::optional<Bytes> {
+    Bytes out = item_head(0x9d, event, item);
+    put_u8(out, owner_type);
+    put_u32(out, owner_id);
+    return item_tail(std::move(out), item.bits);
+}
+
+// FUN_0053ea50 (EDX the item, a0 its flags as sent): with an ItemsTxt hasinv (+0x137), an inventory and no flag 0x20,
+// each item in it goes out as 0x9d event 0x13 owned by this one, its own flags with a0 and 8 added.
+auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece> inside) -> std::optional<std::vector<Bytes>> {
+    constexpr std::uint8_t kItemType = 4;
+    std::vector<Bytes> out;
+    if (sealed) return out;
+    for (const auto& item : inside) {
+        auto packet = item_owned(ItemEvent::Contained, item, kItemType, item_id);
+        if (!packet) return std::nullopt;
+        out.push_back(std::move(*packet));
+    }
     return out;
 }
 
