@@ -65,6 +65,7 @@ auto save_of(std::size_t size) -> std::vector<std::uint8_t> {
 
 } // namespace
 
+// The D2GS codec (FUN_0045ee20's stat lists among it) and a scripted join.
 int main() try {
     // Huffman: refuses a bad code, round trips any bytes.
     const auto lengths = synthetic_lengths();
@@ -206,6 +207,12 @@ int main() try {
             && rates->animation.ias == 20 && rates->animation.frw == -10);
         d2gs::BitReader truncated_state(std::span<const std::uint8_t>(state_bytes).first(10));
         assert(!d2gs::s2c::read_state_stats(truncated_state, send_widths));
+        // Stat 69 (other_animrate) alone, -50: a chill's list, which the client rates a leap by.
+        send_widths[69] = {10, 0};
+        const std::array<std::uint8_t, 4> other_bytes{ 0x45, 0x9c, 0xff, 0x0f };
+        d2gs::BitReader other_bits(other_bytes);
+        const auto other = d2gs::s2c::read_state_stats(other_bits, send_widths);
+        assert(other && other->animation.other_rate == -50 && !other->animation.empty());
         // 0x27 mode 1: Atma's greeting (kind 0) and a topic (kind 2); a lone
         // kind 3 is a number, not lines. 0x5d's record 8 (Radament) is word 9.
         d2d::net::Bytes info(40, 0);

@@ -983,7 +983,11 @@ V (`tools/emu/swing_start.py`, game.exe's functions run natively, 11,270 cells o
   whose UseAttackRate is set (FUN_00621580: record +6 against the mask at `0x6ce274`) and whose seqtrans is not SC (FUN_006216e0 sends SC to the
   cast branch, which has no such term). `seq_rate.py table` runs the function on each sequence record: Jab, Impale, Double Swing,
   Double Throw, Frenzy and the four Assassin finishers take the 30 points; Lightning and Chain Lightning are casts; Charge, Leap Attack,
-  Whirlwind, Inferno and Arctic Blast (no UseAttackRate) take another stat's rate (U: not checked here). `rules::sequence_sias` is the term;
+  Whirlwind, Inferno and Arctic Blast (no UseAttackRate) take another stat's rate. For Leap and Leap Attack it is the last
+  branch's: AnimData speed x stat 69 (other_animrate) held to 15..175, neither stat 93 nor 68 read (V: `tools/emu/leap_rate.py`,
+  `rules::other_rate_speed`). A joined client rates another player's so, from the 100 its unit starts with (`FUN_00460bf0`) and its
+  states' stat lists (0xa8 / 0xaa). U: `Fight::start_sequence` still gives its own player's Leap the weapon's attack speed.
+  The other three are not checked here. `rules::sequence_sias` is the term;
   `Fight::start_sequence` adds it to the skill speed. U: Double Throw reaches d2d through `cast_missile` (mode SC), not `start_sequence`, so the term is not applied to it in play yet. A Jab at 0 IAS with bare hands lasts 19 ticks, not 13; Frenzy 25, not 17. The AnimData
   record a mode 0x12 sequence is counted at is the class's `GH` for the weapon class: FUN_00620f00 -> FUN_0066a9b0 -> FUN_0064f5b0, whose
   override table (0x745900) gives player modes 0x12 and 0x13 the mode token `gh` (compcode.md). d2d: `Fight::start_sequence`'s record;

@@ -355,6 +355,9 @@ int player_get_hit_frame(int frames, int rate, int tick, int held);
 // Chain Lightning) to the cast branch, which has no such term. tools/emu/seq_rate.py runs the function on every sequence record.
 inline constexpr int kSequenceRatePenalty = 30;
 int sequence_sias(bool use_attack_rate, std::string_view seqtrans);
+// FUN_00623f50's last branch (Leap, Leap Attack: no UseAttackRate, not a cast): AnimData speed x stat 69 (other_animrate,
+// 100 on a player's unit, FUN_00460bf0) held to 15..175. Attack speed (stats 93 and 68) isn't read.
+int other_rate_speed(int speed, int other_rate);
 // The row a sequence stands on as it reaches row `row`: +0x38 goes on by the
 // rate (`speed`, 256ths of a row a frame) from 0, one step a frame
 // (FUN_00623e00), and an event is read with +0x38 at the step's row

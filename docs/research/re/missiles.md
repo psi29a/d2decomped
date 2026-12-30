@@ -333,8 +333,11 @@ client scenarios.
   its spot is on the screen, whatever its Missiles.txt Range. Oracle:
   `tools/emu/client_blood_view.py`; port: `splash` in `components/game/client_missiles.cpp`,
   which reads `ClientMissiles::view` (`ClientSession::tick_screen` before each tick; none on
-  a LAN host, whose players each have their own screen: there the Range runs out). Not traced:
-  what `FUN_004d2d70`'s end lays for a blood row. Its animation plays once: with LoopAnim (+0x137) 0
+  a LAN host, whose players each have their own screen: there the Range runs out). The end lays
+  nothing: the six rows with pCltDoFunc 2 (blood1, blood2, bigblood1, bigblood2 and the sand and
+  dirt piles) have no pCltHitFunc, ExplosionMissile or AlwaysExplode, and their sound ids (+0x12,
+  HitSound +0x14) are 0, Sounds.txt's none, so `FUN_004d2d70` only removes the missile
+  (`FUN_00465ee0`), off screen or on a wall (`tools/emu/blood_end.py`). Its animation plays once: with LoopAnim (+0x137) 0
   `FUN_004d30c0` steps the frame (`FUN_00621310`) only while `FUN_006217c0` is 0, so the splash
   holds its last frame (`rules::held_frame`, `tests/test_held_frame.cpp`). The address `0x72a3a0` contains a
   pointer table beginning with this routine and the entry at `0x004d3460`; this is

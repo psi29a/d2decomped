@@ -2154,7 +2154,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         for (const auto& type_info : scene->monsters.types) monster_parts.push_back(type_info.choices);
                         auto joined = NetGame::join(g_join_host, g_game_exe, std::move(save), log_path, 10000,   // 0x44bad0: 10,000 ms
                                                     scene->item_tables ? &*scene->item_tables : nullptr, g_autoparty, std::move(send_bits), std::move(monster_parts),
-                                                    std::uint8_t(scene->language));
+                                                    std::uint8_t(scene->language), g_user_dir / "ignorelist");   // game.exe's is beside itself (FUN_00611200)
                         if (!joined) {
                             d2d::log::error("join failed: {}", joined.error().what);
                             csu.popup = join_error_text(*scene, joined.error(), header.expansion());
@@ -2798,9 +2798,11 @@ int main(int argc, char** argv) try {
     }
     // The rest loads while the title shows (run_windowed waits before the menus).
     std::future<std::string> loading;
-    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] {
-        return finish_scene(*scene, save_dir, map_seed, [](const d2d::d2s::Header& save) { return g_map_seeds.would_be(save, save.active_difficulty(), true); });
-    });
+    // The newest save's map, or with --host the new one its game will have (g_lan_host_port isn't set yet).
+    using SaveSeed = std::uint32_t (*)(const d2d::d2s::Header&);
+    const SaveSeed save_seed = lan_host_port == 0 ? SaveSeed([](const d2d::d2s::Header& save) { return g_map_seeds.would_be(save, save.active_difficulty(), true); })
+                                                  : SaveSeed([](const d2d::d2s::Header& save) { return g_map_seeds.would_be(save, save.active_difficulty(), false); });
+    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed, save_seed] { return finish_scene(*scene, save_dir, map_seed, save_seed); });
 
     std::atomic<std::uint64_t> frame_count{0};
     std::atomic<bool>          quit{false};
