@@ -104,8 +104,10 @@ int main() try {
         assert(world.fight.monsters.back().mode == "DD");
         return lost;
     };
-    assert(lost_after(500) <= 0);
-    assert(lost_after(60) <= 0);
+    const auto lost_freed = lost_after(500);
+    assert(lost_freed <= 0);
+    const auto lost_up = lost_after(60);
+    assert(lost_up <= 0);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_return_no_swing: %s\n", error.what());
