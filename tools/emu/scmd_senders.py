@@ -31,7 +31,9 @@ each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90
 0053c940, 0053d9c0, 0053db90, 0053ddc0, 0053de50, 0053df00,
 0053c750, 0053c850, 0053cad0, 0053d830, 0053d840,
 0053b400, 0053b470, 0053c1d0, 0053d220, 0053d370, 0053d3c0, 0053d7b0, 0053d850, 0053d880, 0053d900 (0x62_22C0, the
-object's interact type, scripted), 0053da10, 0053da40, 0053db20, 0053dff0, 0053e0a0, 0053e0e0, 0053e110, 0053e8d0.
+object's interact type, scripted), 0053da10, 0053da40, 0053db20, 0053dff0, 0053e0a0, 0053e0e0, 0053e110, 0053e8d0,
+0053de20 with 0053ddf0, 0053dec0 with 0053de90, 0053df80 with 0053df50 (the walk 0x55_38D0 and its state test real, the
+state itself 0x62_5B70 scripted), 0053e130 (into the queue's head block, filled with 0xaa).
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -74,6 +76,7 @@ MUTATIONS = (
     "chat-name-16", "chat-bound-0x101", "event-bound-0x11",
     "stackable-cursor-kept", "stackable-none-minus-one", "equipment-none-zero", "hotkey-skill-16-bit", "hotkey-left-low-byte",
     "player-stat-bound-0x100", "raw-size-byte",
+    "everyone-ghosts-too", "everyone-first-only", "places-length-exact", "places-tail-zero", "places-empty-sent",
 )
 mutation = None
 
@@ -1129,6 +1132,68 @@ def rest_unit_cases(rig, rng, count):
         yield 0x53_DB20, [edx, *stack], got
 
 
+def everyone_cases(rig, rng, count):
+    """0x8c, 0x8d and 0x8e to every player of the game but those with state 7: the walk over its 0x80 unit lists."""
+    tables = rig.make(rng, 0, 0x100, xc4=0x100)                  # the States count the state test asks for
+    ghosts = set()
+    rig.script(0x62_5B70, 2, "state", (), lambda e: int(e.arg(0) in ghosts))
+    rig.m.w32(0x74_4304, tables)
+    for index in range(count):
+        heads = rig.m.alloc(0x200)
+        game = heads - 0x1120
+        rig.m.mu.mem_write(heads, bytes(0x200))
+        ghosts.clear()
+        chains = {slot: rng.randrange(1, 4) for slot in {0, 0x7F, rng.randrange(0x80)}} if index % 8 != 7 else {}
+        clients, players = [], []
+        for slot in sorted(chains):
+            chain = []
+            for _ in range(chains[slot]):
+                client = rng.choice((0, 0x4000_0000 + 0x100 * len(clients)))
+                clients.append(client)
+                chain.append((rig.make(rng, 0, 0x100, x14=rig.make(rng, 0, 0x100, x9c=client)), client))
+            for (unit, _), after in zip(chain, [*(unit for unit, _ in chain[1:]), 0]):
+                rig.m.w32(unit + 0xE4, after)
+            rig.m.w32(heads + 4 * slot, chain[0][0])
+            ghosts.update(unit for unit, _ in chain if rng.random() < 0.2)
+            players += [(unit, client) for unit, client in chain if unit not in ghosts or mut("everyone-ghosts-too")]
+        if mut("everyone-first-only"):
+            players = players[:1]
+        edx, stack = rand_word(rng), [rand_word(rng), rand_word(rng)]
+        about = 0 if index % 5 == 4 else rig.make(rng, 0)
+        rig.party = rng.choice((0, 0xFFFF, rng.getrandbits(16)))
+        ident = rig.m.r32(about + 0xC) if about else 0xFFFFFFFF
+        told = [int(client != 0) for _, client in players]
+        for address, regs, words, args, packet in (
+                (0x53_DE20, edx, stack, [edx, *stack], b"\x8c" + u(edx, 4) + u(stack[0], 4) + u(stack[1], 2)),
+                (0x53_DEC0, about, [], [ident, rig.party, 0], b"\x8d" + u(ident, 4) + u(rig.party, 2)),
+                (0x53_DF80, edx, stack, [edx, *stack], b"\x8e" + u(stack[1], 1) + u(edx, 4) + u(stack[0], 4))):
+            queued, fatals = rig.run(address, words, regs, game)
+            check((queued, fatals), ([(client, packet, len(packet)) for _, client in players], []), f"{address:#x} to {told}")
+            # the queue drops a null client's (run_queue): what each player's client gets
+            yield address, [*args, *told], ([entry for entry in queued if entry[0]], [])
+
+
+def places_cases(rig, rng, count):
+    """FUN_0053e130: the client's records into its queue's head block, nine bytes more than it writes."""
+    for index in range(count):
+        held = pick(index, (0, 1, 2, 0x37, 0), rng, lambda: rng.randrange(1, 12))
+        records = rng.randbytes(9 * held)
+        client = rig.make(rng, 0, 0x400, x3bc=held)
+        used = rng.randrange(0x1F3 - 9 * held + 1)
+        before = rng.randbytes(used)
+        block = rig.m.put(u(used, 4) + before + bytes([STACK_FILL]) * (0x200 - used))
+        rig.m.w32(client + 0x1B8, block)
+        rig.m.mu.mem_write(client + 0x1CC, records)
+        got = rig.run(0x53_E130, [], 0, client)
+        size = 9 * held + (4 if mut("places-length-exact") else 13)
+        want = b"\x16" + u(size, 2) + u(held, 1) + records + (b"\0" if mut("places-tail-zero") else bytes([STACK_FILL])) * 9
+        if not held and not mut("places-empty-sent"):
+            want = b""
+        total = rig.m.r32(block)
+        check((got, rig.m.read(block + 4, total)), (([], []), before + want), f"0x53e130 {held} records")
+        yield 0x53_E130, [shown(records)], (sent(rig, rig.m.read(block + 4 + used, total - used)) if total > used else got)
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
     move_cases,
@@ -1136,6 +1201,7 @@ UNIT_GROUPS = (
     join_cases, relation_cases, portal_cases,
     copy_cases, chat_cases, event_cases,
     rest_fixed_cases, rest_copy_cases, rest_unit_cases,
+    everyone_cases, places_cases,
 )
 
 
@@ -1309,7 +1375,8 @@ def inc(count):
     print("// message (- an empty string). 53b400, 53b470, 53c1d0, 53d850, 53d880, 53e0a0, 53e0e0, 53e110, 53db20 as a")
     print("// builder; 53d7b0, 53da10, 53dff0, 53e8d0: the record's bytes; 53d220: the stack words, the item's id (0 none);")
     print("// 53d370, 53d3c0: the unit's type and id, the stack word; 53da40: the two ids, the flag; 53d900: the state, the")
-    print("// area, the object's id.")
+    print("// area, the object's id. 53de20, 53dec0, 53df80 (each what its callback queued): the two ids and the flags (the id,")
+    print("// party and 0 for 53dec0), then a player each, 1 with a client; 53e130: the records' bytes.")
     for line in lines:
         print(f'    "{line}",')
 

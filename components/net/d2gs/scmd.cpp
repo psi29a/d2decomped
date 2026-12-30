@@ -867,4 +867,33 @@ auto merc_revive_cost(std::uint16_t name, std::uint32_t cost) -> Bytes {
     return out;
 }
 
+// FUN_0053de20 (0x8c), FUN_0053dec0 (0x8d) and FUN_0053df80 (0x8e): ECX the game. Each makes player_relation's,
+// assign_party's or corpse's bytes once and walks the game's players (FUN_005538d0, all but those with state 7) with a
+// callback, FUN_0053ddf0, FUN_0053de90 or FUN_0053df50: EDX the player, whose client (FUN_005531c0) queues the packet.
+auto send_to_all(std::span<PacketQueue* const> clients, std::span<const std::uint8_t> packet) -> void {
+    for (PacketQueue* const client : clients)
+        if (client != nullptr) client->push(packet);
+}
+
+// FUN_0053e130 (ECX the client): 0x16, u16 9 x count + 13, u8 the client's count (+0x3bc), then its 9-byte records at
+// +0x1cc. It writes them straight into the queue's head block and nothing for a count of 0; its caller FUN_0052da00
+// asks for as many as still fit there.
+// Deviation: the length is 9 more than what it writes, so 9 bytes of the block's old contents go out; zero here. The
+// client (0x45d2e0) reads the records alone.
+auto unit_places(std::span<const UnitPlace> units) -> Bytes {
+    constexpr std::size_t kUnwritten = 9;
+    if (units.empty()) return {};
+    Bytes out{ 0x16 };
+    put_u16(out, static_cast<std::uint16_t>(9 * units.size() + 4 + kUnwritten));
+    put_u8(out, static_cast<std::uint8_t>(units.size()));
+    for (const auto& unit : units) {
+        put_u8(out, unit.unit_type);
+        put_u32(out, unit.unit_id);
+        put_u16(out, unit.place.x);
+        put_u16(out, unit.place.y);
+    }
+    out.resize(out.size() + kUnwritten, 0);
+    return out;
+}
+
 } // namespace d2d::net::d2gs::scmd

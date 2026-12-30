@@ -241,4 +241,15 @@ auto hut_spawn(std::uint32_t unit_id, std::uint16_t monster_class) -> Bytes;
 // 0x9b a dead merc's name and what it costs to raise.
 auto merc_revive_cost(std::uint16_t name, std::uint32_t cost) -> Bytes;
 
+// The clients of a game's players, a null one for a player without: one packet to each.
+auto send_to_all(std::span<PacketQueue* const> clients, std::span<const std::uint8_t> packet) -> void;
+// 0x16 where the players near this client stand, nearest first; empty for nobody. Nine zero bytes trail it (game.exe's
+// are its queue's), which its length counts.
+struct UnitPlace {
+    std::uint8_t unit_type = 0;
+    std::uint32_t unit_id = 0;
+    Place place;
+};
+auto unit_places(std::span<const UnitPlace> units) -> Bytes;
+
 } // namespace d2d::net::d2gs::scmd

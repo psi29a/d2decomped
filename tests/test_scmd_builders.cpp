@@ -224,6 +224,21 @@ auto text_of(const std::string& hex) -> std::string {
     return text;
 }
 
+// What each player's client queued, in their order: args from 3 on are 1 for a player with a client.
+auto to_everyone(const std::vector<std::string>& args, const Bytes& packet) -> std::string {
+    std::vector<scmd::PacketQueue> queues(args.size() - 3);
+    std::vector<scmd::PacketQueue*> clients;
+    for (std::size_t player = 0; player < queues.size(); ++player) clients.push_back(args[player + 3] == "1" ? &queues[player] : nullptr);
+    scmd::send_to_all(clients, packet);
+    std::string text;
+    for (std::size_t player = 0; player < queues.size(); ++player) {
+        if (queues[player].blocks().empty()) continue;
+        if (clients[player] == nullptr || queues[player].blocks().size() != 1) return "a wrong queue";
+        text += (text.empty() ? "" : " ") + to_hex(queues[player].blocks().front());
+    }
+    return text.empty() ? "-" : text;
+}
+
 // The builders with byte strings among their arguments (`-` an empty one).
 const std::map<unsigned, std::function<std::string(const std::vector<std::string>&)>> kTextBuilders = {
     { 0x53c940,
@@ -244,6 +259,28 @@ const std::map<unsigned, std::function<std::string(const std::vector<std::string
                       0x53c78f);
       } },
     { 0x53c850, [](const std::vector<std::string>& args) { return said(scmd::event_message(from_hex(args.at(0))), 0x53c88a); } },
+    { 0x53de20,
+      [](const std::vector<std::string>& args) {
+          return to_everyone(args, scmd::player_relation(word_of(args.at(0)), word_of(args.at(1)), u16(word_of(args.at(2)))));
+      } },
+    { 0x53dec0,
+      [](const std::vector<std::string>& args) {
+          return to_everyone(args, scmd::assign_party(word_of(args.at(0)), u16(word_of(args.at(1)))));
+      } },
+    { 0x53df80,
+      [](const std::vector<std::string>& args) {
+          return to_everyone(args, scmd::corpse(u8(word_of(args.at(2))), word_of(args.at(0)), word_of(args.at(1))));
+      } },
+    { 0x53e130,
+      [](const std::vector<std::string>& args) {
+          const Bytes records = args.at(0) == "-" ? Bytes{} : from_hex(args.at(0));
+          std::vector<scmd::UnitPlace> units;
+          for (std::size_t at = 0; at + 9 <= records.size(); at += 9)
+              units.push_back({ records[at], d2d::net::d2gs::read_u32(records, at + 1),
+                                { d2d::net::d2gs::read_u16(records, at + 5), d2d::net::d2gs::read_u16(records, at + 7) } });
+          const Bytes packet = scmd::unit_places(units);
+          return packet.empty() ? std::string("-") : to_hex(packet);
+      } },
 };
 
 // The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
@@ -315,6 +352,7 @@ auto check_line(const std::string& line) -> bool {
         const std::size_t kept = std::min<std::size_t>(text_of(args.at(3)).size(), 15);
         want = with_unwritten_zero(want, 5 + kept + 1, 15 - kept);
     }
+    if (address == 0x53e130 && want != "-") want = with_unwritten_zero(want, want.size() / 2 - 9, 9);
     if (got == want) return true;
     std::fprintf(stderr, "mismatch: %s\n  d2d: %s\n", line.c_str(), got.c_str());
     return false;
