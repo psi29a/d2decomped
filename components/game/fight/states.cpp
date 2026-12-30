@@ -221,13 +221,13 @@ auto Fight::enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t 
 // FUN_005c9480 (do 18), FUN_005c9c10 (do 23) and do 25 on the merc, the caster an item's cast (FUN_0056f7f0 with the
 // merc in ECX): its aurastate for auralen frames at the merc's level, the same skill or another of its States.txt
 // group replaced (FUN_0056c740), its aurastats on its stats (merc_state_stats), Blaze's fire where it walks
-// (merc_blaze). A row with an aura event (the armors' absorbs and bolts, Energy Shield) isn't taken: d2d's merc
-// keeps no event hooks.
+// (merc_blaze). d2d's merc keeps no event hooks: a row whose event is absorbdamage (Bone and Cyclone Armor, Energy
+// Shield: their pool is all they give) isn't taken, and Chilling Armor's gives its stats without its bolt.
 auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> bool {
         if (!actor->merc || lvl < 1) return false;
         if (skill.srvdofunc != ServerDoFunction::kSelfState && skill.srvdofunc != ServerDoFunction::kSelfStateWithMissile
             && skill.srvdofunc != ServerDoFunction::kEnchant) return false;
-        if (std::ranges::any_of(skill.aura_event, [](const std::string& event) { return !event.empty(); })) return false;
+        if (std::ranges::contains(skill.aura_event, "absorbdamage")) return false;
         const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, merc_calc_env(), skill.id, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
         replace_state(actor->merc_self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
