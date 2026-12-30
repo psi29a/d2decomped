@@ -159,12 +159,13 @@ auto Fight::revive_sight(const d2d::rules::Skill& skill, int lvl, const Monster&
 auto Fight::corpse_sights(const d2d::rules::Skill& skill, int lvl, const Monster& corpse, d2d::rules::Rng& seed, std::uint32_t now_ms) -> void {
     const auto& rows = skill.clt_missile_abc;
     const float x = corpse.unit.x, y = corpse.unit.y;
-    if (skill.clt_do_func == 31 || skill.clt_do_func == 33) {
+    const bool has_type = corpse.type >= 0 && std::size_t(corpse.type) < game_data->monsters.types.size();   // FUN_004f3a60 and FUN_004f3ce0 test it, FUN_004f38d0 not
+    if (skill.clt_do_func == 31 || (skill.clt_do_func == 33 && has_type)) {
         if (auto* burst = lay_sight(rows[0], lvl, x, y, now_ms)) burst->dir = burst->client_seed(64);
         if (skill.clt_do_func == 33) lay_sight(rows[2], 2, x, y, now_ms);
         return;
     }
-    if (skill.clt_do_func != 32 || !level || corpse.type < 0 || std::size_t(corpse.type) >= game_data->monsters.types.size()) return;
+    if (skill.clt_do_func != 32 || !level || !has_type) return;
     const auto body = game_data->missiles.find(rows[0]);
     if (body == game_data->missiles.end()) return;
     const auto& kind = game_data->monsters.types[std::size_t(corpse.type)];
