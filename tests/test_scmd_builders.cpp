@@ -189,12 +189,32 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
           for (std::size_t at = 1; at + 1 < arg.size(); at += 2) skills.push_back({ u16(arg[at]), u8(arg[at + 1]) });
           return said(scmd::skill_list(arg[0], skills), 0x53c5ee);
       } },
+    { 0x53b400, [](const Words& arg) { return to_hex(scmd::id_dword(u8(arg[0]), arg[1])); } },
+    { 0x53b470,
+      [](const Words& arg) { return to_hex(scmd::object_state(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u8(arg[4]), arg[5])); } },
+    { 0x53c1d0, [](const Words& arg) { return said(scmd::player_stat(u8(arg[0]), arg[1], u16(arg[2]), arg[3]), 0x53c1ea); } },
+    { 0x53d850, [](const Words& arg) { return to_hex(scmd::unit_overlay(u8(arg[0]), arg[1], u16(arg[2]))); } },
+    { 0x53d880,
+      [](const Words& arg) {
+          return to_hex(scmd::monster_enchants(arg[0], u8(arg[1]), { u16(arg[2]), u16(arg[3]), u16(arg[4]), u16(arg[5]) }));
+      } },
+    { 0x53e0a0, [](const Words& arg) { return to_hex(scmd::hut_spawn(arg[0], u16(arg[1]))); } },
+    { 0x53e0e0, [](const Words& arg) { return to_hex(scmd::merc_revive_cost(u16(arg[0]), arg[1])); } },
+    { 0x53e110, [](const Words&) { return to_hex(scmd::weapon_switch()); } },
+    { 0x53d220, [](const Words& arg) { return to_hex(scmd::stackable_used(u8(arg[0]), arg[1] != 0, arg[4], u16(arg[3]))); } },
+    { 0x53d370, [](const Words& arg) { return to_hex(scmd::check_equipment(u8(arg[0]), arg[1])); } },
+    { 0x53d3c0, [](const Words& arg) { return to_hex(scmd::check_equipment_48(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53da40, [](const Words& arg) { return to_hex(scmd::assign_corpse(u8(arg[2]), arg[0], arg[1])); } },
+    { 0x53d900, [](const Words& arg) { return to_hex(scmd::portal_state(u8(arg[0]), u8(arg[1]), arg[2])); } },
+    { 0x53db20, [](const Words& arg) { return to_hex(scmd::skill_hotkey(u8(arg[0]), arg[1], arg[2] != 0, arg[3])); } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.
 const std::map<unsigned, std::size_t> kRecords = {
     { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
     { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a }, { 0x53cad0, 0x15 }, { 0x53d830, 0x26 }, { 0x53d840, 0x2a },
+    { 0x53d7b0, 7 }, { 0x53da10, 0x20 }, { 0x53dff0, 6 },
+    { 0x53e8d0, 0x200 },   // as many as it is told: the fixture's record is that long
 };
 
 auto text_of(const std::string& hex) -> std::string {

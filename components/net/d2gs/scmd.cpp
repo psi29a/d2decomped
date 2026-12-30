@@ -495,8 +495,10 @@ auto party_roster(std::uint32_t player_id, std::uint16_t party, std::uint16_t le
 // FUN_0053c900 (10), 0053d710 (6), 0053d780 (8), 0053d7e0 (15), 0053d8d0
 // (7), 0053d960 (0x15), 0053e060 (0x1a), 0053c8d0 (0x28), 0053d700 (0x61),
 // 0053dfe0 (2), 0053cad0 (0x15, 0x78 trade with), 0053d830 (0x26, 0x5e the
-// quests open in this game), 0053d840 (0x2a, 0x52 the quest log): the first n
-// bytes of the structure at EDX, whose first byte the caller set to the id.
+// quests open in this game), 0053d840 (0x2a, 0x52 the quest log), 0053d7b0 (7,
+// 0x4e a hireling), 0053da10 (0x20, 0x73 a missile), 0053dff0 (6, 0x8a an NPC's
+// alert): the first n bytes of the structure at EDX, whose first byte the caller
+// set to the id. FUN_0053e8d0 takes n from the stack (a0).
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
     const auto kept = filled.first(std::min(size, filled.size()));
     return { kept.begin(), kept.end() };
@@ -749,6 +751,120 @@ auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes>
     const auto name = filled.subspan(kName, kNameField);
     if (std::ranges::find(name, std::uint8_t{ 0 }) == name.end()) return std::nullopt;
     return record(filled, kRecord);
+}
+
+// FUN_0053b400: DL, u32 a0.
+auto id_dword(std::uint8_t id, std::uint32_t word) -> Bytes {
+    Bytes out{ id };
+    put_u32(out, word);
+    return out;
+}
+
+// FUN_0053b470: DL, u8 a0, u32 a1, u8 a2, u8 a3, u32 a4 (+8). Its caller FUN_00581a20 passes 0x0e, 2, the object's id,
+// 3, bit 1 of its +0xc4 and its mode.
+auto object_state(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t byte_7,
+                  std::uint32_t mode) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, command);
+    put_u8(out, byte_7);
+    put_u32(out, mode);
+    return out;
+}
+
+// FUN_0053c1d0: DL, u32 a0, u8 a1 (the word is fatal at 0xff or more, from 0x53c1ea), u32 a2. Its caller FUN_00548520
+// sends 0x20 to a client whose own player isn't the unit (-1 for none), else FUN_0053be40's.
+auto player_stat(std::uint8_t id, std::uint32_t player_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes> {
+    if (stat >= kStatLimit) return std::nullopt;
+    Bytes out{ id };
+    put_u32(out, player_id);
+    put_u8(out, static_cast<std::uint8_t>(stat));
+    put_u32(out, value);
+    return out;
+}
+
+// FUN_0053d850: 0x11, DL, u32 a0, u16 a1.
+auto unit_overlay(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t overlay) -> Bytes {
+    Bytes out{ 0x11, unit_type };
+    put_u32(out, unit_id);
+    put_u16(out, overlay);
+    return out;
+}
+
+// FUN_0053d220: 0x3f, u8 a0, or 0xff when a1 != 0, EDX's id (+2, 0 for none), u16 a3 (+6). a2 isn't read.
+auto stackable_used(std::uint8_t cursor, bool cleared, std::uint32_t item_id, std::uint16_t skill) -> Bytes {
+    Bytes out{ 0x3f, cleared ? std::uint8_t{ 0xff } : cursor };
+    put_u32(out, item_id);
+    put_u16(out, skill);
+    return out;
+}
+
+// FUN_0053d3c0: 0x48, EDX's type (6 for none), u8 a0, its id (+3, -1 for none), four zeros.
+auto check_equipment_48(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t byte_2) -> Bytes {
+    Bytes out{ 0x48, unit_type, byte_2 };
+    put_u32(out, unit_id);
+    put_u32(out, 0);
+    return out;
+}
+
+// FUN_0053d370: the same under 0x47, +2 zero.
+auto check_equipment(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes {
+    Bytes out = check_equipment_48(unit_type, unit_id, 0);
+    out[0] = 0x47;
+    return out;
+}
+
+// FUN_0053d880: 0x57, u32 EDX, u8 a0, u16 a1 (+6), a2, a3, a4. Its caller FUN_00597c70 passes 1, the name seed
+// (FUN_005a0140), the mod list's bytes 0 and 1, its byte 2 and FUN_005a0180(monster, 4).
+auto monster_enchants(std::uint32_t unit_id, std::uint8_t unit_type, const MonsterEnchant& enchant) -> Bytes {
+    Bytes out{ 0x57 };
+    put_u32(out, unit_id);
+    put_u8(out, unit_type);
+    for (const std::uint16_t word : { enchant.name_seed, enchant.mods_0_1, enchant.mod_2, enchant.champion }) put_u16(out, word);
+    return out;
+}
+
+// FUN_0053d900 (EDX the object): 0x60, the low byte of FUN_006222c0, its data's byte +4 (read with no null test), its id.
+auto portal_state(std::uint8_t state, std::uint8_t area, std::uint32_t object_id) -> Bytes {
+    Bytes out{ 0x60, state, area };
+    put_u32(out, object_id);
+    return out;
+}
+
+// FUN_0053da40: 0x74, u8 a1, EDX's id, a0's id (each -1 for none).
+auto assign_corpse(std::uint8_t flag, std::uint32_t player_id, std::uint32_t corpse_id) -> Bytes {
+    Bytes out{ 0x74, flag };
+    put_u32(out, player_id);
+    put_u32(out, corpse_id);
+    return out;
+}
+
+// FUN_0053db20: 0x7b, DL, u16 a0 & 0xfff (0x8000 set when a1 != 0), u32 a2.
+auto skill_hotkey(std::uint8_t slot, std::uint32_t skill, bool left, std::uint32_t item_id) -> Bytes {
+    Bytes out{ 0x7b, slot };
+    put_u16(out, static_cast<std::uint16_t>((skill & 0xfff) | (left ? 0x8000u : 0u)));
+    put_u32(out, item_id);
+    return out;
+}
+
+// FUN_0053e110: 0x97.
+auto weapon_switch() -> Bytes { return { 0x97 }; }
+
+// FUN_0053e0a0: 0x98, u32 EDX, u16 a0. Its caller FUN_00571f90 sends it for monster 0x210 (the Evil Hut) with its AI
+// control's spawn class (FUN_0058f710).
+auto hut_spawn(std::uint32_t unit_id, std::uint16_t monster_class) -> Bytes {
+    Bytes out{ 0x98 };
+    put_u32(out, unit_id);
+    put_u16(out, monster_class);
+    return out;
+}
+
+// FUN_0053e0e0: 0x9b, u16 DX, u32 a0 (its callers in PlayerPets.cpp: the merc's node's word and FUN_006637b0's cost).
+auto merc_revive_cost(std::uint16_t name, std::uint32_t cost) -> Bytes {
+    Bytes out{ 0x9b };
+    put_u16(out, name);
+    put_u32(out, cost);
+    return out;
 }
 
 } // namespace d2d::net::d2gs::scmd

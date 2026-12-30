@@ -29,7 +29,9 @@ each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90
 0053b5f0, 0053b710,
 0053c4a0, 0053c5d0, 0053d530,
 0053c940, 0053d9c0, 0053db90, 0053ddc0, 0053de50, 0053df00,
-0053c750, 0053c850, 0053cad0, 0053d830, 0053d840.
+0053c750, 0053c850, 0053cad0, 0053d830, 0053d840,
+0053b400, 0053b470, 0053c1d0, 0053d220, 0053d370, 0053d3c0, 0053d7b0, 0053d850, 0053d880, 0053d900 (0x62_22C0, the
+object's interact type, scripted), 0053da10, 0053da40, 0053db20, 0053dff0, 0053e0a0, 0053e0e0, 0053e110, 0053e8d0.
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -70,6 +72,8 @@ MUTATIONS = (
     "join-length-short", "join-word-20-zero", "relation-byte",
     "party-null-id-zero", "portal-name-16", "portal-tail-zero", "portal-lost-sent",
     "chat-name-16", "chat-bound-0x101", "event-bound-0x11",
+    "stackable-cursor-kept", "stackable-none-minus-one", "equipment-none-zero", "hotkey-skill-16-bit", "hotkey-left-low-byte",
+    "player-stat-bound-0x100", "raw-size-byte",
 )
 mutation = None
 
@@ -1041,12 +1045,97 @@ def event_cases(rig, rng, count):
         yield 0x53_C850, [data.hex()], got
 
 
+FIXED_REST = {
+    0x53_B400: (1, 5, [(0, 1, "dl"), (1, 4, "a0")]),
+    0x53_B470: (5, 0xC, [(0, 1, "dl"), (1, 1, "a0"), (2, 4, "a1"), (6, 1, "a2"), (7, 1, "a3"), (8, 4, "a4")]),
+    0x53_D850: (2, 8, [(0, 1, 0x11), (1, 1, "dl"), (2, 4, "a0"), (6, 2, "a1")]),
+    0x53_D880: (5, 0xE, [(0, 1, 0x57), (1, 4, "edx"), (5, 1, "a0"), (6, 2, "a1"), (8, 2, "a2"), (0xA, 2, "a3"), (0xC, 2, "a4")]),
+    0x53_E0A0: (1, 7, [(0, 1, 0x98), (1, 4, "edx"), (5, 2, "a0")]),
+    0x53_E0E0: (1, 7, [(0, 1, 0x9B), (1, 2, "edx"), (3, 4, "a0")]),
+    0x53_E110: (0, 1, [(0, 1, 0x97)]),
+}
+COPIES_REST = {0x53_D7B0: 7, 0x53_DA10: 0x20, 0x53_DFF0: 6}
+
+
+def rest_fixed_cases(rig, rng, count):
+    """0x5f's shape, 0x0e, 0x11, 0x57, 0x98, 0x9b, 0x97; and 0x20, fatal from stat 0xff on (line 0x4b8)."""
+    yield from fixed_layouts(rig, rng, count, FIXED_REST)
+    for index in range(count):
+        edx = rand_word(rng)
+        stat = pick(index, (0, 0xFE, 0xFF, 0x100, 0xFFFF, 0x10000, 0x100FE), rng, lambda: rng.randrange(0xFF))
+        stack = [rand_word(rng), stat, rand_word(rng)]
+        got = rig.run(0x53_C1D0, stack, edx)
+        want = sent(rig, u(edx, 1) + u(stack[0], 4) + u(stat, 1) + u(stack[2], 4))
+        if stat & 0xFFFF >= (0x100 if mut("player-stat-bound-0x100") else 0xFF):
+            want = [], [(FILE_STR, 0x53_C1EA, 0x4B8)]
+        check(got, want, f"0x53c1d0 stat {stat:#x}")
+        yield 0x53_C1D0, [edx, *stack], got
+
+
+def rest_copy_cases(rig, rng, count):
+    """The caller's record: 0x4e's 7 bytes, 0x73's 32, 0x8a's 6; FUN_0053e8d0's as many as it is told."""
+    for address, length in COPIES_REST.items():
+        for _ in range(count // 4):
+            data = rng.randbytes(0x30)
+            got = rig.run(address, [], rig.m.put(data))
+            check(got, sent(rig, data[:length]), f"{address:#x} copy {length}")
+            yield address, [data.hex()], got
+    for index in range(count // 2):
+        size = pick(index, (1, 2, 0xFF, 0x100, 0x1FF, 0x200), rng, lambda: rng.randrange(1, 0x40))
+        data = rng.randbytes(size)
+        got = rig.run(0x53_E8D0, [size], rig.m.put(data + b"\x77" * 8))
+        check(got, sent(rig, data[:size & 0xFF] if mut("raw-size-byte") else data), f"0x53e8d0 {size} bytes")
+        yield 0x53_E8D0, [data.hex()], got
+
+
+def rest_unit_cases(rig, rng, count):
+    """0x3f, 0x47, 0x48, 0x60, 0x74 (each about a unit, or none) and the hotkey 0x7b."""
+    none = 0 if mut("equipment-none-zero") else 0xFFFFFFFF
+    rig.script(0x62_22C0, 1, "interact", (), lambda _: rig.state)
+    for index in range(count):
+        unit = 0 if index % 4 == 3 else rig.make(rng, pick(index, (0, 4, 0xFF, 0x105), rng))
+        kind, ident = (rig.m.r32(unit), rig.m.r32(unit + 0xC)) if unit else (6, none)
+        stack = [rand_word(rng), pick(index, (0, 1, 0x100, 0x80000000, 0), rng, lambda: rng.choice((0, 1))), rand_word(rng), rand_word(rng)]
+        item = ident if unit else 0xFFFFFFFF if mut("stackable-none-minus-one") else 0
+        got = rig.run(0x53_D220, stack, unit)
+        cursor = stack[0] if not stack[1] or mut("stackable-cursor-kept") else 0xFF
+        check(got, sent(rig, b"\x3f" + u(cursor, 1) + u(item, 4) + u(stack[3], 2)), "0x53d220")
+        yield 0x53_D220, [*stack, item], got
+        got = rig.run(0x53_D370, [], unit)
+        check(got, sent(rig, b"\x47" + u(kind, 1) + b"\0" + u(ident, 4) + bytes(4)), "0x53d370")
+        yield 0x53_D370, [kind, ident], got
+        byte = rand_word(rng)
+        got = rig.run(0x53_D3C0, [byte], unit)
+        check(got, sent(rig, b"\x48" + u(kind, 1) + u(byte, 1) + u(ident, 4) + bytes(4)), "0x53d3c0")
+        yield 0x53_D3C0, [kind, ident, byte], got
+        other = 0 if index % 3 == 2 else rig.make(rng, 0)
+        other_id = rig.m.r32(other + 0xC) if other else none
+        got = rig.run(0x53_DA40, [other, byte], unit)
+        check(got, sent(rig, b"\x74" + u(byte, 1) + u(ident, 4) + u(other_id, 4)), "0x53da40")
+        yield 0x53_DA40, [ident, other_id, byte], got
+        data = rig.make(rng, rng.getrandbits(32), 0x20)
+        portal = rig.make(rng, 2, x14=data)
+        rig.state = rand_word(rng)
+        got = rig.run(0x53_D900, [], portal)
+        area, ident = rig.m.r32(data + 4), rig.m.r32(portal + 0xC)
+        check((got, rig.asked), (sent(rig, b"\x60" + u(rig.state, 1) + u(area, 1) + u(ident, 4)), [("interact", portal)]), "0x53d900")
+        yield 0x53_D900, [rig.state, area, ident], got
+        edx = rand_word(rng)
+        stack = [pick(index, (0xFFF, 0x1000, 0x8000, 0xFFFF, 0), rng), pick(index, (0, 1, 0x100, 0x80000000), rng), rand_word(rng)]
+        got = rig.run(0x53_DB20, stack, edx)
+        left = stack[1] & 0xFF if mut("hotkey-left-low-byte") else stack[1]
+        skill = (stack[0] & (0xFFFF if mut("hotkey-skill-16-bit") else 0xFFF)) | (0x8000 if left else 0)
+        check(got, sent(rig, b"\x7b" + u(edx, 1) + u(skill, 2) + u(stack[2], 4)), "0x53db20")
+        yield 0x53_DB20, [edx, *stack], got
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
     move_cases,
     cast_cases, skill_level_cases, skill_list_cases,
     join_cases, relation_cases, portal_cases,
     copy_cases, chat_cases, event_cases,
+    rest_fixed_cases, rest_copy_cases, rest_unit_cases,
 )
 
 
@@ -1217,7 +1306,10 @@ def inc(count):
     print("// level each; 53d9c0, 53ddc0, 53de50 as a builder; 53df00: the id, party; 53c940: the id, class, level, party,")
     print("// word, name, the client's four bytes and string; 53db90: the owner's id, the stack words, its name; 53cad0,")
     print("// 53d830, 53d840, 53c850: the record's bytes; 53c750: the record's bytes 0..3, dword, bytes 8, 9, name field,")
-    print("// message (- an empty string).")
+    print("// message (- an empty string). 53b400, 53b470, 53c1d0, 53d850, 53d880, 53e0a0, 53e0e0, 53e110, 53db20 as a")
+    print("// builder; 53d7b0, 53da10, 53dff0, 53e8d0: the record's bytes; 53d220: the stack words, the item's id (0 none);")
+    print("// 53d370, 53d3c0: the unit's type and id, the stack word; 53da40: the two ids, the flag; 53d900: the state, the")
+    print("// area, the object's id.")
     for line in lines:
         print(f'    "{line}",')
 

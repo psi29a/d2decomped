@@ -211,4 +211,34 @@ auto chat(const ChatLine& line) -> std::optional<Bytes>;
 // record is short.
 auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes>;
 
+// The id and a dword: 0x5f's shape.
+auto id_dword(std::uint8_t id, std::uint32_t word) -> Bytes;
+// 0x0e object state: the object's mode.
+auto object_state(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t byte_7,
+                  std::uint32_t mode) -> Bytes;
+// 0x20 another player's stat; nullopt as stat().
+auto player_stat(std::uint8_t id, std::uint32_t player_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes>;
+// 0x11 an overlay on a unit: its Overlay.txt row.
+auto unit_overlay(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t overlay) -> Bytes;
+// 0x3f a stackable used: the cursor to show (0xff when `cleared`), its item (0 none) and skill.
+auto stackable_used(std::uint8_t cursor, bool cleared, std::uint32_t item_id, std::uint16_t skill) -> Bytes;
+// 0x47 and 0x48: the unit's equipment checked again (kNoUnitType / kNoUnitId for none).
+auto check_equipment(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes;
+auto check_equipment_48(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t byte_2) -> Bytes;
+// 0x57 a monster turned boss: its name seed, first three mods and whether it is a champion.
+struct MonsterEnchant { std::uint16_t name_seed = 0, mods_0_1 = 0, mod_2 = 0, champion = 0; };
+auto monster_enchants(std::uint32_t unit_id, std::uint8_t unit_type, const MonsterEnchant& enchant) -> Bytes;
+// 0x60 a portal's state and the area it leads to.
+auto portal_state(std::uint8_t state, std::uint8_t area, std::uint32_t object_id) -> Bytes;
+// 0x74 a corpse's items: 0 leaves them on it.
+auto assign_corpse(std::uint8_t flag, std::uint32_t player_id, std::uint32_t corpse_id) -> Bytes;
+// 0x7b a skill hotkey: the skill keeps 12 bits.
+auto skill_hotkey(std::uint8_t slot, std::uint32_t skill, bool left, std::uint32_t item_id) -> Bytes;
+// 0x97 the weapon switch.
+auto weapon_switch() -> Bytes;
+// 0x98 the class an Evil Hut spawns.
+auto hut_spawn(std::uint32_t unit_id, std::uint16_t monster_class) -> Bytes;
+// 0x9b a dead merc's name and what it costs to raise.
+auto merc_revive_cost(std::uint16_t name, std::uint32_t cost) -> Bytes;
+
 } // namespace d2d::net::d2gs::scmd
