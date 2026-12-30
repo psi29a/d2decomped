@@ -22,10 +22,12 @@
 #include <fstream>
 #include <ios>
 #include <istream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -162,6 +164,43 @@ void plain_cases(Arena& arena) {
     std::printf("OK: Fenris and a cycle vine see a corpse at their feet and none far off\n");
 }
 
+// The pet's own subtile is the centre, not its owner's: a corpse at the owner's feet 30 subtiles off is not seen,
+// one 10 off the pet with the owner 30 away is (0x5ed5c3 / 0x5ec9dc: EDX the pet).
+void centre_cases(Arena& arena) {
+    constexpr std::uint32_t kCentre = (1000u << 16) | 0x8000u, kAway = kCentre + (30u << 16);
+    for (const int kind : { kFenris, kVine }) {
+        const int value = kind == kFenris ? 0 : 10;
+        if (arena.sees({ kind, value, kCentre, kCentre, kAway, kCentre, kAway, kCentre }))
+            throw std::runtime_error("pet corpse reach: kind " + std::to_string(kind) + " saw a corpse at its owner's feet");
+        if (!arena.sees({ kind, value, kCentre, kCentre, kAway, kCentre, kCentre, kCentre + (10u << 16) }))
+            throw std::runtime_error("pet corpse reach: kind " + std::to_string(kind) + " missed a corpse 10 off itself");
+    }
+    std::printf("OK: Fenris and a cycle vine search round themselves, not their owner\n");
+}
+
+// A vine's calc of 5 or less searches 5 round it (0x5eca10), so never a radius of 0 or less; 50 or more searches 50.
+void held_cases(Arena& arena) {
+    constexpr std::uint32_t kCentre = (1000u << 16) | 0x8000u;
+    for (const auto& [value, radius] : { std::pair{ -3, 5 }, std::pair{ 0, 5 }, std::pair{ 5, 5 }, std::pair{ 50, 50 }, std::pair{ 60, 50 } }) {
+        const auto at_x = [&](int off) { return kCentre + (std::uint32_t(off) << 16); };
+        if (!arena.sees({ kVine, value, kCentre, kCentre, kCentre, kCentre, at_x(radius), kCentre })
+            || arena.sees({ kVine, value, kCentre, kCentre, kCentre, kCentre, at_x(radius + 1), kCentre }))
+            throw std::runtime_error("pet corpse reach: a vine's calc of " + std::to_string(value) + " didn't search " + std::to_string(radius));
+    }
+    std::printf("OK: a cycle vine's calc is held to 5..50\n");
+}
+
+#include "../pet_corpse_reach_cases.inc"
+
+// The frozen replay (pet_corpse_reach.py inc 1500 1): each case as game.exe's search answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& row : kPetCorpseReachCases)
+        differ += int(arena.sees({ row.kind, row.value, row.pet_x, row.pet_y, row.owner_x, row.owner_y, row.corpse_x, row.corpse_y }) != (row.found != 0));
+    if (differ != 0) throw std::runtime_error("pet corpse reach: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen pet corpse reach cases match game.exe\n", std::size(kPetCorpseReachCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -174,6 +213,9 @@ int main(int argc, char** argv) try {
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
     plain_cases(arena);
+    centre_cases(arena);
+    held_cases(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
