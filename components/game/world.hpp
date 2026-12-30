@@ -1127,6 +1127,7 @@ struct World {
     bool camp_cain_placed = false;                                 // placed since the town's NPC states were last current
     void camp_cain_state();                                        // those states take his new spot once they're current
     void music_cue(std::string_view sound);                       // one-shot quest music
+    int sun_altar_walks(std::uint32_t now_ms, bool& took_part);    // the Tainted Sun altar's shares and voices; others' amulets
     void music_cue_near(std::string_view sound, float x, float y);   // to each player whose room or one next to it holds (x, y)
     void give_item(std::string_view code, std::uint32_t now_ms, int ilvl = 1, int quality = 2);
     // An item into a player's inventory (event 4, 0x543d80(game, player, item)):

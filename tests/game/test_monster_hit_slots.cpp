@@ -5,7 +5,7 @@
 // - hit 56 (FUN_005acc50, diablogeddoncontrol): with an owner, its record walked over sHitPar1 subtiles of where
 //   the flight ended, then HitSubMissile1 there; it returns 1, so a unit it struck takes no blow and it ends.
 // - hit 12 (FUN_005aa730, chain lightning): returns 3, so the unit it struck takes the blow and it ends whatever
-//   its CollideKill; the chain's hop (data +0x28 over 1) is not a monster's (ponytail).
+//   its CollideKill; the chain's hop (data +0x28 over 1) is not a monster's.
 // - hit 2 (FUN_005a9d80 -> FUN_005a9370, the catapult's plague ball): the unit it struck takes the blow and the
 //   spokes go from its subtile (else the missile's): even ways in steps of sHitPar2, odd in steps of sHitPar1.
 // - hit 50 (FUN_005ac800, plague vines trail): the unit it meets takes the blow (2, on) until its last sHitPar1

@@ -354,7 +354,9 @@ auto World::make_client_players() -> void {
 // after its count: this tick's last frame, or the next one when the tick has
 // stepped none.
 auto World::ground_rooms_up() -> void {
-        ground_expiry_frame(day_frames.empty() ? quest_clock.frame + 1 : quest_clock.frame, true);
+        const std::uint32_t frame = day_frames.empty() ? quest_clock.frame + 1 : quest_clock.frame;
+        ground_expiry_frame(frame, true);
+        if (!fight.remote_monsters) fight.bring_back(frame);
     }
 
 // The items' timers, kind 3 (FUN_00541320 -> FUN_00562da0 -> FUN_00562d30): one
@@ -485,9 +487,11 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
                 room_positions.push_back({ level_of(*player), player->player.x, player->player.y });
             const auto pins = pinned_rooms();
             for (std::size_t at = 0; at < day_frames.size(); ++at) {
-                sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
+                const std::uint32_t frame = quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at);
+                const auto freed = sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
+                if (!fight.remote_monsters) fight.put_away(freed, frame, now_ms);
                 step_client_ring(*game_data, fight.spawning, room_positions);   // each active act's client frame (FUN_0044c790 -> FUN_0061b920)
-                ground_expiry_frame(quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at));   // FUN_0052d310, last in the frame
+                ground_expiry_frame(frame);   // FUN_0052d310, last in the frame
             }
         };
         first_turn = true;

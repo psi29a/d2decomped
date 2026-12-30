@@ -326,8 +326,8 @@ Assassin, a Shadow) goes on, by the used skill's record byte `+0x168`, Skills.tx
 `weapsel` (every 1.14d row's matches, read from the loaded tables in `tools/emu`,
 `drlg.boot()`): Double Swing, Double Throw, Frenzy and the
 Assassin's claw skills Fists of Fire, Dragon Claw, Claws of Thunder,
-Blades of Ice 3; Whirlwind 2; Dragon Talon, Dragon Tail, Dragon Flight 4;
-every other row 0):
+Blades of Ice 3; Whirlwind 2; Left Hand Throw, Left Hand Swing 1; Kick,
+Smite, Dragon Talon, Dragon Tail, Dragon Flight 4; every other row 0):
 - 0: the right-hand component's item (`d2d_inv_worn_by_component(inv, 5)`)
   when it's a weapon (ItemTypes 0x2d), else the left hand's (6).
 - 1: the left hand's.
@@ -934,7 +934,11 @@ Oracle: `tools/emu/skill_sight.py` runs `FUN_0056f640` on 600 cases
 `FUN_0056faf0` -> `FUN_0056f640`): a Shadow's Psychic Hammer and sentries (`Fight::shadow_cast`). An item's cast of
 a row with ItemCheckStart (flags bit 33, +8 & 2, the field table at `0x61682b`; `FUN_005fda80` `0x5fdc05..0x5fdc15`):
 of the 0x804 rows, stock 1.14d sets it on Hydra and Bone Prison (`Fight::item_cast`, `test_cast_sight`). Their
-start functions beyond this test aren't run for an item.
+start functions run after it (`test_item_cast`): Hydra's (srvstfunc 14, `FUN_005c9220`: the caster in a room, the
+point of `FUN_0056d2c0` in it or its near list by `FUN_00463740`, that room not a town's by `FUN_0061ab00`) and Bone
+Prison's (19, `LAB_005c3270`: `FUN_00553540`'s target unit, in a room that isn't a town's; none refuses, and an
+item's cast at a point has none, `FUN_00648ad0` clearing the path's +0x58). d2d's player cast of Bone Prison at
+bare ground isn't refused yet (not this path).
 
 ### Bone Prison's start wants a unit (srvstfunc 19, traced 2026-12-30)
 `LAB_005c3270` takes the path's target unit (`FUN_00553540`), returns 0
@@ -989,6 +993,11 @@ stands (range none); d2d walked up and swung instead. Not ported: the mode
   a remembered hand skill back unless its status is 2 or 7. d2d:
   `skill_refused` (the weapon-type gate, Throw's own), `Fight::impossible`;
   "Can the skill go now" has the statuses.
+  The picker asks each icon as it draws it (FUN_004aa3a0 calls FUN_004d9fc0
+  at 0x4aa52a's `LAB_`, then FUN_004a9870 with colour 0, 4 or 1), a charged
+  entry's node too. d2d asks `client_status` an icon at a time on the
+  screen's player (`SkillBar::status`); a d2d LAN joiner, whose World does
+  not move, still has the weapon gate and auras alone.
   ponytail: the remembered hands (FUN_004c1200) aren't kept.
 - Tooltip: the button's and the picker's (FUN_004a8d50 -> FUN_004ef990:
   unit, skill, level, calc, draw mode, x, y) is the plain skill tooltip at
@@ -2452,8 +2461,15 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     without flag 0x1000, returns before both walks (0x57c6e1..0x57c6f5); d2d:
     `Target::takes_blow`, asked by `strike_hooks` for a swing, kick or missile. Oracle:
     `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
-    handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
-    inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,
+    handlers, `test_item_hook_order`).
+    A skill on hit casts inside its hook: FUN_005c0470 calls FUN_005fdca0 (0x5c0536 /
+    0x5c0558) or FUN_005fdd60 (0x5c0584) itself, which go through FUN_005fda80 to
+    FUN_0056f7f0, and that calls the srvdofunc (table 0x7322b0) and makes the srvmissile
+    before it returns. So the cast's draws on the wearer's seed come before those of every
+    older hook in the walk, and the whole walk (FUN_0057c6c0) is before the blow's damage
+    (FUN_0057cee0). d2d casts before the damage too (`Fight::land` runs
+    `item_hit_events`, then `blow_hurt`), but after all the hooks' draws: game.exe's order needs `rules::strike_hooks` to call back at the skill hook.
+    Not traced: PvP (the handlers draw on a player struck,
     d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
     Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
@@ -2606,7 +2622,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
     dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
     d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
-    approximated).
+    approximated). The merc's self states go through `Fight::merc_add_state`: Chilling Armor's (Fortitude) stats,
+    not its bolt; Bone and Cyclone Armor (absorbdamage, the Bone and Rain runewords) aren't taken.
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of
@@ -2727,8 +2744,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   velocity / 4096 subtiles, so Run / 80 cells; d2d: `Monster::leap_pace`,
   `leap_done`, `test_leap_pace`; not ported: the landing's 0x80 stamp; FUN_005da120's wait for a unit not
   yet there: Leap Attack's only, monster-ai.md), at the next it lands (FUN_005da120) and knocks back each
-  monster within calc1 subtiles (result 9, FUN_0056bad0). d2d:
-  `Fight::leap`. FUN_005d9a10 (EAX the skill) in subtiles: range =
+  monster within calc1 subtiles (result 9, FUN_0056bad0 from 0x5da443, a player leaper's only: x 0 and y 0, so
+  FUN_0056b7e0 walks round the leaper's own subtile, dx² + dy² ≤ calc1² on whole subtiles, the place inside
+  one no part; a calc1 of 0 or less knocks back nobody, 0x56b80d; `tools/emu/leap_knock_reach.py`,
+  `test_leap_knock_reach`). d2d: `Fight::leap`, the landing in `Fight::hurt_side`. FUN_005d9a10 (EAX the skill) in subtiles: range =
   aurarangecalc; d = FUN_006417f0(caster, point) = (short + 2 × long) / 2,
   at least 1; over range the point becomes caster + (point − caster) ×
   range / d (C division, each axis). sx = point y − caster y, sy = caster

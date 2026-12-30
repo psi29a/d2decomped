@@ -130,10 +130,49 @@ void check_made_up_level() {
     check_pads(world, open, 0, 1);
 }
 
+// Three pads of one row in one room: each goes to the newest of the others
+// (FUN_00581bf0 takes the first on the room's unit list, +0x74, where a
+// unit made later stands first), not the first in the level's list.
+void check_newest_pad() {
+    d2d::test::TestData fixture;
+    Level open;
+    open.id = d2d::rules::level_ids::kArcaneSanctuary;
+    open.ds1 = d2d::ds1::Map(48, 48, 1, 1);
+    open.walk.assign(240 * 240, 0);
+    std::uint32_t made = 0;
+    for (const float x : { 17.1f, 19.1f, 21.1f }) {
+        auto& pad = open.npcs.emplace_back();
+        pad.root = "objects";
+        pad.operate_fn = d2d::rules::operate_fn::kTeleportPad;
+        pad.object_id = 1;
+        pad.unit_id = ++made;
+        pad.x = x; pad.y = 20.1f;
+        pad.room = room_of(open, pad.x, pad.y);
+    }
+    assert(open.npcs[0].room >= 0 && open.npcs[0].room == open.npcs[2].room);
+    Character character;
+    character.name = "Headless";
+    World world(&fixture.data, -1, -1);
+    world.enter(character);
+    world.level = &open;
+    world.fight.enter(&open);
+    std::uint32_t now = 1000 * kTickMs;
+    for (const auto& [from, target] : { std::pair{ 0, 2 }, std::pair{ 2, 1 }, std::pair{ 1, 2 } }) {
+        world.actor->player.x = open.npcs[std::size_t(from)].x;
+        world.actor->player.y = open.npcs[std::size_t(from)].y;
+        world.operate(from, now += kTickMs);
+        const int subtile = int(std::floor(world.actor->player.x * 5)), expected = int(std::floor(open.npcs[std::size_t(target)].x * 5));
+        if (subtile != expected) std::fprintf(stderr, "pad %d: to subtile %d, not pad %d's %d\n", from, subtile, target, expected);
+        assert(subtile == expected);
+    }
+}
+
 }  // namespace
 
+// The made-up level's two checks (FUN_00581bf0), then the real one's pads.
 int main() try {
     check_made_up_level();
+    check_newest_pad();
     std::puts("OK: a teleport pad lands and arrives as game.exe does (FUN_00581b50, FUN_00554ea0)");
 
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");

@@ -58,6 +58,24 @@ int main() try {
     ask = client_ask(world.fight, 126, none, false, 0, 1000);
     assert(ask.skill == 0 && ask.status == 0);
     assert(client_ask(world.fight, 126, none, false, 1200, 1000).status == 8);
+    // The skill picker's colour is this status an icon at a time (FUN_004aa3a0 -> FUN_004d9fc0): no Attack in an
+    // AttackNoMana skill's place, and a charged entry by its own level, at no mana, with the same delay and guard.
+    assert(client_status(world.fight, 126, none, false, 0, 1000) == 1);
+    d2d::d2s::Item wand;
+    wand.id = 7;
+    wand.location = d2d::d2s::item_location::kEquipped;
+    wand.slot = d2d::d2s::body_location::kRightArm;
+    wand.props = { d2d::d2s::ItemProp{ .stat = d2d::d2s::kChargedSkill, .param = 56 << 6 | 1, .value = 5 << 8 | 3 } };
+    lead.character.items = { wand };
+    const ChargedSkill entry = charged_skills(lead.character.items).at(0);
+    lead.character.stats.values[d2d::d2s::kMana] = 0;
+    assert(client_status(world.fight, 56, none, false, 0, 1000) == 1);      // the character's own Meteor: no mana
+    assert(client_status(world.fight, 56, entry, false, 0, 1000) == 0);
+    assert(client_status(world.fight, 56, entry, true, 0, 1000) == 8);      // the cast delay reddens the entry
+    assert(client_status(world.fight, 56, entry, false, 1200, 1000) == 8);  // and so does the guard
+    assert(lead.item_charge.item == -1 && lead.skill_delay == 5000);        // nothing kept
+    lead.character.stats.values[d2d::d2s::kMana] = 10 << 8;
+
     // Meteor's 30 frames: the guard is 12 of them; a 5-frame delay its own 5.
     assert(client_skill_guard(1000 + 30 * 40, 1000) == 1000 + 12 * 40);
     assert(client_skill_guard(1000 + 5 * 40, 1000) == 1000 + 5 * 40);

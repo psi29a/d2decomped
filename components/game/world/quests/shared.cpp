@@ -1018,8 +1018,7 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
         // 0x5abe50: its end makes the portal.
         // It also drops cairnstonessky (1 to 6 lightning) around it (Fight::missile_tick's do 17), the operator's:
         // FUN_00593710 hands FUN_0056ede0 its operator (EDX = its argument +8, 0x593a19), skill 0 at level 1.
-        // ponytail: a sky missile doesn't touch the owner's side (CollideFriend: game.exe spends it on them,
-        // unharmed).
+        // CollideFriend: one meeting the owner's side is spent on it, unharmed (Fight::world's missiles).
         tristram_due = { level, spot_x, spot_y, now_ms };
         if (const auto stones = game_data->missiles.find("cairnstones"); stones != game_data->missiles.end()) {
             tristram_due.born += std::uint32_t(std::max(stones->second.range - stones->second.param1 - stones->second.param5, 0)) * kTickMs;
