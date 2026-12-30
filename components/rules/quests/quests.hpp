@@ -587,6 +587,7 @@ struct SevenTombsQuest {
     bool duriel_dead = false;  // data+1
     bool tyrael_talks = false; // data+0x18 2
     bool tyrael_portal = false;   // data+0xf
+    bool tyrael_done = false;     // data+0x3d: joined done (0x59d5a4), so he goes at his first think (FUN_0059df50)
     bool tyrael_gone = false;     // Tyrael has left the Lair (his NpcStationary think, FUN_005e73a0)
     bool jerhyn_pending = false, reward_pending = false, tyrael_pending = false;   // data+8, +10, +9
     bool staff_placed = false; // data+0xd: placed, the way down not open yet
@@ -722,15 +723,18 @@ struct TaintedSunQuest {
     // bit 13, the 10-tick log timer.
     struct Use { bool refused = false, used = false, took_part = false; int amulets = 0; };
     Use use_altar(QuestBits& quest_bits, QuestBits& game_bits, bool has_amulet, bool has_staff);
-    // A player's share of the altar (the operator's, one in its room or
-    // their party's): bits 1 and 13, 14 off, unless done. True: bit 13.
+    // Another player's share of the altar (FUN_0059a680): bits 1 and 13,
+    // unless done or closed. True: bit 13.
     static bool credit(QuestBits& quest_bits) {
-        if (!quest::bit(quest_bits, kQuest, 0)) {
+        if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 15)) {
             quest::set(quest_bits, kQuest, 1);
             quest::set(quest_bits, kQuest, 13);
-            quest::set(quest_bits, kQuest, 14, false);
         }
         return quest::bit(quest_bits, kQuest, 13);
+    }
+    // After the shares (LAB_00599fe0): bit 14 to one neither done nor due.
+    static void missed(QuestBits& quest_bits) {
+        if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) quest::set(quest_bits, kQuest, 14);
     }
     // Whether a player gets a Viper Amulet from it (LAB_0059a770).
     static bool wants_amulet(const QuestBits& quest_bits, bool has_amulet, bool has_staff) { return !has_amulet && !has_staff && !quest::bit(quest_bits, 10, 0); }

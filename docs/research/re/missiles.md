@@ -228,6 +228,43 @@ inclusive `rng.range(phys_lo, phys_hi)` whenever `phys_hi > 0`, even with
 not cover a physical missile, so this change does not validate the physical
 range.
 
+## Whose skill a record takes — FUN_0064b860
+
+`FUN_0059fa30` sets the new missile's skill and level (`FUN_0064a240`,
+`FUN_0064a1e0`), then builds its record (`FUN_0059f900` → `FUN_0064b860`).
+The builder picks the damage (0x64b8ce..0x64b9c2) by the Missiles row, not
+by the caster:
+
+| Row | The record's damage |
+|---|---|
+| Skill (+0x194) under 1, no MissileSkill (+5 bit 7) | the row's own, EType +0xe4 |
+| Skill over 0, no MissileSkill | the row's Skill, whoever fired it |
+| MissileSkill | the missile's own skill (`FUN_0064a280`) when over 0, else the row's |
+
+The skill gives the physical (`FUN_00647bc0` / `FUN_00647d00`), the element
+(`FUN_00644d50` / `00644e40` / `00644f20`, EType +0x1dc) and the SrcDam
+(+0x1a5; 0 when the row's SrcDamage is -1) of the owner's stats 21 / 22, all
+at the missile's level. The missile's skill stat stays the caster's, so a
+hit function's calcs are still the caster's skill's. Re-check:
+`tools/emu/monster_missile_record.py --mutation-check`
+(frozen for `test_monster_record_skill`).
+
+Stock monster casts whose row names another skill than the caster's
+(Missiles.txt, Skills.txt and MonStats.txt 1.14d): ShamanIce's glacialspike
+(Glacial Spike, the Fallen Shaman of MonStats 645), PrimeBolt's
+chargedstrikebolt (Charged Strike, Mephisto), HydraMissile's hydra (Hydra),
+and the Catapult Charged Ball's catapultchargedballbolt (Charged Bolt, hit
+38's sub). d2d: `record_skill` and `skill_missile_blow`, in
+`andariel_missile` and hit 38's bolts (`test_monster_row_skill`,
+`test_carried_missile`). The MissileSkill rows a monster fires (firearrow,
+coldarrow, explodingarrowexp2, freezingarrowexp3) keep the arrow's skill.
+
+The mode shots whose row names a Skill (MissA1 chainlightning of
+trap-lightning and seventombs, firebolt / nova of trap-nova, infernoflame1 of
+venomlord's MissS1) are not ported here: the chest traps already take the
+row's skill (`World::spring_trap`), 7TIllusion has no think in d2d, and
+d2d's Megademon never shoots its S1.
+
 ## The client's hit and explosion — FUN_004d2d70 (ECX missile, EDX unit hit or 0, stack `ended`)
 
 Missiles.txt record (0x1a4 bytes, table at `PTR_DAT_00744304 + 0xb64`,
@@ -1693,7 +1730,14 @@ When a dead unit leaves the hash: a room's release (`FUN_0052d240`, at least 132
 near, drlg.md "Freeing a room") hands each unit to `FUN_005433f0`, a monster on to `FUN_005431f0`, which stores it or
 not by its flags and then removes it with `FUN_00555600` whether it is alive or dead (but for one path, a unit with
 the sign bit of `+0xc4` that `FUN_0058f0d0` answers 0 for, which stays). No timer of the sweep's own frees a corpse
-in a room that is up. Not traced: the other callers of `FUN_00555600` that may take a corpse sooner.
+in a room that is up. A skill that consumes a corpse frees it sooner with the same `FUN_00555600`: do 31
+(`FUN_005c4b00`, Raise Skeleton / Skeletal Mage, the table's slot 0x73232c) and do 108 (`FUN_005cdc10`,
+RegurgitatorEat, slot 0x732460). The pets' removals call it too (`FUN_00574570`, the pet list's flush;
+`FUN_0056d840`, a unit with +0xc8 bit 0x100). `FUN_005ad730` starts with `FUN_00552fd0` on the missile and
+returns without an owner, so a missile whose owner's unit has gone lands no record. d2d keeps a consumed
+corpse's entry (`Monster::corpse_used`, which Corpse Explosion and Find Item set too, and neither calls
+`FUN_00555600`): its leech writes a life nothing reads again, and a missile still in flight from it deals
+its damage, not ported. Not traced: the other callers of `FUN_00555600`.
 
 ## Server hit functions on a monster's missile
 
@@ -1746,8 +1790,7 @@ struck; `test_healing_vortex`). Before it the vortex struck as a plain blow and 
 the minions it was sent to heal. Hit 2 (`FUN_005a9d80` -> `FUN_005a9370`, rows 419 and 436): `plague_ring` / `spokes` in
 `missiles_update`, from the struck unit's subtile (`0x5a9dc3` hands the unit on as the start, else the
 missile) or where the flight ended, the unit taking the blow and the missile ending (it returns 3);
-`tools/emu/monster_hit_slots.py`, `test_monster_hit_slots`. Hit 59's ring shares `spokes`. Hit 12 (`FUN_005aa730`, rows 93, 232, 267): returns 3 whatever its CollideKill (so row 267's CollideKill 0 ends too); its chain needs data +0x28 over 1, not traced for a monster's cast (ponytail in `missiles_update`). Not yet: the other
-slots monster rows use (todo.md).
+`tools/emu/monster_hit_slots.py`, `test_monster_hit_slots`. Hit 59's ring shares `spokes`. Hit 10 (`FUN_005aa650`, rows 86, 193, 329): the knights' Bone Spirit is do 10's (`FUN_005db6d0`), which sets data +0x28 to 1 at a unit; so it returns 4 (flies on) for every unit but that one, dead or gone too, and 3 for it (`missiles_update` by `Missile::target_id`; `tools/emu/monster_hit_rest.py`, `test_monster_missile_skill_hits`). Hit 13 (`FUN_005aa8b0`, rows 96, 271, 336: the Summoner's and Fallen Shaman's spikes, the hell meteor): one walk (`FUN_0056bad0`) round the missile's subtile over sHitPar1, under 1 the skill's aurarangecalc (at least 1); the element alone (`FUN_005a8c70`), and sHitPar2 frames, under 1 the auralencalc, over the record's cold or freeze length when over 0 (`FUN_005a8f20`; a fire record takes none). `FUN_0056bad0` returns 1 whatever it walked, so the hit returns 1: no blow of the missile's own, on a unit or at its flight's end. d2d: `spike_burst`; a cold length lands as a chill, as the plain frze missiles' do. Hit 4 (`FUN_005b07a0`, rows 41, 87: the archers' exploding and freezing arrows): one `FUN_0059fa30` per HitSubMissile1..4 over 0, at the arrow, with its skill and level (`FUN_005adf10` runs the made one's hit at once only with the arrow's sHitPar1 over 0; both rows have 0), and it returns 3. The sub rows (explodingarrowexp2, freezingarrowexp3) are MissileSkill, so `FUN_0064b860` gives their record the arrow's skill's element (MonExplodingArrow's, MonFreezingArrow's), and their hit 1 over sHitPar1 5 goes off a frame on. d2d: `arrow_burst`, the sub unseen (the client makes its own explosion). Hit 12 (`FUN_005aa730`, rows 93, 232, 267): returns 3 whatever its CollideKill (so row 267's CollideKill 0 ends too); its chain needs data +0x28 over 1, which no monster's cast gives: a chainlightning gets it from a skill's do (do 26, `FUN_005ca1b0`, calc1) or the chain itself, and no Missiles row lays one; the monsters' other chainlightnings are MissA1 (trap-lightning, seventombs), at 0, and the one MonStats skill of do 26 is the Wills o' the Wisp's Chain Lightning, whose think (`FUN_005f39b0`) casts no skill.
 
 ## Other `UNIT/Missile.cpp` routines: creation and callback helpers (static trace)
 

@@ -40,6 +40,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -531,6 +532,8 @@ struct Fight {
     std::unordered_map<const Level*, std::vector<Monster>> kept;   // the other levels', while the player is away
     std::unordered_map<const Level*, std::vector<Missile>> kept_missiles;   // a level's in flight while another has its turn (World::swap_to)
     std::unordered_map<const Level*, std::vector<Missile>> kept_pending;    // and its `pending`
+    std::unordered_map<const Level*, std::uint32_t> fought_at;     // when each level last had its frame, ms (stand_down)
+    std::unordered_set<const Level*> away_on;                      // the levels with monsters put away (bring_back)
     Spawning spawning;                                   // the game's rooms in play and what they spawned (new_game)
     std::vector<Missile> missiles;         // in flight in the Blood Moor
     int missile_sounds = 0;                // the last Missile::sound handed out
@@ -1479,6 +1482,11 @@ struct Fight {
     // The player went to `to`: an outdoor level's monsters come back, the last one's are kept as they were;
     // nothing in flight follows.
     void enter(const Level* destination);
+    // Back on a level no player was on for a while: a swing or a cast that ran out meanwhile is over, and struck no one.
+    void stand_down(std::uint32_t now_ms);
+    // Rooms just freed (sweep_idle_rooms), and rooms up again: their monsters put away, and back.
+    void put_away(std::span<const std::pair<const Level*, std::size_t>> freed, std::uint32_t frame, std::uint32_t now_ms);
+    void bring_back(std::uint32_t frame);
     // Another level's turn (lan-host stage 9, World::swap_to): its monsters
     // and missiles in, this one's kept, nobody's target dropped.
     void take_turn(const Level* destination);
