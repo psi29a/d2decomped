@@ -137,9 +137,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
-#ifdef __vita__
-#include <SDL3/SDL_main.h>   // SDL's main runs ours on a 512 KB stack
-#endif
 #ifdef __ANDROID__
 #include <SDL3/SDL_main.h>   // SDL's activity calls ours as SDL_main
 #include <pthread.h>
@@ -153,6 +150,11 @@ using namespace d2d::client;
 // ponytail: a guess, not measured on a Vita; lower it if SDL's GXM runs short.
 extern "C" {
 unsigned int _newlib_heap_size_user = 300 * 1024 * 1024;
+// The main thread's stack (vita-elf-create writes it in the process parameters): 256 KB without it, where main's
+// frame and load_scene's alone take over 300 KB (#1386). Then every std::thread's (pthread-embedded's create.c),
+// PTHREAD_STACK_MIN without it. tools/porter.sh checks both are in the ELF.
+extern const unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
+unsigned int _pthread_stack_default_user = 1024 * 1024;
 }
 #endif
 
