@@ -58,7 +58,7 @@
       "label": "Startup movies",
       "in": "args",
       "choices": [
-        { "label": "Play them", "args": [] },
+        { "label": "Game's option", "args": [] },
         { "label": "Skip them", "args": ["--no-video"] }
       ]
     }
