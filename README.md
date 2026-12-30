@@ -86,8 +86,13 @@ this reimplementation.
 headless mode and local control channel for scripted play and testing, and
 opt-in crash reports from the launcher (off by default; see
 [apps/README.md](apps/README.md)), and gamepad play.
-Small comforts, each switchable off with `--toggle`: gold is picked up by
-walking over it, roofs turn see-through around your character, lights reach
+The graphics card can draw the game (Vulkan, Direct3D 12 or Metal; the
+launcher's Renderer box). The CPU stays the default and the fallback. The 3D
+drivers' look (coloured light, hit flash, smooth floors, perspective) is
+optional.
+Small comforts, each switchable in the game's Options > D2D Options, the
+launcher's Game options or with `--toggle`: magic items on the ground glow in
+their rarity's colour, gold is picked up by walking over it, roofs turn see-through around your character, lights reach
 the screen's edges at any resolution, the world's sounds pause with the
 game menu, and Configure Controls can put Attack and the right-hand skill on
 a mouse's extra buttons.
