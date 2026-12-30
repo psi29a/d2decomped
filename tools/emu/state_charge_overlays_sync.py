@@ -253,6 +253,29 @@ def make_case(rng):
     }
 
 
+def frozen_rows(machine, rig, count, seed):
+    """game.exe's shown rows as tests/stacked_overlays_cases.inc lines: overlay1..4, stat 169, max, front, back."""
+    rng = random.Random(seed)
+    lines = []
+    for index in range(count):
+        first = rng.choice([-1, 100, 100, 100])
+        last = -1 if first < 0 else first + rng.choice([4, rng.randint(0, 4)])
+        back = rng.choice([-1, 200, 200, 200])
+        back_last = -1 if back < 0 else back + rng.choice([4, rng.randint(-1, 5)])
+        charges, most = rng.randint(0, 9), rng.randint(0, 9)
+        if index < 15:   # stock: two runs of five, 1..5 charges under a max of 3, 5 or 8
+            first, last, back, back_last = 260, 264, 277, 281
+            charges, most = 1 + index % 5, (3, 5, 8)[index // 5]
+        case = {"unit": 0x1000, "state_id": 2, "n_states": 5, "slist_ptr": 0x2000, "skill_id": 1, "n_skills": 5,
+                "slvl": 3, "calc_expr": 0x42, "charges": charges, "max_charges": most,
+                "lo1": first, "hi1": last, "lo2": back, "hi2": back_last, "present_ovs": set()}
+        added = [event[2] for event in run_case(machine, rig, case) if event[0] == "add"]
+        front_shown = next((row for row in added if first >= 0 and first <= row <= last), -1)
+        back_shown = next((row for row in added if back >= 0 and back <= row <= back_last), -1)
+        lines.append(f"{{ {first}, {last}, {back}, {back_last}, {charges}, {most}, {front_shown}, {back_shown} }},")
+    return lines
+
+
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -263,6 +286,8 @@ def main():
     ap.add_argument("--count", type=int, default=30)
     ap.add_argument("--seed", type=int, default=477)
     ap.add_argument("--mutation-check", action="store_true")
+    ap.add_argument("--cases", help="write the rows game.exe shows as a C++ include")
+    ap.add_argument("--rows", type=int, default=400)
     args = ap.parse_args()
     if not args.exe or not Path(args.exe).is_file():
         raise SystemExit("pass --exe /path/to/Game.exe")
@@ -284,6 +309,11 @@ def main():
         actuals.append((case, actual))
         if actual != exp:
             fails.append(f"case {idx}: got {actual!r} != exp {exp!r}")
+
+    if args.cases and not fails:
+        lines = frozen_rows(machine, rig, args.rows, args.seed)
+        Path(args.cases).write_text("// Written by tools/emu/state_charge_overlays_sync.py --cases; game.exe's FUN_004d9480.\n"
+                                    + "\n".join(lines) + "\n")
 
     if args.mutation_check and not fails:
         for mname, desc in MUTATIONS.items():

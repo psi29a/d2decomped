@@ -662,6 +662,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto stats = d2d::net::d2gs::s2c::read_state_stats(bits, stat_send_bits)) {
                 if (stats->animation.empty()) unit.animation_states.erase(state);
                 else unit.animation_states.insert_or_assign(state, stats->animation);
+                if (stats->charges > 0) unit.charged_states.insert_or_assign(state, NetGame::Unit::Charged{ stats->skill, stats->level, stats->charges });
+                else unit.charged_states.erase(state);
                 if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
                     cloak_casts.push_back({ .skill = stats->skill, .level = stats->level,
@@ -675,6 +677,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             auto& unit = unit_at(packet[1], read_u32(packet, 2));
             std::erase(unit.states, int(packet[6]));
             unit.animation_states.erase(packet[6]);
+            unit.charged_states.erase(packet[6]);
         }
         break;
     case 0xaa:   // state snapshot as the unit comes into view (FUN_0045efa0)
@@ -683,11 +686,13 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             const bool own = packet[1] == 0 && read_u32(packet, 2) == self_id;
             unit.states.clear();
             unit.animation_states.clear();
+            unit.charged_states.clear();
             if (own) self_state_skills.clear();
             for (const auto& [state, stats] : d2d::net::d2gs::s2c::state_snapshot(packet, stat_send_bits)) {
                 if (!std::ranges::contains(unit.states, state)) unit.states.push_back(state);
                 if (!stats) break;
                 if (!stats->animation.empty()) unit.animation_states.insert_or_assign(state, stats->animation);
+                if (stats->charges > 0) unit.charged_states.insert_or_assign(state, NetGame::Unit::Charged{ stats->skill, stats->level, stats->charges });
                 if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
                     cloak_casts.push_back({ .skill = stats->skill, .level = stats->level,

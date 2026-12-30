@@ -311,8 +311,8 @@ auto Fight::frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void
         const int most = skill.srvdofunc == ServerDoFunction::kStackingStrike ? d2d::rules::eval_calc(game_data->skills, skill.calc[1], env, skill.id, lvl) : lvl;
         const int frenzy_charges = std::min(found == actor->self_states.end() ? 1 : found->level + 1, most);
         const auto until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl), 1)) * 40;
-        if (found == actor->self_states.end()) actor->self_states.push_back({ skill.id, frenzy_charges, until, actor->next_effect_instance() });
-        else *found = { skill.id, frenzy_charges, until, found->instance };
+        if (found == actor->self_states.end()) actor->self_states.push_back({ skill.id, frenzy_charges, until, actor->next_effect_instance(), {}, most });
+        else *found = { skill.id, frenzy_charges, until, found->instance, {}, most };
     }
 
 auto Fight::next_target() -> bool {
