@@ -2711,8 +2711,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   velocity / 4096 subtiles, so Run / 80 cells; d2d: `Monster::leap_pace`,
   `leap_done`, `test_leap_pace`; not ported: the landing's 0x80 stamp; FUN_005da120's wait for a unit not
   yet there: Leap Attack's only, monster-ai.md), at the next it lands (FUN_005da120) and knocks back each
-  monster within calc1 subtiles (result 9, FUN_0056bad0). d2d:
-  `Fight::leap`. FUN_005d9a10 (EAX the skill) in subtiles: range =
+  monster within calc1 subtiles (result 9, FUN_0056bad0 from 0x5da443, a player leaper's only: x 0 and y 0, so
+  FUN_0056b7e0 walks round the leaper's own subtile, dx² + dy² ≤ calc1² on whole subtiles, the place inside
+  one no part; a calc1 of 0 or less knocks back nobody, 0x56b80d; `tools/emu/leap_knock_reach.py`,
+  `test_leap_knock_reach`). d2d: `Fight::leap`, the landing in `Fight::hurt_side`. FUN_005d9a10 (EAX the skill) in subtiles: range =
   aurarangecalc; d = FUN_006417f0(caster, point) = (short + 2 × long) / 2,
   at least 1; over range the point becomes caster + (point − caster) ×
   range / d (C division, each axis). sx = point y − caster y, sy = caster

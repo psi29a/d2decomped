@@ -1438,9 +1438,13 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             actor->player.goal_x = actor->player.x; actor->player.goal_y = actor->player.y;
             if (now_ms >= actor->leap->lands && (actor->seq.empty() || actor->seq_struck >= 2)) {   // there, and its landing event come
                 if (const auto* skill = game_data->skills.get(actor->leap->skill)) {
-                    const float radius = float(calc(*skill, skill->calc[0], actor->leap->level));
-                    for (std::size_t j = 0; j < monsters.size(); ++j)
-                        if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - actor->player.x, monsters[j].unit.y - actor->player.y) * 5 <= radius) {
+                    // Do 77's blast (FUN_0056bad0 from 0x5da443) walks FUN_0056b7e0 round the leaper's own subtile:
+                    // whole subtiles, the place inside one no part; a radius of 0 or less takes nobody (0x56b80d;
+                    // tools/emu/leap_knock_reach.py).
+                    const int radius = calc(*skill, skill->calc[0], actor->leap->level);
+                    const int from_x = actor->player.x.subtile(), from_y = actor->player.y.subtile();
+                    for (std::size_t j = 0; j < monsters.size() && radius > 0; ++j)
+                        if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - from_x, monsters[j].unit.y.subtile() - from_y, radius)) {
                             d2d::rules::Blow blow{ .hit = true };
                             blow.knockback = true;
                             land(j, blow, true, now_ms, player_foe_id());
