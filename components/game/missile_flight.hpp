@@ -745,6 +745,9 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         for (auto& foe : foes) {
             if (!foe.alive || (moving ? !missile_struck(level, missile, foe.x, foe.y, foe.size) : !standing_struck(missile, foe.x, foe.y, foe.size))) continue;
             if (!hostile(missile, foe)) continue;
+            // Hit 10 (FUN_005aa650: the knights' Bone Spirit): a guided one (data +0x28 bit 0, as do 10
+            // FUN_005db6d0 sets it at a unit) returns 4 for any unit but its target (path, FUN_00553540): it flies on.
+            if (info.hit_func == 10 && missile.target_id != -1 && foe.id != missile.target_id) continue;
             if (last_unit) {
                 if (missile.last_hit == foe.id) continue;
                 missile.last_hit = foe.id;
@@ -823,9 +826,9 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // Hits 55 and 50 return 2 whatever their CollideKill (FUN_005acb60, FUN_005ac800): on through.
             // Hit 12 (FUN_005aa730: chain lightning) returns 3 too, with or without a unit to chain to: damage and it ends.
             // Its chain (the next unit within sHitPar1, a copy with +0x28 less 1) needs data +0x28 over 1: a skill's do
-            // sets it (do 26, FUN_005ca1b0: calc1) or the chain itself, and no Missiles row lays a chainlightning. A monster's chainlightning is its A1's MissA1
-            // (+0x28 at 0): the one do-26 skill a MonStats row names is the Wills o' the Wisp's, whose think
-            // (FUN_005f39b0) uses no skill. So no monster's chains.
+            // sets it (do 26, FUN_005ca1b0: calc1) or the chain itself, and no Missiles row lays a chainlightning.
+            // A monster's chainlightning is its A1's MissA1 (+0x28 at 0): the one do-26 skill a MonStats row names is
+            // the Wills o' the Wisp's, whose think (FUN_005f39b0) uses no skill. So no monster's chains.
             const bool ends = hit_func == 2 || hit_func == 12 || (hit_func != 55 && hit_func != 50 && info.collide_kill);   // hit 2 returns 3, hit 50 2 too
             // The client's copy meets the unit too (ClientCol, FUN_004d30c0 -> FUN_004d2d70): with
             // CollideKill 0 it flies on, but its ExplosionMissile goes off at its spot first.
