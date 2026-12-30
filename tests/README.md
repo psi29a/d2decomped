@@ -78,8 +78,9 @@ on the same 2000 cases, then their compare. That needs the emu .venv
 either it skips, as in CI (and fails if the MPQs and installer are there). All thirteen take about a minute at `-j 6`.
 
 `test_iso9660` generates primary ISO 9660 and Joliet images with a known
-payload. It checks the real install disc too when present at the usual
-Downloads path. The generated fixtures need no game files.
+payload. It reads the real install disc too when it's at the usual
+Downloads path: an extra, not a skip. The generated fixtures need no game
+files.
 
 Run: `ctest --test-dir build --output-on-failure`.
 

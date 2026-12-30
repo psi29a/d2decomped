@@ -125,14 +125,14 @@ int check_generated_image(bool joliet) {
 int check_install_disc() {
     const char* home = std::getenv("HOME");
     if (!home || !*home) {
-        std::puts("SKIP: HOME unset, install-disc check skipped");
+        std::puts("no HOME, so no install disc to read");
         return 0;
     }
 
     const fs::path iso = fs::path(home) / "Downloads"
         / "Diablo II + LoD" / "1. INSTALL DISC.ISO";
     if (!fs::exists(iso)) {
-        std::printf("SKIP: no install disc at %s\n", iso.string().c_str());
+        std::printf("no install disc to read at %s\n", iso.string().c_str());
         return 0;
     }
 
