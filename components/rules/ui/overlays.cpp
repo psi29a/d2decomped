@@ -46,8 +46,10 @@ void aura_overlays_rotate(std::span<AuraOverlay> list, int from) {
 // FUN_004d9920: an aura state on a unit that has another one (FUN_0063a250, asked with this one off)
 // makes no cast node; else castoverlay (+0xa) is kind 4, or 9, carrying overlay1 / 2 (+2 / +4), which
 // FUN_00470c30 makes as the cast first wraps. tools/emu/plrskills.py runs both.
-// ponytail: a nooverlays state (States +0x14 bit 3: bone and cyclone armor, maul, feralrage) makes
-// none of these; d2d's dress still loops maul's and feralrage's, their setfunc FUN_004d9480 unported.
+// A nooverlays state (States +0x14 bit 3: bone and cyclone armor, maul, feralrage) makes none of these; the armors'
+// setfuncs add their own (rules::ArmorOverlays).
+// ponytail: maul's and feralrage's setfunc 16 (FUN_004d9480) is unported: it shows one front and one back overlay by
+// the stack count (stat 169 against the skill's calc2), d2d's dress loops all four. Needs the count on the View.
 int state_cast_row(const std::array<int, 5>& rows, bool aura, bool other_aura) {
     return aura && other_aura ? -1 : rows[4];
 }
