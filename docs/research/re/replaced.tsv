@@ -428,7 +428,12 @@ address	replacement	doc
 00434500	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
 00434560	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
 00434a00	d2d starts the picked character from CharSelectUI (apps/d2d/main.cpp): no launch record	frontend-char-enter.md
+00438560	d2d needs the expansion's d2exp.mpq (components/install/install.cpp), so it has only the two-column character list (apps/d2d/frontend/frontend.cpp render_charselect, main.cpp)	char-select.md
 00438ea0	d2d keeps its saves in vectors (Scene::saves): no list to free	charsel-list-clear.md
+00439210	d2d needs the expansion's d2exp.mpq (components/install/install.cpp), so it has only the two-column character list (apps/d2d/frontend/frontend.cpp render_charselect, main.cpp)	char-select.md
+0043a0d0	d2d needs the expansion's d2exp.mpq (components/install/install.cpp), so it has only the two-column character list (apps/d2d/frontend/frontend.cpp render_charselect, main.cpp)	char-select.md
+0043a460	d2d's character list holds only saves (Scene::saves): no line without a character	char-select.md
+0043a5d0	d2d's character list holds only saves (Scene::saves): no line without a character	char-select.md
 0043c540	d2d builds a new character itself (made_character, apps/d2d/load.cpp) and writes its whole save (components/d2s/d2s_write.hpp)	frontend-mainmenus.md
 0043c6b0	d2d builds a new character itself (made_character, apps/d2d/load.cpp) and writes its whole save (components/d2s/d2s_write.hpp)	frontend-mainmenus.md
 0044b400	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	frontier-ring.md
