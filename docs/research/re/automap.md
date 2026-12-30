@@ -442,7 +442,8 @@ dropped, otherwise the cel decides.
 - Not ported: another unit's teleport pausing it (d2d's client hears only
   its own player's). Before 2026-11
   d2d revealed each frame what was drawn, with a tile hash for the cel.
-- Your own mark is drawn, but not while dying or dead.
+- Your own mark is drawn, but not while dying or dead (a local co-op
+  ghost, d2d's own, keeps its mark).
 - The options (Options → Automap, the key config's automap functions;
   kept in d2d.cfg `automap_*` as game.exe keeps them in the registry):
   - Mini (`DAT_007a5150`): divisor 20 and `MaxiMapS`. The map is in a
@@ -457,15 +458,17 @@ dropped, otherwise the cel decides.
     within an octagon of 150 round the centre draw mode 2 / 1 / 0 (from
     100 / 50 in). Everything is mode 1. Auto is 2 in acts 1 and 3
     (mini: 1), else whole. The mini map has no Centre: it becomes nothing
-    when a value was chosen since the start, else Everything, and the saved
-    value stays (automap-verified.md "The cel draws").
+    when the value last chosen since the start (`0x7a51ac`) isn't None, else
+    Everything. As the map draws, the saved value stays; choosing Centre on
+    the mini map saves what it becomes (`FUN_004576f0`; automap-verified.md
+    "The cel draws").
   - Marks (`ClientSession::automap_frame`) as the table above: the player's
     corpses, our merc and pets (PetType automap), interacting NPCs with
     their names in gold (Names on), town portals and red ones, the other
     players. Player names (Names and Party on) are in font6, centred, 10
     above the mark (`FUN_0045a760`): green for your party, red for other
     players and your corpses. Your own mark is left out while dying or
-    dead.
+    dead, but for a local co-op ghost's.
   - Object icons (`automap_icons`): objects with an Objects.txt AutoMap
     cel (shrines, wells, the Cairn Stones, the Tree of Inifuss, ...) go
     in list 2 at their px / 10 + (1, -3), with `FUN_00458dc0`'s
