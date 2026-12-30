@@ -973,6 +973,11 @@ start functions beyond this test aren't run for an item.
   a remembered hand skill back unless its status is 2 or 7. d2d:
   `skill_refused` (the weapon-type gate, Throw's own), `Fight::impossible`;
   "Can the skill go now" has the statuses.
+  The picker asks each icon as it draws it (FUN_004aa3a0 calls FUN_004d9fc0
+  at 0x4aa52a's `LAB_`, then FUN_004a9870 with colour 0, 4 or 1), a charged
+  entry's node too. d2d asks `client_status` an icon at a time on the
+  screen's player (`SkillBar::status`); a d2d LAN joiner, whose World does
+  not move, still has the weapon gate and auras alone.
   ponytail: the remembered hands (FUN_004c1200) aren't kept.
 - Tooltip: the button's and the picker's (FUN_004a8d50 -> FUN_004ef990:
   unit, skill, level, calc, draw mode, x, y) is the plain skill tooltip at

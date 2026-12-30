@@ -48,8 +48,15 @@ so those two were read, not run.
 
 ## Not covered
 
-- `nooverlays` for maul and feralrage: `dress` loops all four, where
-  `FUN_004d9480` (setfunc 16, not one of these) adds them by skill level.
+- `nooverlays` for maul and feralrage: `dress` loops all four (overlay1..4),
+  where their setfunc 16, `FUN_004d9480`, shows one of each run. It reads the
+  state list's stats 169 (the stack count), 350 (the skill) and 351 (its
+  level); max is the skill's calc at +0x13c (`calc2`), and count and max are
+  held to the run's length, overlay2 - overlay1 + 1. The overlay at
+  overlay1 + (count - 1) x length / max is added (kind 3) if missing and the
+  run's others removed; overlay3..overlay4 the same.
+  `tools/emu/state_charge_overlays_sync.py` runs it. d2d's View has no stack
+  count.
 - Other players' Hurricane: `state_loops` holds the local player's only,
   where setfunc 7 runs for any unit.
 - `FUN_004d9b20` sets only the state on a dead unit for a `notondead` state.

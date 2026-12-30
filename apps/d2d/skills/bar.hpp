@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -79,6 +80,11 @@ struct SkillBar {
     std::vector<std::pair<int, int>> tome_counts;   // the scroll and tome skills' counts (View::tome_counts)
     std::array<int, 2> hand_status{};      // the World's status of the hands' skills (View::hand_status)
     bool in_town = false;                  // the level on show is a town
+    // The client's status of `skill` from the charged entry (item -1: the character's own), game::client_status on the
+    // screen's player (FUN_004aa3a0 asks FUN_004d9fc0 an icon at a time). Unset: the weapon gate and auras alone.
+    // ponytail: unset in a d2d LAN joiner, whose World doesn't move: its picker and charged button miss game.exe's red
+    // for mana, the cast delay and a state (the View would need each icon's status).
+    std::function<int(int skill, const d2d::game::ChargedSkill& entry)> status;
 
     // Buttons: panel.cpp draws the left / right skill icons on the HUD bar
     // (game.exe positions not fully traced; d2d's guess). Picker: spellsel.cpp
@@ -129,16 +135,14 @@ struct SkillBar {
         return level(pick.skill);
     }
     using IconColour = d2d::game::IconColour;
-    // A skill's colour as asked here, an aura's or by its weapon gate alone: the picker's and the pad tray's icons.
-    // ponytail: game.exe's picker (FUN_004aa3a0) reddens for mana, the cast delay and a state too; the View has the
-    // status of the two hands' skills only.
+    // A skill's colour by the client's status of it: the picker's and the pad tray's icons.
     [[nodiscard]] IconColour icon_colour(Pick pick, bool barred = false) const {
         const auto* skill = scene->skills.get(pick.skill);
+        if (skill && status) return d2d::game::skill_button_colour(status(pick.skill, entry(pick).value_or(d2d::game::ChargedSkill{})), barred);
         return d2d::game::skill_button_colour(skill && skill->aura ? 6 : skill_refused(*scene, character, pick.skill) ? 2 : 0, barred);
     }
     // The hand's button's colour (skill_button.hpp). The View's status is of the character's own skill in the World's
     // hand: a charged entry, or a pick the World hasn't taken yet, goes by icon_colour.
-    // ponytail: a charged entry's button misses game.exe's red for the cast delay and a state.
     [[nodiscard]] IconColour hand_colour(bool on_left) const {
         const Pick pick = hand(on_left);
         const auto* skill = scene->skills.get(pick.skill);
