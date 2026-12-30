@@ -1114,6 +1114,22 @@ It takes no arguments and always returns 1. Its calls, in order (0x4fa550..0x4fa
 | `FUN_00451f20` | The pair of `FUN_00451f10`: `FUN_004f59a0`, then `FUN_00420320(hwnd)`, which calls `FUN_004269c0(tag, hwnd)` for the same four tags. `FUN_004269c0` finds the node and reads the top level's +0xc (the level below): when it is 0 it calls `FUN_00426810(tag, window)`; otherwise it calls `FUN_00426210` and makes that lower level `node[3]` again. It sets `DAT_007792f8`. Its caller is the call at 0x44d569, in the unlisted function at 0x44d550 (`FUN_00475ef0`, `FUN_00468170`, `FUN_00451850`, `FUN_004794b0`, `FUN_00478a50`, `FUN_00451f20`, return 1), which is not in `game-functions.tsv`. What `FUN_00426210` and `FUN_00426810` do is not read. | `python3 tools/ghidra/fn.py 00451f20 00420320 004269c0`, `uv run --project tools/emu python tools/emu/disasm.py 44d550` |
 | call at 0x460557 (`FUN_004f59a0`; inside a function whose start is not in `game-functions.tsv`, between `FUN_00460480` and `FUN_00460730`) | The getter's result goes to ECX of `FUN_00451db0` with EDX 0x711d40 and a pushed count of 4 (0x460555..0x460563). `FUN_00451db0` is the register side of the same shape as `FUN_00506da0` (null ECX line 0x153; per 12-byte entry `FUN_00451c70(code, handler)`); `FUN_00451e10` (null line 0x166) takes the same arguments to undo it, and the code runs `FUN_00451bb0(0x460490)` between the two (0x460568..0x460580). The table at 0x711d40: kind 0 code 0x201 handler 0x45fe30; kind 0 code 0x202 handler 0x45fed0; kind 3 code 0x1b handler 0x45ffb0; kind 3 code 0xd handler 0x45ff70, i.e. with the tags above a mouse-down, a mouse-up, and key-down 0x1b and 0xd for the span of that call. That `FUN_00451e10` undoes `FUN_00451db0` is by its shape; its body past the first entry is not read. | `uv run --project tools/emu python tools/emu/disasm.py 460540`, `python3 tools/ghidra/fn.py 00451db0 00451e10` |
 
+### A whole stay, run
+
+`tools/emu/host_session.py` (--mutation-check, 2026-12-30) gives a d2d client's bytes to the server's
+packet handler `FUN_0053f100` with the join, the upload, the ping, the flush, the autosave and the leave
+under it stock, and tests/test_host_session.cpp plays the same stays with `JoinSession`. Read there:
+
+- The 0x69 counts only in client state 4 (`FUN_0052c8e0`): a leave sent while the game loads is ignored,
+  and the client stays until its sends fail.
+- `[70]`'s sibling 0x6e reaches `FUN_00530270` (a drop, 0x5a type 0) only when `FUN_0052cbe0` does *not* find
+  the client's id, so it never drops one that is in the table.
+- A leave saves everyone when the client is the host's own or game `+0x6a` isn't 0
+  (`FUN_0052ca10`), so the leaver's save chunks are fresh.
+- `FUN_0052e320` puts a frame that didn't go back at the queue's head and counts the failure at client
+  `+0x1c4`; the third in a row runs `FUN_0052caf0` with type 0. In an open game at most three queued
+  frames go out a flush.
+
 ## Save-back (S->C 0xb3)
 
 In an open game the **host** writes the joiner's save and sends it back. The joiner stores it
