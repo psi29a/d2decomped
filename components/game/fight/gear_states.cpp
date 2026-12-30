@@ -69,6 +69,9 @@ auto Fight::gear_state_changed(int row, bool merc, int total) -> void {
                 const auto* skill = game_data->skills.get(held.skill);
                 return skill && state_group(skill->aurastate) == group;
             });
+            // The merc's own Frozen Armor is one of its states too.
+            const auto* own = merc && actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr;
+            if (own && state_group(own->aurastate) == group) actor->merc_buff = {};
         }
         if (total != 0) actor->gear_states.push_back(state);
         else std::erase(actor->gear_states, state);

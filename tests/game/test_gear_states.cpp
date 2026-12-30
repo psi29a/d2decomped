@@ -198,9 +198,35 @@ void check_alike() {
         world.fight.gear_worn(1000);
         return world.actor->gear_states.size() == 1;
     };
-    assert(glows({ prop(1), prop(1), prop(-1) }));
-    assert(!glows({ prop(1), prop(-1) }));
-    assert(glows({ prop(1), prop(1), prop(-1) }));
+    const bool with_two = glows({ prop(1), prop(1), prop(-1) });
+    assert(with_two);
+    const bool with_one = glows({ prop(1), prop(-1) });
+    assert(!with_one);
+    const bool two_again = glows({ prop(1), prop(1), prop(-1) });
+    assert(two_again);
+}
+
+// A state on the merc ends its own buff (Frozen Armor) of the same States.txt group, no other's.
+void check_merc_buff() {
+    constexpr int kOwnBuff = 7;
+    d2d::test::TestData test;
+    test.state("glow").row = 1;
+    test.data.state_names = { "none", "glow" };
+    test.state("glow").group = 3;
+    test.state("armor").group = 3;
+    test.skill(kOwnBuff, "Own buff").aurastate = "armor";
+    d2d::game::World world(&test.data, -1, -1);
+    world.enter(wearer());
+    auto& actor = *world.actor;
+    const auto kept = [&](int group, bool of_merc) {
+        test.state("armor").group = group;
+        actor.gear_states.clear();
+        actor.merc_buff = { kOwnBuff, 1, ~0u };
+        world.fight.gear_state_changed(1, of_merc, 1);
+        return actor.merc_buff.skill == kOwnBuff;
+    };
+    const bool same_group = kept(3, true), other_group = kept(4, true), players = kept(3, false);
+    assert(!same_group && other_group && players);
 }
 
 // The game's own six (Sets.txt FCode "state", loaded): each full set's list names its row, Trang-Oul's a look.
@@ -236,6 +262,7 @@ int main() try {
     }
     check_set();
     check_alike();
+    check_merc_buff();
     std::printf("OK: %zu runs of game.exe's gear states; a full set's state goes on and off with its pieces\n", std::size(kRuns));
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !std::filesystem::exists(std::filesystem::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: the game's own sets (D2_MPQ_DIR)"); return 0; }
