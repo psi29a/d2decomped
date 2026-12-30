@@ -154,7 +154,7 @@ void replay_oracle_cases() {
     int replayed = 0;
 
     for (const auto& spec : kCases) {
-        const auto boss = spec.flag != 0 ? d2d::rules::Boss::unique : d2d::rules::Boss::none;
+        const d2d::rules::Boss boss = spec.flag != 0 ? d2d::rules::Boss::unique : d2d::rules::Boss::none;
         d2d::test::TestData fixtures;
         populate_data(fixtures.data);
         Level field = make_open_level();
