@@ -2404,8 +2404,9 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     const int there = actor->attack_mon >= 0 && !monsters[std::size_t(actor->attack_mon)].gone ? actor->attack_mon : -1;
                     if (there < 0) break;
                     if (!(flight_part & 1)) { if (tgt >= 0) dragon_kick(); break; }
+                    // No range here: the start's (cast_missile, FUN_005c9030) is the only one; the flight goes
+                    // wherever the target has gone since (FUN_0056d2c0, then FUN_00554ea0 at 0x5d7928).
                     const auto& target = monsters[std::size_t(there)];
-                    if (std::hypot(target.unit.x - actor->player.x, target.unit.y - actor->player.y) * 5 > float(calc(skill, skill.aurarange, lvl))) break;
                     const float dx = actor->player.x - target.unit.x, dy = actor->player.y - target.unit.y, distance = std::max(std::hypot(dx, dy), 0.01f);
                     target_x = target.unit.x + dx / distance * 0.8f; target_y = target.unit.y + dy / distance * 0.8f;
                 }

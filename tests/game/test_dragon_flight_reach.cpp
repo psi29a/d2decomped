@@ -4,7 +4,7 @@
 // monster, then whether its flight goes once the monster has moved. `--cases FILE` is the d2d side of
 // tools/emu/dragon_flight_reach.py: each case line `range caster_x caster_y start_x start_y flight_x flight_y`
 // (16.16 subtiles) printed with ` | ` and `started flew` (Fight::cast_missile, then Fight::spot on the flight's
-// event); with no argument, the checks below. Made-up rows (test_data.hpp): no game files needed.
+// event); with no argument, the checks below and the frozen replay. Made-up rows (test_data.hpp): no game files needed.
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <d2s.hpp>
@@ -26,6 +26,7 @@
 #include <fstream>
 #include <ios>
 #include <istream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -73,7 +74,7 @@ struct Arena {
 
     Arena() {
         auto& skill = fixture.skill(kDragonFlightId, "Dragon Flight");
-        skill.srvstfunc = d2d::rules::ServerStartFunction{ 12 };   // Skills.txt srvstfunc 12, FUN_005c9030
+        skill.srvstfunc = d2d::rules::ServerStartFunction::kUnitInReach;   // Skills.txt srvstfunc 12, FUN_005c9030
         skill.srvdofunc = d2d::rules::ServerDoFunction::kDragonFlight;
         skill.anim = "SC";
         fixture.monster(kZombie, "zombie1");
@@ -162,6 +163,35 @@ void plain_cases(Arena& arena) {
     std::printf("OK: Dragon Flight starts at a monster well inside its range and flies to it\n");
 }
 
+// A range of 0 or less (FUN_005c9030 squares it, 0x5c908b): 0 takes the caster's own subtile alone, -1 one
+// subtile off as 1 does; and a monster that walks off past the range before the flight still draws it.
+void range_edges(Arena& arena) {
+    constexpr std::uint32_t kCentre = (1000u << 16) | 0x8000u, kOne = 1u << 16;
+    const auto cast = [&](int radius, std::uint32_t start_x, std::uint32_t flight_x) {
+        return arena.cast({ radius, kCentre, kCentre, start_x, kCentre, flight_x, kCentre });
+    };
+    if (cast(0, kCentre, kCentre) != std::pair{ true, true } || cast(0, kCentre + kOne, kCentre + kOne) != std::pair{ false, false })
+        throw std::runtime_error("Dragon Flight at a range of 0");
+    if (cast(-1, kCentre + kOne, kCentre + kOne) != std::pair{ true, true } || cast(-1, kCentre + 2 * kOne, kCentre + 2 * kOne) != std::pair{ false, false })
+        throw std::runtime_error("Dragon Flight at a range of -1");
+    if (cast(5, kCentre + 5 * kOne, kCentre + 12 * kOne) != std::pair{ true, true })
+        throw std::runtime_error("Dragon Flight's flight after its target walked off");
+    std::printf("OK: Dragon Flight's range squared at the start alone, 0 its own subtile, -1 as 1\n");
+}
+
+#include "../dragon_flight_reach_cases.inc"
+
+// The frozen replay (dragon_flight_reach.py inc 1500 1): each case as game.exe's start and flight answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& row : kDragonFlightReachCases) {
+        const auto [started, flew] = arena.cast({ row.radius, row.caster_x, row.caster_y, row.start_x, row.start_y, row.flight_x, row.flight_y });
+        differ += int(started != (row.started != 0) || flew != (row.flew != 0));
+    }
+    if (differ != 0) throw std::runtime_error("Dragon Flight reach: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen Dragon Flight reach cases match game.exe\n", std::size(kDragonFlightReachCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -174,6 +204,8 @@ int main(int argc, char** argv) try {
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
     plain_cases(arena);
+    range_edges(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_dragon_flight_reach: %s\n", error.what());

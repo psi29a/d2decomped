@@ -448,10 +448,10 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         const auto [sight_x, sight_y] = sight.value_or(std::pair{ target_x, target_y });
         if (!start_sight_open(*skill_row, sight_x, sight_y)) return false;
         const int lvl = cast_level(skill);
-        // Telekinesis's start (srvstfunc 12, FUN_005c9030): the unit it names at most aurarange (+0x64) subtiles
-        // off, the squared distance between the two subtiles (FUN_006492a0); farther, the start fails before its
-        // cost, and the click is spent.
-        if (skill_row->srvdofunc == ServerDoFunction::kTelekinesis && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
+        // Telekinesis's and Dragon Flight's start (srvstfunc 12, FUN_005c9030): the unit it names at most aurarange
+        // (+0x64) subtiles off, the squared distance between the two subtiles (FUN_006492a0) against the range
+        // squared (a negative range too); farther, the start fails before its cost, and the click is spent.
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kUnitInReach && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto& named = monsters[std::size_t(actor->attack_mon)].unit;
             const int across = named.x.subtile() - actor->player.x.subtile(), down = named.y.subtile() - actor->player.y.subtile();
             const int reach = calc(*skill_row, skill_row->aurarange, lvl);
