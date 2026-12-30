@@ -111,21 +111,26 @@ int main() try {
         return fight.missiles.empty();
     };
     hero.player.x = hero.player.y = 1.f;
-    assert(!spent());
+    bool gone = spent();
+    assert(!gone);
     hero.player.x = bolt.x; hero.player.y = bolt.y;
-    assert(spent() && hero.character.stats.values[d2d::d2s::kLife] == 100 << 8);
+    gone = spent();
+    assert(gone && hero.character.stats.values[d2d::d2s::kLife] == 100 << 8);
     hero.player.x = hero.player.y = 1.f;
     hero.merc = friendly;
     hero.merc->id = 101;
-    assert(spent() && hero.merc->hit_points == 1000);
+    gone = spent();
+    assert(gone && hero.merc->hit_points == 1000);
     hero.merc.reset();
     auto& pet = hero.pets.emplace_back();
     pet.monster = friendly;
     pet.monster.id = 102;
     pet.where = &open;
-    assert(spent() && !hero.pets.empty() && hero.pets.front().monster.hit_points == 1000);
+    gone = spent();
+    assert(gone && !hero.pets.empty() && hero.pets.front().monster.hit_points == 1000);
     pet.untargetable = true;                        // an unkillable pet (FUN_005a8730's unit flags): flown past
-    assert(!spent());
+    gone = spent();
+    assert(!gone);
     std::printf("OK: %zu drops; 6 lightning on an enemy, none on one of its side\n", drops);
     return 0;
 } catch (const std::exception& error) {

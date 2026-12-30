@@ -14,6 +14,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
+#include <montypes.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
@@ -54,7 +55,7 @@ int main() try {
         const auto [low, high] = element_of(skill, lvl);
         std::printf("  element %d..%d, %s's %d..%d\n", stats.elements[0].min, stats.elements[0].max, skill.name.c_str(), low, high);
         std::fflush(stdout);
-        return stats.elements[0].type >= 0 && stats.elements[0].min == low && stats.elements[0].max == high;
+        return stats.elements[0].type == d2d::rules::el_type_of_skill(skill.etype) && stats.elements[0].min == low && stats.elements[0].max == high;
     };
 
     std::vector<Missile> made;

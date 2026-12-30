@@ -97,8 +97,11 @@ int main() try {
         const auto with_skill = strikes(test, open, row, kRating);
         // The same strikes by a skill with no to-hit of its own, at the rating plus game.exe's bonus.
         const Case none{ 0, 0, row.level, 0 };
-        assert(with_skill == strikes(test, open, none, kRating + row.bonus));
-        if (row.bonus >= 30) assert(count(with_skill) > count(strikes(test, open, none, kRating)));
+        const auto raised = strikes(test, open, none, kRating + row.bonus);
+        assert(with_skill == raised);
+        if (row.bonus < 30) continue;
+        const auto plain = strikes(test, open, none, kRating);
+        assert(count(with_skill) > count(plain));
     }
     std::printf("OK: MonFrenzy's strike adds the skill's to-hit to its A2 rating (%zu cases)\n", std::size(kCases));
     return 0;

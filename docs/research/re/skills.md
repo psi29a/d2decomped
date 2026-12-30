@@ -2442,8 +2442,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     FUN_0056f7f0, and that calls the srvdofunc (table 0x7322b0) and makes the srvmissile
     before it returns. So the cast's draws on the wearer's seed come before those of every
     older hook in the walk, and the whole walk (FUN_0057c6c0) is before the blow's damage
-    (FUN_0057cee0). d2d casts after the walk and the damage (`Fight::item_hit_events`):
-    that order needs `rules::strike_hooks` to call back at the skill hook.
+    (FUN_0057cee0). d2d casts before the damage too (`Fight::land` runs
+    `item_hit_events`, then `blow_hurt`), but after all the hooks' draws: game.exe's order needs `rules::strike_hooks` to call back at the skill hook.
     Not traced: PvP (the handlers draw on a player struck,
     d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
     Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
