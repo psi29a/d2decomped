@@ -69,6 +69,11 @@ vita)
     : "${VITASDK:?the VitaSDK install dir}"
     cmake -S . -B "$build" "${common[@]}" -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake"
     cmake --build "$build" --target d2d.vpk-vpk   # vita_create_vpk names it so (CMake 3.20+)
+    # Left out, the stacks are 256 KB and less, and d2d crashes as it loads (main.cpp, #1386).
+    symbols=$("$VITASDK/bin/arm-vita-eabi-nm" "$build/apps/d2d/d2d")
+    for setting in sceUserMainThreadStackSize _pthread_stack_default_user _newlib_heap_size_user; do
+        grep -q " [BDR] $setting\$" <<<"$symbols" || { echo "tools/porter.sh: d2d's ELF has no $setting" >&2; exit 1; }
+    done
     cp "$build/apps/d2d/eboot.bin" "$build/apps/d2d/d2d.vpk" "$out/"
     ;;
 switch)

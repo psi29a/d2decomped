@@ -122,7 +122,11 @@ SrcDam (0 → 128), +0x1dc conversion element, +0x1e0 / +0x1e4 EMin / EMax,
   the max always: Lightning's 1-x stays 1 (emu-checked: `skill_damage.py`).
 - **Elemental length** (FUN_00644f20): `ELen + ELevLen1..3` over 2..8,
   9..16, 17 up, plus ELenSymPerCalc as a percent.
-- **To-hit** (FUN_006449f0): `ToHit + LevToHit × (lvl − 1)`, or ToHitCalc.
+- **To-hit** (`skill_to_hit`, FUN_006449f0; stdcall, `RET 0xc`, unit / skill id / level): `ToHit +
+  LevToHit × (lvl − 1)` from `+0x198` / `+0x19c` when the row's `+0x1a0` ToHitCalc is -1, otherwise
+  the calc bytecode at `+0x1a0` run through `FUN_006c0bc0` over the row's `+0x40` / `+0x44` range.
+  A bad id or a level of 0 or less answers 0, and so does a level outside that range. The section "The
+  state 0x26 hit" below reads it per disguise state.
 - **Mana cost** (FUN_0056bf.. / FUN_0056c160, 8.8 mana):
   `(mana + lvlmana × (lvl − 1)) << manashift`, at least `minmana × 256`;
   skills cast from item charges don't cost mana.
@@ -322,8 +326,8 @@ Assassin, a Shadow) goes on, by the used skill's record byte `+0x168`, Skills.tx
 `weapsel` (every 1.14d row's matches, read from the loaded tables in `tools/emu`,
 `drlg.boot()`): Double Swing, Double Throw, Frenzy and the
 Assassin's claw skills Fists of Fire, Dragon Claw, Claws of Thunder,
-Blades of Ice 3; Whirlwind 2; Dragon Talon, Dragon Tail, Dragon Flight 4;
-every other row 0):
+Blades of Ice 3; Whirlwind 2; Left Hand Throw, Left Hand Swing 1; Kick,
+Smite, Dragon Talon, Dragon Tail, Dragon Flight 4; every other row 0):
 - 0: the right-hand component's item (`d2d_inv_worn_by_component(inv, 5)`)
   when it's a weapon (ItemTypes 0x2d), else the left hand's (6).
 - 1: the left hand's.
@@ -867,9 +871,9 @@ for a spot or self cast (world/commands.cpp) and in `start_swing` for a
 unit; `tests/game/test_skill_ready.cpp`. Attack at a spot, the fallback's
 or a shift click's own (`FUN_00461700(0)`), swings where the player
 stands: its start, srvstfunc 1 `FUN_0056ca40`, sets the animation's first
-frame, takes the state 0x26 branch (`FUN_005c8980`), checks a missile
-weapon's ammo (`FUN_0056c4e0`) and asks for no target; d2d
-`World::apply`'s `attack_spot`. A shift click first picks a monster beside
+frame, takes the state 0x26 branch (`FUN_005c8980`, the section "The state 0x26
+hit" below), checks a missile weapon's ammo (`FUN_0056c4e0`) and asks for no
+target; d2d `World::apply`'s `attack_spot`. A shift click first picks a monster beside
 the player (SearchEnemyXY, `FUN_00467660`; d2d `ClientSession::shift_pick`). Not
 kept: another melee skill at a spot, and a joined game asks only the
 weapon (the host asks the rest).
@@ -930,7 +934,27 @@ Oracle: `tools/emu/skill_sight.py` runs `FUN_0056f640` on 600 cases
 `FUN_0056faf0` -> `FUN_0056f640`): a Shadow's Psychic Hammer and sentries (`Fight::shadow_cast`). An item's cast of
 a row with ItemCheckStart (flags bit 33, +8 & 2, the field table at `0x61682b`; `FUN_005fda80` `0x5fdc05..0x5fdc15`):
 of the 0x804 rows, stock 1.14d sets it on Hydra and Bone Prison (`Fight::item_cast`, `test_cast_sight`). Their
-start functions beyond this test aren't run for an item.
+start functions run after it (`test_item_cast`): Hydra's (srvstfunc 14, `FUN_005c9220`: the caster in a room, the
+point of `FUN_0056d2c0` in it or its near list by `FUN_00463740`, that room not a town's by `FUN_0061ab00`) and Bone
+Prison's (19, `LAB_005c3270`: `FUN_00553540`'s target unit, in a room that isn't a town's; none refuses, and an
+item's cast at a point has none, `FUN_00648ad0` clearing the path's +0x58). d2d's player cast of Bone Prison at
+bare ground isn't refused yet (not this path).
+
+### Bone Prison's start wants a unit (srvstfunc 19, traced 2026-12-30)
+`LAB_005c3270` takes the path's target unit (`FUN_00553540`), returns 0
+without one, else 0 when that unit's room is a town's (`FUN_00620bb0`,
+`FUN_0061ab00`). A cast at a spot names no unit: the cast mode's
+at-a-spot entry (0x6e1740, `0x57fe90`) clears the target (`FUN_00620c10(0)`)
+before `FUN_0056faf0`. At a unit, `FUN_0056cc60` also clears a dead or
+untargetable one. Refused, `FUN_0056f640` pays nothing, and `FUN_0056faf0`
+puts the player back in mode 5 (`FUN_005809d0`), no sound. The client's
+cltst 22 (`FUN_004f3eb0`) asks for no unit, so a click with nothing under
+`FUN_00467490` (SearchEnemyNear) still goes to the host and plays no mode
+there. d2d: `Fight::cast_summon` (`unit`), `World::apply`;
+test_bone_prison_cast. A summon at a unit casts from where the player
+stands (range none); d2d walked up and swung instead. Not ported: the mode
+5 ends a walk, and do 62 rings the target's spot as the do finds it
+(`FUN_0056d2c0`), d2d the spot the command had.
 
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
@@ -969,6 +993,11 @@ start functions beyond this test aren't run for an item.
   a remembered hand skill back unless its status is 2 or 7. d2d:
   `skill_refused` (the weapon-type gate, Throw's own), `Fight::impossible`;
   "Can the skill go now" has the statuses.
+  The picker asks each icon as it draws it (FUN_004aa3a0 calls FUN_004d9fc0
+  at 0x4aa52a's `LAB_`, then FUN_004a9870 with colour 0, 4 or 1), a charged
+  entry's node too. d2d asks `client_status` an icon at a time on the
+  screen's player (`SkillBar::status`); a d2d LAN joiner, whose World does
+  not move, still has the weapon gate and auras alone.
   ponytail: the remembered hands (FUN_004c1200) aren't kept.
 - Tooltip: the button's and the picker's (FUN_004a8d50 -> FUN_004ef990:
   unit, skill, level, calc, draw mode, x, y) is the plain skill tooltip at
@@ -2432,8 +2461,17 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     without flag 0x1000, returns before both walks (0x57c6e1..0x57c6f5); d2d:
     `Target::takes_blow`, asked by `strike_hooks` for a swing, kick or missile. Oracle:
     `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
-    handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
-    inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,
+    handlers, `test_item_hook_order`).
+    A skill on hit casts inside its hook: FUN_005c0470 calls FUN_005fdca0 (0x5c0536 /
+    0x5c0558) or FUN_005fdd60 (0x5c0584) itself, which go through FUN_005fda80 to
+    FUN_0056f7f0, and that calls the srvdofunc (table 0x7322b0) and makes the srvmissile
+    before it returns. So the cast's draws on the wearer's seed come before those of every
+    older hook in the walk, and the whole walk (FUN_0057c6c0) is before the blow's damage
+    (FUN_0057cee0). An older Crushing Blow reads the life the cast left. d2d:
+    `rules::strike_hooks` calls `Fighter::skill_hook` (`Fight::cast_in_hooks`) at the
+    skill hook. Oracle: `item_hook_order.py --casting`, whose casts draw and hurt
+    inside the walk (`test_item_hook_order`, `test_cast_in_hooks`).
+    Not traced: PvP (the handlers draw on a player struck,
     d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
     Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
@@ -2586,7 +2624,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
     dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
     d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
-    approximated).
+    approximated). The merc's self states go through `Fight::merc_add_state`. FUN_005c9480 registers a row's aura
+    events (FUN_0056e740) on whatever unit casts, so the merc's Chilling Armor (Fortitude) answers a ReturnFire
+    missile (`Fight::return_fire`) and its Bone and Cyclone Armor take from their pool in the state's stats
+    (`Fight::absorb`; `test_merc_armors`). Energy Shield isn't taken.
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of
@@ -2707,8 +2748,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   velocity / 4096 subtiles, so Run / 80 cells; d2d: `Monster::leap_pace`,
   `leap_done`, `test_leap_pace`; not ported: the landing's 0x80 stamp; FUN_005da120's wait for a unit not
   yet there: Leap Attack's only, monster-ai.md), at the next it lands (FUN_005da120) and knocks back each
-  monster within calc1 subtiles (result 9, FUN_0056bad0). d2d:
-  `Fight::leap`. FUN_005d9a10 (EAX the skill) in subtiles: range =
+  monster within calc1 subtiles (result 9, FUN_0056bad0 from 0x5da443, a player leaper's only: x 0 and y 0, so
+  FUN_0056b7e0 walks round the leaper's own subtile, dx² + dy² ≤ calc1² on whole subtiles, the place inside
+  one no part; a calc1 of 0 or less knocks back nobody, 0x56b80d; `tools/emu/leap_knock_reach.py`,
+  `test_leap_knock_reach`). d2d: `Fight::leap`, the landing in `Fight::hurt_side`. FUN_005d9a10 (EAX the skill) in subtiles: range =
   aurarangecalc; d = FUN_006417f0(caster, point) = (short + 2 × long) / 2,
   at least 1; over range the point becomes caster + (point − caster) ×
   range / d (C division, each axis). sx = point y − caster y, sy = caster
@@ -4014,7 +4057,7 @@ parity is claimed. Recheck the bodies with
 | `FUN_004d8e60` | Cyclone Armor's (setfunc 8): the same tier. A higher one clears (`FUN_004d8d90`: each of overlay1..3 and the row after it) and adds overlay3's pair at tier 3, overlay2's at 2 or more, overlay1's always, kind 3. An equal or lower one (`jle` at 0x4d8f5b) removes overlay3's pair under tier 3 and overlay2's under 2; each row is tested against 0, not -1 (0x4d9028), so a missing one removes row 0; overlay1's test compares its row, not the tier, with 1 (0x4d906e). `rules::armor_calls`. |
 | `FUN_004d90f0` | Reads stat `0x15e` from the unit's stat list, validates it as a skill-row index, checks the row's signed field at `+0x10e`, then calls `FUN_004ba790(1)` only if `FUN_004ca900` also succeeds. The purpose of that row field and gate is not identified by this trace. |
 | `FUN_004d93b0` | Selects a unit's path coordinates (for path types 2 and 4–5, the stored target at path `+0xc/+0x10`; otherwise the path's current x/y), passes them to `FUN_00480c10`, then calls `d2d_ai_facing16` on the unit's path. |
-| `FUN_004d9480` | Validates a skill-tree row and skill index, calculates the effective skill level, then walks the row's two signed-short overlay intervals. In each interval it keeps a regular stride of rows based on the skill level and stat `0xa9`, adding a missing overlay or removing the others. |
+| `FUN_004d9480` | Setfunc 16 (Maul, Feral Rage): shows one row of each of the state's two overlay runs by the charges (stat `0xa9`) against the skill's `calc2`; see plrskills-verified.md, "Maul's and Feral Rage's charges". |
 | `FUN_004d9630` | Removes every overlay row in the two inclusive intervals stored at skill-tree row offsets `+2..+4` and `+6..+8`. |
 | `FUN_004d96b0` | Validates the row's skill index and initializes a zeroed `0x5c`-byte argument record for `FUN_004cd540`, storing that skill index at local offset `+0x10`, the row's `+0x38` value (or 0 if negative) at `+0x2c`, and flag 1 at `+0x30`. The consumer's record semantics are not established here. |
 
@@ -4056,3 +4099,55 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_005c6bf0`, `FUN_005c6c50` | a shape's end gives the skill node of stat 0x15e its human mode back (FUN_00645270 of a player's own mode) | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
 | `FUN_00643860`, `FUN_00643ad0`, `FUN_00644340`, `FUN_006444d0`, `FUN_00644500`, `FUN_00644530`, `FUN_00647530` | skill node list access: find by id (the best item-given one), first, next, left, right, current, the node's scratch words +0x18..+0x24, flags, owner item +0x34 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
 | `FUN_00647b20` | the client adds S->C 0x21's bonus to its node +0x2c, floor 0, a node made when missing, for rows with Skills +6 bit 1 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
+
+## The state 0x26 hit: `FUN_005c8980` (`skill_state_26_blast`)
+
+Read 2026-12-28 from `Disasm 0x5c8980 0x5c8ac4` (118 instructions) with Ghidra
+headless, and run by `tools/emu/skill_state_26_blast.py`. The function takes
+**ECX** the game record, **EDX** the unit and one stack word the level, and
+returns with `RET 0x4`.
+
+`FUN_00553540(game, unit)` gives the unit's target; a null answer returns 0 at
+once, before the disguise walk. Otherwise the body walks the disguise list of
+the record behind `[0x744304]` — the id words at `+0x17c` with a short count at
+`+0x180`, the pair compcode.md:198 and unit-strip-disguise-states.md describe —
+and for each sign-extended id:
+
+- `FUN_00639df0(unit, id)` must answer non-zero, and the id must be below the
+  state count at `[0x744304]+0xc4`; either failure skips to the next id.
+- The state's own row pointer comes out of the record before the list is asked
+  for: `[0x744304]+0xbc + id * 0x3c`, the `states_row` shape of datatbls.md, and
+  a null one skips to the next id.
+- The state's stat list comes from `FUN_006256b0(unit, id)`; a null list skips
+  to the next id.
+- Stat `0x15e` off that list (`FUN_00625d00(list, 0x15e, 0)`) names a skill. A
+  negative answer or one at or past `[0x744304]+0xba0` skips to the next id.
+- `FUN_006449f0(unit, skill, level)` — the skill's to-hit, the "To-hit" bullet
+  above — adds into a running total, and `skill_row(skill)` (`FUN_0045c4b0`)
+  gives the row whose `+0x1a5` SrcDam byte replaces the `0x80` default the
+  function started with when that byte is non-zero; a zero byte leaves whatever
+  the default or an earlier row put there.
+
+The walk's end zero-fills a `0x70`-byte record through `FUN_00681ef0`, rolls
+`FUN_0057ec10(game, unit, target, total, 0)` — the to-hit roll of combat.md
+"To hit" — stores the answer's low word at record `+4` and `1` at record `+0x60`,
+and hands the record to `FUN_0057dbf0` with the SrcDam byte. The answer is 1 on
+the walk path and 0 only on the null-target path.
+
+The record's `+4` word is the flags word the rest of the strike family reads
+(skill-damage-apply.md: "a flags word at +4 whose bit 0 is the hit"), and `+0x60`
+is the word skill_damage_apply fills from the row's `+0x134`; here it takes a
+flat 1. The SrcDam byte is the `+0x1a5` of the Skills.txt field table above,
+which notes it reads 0 as 128 — the `0x80` this function starts with.
+
+Callers (XrefsTo, measured 2026-12-28, two sites): the state 0x26 branch of
+`FUN_0056ca40` at `0x56ca69` — the srvstfunc 1 start the "Attack at a spot"
+paragraph above describes, which reaches the call when `FUN_0063a7b0(unit, 0x26)`
+(the meleeonly set of combat.md:997) answers non-zero and passes its own stack
+word with the unit — and `FUN_005c8ad0` at `0x5c8b5a`, the Rabies do that
+skills-frontier.md:115 names, which reaches the call after the unit's current
+skill (`FUN_00620250`) answers a node whose id (`FUN_00643ce0`) matches the skill
+id its own stack word carries.
+
+Re-check: `python3 tools/ghidra/fn.py 005c8980`; oracle with
+`cd tools/emu && .venv/bin/python skill_state_26_blast.py --exe <game.exe> --mutation-check`.

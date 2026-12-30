@@ -6,7 +6,8 @@
 // single player, so both are taken: the rune upgrades from Dol up and the
 // exceptional to elite unique upgrades through World::transmute, and the
 // ladder uniques in the unique pick. The Runes.txt ladder runewords are a
-// different check (ladder field alone) and stay refused here.
+// different check (ladder field alone): made in d2d unless
+// d2d.cfg's ladder_runewords is 0 (deviations.md improvement 38).
 
 #include <character.hpp>
 #include <character_store.hpp>
@@ -145,14 +146,37 @@ int main() try {
         std::printf("\n");
     }
 
-    // 3. The ladder runewords are the ladder field alone: Spirit stays refused.
+    // 3. The ladder runewords are the ladder field alone: Spirit is refused where they aren't allowed.
     {
         d2d::d2s::Item sword = stored(100, "lsd", panel::kInventory, 0, 0);
         sword.socketed = true; sword.sockets = 4;
         for (const char* rune : { "r07", "r10", "r09", "r11" }) sword.socketed_items.push_back(stored(0, rune, panel::kInventory, 0, 0));
         assert(!d2d::rules::runeword_row(tables, sword));
-        std::printf("OK: Spirit (a ladder runeword) stays refused\n");
+        std::printf("OK: Spirit (a ladder runeword) is refused unless allowed\n");
     }
+    // The setting is the World's: Spirit's last rune through cmd::Socket, off and on, and on in a game.exe host's game,
+    // which makes none (0x56280b): ours is only a copy of its item.
+    for (const auto& [allowed, joined] : { std::pair{ false, false }, std::pair{ true, false }, std::pair{ true, true } }) {
+        auto world = fresh();
+        assert(world->ladder_runewords);   // on by default
+        world->ladder_runewords = allowed;
+        world->hosted_quests = joined;
+        d2d::d2s::Item sword = stored(100, "lsd", panel::kInventory, 0, 0);
+        sword.socketed = true; sword.sockets = 4;
+        for (const char* rune : { "r07", "r10", "r09" }) {
+            auto filler = stored(0, rune, panel::kInventory, 0, 0);
+            filler.location = loc::kSocketed;
+            sword.socketed_items.push_back(std::move(filler));
+        }
+        world->actor->character.items.push_back(std::move(sword));
+        world->actor->held = stored(101, "r11", panel::kInventory, 0, 0);
+        world->apply(cmd::Socket{ 100 }, g_now += kTickMs);
+        const auto& items = world->actor->character.items;
+        const auto filled = std::ranges::find(items, 100, &d2d::d2s::Item::id);
+        assert(filled != items.end() && !world->actor->held && filled->socketed_items.size() == 4);
+        assert(filled->runeword == (allowed && !joined) && filled->props.empty() == !filled->runeword);
+    }
+    std::printf("OK: with ladder_runewords on, the last rune makes Spirit, but not in a game.exe host's game\n");
     // 4. A mod's skill name is matched without case: Cerebus' Blessing (ladder, index `Cerebus`) writes `feral rage` for Skills.txt's `Feral Rage`.
     {
         const auto feral_rage = tables.skill_id.find("Feral Rage");

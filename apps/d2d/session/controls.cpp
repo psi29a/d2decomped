@@ -13,6 +13,7 @@
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
+#include "session/lan_ignore.hpp"
 #include "skills/pad.hpp"
 #include "ui.hpp"
 
@@ -253,6 +254,7 @@ auto ClientSession::lan_party_click(const PartyPanel::Click& click) -> void {
         } else if (click.kind == PartyPanel::Click::kFlag) {
             const auto box = d2d::rules::party_box_click(click.flag, int(row->flags), row->level);
             if (box.type != 0) send(cmd::PartyScreen{ box.type, int(row->id), box.enable ? std::uint32_t(click.flag) : 0U });
+            if (!d2d::client::lan_squelch_click(lan_ignored, box, click.flag, row->name)) d2d::log::warn("lan: the ignore list wasn't saved");
         }
     }
 

@@ -107,9 +107,23 @@ config +0x19) is the only write to the word in the code.
   - `AF 81` carries a new Huffman table: 128 bytes of nibbles, each nibble plus 1 giving one bit length. It is installed with `FUN_0040adb0`.
   - 0x8F (pong) gets `GetTickCount()` stamped at +0xd.
 - **Queue readers**. `FUN_0052a8b0` reads the system queue and `FUN_0052a890` the game queue. Both go through `FUN_0052b820`. In mode 2 a node is held back until it is 500 ms old, which is a lag simulator.
-- **Send** (`FUN_0052ae50(len, flag, buf)`). The local modes deliver through `FUN_0052b690`. TCP goes to `FUN_0052ae00`,
-  a single `send`. **C->S traffic has no length header and is not compressed.** The server
-  frames it by id and size.
+- **Send** (`FUN_0052ae50(len, flag, buf)`, named `net_send_raw`). Three stack words and
+  `ret 0xc`. A null word at `DAT_00882b34` answers 0 without sending. The local-mode test
+  `FUN_0052b7e0` (the mode word at `DAT_00882d10`: 1 for modes 1 and 2, 0 otherwise) picks
+  the path: a local mode checks the length against `0x204` — the internal error at line
+  `0x1c6` otherwise — and delivers through `FUN_0052b690` with the buffer in ECX and the
+  length in DX; a remote mode goes to `FUN_0052ae00`, a single `send` on the socket at
+  `DAT_00730ae0`. **C->S traffic has no length header and is not compressed.** The server
+  frames it by id and size. `XrefsTo 0x52ae50` on 2026-12-22 lists nine call sites in eight
+  functions: `FUN_00477ee0`, `FUN_00478350` (the C->S packet sender net-packets.md
+  describes), the sites `0x477ebc` and `0x477fea` inside `d2d_c2s_ping` and
+  `d2d_c2s_join_request`, `FUN_00477ca0`, `FUN_004781d0` twice, `FUN_00477da0` and
+  `FUN_00478010` (`net_send_0x6a`, net-send-one-byte.md). `tools/emu/net_send_raw.py` hooks
+  the three helpers and the three diagnostic callees, seeds the mode word, the buffer word,
+  the socket word and the server handle per case, and compares the ordered helper call log,
+  EAX, ESP and EIP against a model written from the disassembly; each planted defect
+  diverges on a fixed case (13 of them). Run:
+  `cd tools/emu && .venv/bin/python net_send_raw.py --exe /path/to/game.exe --mutation-check`.
 - **Close** (`FUN_0052a7e0`, no arguments, plain `RET`) sets `DAT_00882d00`, waits 6 s for the thread, frees the
   queues and closes the socket. Under the lock at `0x882ce8` it frees `DAT_00882b34` (`.\SRC\Client.cpp` line
   0xda) when that word is not null, zeroes it and sets `DAT_00882d00` to 1 before leaving the lock. Then

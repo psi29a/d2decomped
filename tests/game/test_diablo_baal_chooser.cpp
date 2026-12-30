@@ -25,12 +25,13 @@
 #include <skills.hpp>
 #include <test_data.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <exception>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -186,59 +187,32 @@ Level make_open_level(int tiles = 260, int id = d2d::rules::level_ids::kChaosSan
     return level;
 }
 
-void run_oracle_case(const ChooserCase& row, int& replayed, int& skipped) {
-    // d2d runs a single act/level per monster_update; cross-act cases are skipped explicitly.
-    for (const auto& cand : row.cands) {
-        if (cand.present && cand.act != row.boss_act) {
-            std::printf("SKIP: %s (cross-act candidate)\n", row.name);
-            ++skipped;
-            return;
-        }
-    }
-    // Cases whose oracle target is -1 or where no candidate is searchable by search_target
-    // (e.g. dead-only player or >= 0x3fc out-of-range-only player) are skipped explicitly here
-    // and covered by behavioral checks below.
-    if (row.want_winner < 0) {
-        std::printf("SKIP: %s (want_winner == -1; search_target requires a live foe)\n", row.name);
-        ++skipped;
-        return;
-    }
+void block_box(Level& level, int left, int top, int right, int bottom, std::uint16_t mask) {
+    const int wide = level.ds1.width() * 5;
+    for (int sub_y = top; sub_y <= bottom; ++sub_y)
+        for (int sub_x = left; sub_x <= right; ++sub_x)
+            level.walk[std::size_t(sub_y) * std::size_t(wide) + std::size_t(sub_x)] = mask;
+}
 
-    // For oracle cases with line==0 (blocked line) or path==0 (no path), place a thin wall
-    // between the boss and that candidate. In this single-open-level replay we skip only cases
-    // that need simultaneous conflicting per-candidate sight/path geometry.
-    const bool need_line_mix = [&] {
-        bool any0 = false;
-        bool any1 = false;
-        for (const auto& cand : row.cands) {
-            if (!cand.present) continue;
-            if (cand.line == 0) any0 = true;
-            else any1 = true;
-        }
-        return any0 && any1;
-    }();
-    if (need_line_mix || std::strcmp(row.name, "diablo_neutral_fallback_triggers") == 0
-        || std::strcmp(row.name, "diablo_neutral_fallback_dead_player") == 0
-        || std::strcmp(row.name, "baal_neutral_fallback_no_top") == 0
-        || std::strcmp(row.name, "diablo_neutral_dist5_no_fallback") == 0
-        || std::strcmp(row.name, "diablo_neutral_has_path_no_fallback") == 0
-        || std::strcmp(row.name, "diablo_neutral_top_in_reach_no_fallback") == 0
-        || std::strcmp(row.name, "diablo_neutral_threat1_no_fallback") == 0
-        || std::strcmp(row.name, "diablo_dead_player_dt_with_pet") == 0
-        || std::strcmp(row.name, "baal_dead_player_dd_with_pet") == 0
-        || std::strcmp(row.name, "diablo_second_player_out_skips_its_pet") == 0
-        || std::strcmp(row.name, "diablo_player_dist_3fb_in") == 0
-        || std::strcmp(row.name, "diablo_point_bonus_flips_winner") == 0
-        || std::strcmp(row.name, "diablo_no_point_no_bonus") == 0
-        || std::strcmp(row.name, "baal_ignores_point_bonus") == 0) {
-        std::printf("SKIP: %s (covered by dedicated behavioral check)\n", row.name);
-        ++skipped;
-        return;
-    }
+// The row's walls: one a step off him on every side that stops walking alone (no path to anyone), and one
+// 6 off him to the south, through which he has no line. The candidates without a line stand behind that one,
+// as far south as the row has them east: his distances take either axis the same.
+constexpr std::uint16_t kNoWalk = 0x01, kNoSight = 0x04;
 
+Level case_level(const ChooserCase& row) {
+    Level level = make_open_level(260, row.kind == kKindBaal ? d2d::rules::level_ids::kWorldstoneChamber : d2d::rules::level_ids::kChaosSanctuary);
+    if (!row.has_path) {
+        block_box(level, row.boss_x - 2, row.boss_y - 2, row.boss_x + 2, row.boss_y + 2, kNoWalk);
+        block_box(level, row.boss_x, row.boss_y, row.boss_x, row.boss_y, 0);
+    }
+    block_box(level, row.boss_x - 20, row.boss_y + 6, row.boss_x + 20, row.boss_y + 6, kNoSight);
+    return level;
+}
+
+void run_oracle_case(const ChooserCase& row) {
     d2d::test::TestData fixture = make_fixture(false);
     auto& data = fixture.data;
-    const Level level = make_open_level(260, row.kind == kKindBaal ? d2d::rules::level_ids::kWorldstoneChamber : d2d::rules::level_ids::kChaosSanctuary);
+    const Level level = case_level(row);
     const Crowd crowd;
     d2d::rules::Rng spawn{ 0x42 };
     d2d::rules::Rng rng{ 13 };
@@ -270,8 +244,9 @@ void run_oracle_case(const ChooserCase& row, int& replayed, int& skipped) {
 
             Foe foe;
             foe.id = 100 + idx;
-            foe.x = subtile_center(cand.x);
-            foe.y = subtile_center(cand.y);
+            assert(cand.y == row.boss_y);
+            foe.x = subtile_center(cand.line ? cand.x : row.boss_x);
+            foe.y = subtile_center(cand.line ? row.boss_y : row.boss_y + cand.x - row.boss_x);
             foe.size = 2;
             foe.life_pct = cand.life_pct;
             foe.pick.fire_resist = cand.fire_res;
@@ -280,11 +255,12 @@ void run_oracle_case(const ChooserCase& row, int& replayed, int& skipped) {
             foe.alive = cand.mode != kModeDt && cand.mode != kModePlrDead;
             if (is_pet) {
                 foe.pet = true;
+                foe.hireling = cand.role == kRolePet1;   // listed after its own player
                 const int thr_row = row_for_cls(cand.cls);
                 foe.threat = thr_row < kRowLimit ? data.monsters.types[std::size_t(thr_row)].threat : 0;
             } else if (is_mon) {
                 Monster mon = make_monster(data, cand.cls == 99 ? 0 : row_for_cls(cand.cls),
-                                           subtile_center(cand.x), subtile_center(cand.y), spawn, 0);
+                                           foe.x, foe.y, spawn, 0);
                 mon.id = 200 + idx;
                 mon.type = row_for_cls(cand.cls);
                 mon.mode = cand.mode == kModeDt ? "DT" : "NU";
@@ -307,10 +283,21 @@ void run_oracle_case(const ChooserCase& row, int& replayed, int& skipped) {
         }
     }
 
+    // A lone player farther off than his search looks: his target by a skill (FUN_005dd610), so the chooser is asked.
+    if (row.cands[0].x - row.boss_x > 1000) {
+        pack[0].set_kind = 1;
+        pack[0].set_id = foes[0].id;
+    }
     (void)monster_update(data, level, pack[0], foes, rng, kNow, 0.04f, crowd, shots, pack);
-    assert(pack[0].searched >= 0);
-    assert(foe_to_cand[std::size_t(pack[0].searched)] == row.want_winner);
-    ++replayed;
+    const int searched = pack[0].searched;
+    if (std::ranges::none_of(foes, &Foe::alive)) {
+        assert(row.want_winner == -1 && searched == -1);   // no search result, so no think
+        return;
+    }
+    // His act with no target (FUN_005e8810): a stand of 12 frames.
+    const bool picked_none = pack[0].mode == "NU" && pack[0].next_act == kNow + 12 * 40;
+    assert(picked_none == (row.want_winner == -1));
+    if (row.want_winner >= 0) assert(foe_to_cand[std::size_t(searched)] == row.want_winner);
 }
 
 void run_behavioral_checks() {
@@ -589,11 +576,9 @@ void run_behavioral_checks() {
 }  // namespace
 
 int main() try {
-    int replayed = 0;
-    int skipped = 0;
-    for (const auto& row : kCases) run_oracle_case(row, replayed, skipped);
+    for (const auto& row : kCases) run_oracle_case(row);
     run_behavioral_checks();
-    std::printf("test_diablo_baal_chooser: ok (%d replayed, %d skipped + 6 behavioral checks)\n", replayed, skipped);
+    std::printf("test_diablo_baal_chooser: ok (%zu cases replayed + 6 behavioral checks)\n", std::size(kCases));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_diablo_baal_chooser: %s\n", error.what());

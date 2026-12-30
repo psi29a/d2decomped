@@ -879,8 +879,12 @@ The executable SHA-256 is pinned by the oracle. This is instruction-level
 execution under Unicorn with stubbed clock, random offsets, unit lookup and
 audio backend; it does not establish live visual or by-ear parity.
 
-Not done: the control missiles' fire/debris visuals, horadricstaff (31),
-anya center (54), royalstrikechaosice (58), skill
+Andariel's columns, floor fires and roof (`andycontrol0`, with
+andycolumnfirebase's ProgSound at age `0x13b`) are `client_shows.cpp`'s
+`andariel_burns` (`test_client_shows`, `test_andariel_control`).
+
+Not done: the other control missiles' fire/debris visuals, horadricstaff (31),
+royalstrikechaosice (58), skill
 client function 145 and the Diablo Walks the Earth realm event's shake.
 
 ## Plumbing d2d does its own way

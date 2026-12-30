@@ -24,11 +24,13 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -45,6 +47,7 @@ int worn_weapon(const std::vector<d2d::d2s::Item>& items) {
 
 }  // namespace
 
+// The gear auras' and the merc's item states' checks in turn (FUN_005bf510, FUN_005c9480).
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
@@ -286,8 +289,8 @@ int main() try {
     std::printf("OK: the merc's gear Redemption redeems a corpse for the merc's life and mana\n");
 
     // An item's self state cast by the merc (FUN_005c9480, do 18; Blaze's do 23): its aurastats on the merc (Venom's
-    // poison on its blows) for auralen frames; Blaze's fire where it walks into a new subtile (FUN_005c9d90); a row
-    // with an aura event (Chilling Armor's bolt) isn't taken.
+    // poison on its blows) for auralen frames; Blaze's fire where it walks into a new subtile (FUN_005c9d90);
+    // Chilling Armor's too (its bolt: test_merc_armors).
     {
         const auto* venom = data->skills.get(data->skills.by_name.at("Venom"));
         const auto poison_min = std::size_t(venom->aurastat[0]);
@@ -306,10 +309,11 @@ int main() try {
         const auto length = after[d2d::d2s::kPoisonOverrideLength];
         assert(length > 0 && venomous.poison_len == length && venomous.record_poison_len == length && venomous.elem[3].second > 0);
         const int chilling = data->skills.by_name.at("Chilling Armor");
-        assert(!fight.item_cast({ .skill = chilling, .level = 5, .merc = true }, 500 * 40) && actor.merc_self_states.size() == 1);
+        const bool chilled = fight.item_cast({ .skill = chilling, .level = 5, .merc = true }, 500 * 40);
+        assert(chilled && actor.merc_self_states.size() == 2);
 
         const auto* blaze = data->skills.get(data->skills.by_name.at("Blaze"));
-        assert(fight.item_cast({ .skill = blaze->id, .level = 5, .merc = true }, 500 * 40) && actor.merc_self_states.size() == 2);
+        assert(fight.item_cast({ .skill = blaze->id, .level = 5, .merc = true }, 500 * 40) && actor.merc_self_states.size() == 3);
         fight.pending.clear();
         fight.merc_blaze(501 * 40);                                  // standing: no fire
         actor.merc->unit.walking = true;
@@ -321,7 +325,33 @@ int main() try {
         actor.merc->unit.walking = false;
         fight.pending.clear();
     }
-    std::printf("OK: an item's Venom and Blaze on the merc: its poison, its fire trail; Chilling Armor refused\n");
+    // One armor at a time (FUN_0056c740's group), its own Frozen Armor or an item's Chilling Armor, in either order.
+    {
+        const int frozen = data->skills.by_name.at("Frozen Armor"), chilling = data->skills.by_name.at("Chilling Armor");
+        const std::uint32_t now = 510 * 40;
+        actor.merc_self_states.clear();
+        actor.merc_buff = { frozen, 5, ~0u };
+        const bool chilled = fight.item_cast({ .skill = chilling, .level = 5, .merc = true }, now);
+        assert(chilled && actor.merc_self_states.size() == 1 && actor.merc_buff.skill == -1);
+
+        const auto* npc_before = std::exchange(actor.merc_npc, &data->mon_npc[std::size_t(data->monsters.by_id.at("act2hire"))]);
+        if (fight.monsters.empty()) fight.monsters.emplace_back(*actor.merc);
+        actor.merc_target = 0;
+        actor.merc_skill = frozen;
+        actor.merc_skill_level = 5;
+        actor.merc->mode = "SC";
+        actor.merc->struck = false;
+        actor.merc->scheduled_action_ms = now;
+        actor.merc->mode_until = now + 1000;
+        fight.merc_turn(now, 0.04f, Crowd{}, false);
+        assert(actor.merc_buff.skill == frozen && actor.merc_self_states.empty());
+        actor.merc_buff = {};
+        actor.merc_skill = -1;
+        actor.merc_npc = npc_before;
+        actor.merc->mode = "NU";
+    }
+    std::printf("OK: the merc's own Frozen Armor and an item's Chilling Armor replace each other\n");
+    std::printf("OK: an item's Venom and Blaze on the merc: its poison, its fire trail; Chilling Armor taken\n");
 
     return 0;
 } catch (const std::exception& error) {

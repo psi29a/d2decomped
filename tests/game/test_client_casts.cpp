@@ -21,11 +21,13 @@
 #include <test_data.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -54,7 +56,9 @@ constexpr ClientCastCase kCases[] = {
 constexpr int kKindMindRing = 0;
 constexpr int kKindCurseRing = 1;
 constexpr int kKindBoneStart = 2;
+constexpr int kKindCorpseSt = 3;
 constexpr int kKindRaiseDo = 4;
+constexpr int kKindCeWrap = 5;
 constexpr int kKindPeDo = 7;
 constexpr int kKindReviveSt = 8;
 
@@ -107,18 +111,17 @@ Level make_open_level(int tiles = 20) {
     return field;
 }
 
-d2d::rules::Skill make_skill(int clt_st, int clt_do, bool valid_c = true) {
+d2d::rules::Skill make_skill(int clt_st, int clt_do, bool valid_a = true, bool valid_c = true) {
     d2d::rules::Skill skill;
     skill.id = 3;
     skill.clt_st_func = clt_st;
     skill.clt_do_func = clt_do;
-    skill.clt_missile_abc = { "mis_a", "mis_b", valid_c ? "mis_c" : "" };
+    skill.clt_missile_abc = { valid_a ? "mis_a" : "", "mis_b", valid_c ? "mis_c" : "" };
     return skill;
 }
 
 void replay_oracle_cases() {
     int replayed = 0;
-    int skipped = 0;
 
     for (const auto& spec : kCases) {
         d2d::test::TestData fixtures;
@@ -130,10 +133,6 @@ void replay_oracle_cases() {
         fight.mon_level = &field;
 
         if (spec.kind == kKindMindRing || spec.kind == kKindCurseRing) {
-            if (spec.skill_id != 3 || spec.flag == 0) {
-                ++skipped;
-                continue;
-            }
             const bool curse = spec.kind == kKindCurseRing;
             const auto skill = make_skill(0, curse ? 30 : 8);
             fight.ring_sight(skill, 5, spec.size_or_range, 10.5f, 10.5f, kNowMs);
@@ -146,24 +145,16 @@ void replay_oracle_cases() {
         }
 
         if (spec.kind == kKindBoneStart) {
-            if (spec.skill_id != 3) {
-                ++skipped;
-                continue;
-            }
-            const auto skill = make_skill(19, 0);
+            const auto skill = make_skill(19, 0, true, spec.skill_id == 3);
             fight.start_sights(skill, 5, 10.5f, 10.5f, 12.5f, 10.5f, kNowMs);
             assert(fight.pending.size() == std::size_t(spec.want_count));
-            assert(fight.pending[0].info && fight.pending[0].info->name == missile_name_for(spec.want_id));
+            if (spec.want_count > 0) assert(fight.pending[0].info && fight.pending[0].info->name == missile_name_for(spec.want_id));
             ++replayed;
             continue;
         }
 
         if (spec.kind == kKindRaiseDo) {
-            if (spec.skill_id != 3 || spec.flag == 0) {
-                ++skipped;
-                continue;
-            }
-            const auto skill = make_skill(0, 31);
+            const auto skill = make_skill(0, 31, spec.flag != 0);
             Monster corpse;
             corpse.type = 2;
             corpse.unit.x = 10.5f;
@@ -171,16 +162,12 @@ void replay_oracle_cases() {
             d2d::rules::Rng seed{ 42 };
             fight.corpse_sights(skill, 5, corpse, seed, kNowMs);
             assert(fight.pending.size() == std::size_t(spec.want_count));
-            assert(fight.pending[0].info && fight.pending[0].info->name == missile_name_for(spec.want_id));
+            if (spec.want_count > 0) assert(fight.pending[0].info && fight.pending[0].info->name == missile_name_for(spec.want_id));
             ++replayed;
             continue;
         }
 
         if (spec.kind == kKindPeDo) {
-            if (spec.skill_id != 3 || spec.mon_cls < 0 || spec.mon_cls >= 16) {
-                ++skipped;
-                continue;
-            }
             const auto skill = make_skill(0, 33);
             Monster corpse;
             corpse.type = spec.mon_cls;
@@ -189,21 +176,19 @@ void replay_oracle_cases() {
             d2d::rules::Rng seed{ 42 };
             fight.corpse_sights(skill, 5, corpse, seed, kNowMs);
             assert(fight.pending.size() == std::size_t(spec.want_count));
-            assert(fight.pending[0].info && fight.pending[0].info->name == missile_name_for(spec.want_id));
-            assert(fight.pending[1].info && fight.pending[1].info->name == missile_name_for(spec.want_extra));
-            assert(fight.pending[1].level == 2);
+            if (spec.want_count > 0) {
+                assert(fight.pending[0].info && fight.pending[0].info->name == missile_name_for(spec.want_id));
+                assert(fight.pending[1].info && fight.pending[1].info->name == missile_name_for(spec.want_extra));
+                assert(fight.pending[1].level == 2);
+            }
             ++replayed;
             continue;
         }
 
         if (spec.kind == kKindReviveSt) {
-            if (spec.flag == 0 || (spec.skill_id != 3 && spec.skill_id != 4)) {
-                ++skipped;
-                continue;
-            }
-            const auto skill = make_skill(24, 0, spec.skill_id == 3);
+            const auto skill = make_skill(24, 0, true, spec.skill_id == 3);
             Monster corpse;
-            corpse.type = spec.size_or_range;
+            corpse.type = spec.flag != 0 ? spec.size_or_range : -1;   // no MonStats2 record: a MonType always has its own
             corpse.unit.x = 10.5f;
             corpse.unit.y = 10.5f;
             fight.revive_sight(skill, 5, corpse, kNowMs);
@@ -215,12 +200,27 @@ void replay_oracle_cases() {
             continue;
         }
 
-        // Wrapper-only oracle cases (FUN_004f3870, FUN_004f3c80, FUN_004f3e50).
-        ++skipped;
+        // The start and the do at the corpse it keeps (FUN_004f3870, FUN_004f3c80, FUN_004f3e50): Fight::do_sights.
+        const auto skill = make_skill(0, spec.kind == kKindCorpseSt ? 31 : spec.kind == kKindCeWrap ? 32 : 33);
+        if (spec.flag != 0) {
+            Monster corpse;
+            corpse.type = 2;
+            corpse.mode = "DD";
+            corpse.corpse_used = spec.flag == 2;
+            corpse.unit.x = 10.5f;
+            corpse.unit.y = 10.5f;
+            fight.monsters.push_back(std::move(corpse));
+        }
+        world.actor->cast_x = 11.f;
+        world.actor->cast_y = 10.5f;
+        fight.do_sights(skill, kNowMs);
+        assert(fight.pending.empty() == (spec.want_ret == 0));
+        if (spec.want_ret != 0) assert(std::ranges::any_of(fight.pending, [](const Missile& shown) { return shown.x == 10.5f && shown.y == 10.5f; }));
+        ++replayed;
     }
 
-    assert(replayed == 12 && skipped == 19);
-    std::printf("client casts: %d oracle cases replayed (%d skipped)", replayed, skipped);
+    assert(replayed == int(std::size(kCases)));
+    std::printf("client casts: %d oracle cases replayed", replayed);
 }
 
 void verify_bounds_and_null_level_guards() {
@@ -241,6 +241,7 @@ void verify_bounds_and_null_level_guards() {
         corpse.unit.y = 10.5f;
         fight.revive_sight(revive, 5, corpse, kNowMs);
         fight.corpse_sights(corpse_explode, 5, corpse, seed, kNowMs);
+        fight.corpse_sights(make_skill(0, 33), 5, corpse, seed, kNowMs);
         assert(fight.pending.empty());
     }
 

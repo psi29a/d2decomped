@@ -237,11 +237,12 @@ bool howl_roll(int value, Rng& seed) {
 // on the wearer's seed (+0x20): FUN_005bffc0 and FUN_005bfe60 (value over 0, then one step % 100 under it),
 // FUN_005bfc60 (item_freeze_length), FUN_005bfa10 (a monster no special, value over 0: howl_roll) and FUN_005c0470
 // (a chance of 1 or more: one step % 100, event_cast_rolled). Only the draws are made here; their effects are the
-// caller's.
-std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed) {
+// caller's. FUN_005c0470 casts before it returns (0x5c0536, 0x5c0558, 0x5c0584), so `skill_hook` runs there and the
+// cast's own draws come before the next handler's.
+std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed, const SkillHook& skill_hook) {
     std::vector<HookOutcome> out;
     for (const auto& hook : order) {
-        HookOutcome outcome{ hook.stat, hook.layer, -1 };
+        HookOutcome outcome{ .stat = hook.stat, .layer = hook.layer };
         switch (hook.stat) {
         case kStatCrushingBlow:
         case kStatOpenWounds:
@@ -254,7 +255,10 @@ std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const H
             if (hit.monster && !hit.special && hook.value > 0) outcome.result = howl_roll(hook.value, seed) ? 1 : 0;
             break;
         case kStatSkillOnHit:
-            if (hook.value > 0) outcome.result = int(seed.next() % 100u);
+            if (hook.value > 0) {
+                outcome.result = int(seed.next() % 100u);
+                if (skill_hook) { skill_hook(hook, outcome.result); outcome.cast = true; }
+            }
             break;
         default:
             continue;

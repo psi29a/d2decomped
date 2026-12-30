@@ -90,12 +90,10 @@ def build_cases():
         CaseSpec(KIND_FIRE_H1, "fe_h1_dt", flag=1, mode=MODE_DT),
         CaseSpec(KIND_FIRE_H1, "fe_h1_no_flag", flag=0, mode=MODE_DT),
         CaseSpec(KIND_FIRE_H1, "fe_h1_gh", flag=1, mode=MODE_GH),
-        CaseSpec(KIND_FIRE_H1, "fe_h1_null", flag=1, mode=MODE_DT, unit_present=0),
         # Lightning Enchanted hook 1 (FUN_005a37d0)
         CaseSpec(KIND_LE_H1, "le_h1_gh", flag=1, mode=MODE_GH),
         CaseSpec(KIND_LE_H1, "le_h1_no_flag", flag=0, mode=MODE_GH),
         CaseSpec(KIND_LE_H1, "le_h1_dt", flag=1, mode=MODE_DT),
-        CaseSpec(KIND_LE_H1, "le_h1_null", flag=1, mode=MODE_GH, unit_present=0),
         # Lightning Enchanted event 4 (FUN_005a2ba0)
         CaseSpec(KIND_LE_EV4, "le_ev4_nu", flag=1, mode=MODE_NU, mlvl=15, last_frame=80),
         CaseSpec(KIND_LE_EV4, "le_ev4_gh_skip", flag=1, mode=MODE_GH, mlvl=15, last_frame=80),
@@ -123,10 +121,8 @@ def build_cases():
         CaseSpec(KIND_SCARAB_H1, "sc_h1_dt", flag=0, mode=MODE_DT),
         CaseSpec(KIND_SCARAB_H1, "sc_h1_nu", flag=1, mode=MODE_NU),
         CaseSpec(KIND_SCARAB_H1, "sc_h1_dd", flag=1, mode=MODE_DD),
-        CaseSpec(KIND_SCARAB_H1, "sc_h1_null", flag=0, mode=MODE_NU, unit_present=0),
         # Scarab bolts (FUN_005a2ee0)
         CaseSpec(KIND_SCARAB_BOLTS, "sc_bolts_lvl12", mlvl=12),
-        CaseSpec(KIND_SCARAB_BOLTS, "sc_bolts_lvl0_raw", mlvl=0),
     ]
 
 

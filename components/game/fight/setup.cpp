@@ -213,6 +213,8 @@ auto Fight::new_game(int difficulty) -> void {
         actor->stunned = 0;
         actor->slow_until = 0;
         kept.clear();
+        fought_at.clear();
+        away_on.clear();
         kept_missiles.clear();
         kept_pending.clear();
         spawning.next_monster_id = 1;
@@ -720,9 +722,12 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                 monster.hit_class = 0;
             }
             // Its skill's start (FUN_004c6140): cltstfunc 46 (FUN_004f0160, Baal
-            // Taunt's) plays the prgsound on it.
-            if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr; skill && skill->clt_st_func == 46 && skill->prg_sound > 0)
-                play(skill->prg_sound, now_ms);
+            // Taunt's) gates on cltmissilea (FUN_004f21b0) and passes EDX 0 (no unit handle).
+            // ponytail: play_cues still routes unit == 0 cues through play_world at (cue.x, cue.y),
+            // same as inferno_client_start below; full unplaced playback awaits a Cues::Cue flag.
+            if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr;
+                skill && skill->clt_st_func == 46 && skill->prg_sound > 0 && game_data->missiles.contains(skill->clt_missile_abc[0]))
+                cues.cue_on(0, skill->prg_sound, now_ms, monster.unit.x, monster.unit.y);
             // Dying (FUN_004cc410 with mode 0, before its DeathSound) and dead (FUN_004cc5b0's mode 0xc):
             // FUN_004cb2c0 lets go of its own sounds of its MonSounds row, still due or playing
             // (FUN_004ba790 flag 1 on each node of its list at unit +0x78).

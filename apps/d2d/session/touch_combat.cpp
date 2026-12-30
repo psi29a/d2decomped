@@ -200,7 +200,7 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
             target.x = locked->unit.x; target.y = locked->unit.y; target.unit = locked->id;
             return target;
         }
-        const auto foes = owner ? pad_foes(skill, unit) : touch_skill_foes(view, *scene, level);
+        const std::vector<pad::Candidate> foes = owner ? pad_foes(skill, unit) : touch_skill_foes(view, *scene, level);
         auto aim = touch_skill_aim(*info, world.fight, manual || pad_steering(player_pad));
         if (owner && pad_steering(player_pad)) {     // a pad's stick (touch passes no owner): away from the target lets it go
             aim.steering = true;

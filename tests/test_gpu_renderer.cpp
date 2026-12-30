@@ -16,6 +16,7 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gpu.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 
 #include <algorithm>
@@ -152,7 +153,9 @@ std::vector<std::uint8_t> on_cpu(const DrawList& list, int width) {
 }  // namespace
 
 int main() try {
-    SDL_GPUDevice* device = SDL_Init(SDL_INIT_VIDEO) ? SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, true, nullptr) : nullptr;
+    // No monitor on the desktop: the test opens no window, so SDL's offscreen driver does, on the same GPU.
+    const bool video = SDL_Init(SDL_INIT_VIDEO) || (SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen") && SDL_Init(SDL_INIT_VIDEO));
+    SDL_GPUDevice* device = video ? SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, true, nullptr) : nullptr;
     if (!device) { std::printf("SKIP: no GPU device (%s)\n", SDL_GetError()); return kSkipped; }
     Palette::set_ramp(135, 80);
     {

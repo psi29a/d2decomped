@@ -190,10 +190,12 @@ file.
   (test_automap_scroll).
 - `screen = cell * 10 / div - scroll`, drawn via `FUN_004f6510` (DC6,
   bottom-left anchoring), clipped to the screen (or to the small map's
-  box).
+  box). A cel is drawn only when that anchor is in a region per cel file,
+  and each list in order (y, x, cel): automap-verified.md "The cel draws".
 - Cells within ~150 px of the centre use fade draw modes 0/1/2 (the
   "AutoMapFade" option). The centre is (`0x7a5220` / 2, `0x7a521c` / 2),
-  y 280 at 800 x 600.
+  y 280 at 800 x 600. The distance is to the anchor plus a point per cel
+  file, +8, +16 for MaxiMap (automap-verified.md).
 
 ## Unit marks (`FUN_0045a860` → `FUN_0045a7f0`)
 
@@ -440,7 +442,8 @@ dropped, otherwise the cel decides.
 - Not ported: another unit's teleport pausing it (d2d's client hears only
   its own player's). Before 2026-11
   d2d revealed each frame what was drawn, with a tile hash for the cel.
-- Your own mark is drawn.
+- Your own mark is drawn, but not while dying or dead (a local co-op
+  ghost, d2d's own, keeps its mark).
 - The options (Options → Automap, the key config's automap functions;
   kept in d2d.cfg `automap_*` as game.exe keeps them in the registry):
   - Mini (`DAT_007a5150`): divisor 20 and `MaxiMapS`. The map is in a
@@ -453,13 +456,19 @@ dropped, otherwise the cel decides.
     corner.
   - Fade (`FUN_004576c0`, Fade Automap cycles it): Centre gives cels
     within an octagon of 150 round the centre draw mode 2 / 1 / 0 (from
-    100 / 50 in). Everything is mode 1. Auto is 2 in town (mini: 1).
-    Mini takes Centre as Everything.
+    100 / 50 in). Everything is mode 1. Auto is 2 in acts 1 and 3
+    (mini: 1), else whole. The mini map has no Centre: it becomes nothing
+    when the value last chosen since the start (`0x7a51ac`) isn't None, else
+    Everything. As the map draws, the saved value stays; choosing Centre on
+    the mini map saves what it becomes (`FUN_004576f0`; automap-verified.md
+    "The cel draws").
   - Marks (`ClientSession::automap_frame`) as the table above: the player's
     corpses, our merc and pets (PetType automap), interacting NPCs with
     their names in gold (Names on), town portals and red ones, the other
-    players. Party names (Names and Party on) are in font6, centred, 10
-    above the mark (`FUN_0045a760`).
+    players. Player names (Names and Party on) are in font6, centred, 10
+    above the mark (`FUN_0045a760`): green for your party, red for other
+    players and your corpses. Your own mark is left out while dying or
+    dead, but for a local co-op ghost's.
   - Object icons (`automap_icons`): objects with an Objects.txt AutoMap
     cel (shrines, wells, the Cairn Stones, the Tree of Inifuss, ...) go
     in list 2 at their px / 10 + (1, -3), with `FUN_00458dc0`'s
@@ -485,7 +494,7 @@ dropped, otherwise the cel decides.
   - The top right's lines (above), but the game name / password and the
     game type 6 / 8 line.
 - The town miniatures: `rules::automap_miniature` (test_automap_miniature)
-  and `automap_town` (panels.cpp). Each frame (`ClientSession::automap_frame`), a
+  and `automap_town` (panels/automap.cpp). Each frame (`ClientSession::automap_frame`), a
   town on the current layer adds its grid to list 3 once its level is
   built, as game.exe adds it when the level comes up. Lut Gholein's
   preset file is `drlg::lut_gholein_file`. The layer's cel file goes
@@ -501,7 +510,7 @@ dropped, otherwise the cel decides.
   its cell, the map off the world).
 - devctl `debug automap` reveals the whole level.
 - Saved maps: `d2s_automap.hpp` reads and writes the files above;
-  `load_automap` / `save_automap` (panels.cpp) run on entering the game,
+  `load_automap` / `save_automap` (panels/automap.cpp) run on entering the game,
   on a layer change and on saving. Cells go in `rules::AutomapTree`
   (`automap_cells.hpp`), `FUN_00457b00`'s AVL tree, so a cel is dropped
   only against the cells on its search path, as game.exe's. A file's miniature cells are cut at their cel file's

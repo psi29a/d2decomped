@@ -27,7 +27,8 @@ struct PartyHover { int first = 0, first_colour = 0, second = -1, second_colour 
 
 // A click on a row's box (FUN_0049b990), `flag` its relation: C->S 0x5d's type byte and its on byte (type 0: nothing sent).
 // `ours` our flags toward the player before it (tools/emu/party_box_click.py). A softcore game has no loot box to click.
-// ponytail: FUN_00479e20 also puts a squelched player's name on the ignore list, so a rejoin stays silenced; d2d has no list.
+// FUN_00479e20 also files a squelched player's name on the ignore list (ignore_list.hpp), so a rejoin stays silenced:
+// NetGame::ignored as a game.exe host's client, ClientSession::lan_ignored in a d2d LAN game.
 struct PartyBoxClick { int type = 0; bool enable = false; };
 [[nodiscard]] constexpr PartyBoxClick party_box_click(int flag, int ours, int their_level) {
     const bool turn_on = (ours & flag) == 0;                                  // FUN_00479d30

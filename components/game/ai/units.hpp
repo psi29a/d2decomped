@@ -442,6 +442,9 @@ struct Monster {
     // Gone from the game without dying (FUN_005ddfc0: the Dark Wanderer at
     // his walk's end): no corpse, no kill, not drawn.
     bool gone = false;
+    // Its room was freed with no player near (Fight::put_away): the frame that was, and the room it's to come back with.
+    struct Away { std::uint32_t frame = 0; std::size_t room = 0; };
+    std::optional<Away> away;
     // MonStats killable (game.exe: unit flag 0x4 off, FUN_005dca70's test):
     // the Dark Wanderer, the compelling orb. No one targets or hits it.
     bool killable = true;
@@ -538,7 +541,7 @@ struct Monster {
     // state on it): not gone, in DD, not used (raised, eaten, exploded: corpse_used
     // stands for revive / corpseexp / redeemed), not shattered (state 107).
     [[nodiscard]] bool usable_corpse() const { return !gone && mode == "DD" && !corpse_used && !shatter; }
-    [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
+    [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising && !away; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
     [[nodiscard]] bool takes_blow() const { return targetable() && align != 2; }   // Fight::land's test: a converted one is no foe (FUN_00554200)
     // The cursor drops it (FUN_00466870 -> FUN_00465c60, cursor-units.md): in town
     // nothing for alignment; elsewhere MonStats2 alSel passes, noSel refuses, else

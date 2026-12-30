@@ -518,7 +518,8 @@ def install(e):
         from unicorn.x86_const import UC_X86_REG_EDX
         if cur["s"]["ai"] == "ZakarumZealot" and e.mu.reg_read(UC_X86_REG_EDX) == 0:
             return cur["units"]["foe2"] if cur["s"]["foe_kind"] == "pet" and cur["s"]["owner"] else 0   # id -1 (no owner) finds none
-        return cur["units"]["kin"] if cur["s"].get("cmd_unit") else 0
+        if not cur["s"].get("cmd_unit"): return 0
+        return cur["units"]["foe2" if cur["s"]["ai"] in ("Fetish", "FetishBlowgun") and cur["s"]["command"] == 1 else "kin"]   # a fetish's: its shaman's target; else a corpse
     e.hook(0x552f60, by_id, 1)
     # Coldworm's young (FUN_005f9cf0): FUN_0063efa0(unit, &class, &x, &y, &mode, 0, fn) its spawn's
     # class, spot and mode; FUN_00463740 a room there; FUN_005b2f20 makes it (here: not made,
