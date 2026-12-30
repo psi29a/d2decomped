@@ -777,6 +777,8 @@ auto ClientSession::net_items(const Command& command) -> bool {
 // walks there (each host unit taken once, in the level's NPC order).
 auto ClientSession::net_overlay() -> void {
         if (!level || !scene) return;
+        // game.exe keeps it beside itself (FUN_00611200); d2d beside d2d.cfg.
+        if (!net_game->ignored.opened() && !cfg_file.empty()) net_game->ignored.open(cfg_file.parent_path() / "ignorelist");
         // The World's do for our player set its skilldelay (Fight::start_delay, the action frame): the client's own
         // guard runs from here min(delay, 12) frames (FUN_004c6680, 0x4c68b8..0x4c68da), any skill's status 0 an 8.
         // A cast at the ground plays no mode here (only the host casts it): its send starts the guard

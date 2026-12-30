@@ -647,8 +647,10 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
   (chat-ignorelist.md; slot 0, `FUN_00610eb0`, kept in the `ignorelist`
   file unless "Persistent Ignore" is off), in TCP/IP games too:
   `FUN_0049f490` drops chat by that name, so a squelched player who leaves
-  and joins again stays silenced. d2d sends the flag only, and it goes
-  with the player.
+  and joins again stays silenced. d2d's joined client does the same
+  (`rules::IgnoreList`, `NetGame::ignored`, the file beside `d2d.cfg`; it has
+  no "Persistent Ignore" setting). A LAN host's own screen sends the flag
+  only, and it goes with the player.
 - The tooltip box's size is d2d's.
 
 ### Roster functions d2d has no caller for

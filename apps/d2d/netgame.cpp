@@ -18,6 +18,7 @@
 #include <join.hpp>
 #include <log.hpp>
 #include <monster_ids.hpp>
+#include <player_relations.hpp>
 #include <shake.hpp>
 #include <tcp.hpp>
 
@@ -201,6 +202,10 @@ auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs:
 auto NetGame::relation(std::uint32_t player, int flag) -> void {   // FUN_0049b990 (session/roster_click.cpp)
     const auto click = d2d::client::roster_box_click(roster, self_id, player, flag);
     if (click.sent.type == 0) return;
+    if (flag == int(d2d::rules::kRelationSquelched)) {   // FUN_00479e20: the ignore list takes the name, or drops it
+        if (click.sent.enable) ignored.add(roster.find(player)->name);
+        else ignored.remove(roster.find(player)->name);
+    }
     if (const auto unit = units.find(key(0, player)); unit != units.end()) unit->second.flags = roster.find(player)->flags;
     send({ d2d::net::d2gs::c2s::relation(std::uint8_t(click.sent.type), click.sent.enable, player) });
     if (click.leaves_party) out_of_party();                       // after the send, 0x47a05b
@@ -841,6 +846,12 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto speaker = units.find(key(0, read_u32(packet, 2))); speaker != units.end()) phrases.push_back({ speaker->second.cls, read_u16(packet, 6) - 0x19, read_u32(packet, 2) });
         break;
     case 0x26:   // chat / overhead: +1 type (1 to all, 2 a whisper, 5 overhead), +10 name\0, the message\0; 0x45dfc0
+        // FUN_0049f490 drops a line from a player on the ignore list: by the unit's name (+3 type 0, +4 id), else +10's.
+        if (size >= 12) {
+            const auto* record = packet[3] == 0 ? roster.find(read_u32(packet, 4)) : nullptr;
+            const auto* text = reinterpret_cast<const char*>(packet.data());
+            if (ignored.ignores(record ? std::string_view(record->name) : std::string_view(text + 10, strnlen(text + 10, size - 10)))) break;
+        }
         if (size >= 12 && packet[1] == 5) {                   // +3 unit type, +4 id (FUN_0049f410)
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::size_t message_at = 10 + strnlen(text + 10, size - 10) + 1;

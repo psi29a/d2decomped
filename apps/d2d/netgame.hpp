@@ -13,6 +13,7 @@
 #include <combat.hpp>
 #include <d2gs/s2c.hpp>
 #include <d2s_items.hpp>
+#include <ignore_list.hpp>
 #include <join.hpp>
 #include <net_log.hpp>
 #include <overlays.hpp>
@@ -162,6 +163,7 @@ struct NetGame {
     // from `units` (a 0x0a leaves them). 0x5b puts a new one first (FUN_0047a6f0), 0x5c takes it
     // out (0x47a8b0), and each of those, 0x65, 0x75, 0x7f, 0x8d, the party button and LEAVE
     // regroup it (FUN_00479ab0: regroup_roster).
+    d2d::rules::IgnoreList ignored;   // squelched players' names: their chat and overhead lines are dropped (net_overlay opens its file)
     d2d::client::PartyRoster roster;
     std::uint32_t self_id = 0;        // our 0x59 / 0x15
     std::uint32_t merc_id = 0;        // our merc (0x81): d2d's World draws its own
