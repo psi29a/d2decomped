@@ -26,6 +26,7 @@
 #include "frontend/edit_input.hpp"
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
+#include "frontend/menu_hand.hpp"
 #include "frontend/roster.hpp"
 #include "frontend/title_rules.hpp"
 #include "frontend/video.hpp"
@@ -2428,7 +2429,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // game (the OS pointer is hidden). DC6 frames anchor bottom-
             // left, which puts the fingertip on the hotspot. Palette of
             // the screen underneath.
-            // The hand plays CursorAnim's row and frame (FUN_004683c0 draws
+            // On the menus it's menu_hand's, still. In a game and on the endgame screen
+            // it plays CursorAnim's row and frame (FUN_004683c0 draws
             // row 0x7a6adc at frame 0x7a6ae0 >> 8, then FUN_00468310 steps it).
             // The mouse's press, release and moves reach the hand whether it's drawn or not (a held
             // item, an identify pick, a pad's field mode), so a release then can't leave it pressed.
@@ -2455,20 +2457,22 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const auto& pal = screen == Screen::InGame
                                       ? (scene->act_pal.entries().empty() ? scene->pal : scene->act_pal)
                                   : screen == Screen::CharCreate ? scene->charselect_pal : scene->pal;
+                const bool still = screen != Screen::InGame && screen != Screen::Endgame;
+                const auto spot = still ? menu_hand(true, mouse.x, mouse.y) : MenuHand{ true, mouse.x, mouse.y };
                 const auto& row_sprite = scene->cursor_rows[std::size_t(std::clamp(cursor_anim.row, 0, 5))];
-                const auto& sheet = row_sprite.frames_per_direction() > std::uint32_t(cursor_anim.frame()) ? row_sprite : scene->cursor;
+                const auto& sheet = !still && row_sprite.frames_per_direction() > std::uint32_t(cursor_anim.frame()) ? row_sprite : scene->cursor;
                 const auto& frame = sheet.frame(0, std::uint32_t(&sheet == &row_sprite ? cursor_anim.frame() : 0));
-                cursor_anim.tick(now_ms);
+                if (!still) cursor_anim.tick(now_ms);
                 // Co-op with two pads or more: the first player's cursor in their seat's colour.
                 const bool seat_colour = coop_game && std::ranges::count_if(gamepads.pads(), [](const Gamepads::Pad& pad) { return !pad.built_in; }) >= 2;
                 const auto& lead = kSeatColours[std::size_t(std::clamp(session.focus_colour(), 0, 3))];
                 const auto& hand_pal = seat_colour ? tinted(pal, lead[0], lead[1], lead[2]) : pal;
                 // The OS cursor carries the plain hand only; a held item or identify pick is
                 // drawn into the frame, as game.exe draws every cursor (deviations.md row 19).
-                os_cursor = g_hw_cursor && win.pointer_at(mouse.x, mouse.y) && win.show_cursor(frame, hand_pal);
+                os_cursor = g_hw_cursor && win.pointer_at(mouse.x, mouse.y) && win.show_cursor(frame, hand_pal, still ? 1 : 0);
                 if (!os_cursor)
-                    blit_sprite(canvas, frame, hand_pal, mouse.x + cursor_dx + frame.offset_x,
-                                mouse.y + frame.offset_y - int(frame.height) + 1);
+                    blit_sprite(canvas, frame, hand_pal, spot.x + cursor_dx + frame.offset_x,
+                                spot.y + frame.offset_y - int(frame.height) + 1);
             }
             if (!os_cursor) win.hide_cursor();
         } else {
