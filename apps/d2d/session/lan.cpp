@@ -39,11 +39,11 @@
 namespace d2d::client {
 
 namespace {
-// A joiner's save goes back this often while they play, so a dead machine loses little.
-// D2D_LAN_SAVE_SECONDS shortens it (tests).
+// D2D_LAN_SAVE_SECONDS (tests): a joiner's save goes back this often too, besides the game's autosave
+// (session/autosave.hpp). 0: only with that one.
 auto lan_save_ms() -> std::uint32_t {
     if (const char* seconds = std::getenv("D2D_LAN_SAVE_SECONDS")) return std::uint32_t(std::max(1, std::atoi(seconds))) * 1000u;
-    return 5u * 60u * 1000u;
+    return 0;
 }
 auto steady_ms() -> std::uint32_t {
     return std::uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -102,9 +102,11 @@ auto ClientSession::lan_poll() -> void {
                 lan_players.erase(found);
             }
         }
-        const auto now = steady_ms();
-        for (auto& lan_player : lan_players)
-            if (now - lan_player.saved_ms >= lan_save_ms()) lan_send_save(lan_player);
+        if (const auto every = lan_save_ms(); every != 0) {
+            const auto now = steady_ms();
+            for (auto& lan_player : lan_players)
+                if (now - lan_player.saved_ms >= every) lan_send_save(lan_player);
+        }
     }
 
 auto ClientSession::lan_send_save(LanPlayer& lan_player) -> bool {

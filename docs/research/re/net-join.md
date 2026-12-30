@@ -1117,7 +1117,15 @@ on its own disk.
   - `FUN_0052e2a0` (every player; drains the chunks at once);
   - `FUN_0052e9c0`, `FUN_00534630`, `FUN_0057fca0`.
 
-  Which game events call these was not traced.
+  The callers' events: `FUN_0052ca10` is the autosave (below), the first step of a leave
+  (`FUN_005303d0`) and the end of the idle sweep; `FUN_0057fca0` is a player's death. The rest is not
+  traced.
+- **The autosave.** The server's frame `FUN_0052d440` tests game `+0xa8`, the game's frame, before
+  anything else (0x52d453..0x52d4bd): on every multiple of 0x2000 (327.68 s), unless the idle sweep
+  `FUN_0052d350` dropped a client that frame, `FUN_0052ca10` saves every client's player, in single
+  player too. d2d: `autosave_due` (apps/d2d/session/autosave.hpp) after the frame's ticks, then
+  `ClientSession::save`, which sends each LAN joiner's. Oracle `tools/emu/autosave_frames.py`
+  (--mutation-check, 2026-12-30), test tests/test_autosave.cpp on its frames.
 - **Send** (`FUN_0052e110`, from each flush when `FUN_00538fc0` finds flag 0x10 set and a buffer):
   one chunk every 6th call. The counter is at client +0x184 and reloads to 5. Each chunk is sent with `FUN_0052b330(0, ...)`:
 

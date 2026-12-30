@@ -593,7 +593,7 @@ struct ClientSession {
     struct LanPlayer {
         int client = -1, id = 0; ViewEncoder view_enc; std::vector<Command> orders;
         std::vector<std::byte> save;            // their .d2s as last sent (the Hello's, then each Save): the next one's base
-        std::uint32_t saved_ms = 0;             // when it was last sent (every kLanSaveMs while they play)
+        std::uint32_t saved_ms = 0;             // when it was last sent (D2D_LAN_SAVE_SECONDS)
         LanQuestNotices quest_notices{};
         LanPanelHistory panel_history{};
         std::vector<d2d::game::Cues::Cue> kept_cues{};   // on them, from a turn after their level's: their next View's (joiner_cues)

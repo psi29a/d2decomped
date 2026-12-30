@@ -15,6 +15,7 @@
 #include "render/unit_slide.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/autosave.hpp"
 #include "session/item_reconcile.hpp"
 #include "session/lan_ignore.hpp"
 #include "ui.hpp"
@@ -530,7 +531,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             return;
         }
         lan_poll();
-        bool ticked = false;
+        bool ticked = false, autosave = false;
         lan_cue_from = 0;                                   // the frame's cues (publish takes them after its ticks): each turn sends from where the last left off
         // A game menu opened this frame stops it now: the clock's pause starts with the next frame.
         const bool paused = !net_game && !lan_host && (game_menu.open || controls.open);
@@ -551,10 +552,13 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             world.split_levels = lan_host.has_value();     // hosting: each player on their own level (lan-host stage 9)
             world.turn_done = world.split_levels ? std::function<void()>([this] { lan_publish(); }) : std::function<void()>{};
             world.fight.screen = tick_screen();
+            const std::uint32_t frame_before = world.quest_clock.frame;
             world.tick(orders, world_ms + kTickMs, world_ms);
+            if (autosave_due(frame_before, world.quest_clock.frame)) autosave = true;
             world_ms += kTickMs;
             ticked = true;
         }
+        if (autosave && !net_game) save();                  // FUN_0052ca10: every player's (a joined game.exe host sends us ours)
         if (ticked && focused().interact_npc < 0) hold_interact = false;   // talked, gone, or nothing queued (a portal, corpse or non-menu unit sets none)
         if (!ticked && view.level == world.level) return;
         if (ticked && g_unit_slide && view.level == world.level) remember_slides(view, slide_from);   // where the View had them: the slide's start
