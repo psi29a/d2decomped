@@ -1729,7 +1729,14 @@ When a dead unit leaves the hash: a room's release (`FUN_0052d240`, at least 132
 near, drlg.md "Freeing a room") hands each unit to `FUN_005433f0`, a monster on to `FUN_005431f0`, which stores it or
 not by its flags and then removes it with `FUN_00555600` whether it is alive or dead (but for one path, a unit with
 the sign bit of `+0xc4` that `FUN_0058f0d0` answers 0 for, which stays). No timer of the sweep's own frees a corpse
-in a room that is up. Not traced: the other callers of `FUN_00555600` that may take a corpse sooner.
+in a room that is up. A skill that consumes a corpse frees it sooner with the same `FUN_00555600`: do 31
+(`FUN_005c4b00`, Raise Skeleton / Skeletal Mage, the table's slot 0x73232c) and do 108 (`FUN_005cdc10`,
+RegurgitatorEat, slot 0x732460). The pets' removals call it too (`FUN_00574570`, the pet list's flush;
+`FUN_0056d840`, a unit with +0xc8 bit 0x100). `FUN_005ad730` starts with `FUN_00552fd0` on the missile and
+returns without an owner, so a missile whose owner's unit has gone lands no record. d2d keeps a consumed
+corpse's entry (`Monster::corpse_used`, which Corpse Explosion and Find Item set too, and neither calls
+`FUN_00555600`): its leech writes a life nothing reads again, and a missile still in flight from it deals
+its damage, not ported. Not traced: the other callers of `FUN_00555600`.
 
 ## Server hit functions on a monster's missile
 

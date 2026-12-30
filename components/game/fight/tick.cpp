@@ -1037,8 +1037,9 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
 // Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds (FUN_00552f60's hash walk by id): a wild
 // Vampire or a revived one. Neither tests the unit's mode, so a dead owner whose unit stays takes the life too: its
 // corpse's stat 6 goes up and it stays a corpse (Monster::alive() reads the mode as well as the life).
-// ponytail: d2d finds a dead owner for as long as its Monster entry stands. game.exe's goes when its room is freed
-// (missiles.md "When a dead unit leaves the hash"); what else frees a corpse sooner is not traced.
+// ponytail: d2d finds a dead owner for as long as its Monster entry stands. game.exe's goes when its room is freed,
+// or sooner when Raise Skeleton or RegurgitatorEat consumes it (missiles.md "When a dead unit leaves the hash").
+// A life written here to such a corpse is read by nothing.
 auto Fight::leech_shooter(int owner, int rolled) -> void {
         const int index = monster_index(owner);
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
