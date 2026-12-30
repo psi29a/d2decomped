@@ -6,6 +6,7 @@
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "level.hpp"
+#include "npc.hpp"
 
 #include <client_missiles.hpp>
 #include <gamedata.hpp>
@@ -20,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <utility>
 
 namespace d2d::game {
@@ -374,10 +376,61 @@ void andariel_burns(const ClientMissiles& client, Missile& control) {
     } else if (age % 4 == 0) fire_debris(client, control, 20);
 }
 
+// FUN_004ce4b0: it comes down from its CltParam1, CltParam2 pixels a frame, and lasts until it's there.
+void drops(Missile& bolt) {
+    const int height = bolt.info->clt_params[0], fall = bolt.info->clt_params[1];
+    if (fall <= 0) return;
+    bolt.motion.position = { 0, 0, height };
+    bolt.motion.velocity = { 0, 0, -fall };
+    lasts(bolt, height / fall);
+}
+
+// FUN_004d4bb0 (do 24, cairnstones), by its frames left: bolts about the Cairn Stones (client_shard_drop),
+// then one on each stone a frame, and each eighth a spark from every stone to the one it remembers (clt_count[0], by class), which one in
+// four makes the next to be remembered, a draw on that stone's client seed. The client's stands on StoneAlpha (LAB_0046aee0) and goes by
+// its room's stones; the server's, which d2d draws, is beside StoneLambda.
+void cairn_stones(const ClientMissiles& client, Missile& control) {
+    constexpr int kStoneAlpha = 17, kStoneLambda = 21, kStoneFrames = 125;
+    const auto& stones = client.level.npcs;
+    const auto alpha = std::ranges::find(stones, kStoneAlpha, &Npc::object_id);
+    if (alpha == stones.end()) return;
+    const auto& info = *control.info;
+    const auto *bolt = info.clt_sub_info, *spark = info.clt_sub2_info;
+    const int age = age_of(client, control), left = frames_left(client, control), first = info.clt_params[0];
+    const int from_x = subtile(alpha->x) - subtile(control.x), from_y = subtile(alpha->y) - subtile(control.y);
+    if (bolt && left > first && left < info.range - first) {
+        const int act_x = client.level.world_x * 5 + subtile(control.x), act_y = client.level.world_y * 5 + subtile(control.y);
+        const auto drop = d2d::rules::client_shard_drop(seed_of(client, control), 0, 0, act_x + from_x, act_y + from_y, age, info.clt_params[1], info.clt_params[2]);
+        if (drop.spot && free_at(client, control, drop.spot->x - act_x, drop.spot->y - act_y, 0x04)) {
+            auto& made = lay(client, control, *bolt, drop.spot->x - act_x, drop.spot->y - act_y);
+            turned(client, made);
+            drops(made);
+        }
+    }
+    if (left <= first || left >= first + kStoneFrames) return;
+    for (const auto& stone : stones) {
+        if (stone.object_id < kStoneAlpha || stone.object_id > kStoneLambda || stone.room != alpha->room) continue;
+        const int off_x = subtile(stone.x) - subtile(control.x), off_y = subtile(stone.y) - subtile(control.y);
+        if (bolt) drops(lay(client, control, *bolt, off_x, off_y));
+        if (!spark || left % 8 != 0) continue;
+        if (const auto told = std::ranges::find_if(stones, [&](const Npc& other) { return other.object_id == control.clt_count[0] && other.room == alpha->room; }); told != stones.end()) {
+            auto& made = lay(client, control, *spark, off_x, off_y);
+            const int to_x = subtile(told->x) - subtile(stone.x), to_y = subtile(told->y) - subtile(stone.y);
+            if (to_x == 0 && to_y == 0) made.velocity_x = made.velocity_y = 0;
+            else aimed(made, to_x, to_y);
+            made.aim_at = std::exchange(made.retarget, std::nullopt);
+            land_at_aim(made);
+            if (told->client_seed(4) != 0) continue;
+        }
+        control.clt_count[0] = stone.object_id;
+    }
+}
+
 }  // namespace
 
 bool client_show_do(const ClientMissiles& client, Missile& missile) {
     switch (missile.info->clt_do) {
+        case 24: cairn_stones(client, missile); return true;
         case 29: andariel_burns(client, missile); return true;
         case 33: sun_tainted(client, missile); return true;
         case 34: sun_ball(client, missile); return true;
