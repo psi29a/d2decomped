@@ -7,15 +7,18 @@
 // only a cursor item (mode 4). Once no item traffic is in flight, each local item the host has nowhere
 // takes the place of its own host copy no local item holds, else one of its code; the hand's goes back to the bags.
 // A trade hands an offered item over as 0x9d action 5 with header flag 0x20 (FUN_005670e0): it's gone.
+// Then our own items' places after each message, against game.exe's own client (tools/emu/item_client_places.py), what's in their sockets with them.
 // This does not run ClientSession.
 #include "session/item_reconcile.hpp"
 
 #include <d2s_items.hpp>
 
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -32,6 +35,70 @@ d2d::d2s::Item stored(const std::string& code, int column, int row) {
     item.column = column;
     item.row = row;
     return item;
+}
+
+// One 0x9c / 0x9d item message, its owner (0 us, else the item it's in a socket of) and the fields its header gives;
+// and where game.exe has an item after a step.
+struct Told { int step; int starts, packet, action; std::uint32_t id, owner, flags; int location, page, slot, column, row; };
+struct Placed { int step; std::uint32_t id; int location, where, column, row; };
+#include "item_client_places_cases.inc"
+
+// Every item of ours where game.exe's client has it after each step, a run of messages at a time.
+int places_wrong() {
+    using namespace d2d::d2s::item_location;
+    std::unordered_map<std::uint32_t, d2d::d2s::Item> own, theirs;
+    std::vector<d2d::d2s::Item> offered;
+    int wrong = 0;
+    std::size_t next = 0;
+    for (std::size_t at = 0; at < std::size(kTold); ++at) {
+        const auto& told = kTold[at];
+        if (told.starts != 0 && (at == 0 || kTold[at - 1].step != told.step)) own.clear();
+        d2d::d2s::Item item;
+        item.flags = told.flags;
+        item.location = told.location;
+        item.panel = told.page + 1;
+        item.slot = told.slot;
+        item.column = told.column;
+        item.row = told.row;
+        if (told.owner != 0) {
+            item.id = int(told.id);
+            if (!d2d::client::socketed_heard(own, told.owner, std::move(item))) ++wrong;
+        } else {
+            d2d::client::own_item_heard(own, offered, theirs, told.id, told.action, std::move(item));
+        }
+        if (at + 1 < std::size(kTold) && kTold[at + 1].step == told.step) continue;   // the rest of its messages first
+        std::size_t placed = 0, in_sockets = 0, held_in = 0;
+        for (; next < std::size(kPlaces) && kPlaces[next].step == told.step; ++next) {
+            const auto& place = kPlaces[next];
+            if (place.location == kSocketed) {
+                const auto holder = own.find(std::uint32_t(place.where));
+                if (holder == own.end() || std::size_t(place.column) >= holder->second.socketed_items.size()
+                    || std::uint32_t(holder->second.socketed_items[std::size_t(place.column)].id) != place.id) {
+                    std::printf("step %d (0x%x action 0x%x): item %u isn't in %d's socket %d\n", told.step, unsigned(told.packet), unsigned(told.action), unsigned(place.id), place.where, place.column);
+                    ++wrong;
+                }
+                ++in_sockets;
+                continue;
+            }
+            ++placed;
+            const auto found = own.find(place.id);
+            const bool same = found != own.end() && found->second.location == place.location
+                && (place.location == kStored ? found->second.panel == place.where + 1 && found->second.column == place.column && found->second.row == place.row
+                    : place.location == kEquipped ? found->second.slot == place.where
+                    : place.location == kBelt ? found->second.column == place.where
+                    : true);
+            if (!same) {
+                std::printf("step %d (0x%x action 0x%x): item %u isn't at %d, %d\n", told.step, unsigned(told.packet), unsigned(told.action), unsigned(place.id), place.location, place.where);
+                ++wrong;
+            }
+        }
+        for (const auto& [id, held] : own) held_in += held.socketed_items.size();
+        if (placed != own.size() || in_sockets != held_in) {
+            std::printf("step %d (0x%x action 0x%x): %zu items, %zu in sockets; game.exe has %zu, %zu\n", told.step, unsigned(told.packet), unsigned(told.action), own.size(), held_in, placed, in_sockets);
+            ++wrong;
+        }
+    }
+    return next == std::size(kPlaces) ? wrong : wrong + 1;
 }
 
 }  // namespace
@@ -125,6 +192,18 @@ int main() try {
     assert(own.at(22).location == d2d::d2s::item_location::kCursor);
     d2d::client::own_item_heard(own, ours, theirs, 23, 6, stored("cap", 0, 0));   // any other action: as sent
     assert(own.at(23).location == d2d::d2s::item_location::kStored);
+    // Used up out of the body (8) or the belt (0x9c 0xf): gone too.
+    for (const int action : { 8, 0xf }) {
+        own.emplace(24, stored("hp1", 0, 0));
+        auto used = stored("hp1", 0, 0);
+        used.flags = 0x20;
+        d2d::client::own_item_heard(own, ours, theirs, 24, action, std::move(used));
+        assert(!own.contains(24));
+    }
+    const bool nobody = d2d::client::socketed_heard(own, 999, stored("gcv", 0, 0));   // in an item we don't have: dropped
+    assert(!nobody && !own.contains(999));
+    const int wrong = places_wrong();
+    assert(wrong == 0);
     // Stock 1.14d reports the replacement in the right hand as wielded
     // without resending the left-hand potion. Only the replacement can be wielded.
     using namespace d2d::d2s::body_location;
