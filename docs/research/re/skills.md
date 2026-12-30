@@ -934,7 +934,11 @@ Oracle: `tools/emu/skill_sight.py` runs `FUN_0056f640` on 600 cases
 `FUN_0056faf0` -> `FUN_0056f640`): a Shadow's Psychic Hammer and sentries (`Fight::shadow_cast`). An item's cast of
 a row with ItemCheckStart (flags bit 33, +8 & 2, the field table at `0x61682b`; `FUN_005fda80` `0x5fdc05..0x5fdc15`):
 of the 0x804 rows, stock 1.14d sets it on Hydra and Bone Prison (`Fight::item_cast`, `test_cast_sight`). Their
-start functions beyond this test aren't run for an item.
+start functions run after it (`test_item_cast`): Hydra's (srvstfunc 14, `FUN_005c9220`: the caster in a room, the
+point of `FUN_0056d2c0` in it or its near list by `FUN_00463740`, that room not a town's by `FUN_0061ab00`) and Bone
+Prison's (19, `LAB_005c3270`: `FUN_00553540`'s target unit, in a room that isn't a town's; none refuses, and an
+item's cast at a point has none, `FUN_00648ad0` clearing the path's +0x58). d2d's player cast of Bone Prison at
+bare ground isn't refused yet (not this path).
 
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
@@ -2602,7 +2606,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
     dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
     d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
-    approximated).
+    approximated). The merc's self states go through `Fight::merc_add_state`: Chilling Armor's (Fortitude) stats,
+    not its bolt; Bone and Cyclone Armor (absorbdamage, the Bone and Rain runewords) aren't taken.
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of

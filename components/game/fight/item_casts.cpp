@@ -8,6 +8,7 @@
 #include "character.hpp"
 #include "gamedata.hpp"
 #include "level.hpp"
+#include "spawning.hpp"
 
 #include <item_events.hpp>
 #include <monsters.hpp>
@@ -53,9 +54,12 @@ using d2d::rules::ServerDoFunction;
 // frame's Crowd, the caster's own not lifted (it isn't moving).
 // 0x5fd9c0: 3's.
 // 0x5fda10: 4's.
-// ponytail: a start function (+8 & 2) as the do's own checks. The merc casts its missiles, curses (Caster's spot kinds)
-// and self states without an aura event (merc_add_state) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a
-// joined client) aren't sent.
+// The two +8 & 2 rows' starts, past FUN_0056f640's line of sight: Hydra's (srvstfunc 14, FUN_005c9220) wants the
+// caster in a room and the point (FUN_0056d2c0) in it or its near list, not a town's; Bone Prison's (19,
+// LAB_005c3270) wants a target unit (FUN_00553540; FUN_00648ad0's point clears it) in a room that isn't a town's.
+// ponytail: the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent. The merc casts its
+// missiles, curses (Caster's spot kinds) and self states only; a self state's aura event isn't hooked: its
+// Chilling Armor answers no missile, and Bone and Cyclone Armor (their pool is the event's) aren't taken.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
         if (!skill || skill->item_effect == 0 || cast.level < 1) return false;
@@ -126,7 +130,14 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         }
         if (in_town(level) && !skill->in_town) return false;
         // A +8 & 2 row runs its start first (FUN_005fda80 0x5fdc15 -> FUN_0056f640): the line to the point.
-        if (skill->item_check_start && !start_sight_open(*skill, to_x, to_y, std::pair{ from_x, from_y })) return false;
+        if (skill->item_check_start) {
+            if (!start_sight_open(*skill, to_x, to_y, std::pair{ from_x, from_y })) return false;
+            if (skill->srvstfunc == d2d::rules::ServerStartFunction::kHydra && level
+                && !leap_point_open(*game_data, *level, from_x, from_y, int(std::floor(to_x * 5)), int(std::floor(to_y * 5)), false, &spawning))
+                return false;
+            if (skill->srvstfunc == d2d::rules::ServerStartFunction::kBonePrison && ((target < 0 && !other_player) || in_town(level)))
+                return false;
+        }
         const int effect = cast.item_flag && skill->item_effect > 1 ? skill->item_effect : 0;
         constexpr int kTargetRing = 36;
         Caster caster{ from_x, from_y, cast.level, target, to_x, to_y, cast.merc };
