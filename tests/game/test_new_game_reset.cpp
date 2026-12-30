@@ -87,6 +87,8 @@ void play(World& world, int skill) {
     player.talking[0] = 0; player.greeted.push_back(1); player.returning.push_back(1);
     player.hostile_at = world.now; player.tower_line_held = world.now;
     player.just_portaled_until = late;
+    player.merc_self_states.push_back({ .skill = skill, .level = 5, .until = late });
+    player.one_shots.push_back({ 1, world.now });
 }
 
 }  // namespace
