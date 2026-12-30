@@ -129,7 +129,8 @@ auto World::act2_quest_step() -> void {
 
 // Tyrael's think (NpcStationary, FUN_005e73a0), each frame of the Lair's
 // turn: once his portal is open (FUN_0059df50: record +0xf) and no player is
-// within 12 of him (FUN_006416d0, the sweep at 0x59df30), not in a talk
+// within 12 of him (FUN_006416d0, the sweep at 0x59df30), or at once in a game
+// joined done (+0x3d returns before the sweep), and not in a talk
 // (FUN_005e7350: FUN_00572dc0 0, then mode 0), he leaves (FUN_005ddfc0 mode
 // 0: npc_collapse, DT then DD), for good; every player (FUN_0059c750 -> FUN_005537d0) with the quest's
 // bit 13 gets unit event 0x36, act2_complete_tombs (LAB_0059c710).
@@ -157,13 +158,14 @@ auto World::tyrael_frame() -> void {
                 break;
             }
         }
-        if (!tombs.tyrael_portal || tombs.tyrael_gone) return;
+        if (!(tombs.tyrael_portal || tombs.tyrael_done) || tombs.tyrael_gone) return;
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
             const auto& npc = level->npcs[i];
             if (npc.hc_idx != d2d::rules::SevenTombsQuest::kTyrael) continue;
             // Every player on the Lair: this turn's, and one ticked in an earlier turn that came here since (elsewhere).
             const auto holds = [&](const Player& player) {
-                return level_of(player) == level && (player.talking[0] == int(i) || std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
+                if (level_of(player) != level) return false;
+                return player.talking[0] == int(i) || (!tombs.tyrael_done && std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
             };
             const bool held = std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
                            || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); });

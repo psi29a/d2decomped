@@ -394,7 +394,18 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
   the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1.
 - **Join** (`LAB_0059d4f0`): quest 10 bit 9 off; quest 10 done → the
   staff was placed in an earlier game (data+0xc, +0xd); bit 0 / 15 →
-  closed; bit 2 → log 1, state 2; bit 3 → 5 / 5; bit 4 → 6 / 5.
+  data +0x3d (`0x59d5a4`; its only write) and nothing else; bit 2 → log
+  1, state 2; bit 3 → 5 / 5; bit 4 → 6 / 5. The game's first player only
+  (+0xd4; a later one's +0xd8, `LAB_0059d4d0`, clears word 10 bit 9).
+- **A game joined done:** Tyrael is in the Lair and goes at his first
+  think: `FUN_0059df50` returns true on +0x3d before its sweep for a
+  player within 12, and `FUN_005ddf20` finds nobody, as it takes only a
+  player he has a quest message for. A talk still holds him
+  (`FUN_005e7350`). He goes as after the portal (`FUN_005ddfc0` mode 0,
+  DT then DD), and `FUN_0059c750` sends unit event 0x36 to players with
+  bit 13, which the save's load has just cleared (`FUN_0065c4d0`), so in
+  an ordinary game nobody hears it. d2d: `SevenTombsQuest::tyrael_done`,
+  `World::tyrael_frame`; test_tyrael_leaves.
 - **Log** (+0xe8): Act 2 not opened (quest 8 bit 0) or done → 0; bit 3 →
   5; bit 4 → 6; closed → 0; bit 5 or state < 3 → the record's; else 0xc.
 - **+0xac** (`FUN_0059d1c0`, levels 40..74): out of 40 → off the rewarded

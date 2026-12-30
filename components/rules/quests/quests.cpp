@@ -942,9 +942,8 @@ auto SummonerQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int string
 auto SevenTombsQuest::join(QuestBits& quest_bits) -> void {           // LAB_0059d4f0
     quest::set(quest_bits, 10, 9, false);
     if (quest::bit(quest_bits, 10, 0)) { later = true; staff_placed = true; }
-    // Done: data +0x3d (0x59d5a4), on which Tyrael goes at his first think (FUN_0059df50).
-    // ponytail: game.exe plays his leaving and its voice; d2d has him gone from the start.
-    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { open = false; tyrael_gone = true; return; }
+    // Done: data +0x3d (0x59d5a4). He is still there, and goes at his first think (World::tyrael_frame).
+    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { open = false; tyrael_done = true; return; }
     if (quest::bit(quest_bits, kQuest, 2)) { log = 1; state = 2; }
     else if (quest::bit(quest_bits, kQuest, 3)) { log = 5; state = 5; }
     else if (quest::bit(quest_bits, kQuest, 4)) { log = 6; state = 5; }

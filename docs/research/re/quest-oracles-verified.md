@@ -112,7 +112,8 @@ Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps
 
 A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
 Tyrael leaves the Lair at his first think (FUN_0059df50). d2d left him standing
-there; fixed, without his going being seen.
+there; fixed: he is there and goes at that think (quests-act2.md "A game
+joined done").
 
 Not covered: a portal that finds no room (d2d ends the quest all the same), the
 log state data +0x10 forces, the rooms the staff wakes (FUN_0061aed0), a click on
