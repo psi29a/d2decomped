@@ -613,6 +613,11 @@ auto Fight::restamp() -> void {
     }
 
 auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
+        if (mon_level) {
+            const auto [fought, first] = fought_at.try_emplace(mon_level, now_ms);
+            if (!first && now_ms - fought->second > 2 * 40) stand_down(now_ms);
+            fought->second = now_ms;
+        }
         Hero& acting = *actor;
         frame_crowd = &crowd;
         struct Release { const Crowd*& held; ~Release() { held = nullptr; } } release{ frame_crowd };
@@ -720,7 +725,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             act_as(*heroes.front());
             for (std::size_t i = 0; i < monsters.size(); ++i) {
                 auto& monster = monsters[i];
-                if (!near_players(monster.unit.x, monster.unit.y)) continue;
+                if (monster.away || !near_players(monster.unit.x, monster.unit.y)) continue;
                 const std::size_t made_from = missiles.size();
                 const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile();
                 const bool thorns_kill = monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,

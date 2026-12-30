@@ -1468,7 +1468,7 @@ auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_
 auto Fight::monster_dots(std::uint32_t now_ms, float elapsed) -> void {
         for (std::size_t i = 0; i < monsters.size(); ++i) {
             auto& monster = monsters[i];
-            if (!monster.alive()) continue;
+            if (!monster.alive() || monster.away) continue;
             // Life's one rate (FUN_005a6920, every frame): its regen (stat 0x4a)
             // less poison and bleeding; a gain held back under state 0x34 and at full life.
             const double net = (now_ms < monster.poison_until ? monster.poison_rate : 0) + (now_ms < monster.bleed_until ? monster.bleed_rate : 0)

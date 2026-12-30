@@ -111,7 +111,6 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
         } else if (heard.take_staff) {
             for (const char* code : { "hst", "vip", "msf" }) take_carried(code);
         }
-        if (hc_idx == d2d::rules::ArcaneQuest::kDrognan || hc_idx == d2d::rules::ArcaneQuest::kJerhyn) show_palace();   // the guard steps aside
         if (staff.said(quests(), hc_idx, message_string, actor->id)) take_carried("tr1");   // the scroll read: it goes
     }
 
