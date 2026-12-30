@@ -105,7 +105,10 @@ defects are each caught by a fixed case at the default count and at `--count 1` 
 ## In d2d
 
 The two missiles, the server's (`FUN_005ce4f0`, row Vel 1) and this one (velocity 3), are both made by
-`spider_lays`. The server's is `unseen`, with its hit 15 puddle: no client gets a new missile
-(`FUN_0053a500`), so it only holds who steps in it. This one is a sight: AlwaysExplode, so at its
+`spider_lays`. Both records hold 3 at `+0x28`, but only this one's flags (0x25, the server's
+0x21) have the bit 4 that makes the constructors (`FUN_004cd540`, `0x59fa30`) read it.
+The server's is `unseen`, with its hit 15 puddle: a client in the room isn't sent a new missile
+(`FUN_0053a500`), so it only holds who steps in it. One who comes into the room later is sent it (both
+rows are ClientSend, `FUN_0059fee0`); d2d shows that one the client's instead, as with Blaze. This one is a sight: AlwaysExplode, so at its
 Range's end (`FUN_004d2d70`) its ExplosionMissile spidergoo is the puddle seen, further out than the one
 that holds (tests/game/test_spider_goo.cpp).

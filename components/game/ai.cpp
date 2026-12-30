@@ -4308,7 +4308,7 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 
 // FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
 // lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again. The server's, at its row's Vel, holds who
-// steps in its goo and no client gets it (FUN_0053a500 sends a new missile to none). The client makes its own (FUN_004e2d40,
+// steps in its goo and isn't sent to a client there (FUN_0053a500; spiderlay-missile-trigger.md "In d2d"). The client makes its own (FUN_004e2d40,
 // from 0x4807e9; record +0x28: velocity 3) with spider_web_1 on the spider: the one seen, its puddle where it ends.
 void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto& unit = monster.unit;
