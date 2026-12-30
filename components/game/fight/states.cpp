@@ -231,6 +231,10 @@ auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_
         const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, merc_calc_env(), skill.id, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
         replace_state(actor->merc_self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
+        // Its own Frozen Armor (merc_buff) is one of its states too.
+        const auto* own = actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr;
+        const int group = state_group(skill.aurastate);
+        if (own && (own->id == skill.id || (group != 0 && state_group(own->aurastate) == group))) actor->merc_buff = {};
         return true;
     }
 
