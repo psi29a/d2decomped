@@ -926,7 +926,7 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
 // FUN_00535430 clearing a town pair's as it closes; a pinned room keeps ageing and goes the sweep after
 // its pin clears. Status: a room not in `held` is past status 1, and a town or the Summit goes only
 // while none of its rooms is held.
-// ponytail: `pins` is the ends open now (World::tick; drlg.md "The pin"), so a room two ends share stays
+// ponytail: `pins` is the ends open now (World::pinned_rooms; drlg.md "The pin"), so a room two ends share stays
 // pinned when a town pair closes there, where game.exe's one bit per room2 (FUN_0061bac0) clears. The other
 // quest objects' and missiles' FUN_0061aed0 calls are not traced to d2d's state.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,

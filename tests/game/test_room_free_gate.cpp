@@ -10,6 +10,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <spawning.hpp>
+#include <test_data.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -59,12 +60,34 @@ void gate_table() {
     }
 }
 
+// Which open portal ends pin their rooms (World::pinned_rooms): every slot but 6 (Duriel's, object 100) and, the
+// stones done, 2 (FUN_005a9930); a cage's too (FUN_005888d0). Made-up data.
+void pin_rule() {
+    const d2d::test::TestData test;
+    World world(&test.data, -1, -1);
+    const Level& level = test.data.town;
+    assert(world.pinned_rooms().empty());                                       // none open
+    for (const bool stones_done : { false, true }) {
+        world.cain.stones_done = stones_done;
+        for (std::size_t slot = 0; slot < world.portal.size(); ++slot) {
+            world.portal[slot] = { &level, 3, 4, 0 };
+            const auto pins = world.pinned_rooms();
+            assert(pins.size() == (slot == 6 || (slot == 2 && stones_done) ? 0u : 1u));
+            assert(pins.empty() || (pins.front().level == &level && pins.front().cell_x == 3 && pins.front().cell_y == 4));
+            world.portal[slot] = {};
+        }
+    }
+    world.cage_portal[0] = { &level, 5, 6, 0 };
+    assert(world.pinned_rooms().size() == 1);
+}
+
 }   // namespace
 
 // A pinned room outlives the sweeps that free its neighbours and goes the sweep after the pin clears; a town
 // keeps every room while a player holds one of them.
 int main() try {
     gate_table();
+    pin_rule();
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");

@@ -844,6 +844,10 @@ auto ClientSession::take_focus(int id) -> void {
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
         waypoint = {};
         report_storage_closes();                      // as the last owner's
+        // What the last owner still has queued stays theirs: the tick gives `net` to whoever has the screen then.
+        const auto last_seat = std::ranges::find(coop, focus_id(), &CoopPlayer::id);
+        auto& last_orders = last_seat == coop.end() ? lead_orders : last_seat->orders;
+        for (auto& command : net.receive()) last_orders.push_back(std::move(command));
         quest_log.open = false; automap.open = false; skillbar.picking = 0;
         npc_menu = {}; speech = {}; store = {}; use_item = {}; menu_after_speech = -1;
         focus = id == hero.id ? 0 : id;
@@ -864,10 +868,10 @@ auto ClientSession::take_focus(int id) -> void {
         d2d::log::info("co-op: the screen is {}'s", owner.character.name);
     }
 
-// The queue on `net` takes whoever has the screen when the tick drains it, which may have
-// changed by then. A LAN client's go through `net` to the host (one player, its own).
+// The screen's player's go on `net` with their panels' other commands, so all run in the order given
+// (take_focus moves what's left to them). A LAN client's go through `net` to the host (one player, its own).
 auto ClientSession::order_as(int player_id, Command command) -> void {
-        if (lan_client) net.send(command);
+        if (lan_client || player_id == focus_id()) net.send(command);
         else if (player_id == hero.id) lead_orders.push_back(std::move(command));
         else if (const auto seat = std::ranges::find(coop, player_id, &CoopPlayer::id); seat != coop.end())
             seat->orders.push_back(std::move(command));

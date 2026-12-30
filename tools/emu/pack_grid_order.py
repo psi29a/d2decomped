@@ -139,7 +139,7 @@ def main():
     if inc:
         print(f"// game.exe's FUN_0063cd80 walk (tools/emu/pack_grid_order.py inc {count} {seed}): a case line, then its answer.")
         for seq, ((items, ops), answer) in enumerate(zip(made, answers)):
-            print(f'{{ "{line(seq, items, ops)}",\n  "{seq} {" ".join(map(str, answer))}" }},')
+            print(f'{{ "{line(seq, items, ops)}",\n  "{" ".join(map(str, (seq, *answer)))}" }},')
         return
     print(f"pack_grid_order: {len(made)} cases match game.exe")
     if "--mutation-check" in sys.argv:

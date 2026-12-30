@@ -113,11 +113,11 @@ bool death(const GameData& data) {
 int main() try {
     commands();
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("OK (the operate skipped: no d2data.mpq)"); return 0; }
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP (the operate and the death): no d2data.mpq (D2_MPQ_DIR)"); return 0; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     const auto data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     if (!data) { std::puts("FAIL: load_game_data failed"); return 1; }
-    if (!data->patched) { std::puts("OK (the operate skipped: needs the 1.14d data, D2_PATCH_INSTALLER)"); return 0; }
+    if (!data->patched) { std::puts("SKIP (the operate and the death): needs the 1.14d data (D2_PATCH_INSTALLER)"); return 0; }
     if (!operate(*data)) { std::puts("FAIL: the waypoint's operate"); return 1; }
     if (!death(*data)) { std::puts("FAIL: a death"); return 1; }
     std::puts("OK: the waypoint's and the Cube's interactions");
