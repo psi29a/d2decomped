@@ -66,10 +66,12 @@ def main():
     def swings(_e):
         assert [_e.arg(k) for k in range(4)] == [unit, 0x148, 0, 0], "the count's stat"
         seen["count"] = rng.getrandbits(32)
+        seen["reads"] = seen.get("reads", 0) + 1
         return seen["count"]
 
     def counted(_e):
         assert [_e.arg(k) for k in range(4)] == [unit, 0x148, seen.pop("count") + 1 & 0xFFFFFFFF, 0], "the count set"
+        seen["sets"] = seen.get("sets", 0) + 1
         return 0
     e.hook(0x6253B0, swings, 4)
     e.hook(0x627260, counted, 4)
@@ -91,7 +93,8 @@ def main():
             seen.clear()
             e.call(addr, ecx=unit, edx=packet)
             assert e.mu.reg_read(UC_X86_REG_ESP) == top, "the handler's ret"
-            assert "count" not in seen, "the count read and not set"
+            calls = int(opcode == 0x6D)
+            assert (seen.get("reads", 0), seen.get("sets", 0)) == (calls, calls), "0x6d counts once, the others never"
             cmd, record = seen["command"]
             words = ", ".join("-1" if word == UNSET else f"{word}u" for word in record)
             x, y = seen.get("correction", (-1, -1))
