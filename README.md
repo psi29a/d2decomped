@@ -105,6 +105,15 @@ Its debug info is a separate download, `d2d-<version>-x86_64.AppImage-debug.zip`
 to debug with gdb, run the AppImage with `--appimage-extract` and unzip the file
 into the `squashfs-root` folder it makes.
 
+## RecompLauncher
+
+The release packages carry a `recomplauncher.json`, so
+[RecompLauncher](https://github.com/elripalda/RecompLauncher) (a separate
+project) can set D2D up: pick your Diablo II folder, and Blizzard's 1.14d patch
+installer if your copy isn't on 1.14d. Saves and settings are then in its own
+`recompdata` folder, not the usual one: copy your `save` folder there to go on
+with a character.
+
 ## Steam Deck
 
 Steam Deck support is experimental: there is no Flathub listing yet. The

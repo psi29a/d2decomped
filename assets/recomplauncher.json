@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "name": "D2Decomp",
+  "repo": "psi29a/d2decomped",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Diablo II folder, with Lord of Destruction",
+      "help": "The folder with d2data.mpq in it. D2Decomp reads it and never writes to it.",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "d2data.mpq" }
+    },
+    {
+      "id": "patch",
+      "label": "Blizzard's 1.14d patch installer (LODPatch_114d.exe)",
+      "help": "Only if your copy isn't on 1.14d. It is read, not run.",
+      "role": "update",
+      "optional": true,
+      "formats": [{ "type": "file", "extensions": ["exe"] }]
+    }
+  ],
+  "start": {
+    "program": ["d2d.exe", "d2d", "D2D.app/Contents/MacOS/d2d"],
+    "args": ["--data={input:game}"],
+    "env": { "D2_PATCH_INSTALLER": "{input:patch}" },
+    "opens": "game"
+  },
+  "saves": ["{data}/save", "{data}/d2d.cfg"],
+  "folders": {
+    "logs": [{ "path": "{data}" }],
+    "saves": [{ "path": "{data}/save" }],
+    "screenshots": [{ "path": "{data}/screenshots" }]
+  },
+  "settings": [
+    {
+      "id": "renderer",
+      "label": "Renderer",
+      "in": "args",
+      "help": "What paints the game.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Software", "args": ["--renderer", "software"] },
+        { "label": "Vulkan", "args": ["--renderer", "vulkan"] }
+      ]
+    },
+    {
+      "id": "widescreen",
+      "label": "Widescreen",
+      "in": "args",
+      "help": "Widens the view in game to the window's shape.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "On", "args": ["--widescreen"] }
+      ]
+    },
+    {
+      "id": "movies",
+      "label": "Startup movies",
+      "in": "args",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Skip them", "args": ["--no-video"] }
+      ]
+    }
+  ],
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "screenshots", "label": "Open Screenshots Folder", "open": "screenshots" }
+  ]
+}
