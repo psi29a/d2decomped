@@ -28,7 +28,8 @@ struct PartyHover { int first = 0, first_colour = 0, second = -1, second_colour 
 // A click on a row's box (FUN_0049b990), `flag` its relation: C->S 0x5d's type byte and its on byte (type 0: nothing sent).
 // `ours` our flags toward the player before it (tools/emu/party_box_click.py). A softcore game has no loot box to click.
 // FUN_00479e20 also files a squelched player's name on the ignore list (ignore_list.hpp), so a rejoin stays silenced.
-// ponytail: only a joined client keeps it (NetGame::ignored); a LAN host's own screen doesn't, so there a rejoin is heard.
+// ponytail: only the client of a game.exe host keeps it (NetGame::ignored). A d2d LAN game's screens, host's and joiners',
+// have the flag alone, so there a rejoin is heard.
 struct PartyBoxClick { int type = 0; bool enable = false; };
 [[nodiscard]] constexpr PartyBoxClick party_box_click(int flag, int ours, int their_level) {
     const bool turn_on = (ours & flag) == 0;                                  // FUN_00479d30

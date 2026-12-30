@@ -24,17 +24,18 @@ int main() try {
     {
         IgnoreList list;
         list.open(file);
-        list.add("Gheed");
-        list.add("gheed");
-        list.add("Warriv");
-        list.add("");
+        for (const char* name : { "Gheed", "gheed", "Warriv", "" }) {
+            const bool kept = list.add(name);
+            assert(kept);
+        }
         assert(list.ignores("GHEED") && list.ignores("Warriv") && !list.ignores("Akara") && !list.ignores(""));
     }
     {
         IgnoreList list;
         list.open(file);
         assert(list.ignores("gheed") && list.ignores("warriv"));
-        list.remove("GHEED");
+        const bool removed = list.remove("GHEED");
+        assert(removed);
         assert(!list.ignores("Gheed") && list.ignores("Warriv"));
     }
     {
@@ -46,6 +47,33 @@ int main() try {
     IgnoreList list;
     list.open(file);
     assert(list.ignores("Charsi") && list.ignores("Kashya") && !list.ignores("Warriv"));
+    // A last line with no newline stays its own when a name is added.
+    std::ofstream(file) << "Gheed";
+    {
+        IgnoreList edited;
+        edited.open(file);
+        const bool kept = edited.add("Warriv");
+        assert(kept);
+    }
+    {
+        IgnoreList reread;
+        reread.open(file);
+        assert(reread.ignores("Gheed") && reread.ignores("Warriv"));
+        // A write that fails (a directory in the way) says so, and the next try writes it.
+        auto blocked = file;
+        blocked += ".new";
+        std::filesystem::create_directory(blocked);
+        const bool failed = !reread.remove("Gheed");
+        std::filesystem::remove(blocked);
+        assert(failed && !reread.ignores("Gheed"));
+        const bool retried = reread.remove("Gheed");
+        assert(retried);
+    }
+    {
+        IgnoreList last;
+        last.open(file);
+        assert(!last.ignores("Gheed") && last.ignores("Warriv"));
+    }
     std::filesystem::remove(file);
     std::puts("OK: the ignore list is kept by name, in its file");
     return 0;

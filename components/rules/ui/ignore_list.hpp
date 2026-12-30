@@ -15,15 +15,17 @@ public:
     [[nodiscard]] static std::string_view key(std::string_view name);
     // Read `file` and keep it from now on; before this the list is in memory only.
     void open(std::filesystem::path file);
-    // Whether a file backs the list.
-    [[nodiscard]] bool opened() const { return !file_.empty(); }
-    void add(std::string_view name);
-    void remove(std::string_view name);
+    // Both take effect at once; false when the file couldn't be written (the next one tries again).
+    [[nodiscard]] bool add(std::string_view name);
+    [[nodiscard]] bool remove(std::string_view name);
     [[nodiscard]] bool ignores(std::string_view name) const;
 
 private:
+    // Write the list if the file is behind it.
+    [[nodiscard]] bool save();
     std::filesystem::path file_;
     std::vector<std::string> names_;
+    bool unsaved_ = false;
 };
 
 }  // namespace d2d::rules

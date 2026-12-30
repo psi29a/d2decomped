@@ -43,26 +43,38 @@ void IgnoreList::open(std::filesystem::path file) {
     }
 }
 
-// FUN_00610eb0 (the list's slot 0): a new key is listed and appended to the file (FUN_0060df10).
-void IgnoreList::add(std::string_view name) {
+// FUN_00610eb0 (the list's slot 0): a new key is listed and goes in the file. game.exe appends it (FUN_0060df10), which
+// joins it to a last line with no newline; d2d writes the whole list.
+bool IgnoreList::add(std::string_view name) {
     const auto filed = key(name);
-    if (filed.empty() || ignores(name)) return;
-    names_.emplace_back(filed);
-    if (!file_.empty()) std::ofstream(file_, std::ios::app) << filed << '\n';
+    if (!filed.empty() && !ignores(name)) {
+        names_.emplace_back(filed);
+        unsaved_ = true;
+    }
+    return save();
 }
 
 // FUN_0060fb20 (slot 1): a listed key goes and the file is written again (FUN_0060f0a0).
-void IgnoreList::remove(std::string_view name) {
+bool IgnoreList::remove(std::string_view name) {
     const auto filed = key(name);
-    if (std::erase_if(names_, [&](const std::string& listed) { return same(listed, filed); }) == 0 || file_.empty()) return;
-    // A new file beside it, then moved over: a failed write keeps the old one.
+    if (std::erase_if(names_, [&](const std::string& listed) { return same(listed, filed); }) != 0) unsaved_ = true;
+    return save();
+}
+
+// FUN_0060f0a0, to a new file beside it that is then moved over: a failed write keeps the old one, and the next add or
+// remove tries again.
+bool IgnoreList::save() {
+    if (!unsaved_ || file_.empty()) return true;
     auto fresh = file_;
     fresh += ".new";
     std::ofstream out(fresh, std::ios::trunc);
     for (const auto& listed : names_) out << listed << '\n';
     out.close();
+    if (!out) return false;
     std::error_code error;
-    if (out) std::filesystem::rename(fresh, file_, error);
+    std::filesystem::rename(fresh, file_, error);
+    unsaved_ = bool(error);
+    return !unsaved_;
 }
 
 // FUN_00610380 (slot 2), for a name with no account: is its key listed.

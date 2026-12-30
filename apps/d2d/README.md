@@ -192,8 +192,8 @@ necessary before claiming device support.
 
 Settings live in `d2d.cfg`: `~/Library/Preferences/d2d` (macOS),
 `~/.config/d2d` (Linux), `Documents\My Games\d2d` (Windows). The log,
-`d2d.log`, is in the same folder. So is `ignorelist`, the names you squelched in a game
-you joined: delete a line to hear that player again.
+`d2d.log`, is in the same folder. So is `ignorelist`, the names you squelched in a game.exe
+host's game (`--join`): leave the game, delete a line and join again to hear that player. A d2d LAN game doesn't keep one.
 
 ## When it breaks
 

@@ -96,7 +96,7 @@ NetGame::NetGame(d2d::net::JoinSession joined, d2d::net::TcpConnection socket, c
 auto NetGame::join(const std::string& host, const std::filesystem::path& game_exe, std::vector<std::uint8_t> save,
                    const std::filesystem::path& log_path, int timeout_ms, const d2d::d2s::ItemTables* item_tables, bool auto_party,
                    std::vector<std::pair<int, int>> send_bits, std::vector<std::array<std::uint8_t, 16>> monster_parts,
-                   std::uint8_t language)
+                   std::uint8_t language, const std::filesystem::path& ignore_file)
     -> std::expected<std::unique_ptr<NetGame>, JoinError> {
     const auto tables = d2d::net::d2gs::load_exe_tables(game_exe);
     if (!tables) return std::unexpected(JoinError{ tables.error() });
@@ -109,6 +109,7 @@ auto NetGame::join(const std::string& host, const std::filesystem::path& game_ex
     game->item_tables = item_tables;
     game->auto_party = auto_party;
     game->stat_send_bits = std::move(send_bits);   // before the first 0xaa: join pumps the world in
+    if (!ignore_file.empty()) game->ignored.open(ignore_file);   // and the first 0x26 (FUN_00611560 reads it as it's made)
     game->monster_parts = std::move(monster_parts);   // and the first 0xac (the bosses near where we land)
     game->log.note("joining " + host + " as " + game->session.name());
     const auto deadline = steady_ms() + std::uint32_t(timeout_ms);
@@ -202,9 +203,12 @@ auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs:
 auto NetGame::relation(std::uint32_t player, int flag) -> void {   // FUN_0049b990 (session/roster_click.cpp)
     const auto click = d2d::client::roster_box_click(roster, self_id, player, flag);
     if (click.sent.type == 0) return;
-    if (flag == int(d2d::rules::kRelationSquelched)) {   // FUN_00479e20: the ignore list takes the name, or drops it
-        if (click.sent.enable) ignored.add(roster.find(player)->name);
-        else ignored.remove(roster.find(player)->name);
+    // FUN_00479e20: the ignore list takes the name, or drops it, by the flag alone. A listed player who joins again has a
+    // new record with no flags (FUN_0047a6f0 doesn't ask the list), so as in game.exe their button starts off and it
+    // takes a click on and one off to hear them.
+    if (flag == int(d2d::rules::kRelationSquelched)) {
+        const auto& name = roster.find(player)->name;
+        if (!(click.sent.enable ? ignored.add(name) : ignored.remove(name))) d2d::log::warn("net: the ignore list wasn't saved");
     }
     if (const auto unit = units.find(key(0, player)); unit != units.end()) unit->second.flags = roster.find(player)->flags;
     send({ d2d::net::d2gs::c2s::relation(std::uint8_t(click.sent.type), click.sent.enable, player) });
