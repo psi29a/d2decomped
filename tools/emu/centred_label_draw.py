@@ -36,6 +36,11 @@ COPY = 0x005267E0
 WIDTH = 0x00501820
 DRAW = 0x00502320
 PREV_FONT = 0x1234
+SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000   # where emu.Emu.call starts
+ARGS = 3                                         # font, y, colour (ret 0xc)
+BUF_OFF = 0x210                                  # the local buffer under EBP
+BUF_LEN = 0x200
+POISON = 0xA5                                    # a missing clear leaves its mark
 
 STATE = {}
 CALLS = []
@@ -100,6 +105,10 @@ def run_case(machine, case):
     font = machine.alloc(4)
     STATE.update(text=text, font=font, span=case["span"], span_ok=case["span_ok"],
                  width=case["width"], font_set=False, buf=None)
+    # The call reuses the stack: plant the buffer bytes nonzero first, so the
+    # copy hook's "all zero" answer comes from this call's own clear.
+    ebp = SP_INIT - 4 * (ARGS + 1) - 4
+    machine.mu.mem_write(ebp - BUF_OFF, bytes([POISON]) * BUF_LEN)
     machine.call(FUNC, font, case["y"], case["colour"], limit=LIMIT, require_return=True,
                  regs={"ebx": text})
     return list(CALLS)
