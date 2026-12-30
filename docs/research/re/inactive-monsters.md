@@ -95,3 +95,4 @@ Not ported:
 | a riding imp and its mount | put away like the rest | never put away |
 | one whose spot's taken | up to 5 off | on its spot |
 | a room up with no player on its level | its monsters walk and heal | they stand still |
+| a whirl under way as the player's back | goes on | ends there |

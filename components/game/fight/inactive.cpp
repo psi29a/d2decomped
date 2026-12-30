@@ -54,12 +54,15 @@ void end_states(Monster& monster, std::uint32_t now_ms) {
 // The level's monsters whose rooms stayed up went on without a player (an open town portal's room is never freed,
 // FUN_0061aed0; any other lasts 132 frames): their swings ended, and struck no one. d2d doesn't run a level with no
 // player on it, so what ended meanwhile ends here.
-// ponytail: they don't walk or heal meanwhile, as game.exe's do, and a leap, whirl or nest still under way (the hero back
-// within its second or so) is cut short, not carried on.
+// ponytail: they don't walk or heal meanwhile, as game.exe's do, and a whirl still under way is cut short: its path wasn't run,
+// so where it would be by now isn't known.
 auto Fight::stand_down(std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) {
             if (!monster.alive() || monster.away || monster.buried || monster.aloft || monster.riding || monster.rising) continue;
             if (monster.mode == "NU" || monster.mode == "WL" || monster.mode == "RN") continue;
+            // A leap still in the air lands as it would have, its strike to come; a nest not done is laid.
+            const bool in_the_air = monster.leaping && (monster.leap_until == 0 || monster.leap_until > now_ms);
+            if (monster.mode_until > now_ms && (in_the_air || monster.nesting)) continue;
             if (monster.mode_until > now_ms && monster.seq_mode.empty() && !monster.uninterruptable() && monster.diab_run == 0) {
                 const auto action = monster.scheduled_action_ms.value_or(monster.unit.mode_ms + action_due_ms(*game_data, monster, monster.mode));
                 if (action <= now_ms) monster.struck = true;
