@@ -240,14 +240,14 @@ auto ClientSession::present_skill_pad() -> void {
     if (!scene || !pad_field() || loot_chooser.open) return;
     contextual_pick = pad_pick(pad, focused().player, true, pad_aim(0, pad_steering(pad), focused().character.name));
     // The button on `skill` in the bank in hand, or `otherwise`.
-    const auto button_for = [&](int skill, const std::string& otherwise) {
+    const auto button_for = [&](int skill, const std::string& otherwise) -> std::string {
         for (int index = 0; index < skillpad::kSlots; ++index)
             if (sheet.slot(alternate, index) == skill) return skillbar.mode_labels[std::size_t(index)];
         return sheet.trigger(alternate) == skill ? skillbar.mode_main_label : otherwise;
     };
     // Interact's own button, and the slot it is on too: either will do.
     const bool swaps = alternate && focused().character.expansion && pad_config.second_set == 0 && pad::swap_chord(pad_config.bindings);
-    const auto interact_buttons = [&] {
+    const auto interact_buttons = [&]() -> std::string {
         auto own = pad::button_of(pad_config.bindings, pad::Action::Interact);
         if (swaps && own == pad::Button::RightStick) own = pad::Bindings::kNone;   // with LT held its click swaps weapons
         std::string slot = button_for(skillpad::kInteract, {});
