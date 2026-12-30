@@ -92,6 +92,7 @@
 #include <switches.hpp>
 #include <tcp.hpp>
 #include <userdir.hpp>
+#include <wear.hpp>
 
 #include <algorithm>
 #include <array>
@@ -972,12 +973,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     session.set_pad_config(g_pad_config);
     session.touch_enabled = g_touch_controls;
     if (g_touch_controls) session.last_device = touch::LastDevice::Touch;
-    if (g_lan_host_port > 0) {
+    const auto open_lan_host = [&] {              // --host, or TCP/IP's HOST GAME as its game starts
+        if (g_lan_host_port <= 0 || session.lan_host) return;
         if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
             session.lan_host.emplace(std::move(*listening));
             d2d::log::info("lan: hosting on port {} ({})", g_lan_host_port, d2d::net::own_address());
         } else d2d::log::warn("lan: can't host on port {}: {}", g_lan_host_port, listening.error());
-    }
+    };
+    open_lan_host();
     // The left button is down while a source holds it: the physical button or an Attack / Use key.
     // A click key held: not W, A, S or D while they walk (wasd_move, key_walk.hpp).
     const auto click_key_held = [&](std::uint16_t key) { return !key_walk::takes(session.wasd_move, key) && key_held(key); };
@@ -1038,6 +1041,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         session.enter();
     }
     std::array<bool, 8> frontend_played{};   // title-screen ambience picks
+    bool made_joins = false;                  // a character just made for a joined game: character select plays it
     bool frontend_restart = true;             // the playlist starts at track 0 (frontend_track)
     bool menu_music_fades = false;            // Ctrl+M turned it off: the song stops as its fade ends
     std::uint32_t last_ms = 0;
@@ -1996,7 +2000,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const int count = int(scene->saves.size());
                 const int max_scroll = charselect_max_scroll(count);
                 int rows = -mouse.wheel;   // wheel up = scroll toward the top
-                bool play = false;
+                bool play = std::exchange(made_joins, false);
                 if (mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) {   // a pick's click stays in the box, off the slots under it
                     const int slot = charselect_slot_at(mouse.x, mouse.y);
                     if (slot >= 0 && csu.scroll + slot < count) {
@@ -2155,12 +2159,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     } else if (g_join_host.empty()) {
                         const int difficulty = chosen_difficulty >= 0 ? chosen_difficulty : header.active_difficulty();
                         set_map_seed(*scene, g_map_seeds.start(header, difficulty, g_lan_host_port == 0), difficulty);   // the save's own bytes, not the pick's
-                        if (g_lan_host_port > 0 && !session.lan_host) {   // TCP/IP's HOST GAME
-                            if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
-                                session.lan_host.emplace(std::move(*listening));
-                                d2d::log::info("lan: hosting on port {} ({})", g_lan_host_port, d2d::net::own_address());
-                            } else d2d::log::warn("lan: can't host on port {}: {}", g_lan_host_port, listening.error());
-                        }
+                        open_lan_host();
                         session.enter();                            // the World takes the character
                     } else {
                         // --join: the host's game, at its map seed. d2d's World saves
@@ -2344,12 +2343,27 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     update_button(button, mouse, stay, quit);
                     return button.clicked;
                 };
-                // A new character (CharStats.txt's start), saved at once so it's on the roster.
+                // A new character (CharStats.txt's start), saved at once so it's on the roster. TCP/IP's
+                // join takes it from there as character select's OK does.
                 const auto make = [&] {
+                    const int cls = kUiToSaveClass[std::size_t(std::max(character.selected, 0))];
+                    auto made = made_character(*scene, cls, character.name, character.hardcore, created_expansion(cls, character.expansion), session.rng);
+                    const auto game = created_game(CreateAnswer::made, g_lan_host_port > 0, !g_join_host.empty() || !g_lan_connect.empty());
+                    if (game == CreatedGame::join && !g_no_save) {
+                        const auto why = characters.save(made.header, made.stats, d2d::rules::save_order(scene->rules, std::move(made.items)));
+                        if (!why.empty()) d2d::log::warn("save {}: {}", made.name, why);
+                        load_saves(*scene, save_dir);
+                        const auto saved = std::ranges::find(scene->saves, made.name, &d2d::d2s::Header::name);
+                        made_joins = saved != scene->saves.end();
+                        if (made_joins) csu.selected = int(saved - scene->saves.begin());
+                        csu.scroll = 0;
+                        screen = Screen::CharSelect;
+                        return;
+                    }
                     screen = Screen::InGame;
-                    static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
-                                                                        character.name, character.hardcore, character.expansion, session.rng);
+                    static_cast<Character&>(character) = std::move(made);
                     set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
+                    if (game == CreatedGame::host) open_lan_host();
                     session.enter();
                     session.save();
                     load_saves(*scene, save_dir);
