@@ -612,6 +612,7 @@ auto Fight::restamp() -> void {
         for (auto& monster : monsters) seen(monster.unit);
     }
 
+// A frame of the level's units and missiles; in a town with no monsters about, only what still runs there (FUN_004c72f0).
 auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
         Hero& acting = *actor;
         frame_crowd = &crowd;
@@ -970,6 +971,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 pets_regen(now_ms);                              // after every hit this frame (pets.cpp, FUN_005414d0's order)
             }
         }
+        else town_sights(now_ms);
         // An item's reanimate rises once this frame's foes, which list each side's pets, are done with.
         if (in_moor) reanimate_rise(now_ms, crowd);
         for (Hero* hero : heroes) {

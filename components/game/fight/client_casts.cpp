@@ -7,8 +7,10 @@
 #include "ai/units.hpp"
 #include "gamedata.hpp"
 #include "level.hpp"
+#include "missile_flight.hpp"
 #include "monster_shows.hpp"
 #include "player_shows.hpp"
+#include "spawning.hpp"
 
 #include <level_ids.hpp>
 #include <missiles.hpp>
@@ -225,11 +227,10 @@ auto Fight::do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
 
 // A client frame of the actor's state functions (FUN_004c72f0), after what the frame laid.
 // Sanctuary's gleams (States.txt sanctuary's cltactivefunc 86, FUN_004c97c0), a client frame while the aura is on out
-// of town: r the aurarange at the level and r1 at level 1, r² / r1² / (rand(18) + 1) tries of rand(2r + 1) - r each
+// of town (it returns in one, FUN_0061ab00; the others here don't): r the aurarange at the level and r1 at level 1, r² / r1² / (rand(18) + 1) tries of rand(2r + 1) - r each
 // way; one inside the circle stands two subtiles down each way from there.
 auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
     if (level) show_laid(*this, *level, now_ms);
-    // ponytail: none in town, where the original's state runs too: this is called out of town only (fight/tick.cpp).
     if (const auto* state = level && !dead() ? state_of("shiverarmor") : nullptr; state && now_ms < state->until)
         if (const auto* shiver = game_data->skills.get(state->skill))
             shiver_sparkle({ *game_data, *level, pending, now_ms }, *shiver, { actor->player.x, actor->player.y, state->level, actor->player.client_seed },
@@ -257,6 +258,25 @@ auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
         if (off_x * off_x + off_y * off_y >= reach * reach) continue;
         if (auto* gleam = lay_sight(skill->clt_missile_abc[0], lvl, centre(at_x + off_x + 2), centre(at_y + off_y + 2), now_ms)) gleam->dir = seed(64);
     }
+}
+
+// FUN_004c72f0 (the client's player and monster steps) tests no town, so in one each side's state functions run too (Shiver
+// Armor's ice, the vines' pods; sanctuary's own, FUN_004c97c0, returns there) and what they lay flies and ends, striking nothing.
+auto Fight::town_sights(std::uint32_t now_ms) -> void {
+    if (!level) return;
+    Hero& acting = *actor;
+    for (Hero* hero : heroes) {
+        act_as(*hero);
+        sanctuary_gleams(now_ms);
+    }
+    act_as(acting);
+    const auto flying = flight_sounds(now_ms);
+    std::vector<Foe> nobody;
+    missiles_update(*level, missiles, nobody, spawning.game, now_ms,
+        [&](float x, float y) { return missile_rooms(*game_data, *level, x, y, &spawning); },
+        [](const Missile&) { return false; }, [](int /*owner*/) { return true; }, [](const Missile&) {});
+    landing_sounds(flying, now_ms);
+    join_pending(now_ms);
 }
 
 // A charge-up's release with two charges (client prg 9, FUN_004f29f0 -> FUN_004f28a0: Fists of Fire, Blades of Ice),

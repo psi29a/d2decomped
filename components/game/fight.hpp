@@ -640,6 +640,7 @@ struct Fight {
     [[nodiscard]] int cast_light(const d2d::rules::Skill& skill) const;   // the caster's light from its start to its do
     void light_monster_cast(Monster& monster, const d2d::rules::Skill& skill) const;
     void sanctuary_gleams(std::uint32_t now_ms);
+    void town_sights(std::uint32_t now_ms);   // a town's frame of the state functions' sights
     void falling_rock(const d2d::rules::Skill& skill, int lvl, float x, float y, std::uint32_t now_ms);
     void release_sights(const d2d::rules::Skill& skill, int lvl, int radius, float x, float y, std::uint32_t now_ms);
     [[nodiscard]] bool dead() const;
