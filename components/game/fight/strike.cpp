@@ -854,8 +854,9 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                     int value = d2d::rules::eval_calc(game_data->skills, skill->calc[0], env, skill->id, lvl);
                     // 0x4f42e0: the client's.
                     // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1.
-                    // ponytail: game.exe counts hostile players too; the hits after the first go round monsters only
-                    // (repeat_hit), so counting them here would hit one target twice.
+                    // ponytail: game.exe counts hostile players too. Its hits then ring monsters and players by unit id
+                    // (FUN_0056bd10); d2d's players have no game unit id to order among the monsters', so repeat_hit goes
+                    // round monsters only, and counting players here would hit one target twice.
                     if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));
                     actor->kicks_left = std::max(value, 1) - 1;
                 }
@@ -2720,7 +2721,9 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // made together in that order by rules::strike_hooks (Fighter::hook_order, Blow::hook_rolls; FUN_005c0c30 walks the
 // hooks, each handler on the wearer's seed); the freeze, the howl and the skills here take theirs from the blow, the
 // values the blow carried. A blow with none (a fighter without an order: a pet's, a fan's side missile) rolls them now.
-// ponytail: a skill cast's own draws come after all the hooks' here; FUN_005c0470 casts inside its hook (not traced).
+// ponytail: a skill cast's own draws come after all the hooks' here. FUN_005c0470 casts inside its hook (skills.md
+// "A skill on hit casts inside its hook"), so in game.exe they come before the older hooks' draws; porting it needs
+// rules::strike_hooks (combat.cpp) to hand the skill hook to the fight between the draws.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();

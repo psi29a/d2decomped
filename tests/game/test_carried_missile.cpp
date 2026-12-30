@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// A monster missile whose row names a Skill carries that skill's physical,
-// not the row's (FUN_0064b860's Skill branch: FUN_00647bc0 / FUN_00647d00).
-// No game data: the row and the skill are typed in.
+// A monster missile whose row names a Skill carries that skill's damage, not
+// the row's (FUN_0064b860's Skill branch): the row's Skill, or the caster's
+// for a MissileSkill row. No game data: the rows and skills are typed in.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -24,6 +25,17 @@ int main() try {
     row.name = "bolt"; row.min = 40 << 8; row.max = 50 << 8; row.range = 10;
     d2d::rules::Skill carried;
     carried.id = 7; carried.mindam = 3; carried.maxdam = 5; carried.mindam_lev = { 1, 1, 1, 1, 1 }; carried.hitshift = 8;
+    d2d::rules::Skill maul;
+    maul.id = 8; maul.mindam = 10; maul.maxdam = 20; maul.mindam_lev = { 4, 0, 0, 0, 0 }; maul.maxdam_lev = { 4, 0, 0, 0, 0 }; maul.hitshift = 8;
+    d2d::rules::Skill none;
+    none.id = 9; none.hitshift = 8;
+    d2d::rules::Skill other;                                            // the caster's skill, not the row's
+    other.id = 6; other.mindam = other.maxdam = 90; other.hitshift = 8;
+    game_data.skills.rows.resize(10);
+    for (const auto& [name, skill] : { std::pair{ "Carried", &carried }, std::pair{ "maul", &maul }, std::pair{ "none", &none }, std::pair{ "other", &other } }) {
+        game_data.skills.rows[std::size_t(skill->id)] = *skill;
+        game_data.skills.by_name[name] = skill->id;
+    }
     const Monster monster;
     std::vector<Missile> missiles;
     andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &carried);
@@ -32,15 +44,30 @@ int main() try {
     andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &carried);
     assert(missiles[1].src.a2_min == 6 && missiles[1].src.a2_max == 6);   // 3 + a point a level past 1; the max no lower
     assert(missiles[1].skill == 7);
+    // The row's Skill beats the caster's (ShamanIce's glacialspike is Glacial Spike's), with or without one; a
+    // MissileSkill row takes the caster's, the row's when there is none. The missile's skill stays the caster's.
+    andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &other);
+    assert(missiles.back().src.a2_min == 6 && missiles.back().skill == 6);
+    andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, nullptr);
+    assert(missiles.back().src.a2_min == 6);
+    row.missile_skill = true;
+    andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &other);
+    assert(missiles.back().src.a2_min == 90);
+    andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, nullptr);
+    assert(missiles.back().src.a2_min == 6);
+    row.skill.clear();                                                   // MissileSkill alone: the caster's still
+    andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &other);
+    assert(missiles.back().src.a2_min == 90);
+    row.skill = "Carried";
+    row.missile_skill = false;
+    missiles.erase(missiles.begin() + 2, missiles.end());
     // Blockable from the record's final physical (FUN_005ad730: can-block is record + 8, the carried skill's physical when the row names a Skill).
     // A Death Mauler's maul (DeathMaul): the row has no physical, the skill has (MinDam 10, MaxDam 20, MinLevDam1 4, HitShift 8).
     row.min = 0; row.max = 0;
-    d2d::rules::Skill maul;
-    maul.id = 8; maul.mindam = 10; maul.maxdam = 20; maul.mindam_lev = { 4, 0, 0, 0, 0 }; maul.maxdam_lev = { 4, 0, 0, 0, 0 }; maul.hitshift = 8;
+    row.skill = "maul";
     andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &maul);
     assert(missiles[2].src.a2_min == 22 && missiles[2].src.a2_max == 32 && !missiles[2].src.unblockable);   // the row's 0 does not make the maul unblockable
-    d2d::rules::Skill none;                                              // a carried skill with no physical: the record's physical is 0
-    none.id = 9;
+    row.skill = "none";                                                  // a skill with no physical: the record's physical is 0
     row.min = 40 << 8; row.max = 50 << 8;                                // even when the row names a physical
     andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &none);
     assert(missiles[3].src.a2_max == 0 && missiles[3].src.unblockable);

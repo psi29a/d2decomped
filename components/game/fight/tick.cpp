@@ -901,6 +901,24 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                         if (moving ? !missile_struck(*level, missile, struck->player.x, struck->player.y, 2) : !standing_struck(missile, struck->player.x, struck->player.y, 2)) continue;
                         if (player_missile_hits(missile, *struck, now_ms)) return true;
                     }
+                // A CollideFriend row with no hit function (cairnstonessky): FUN_005a8730 passes its own side too,
+                // the caster included, so CollideKill spends it on them; FUN_0057c6c0 (0x57c6d5) takes nothing off
+                // one not hostile. FUN_005ad730's avoid rolls on the unit are not modelled.
+                if (missile.friendly && missile.owner < 0 && missile.info && missile.info->collide_friend && missile.info->collide_kill && missile.info->hit_func == 0) {
+                    const auto met = [&](const UnitState& unit, int size) {
+                        return moving ? missile_struck(*level, missile, unit.x, unit.y, size) : standing_struck(missile, unit.x, unit.y, size);
+                    };
+                    const auto met_monster = [&](const Monster& unit) {
+                        const auto* type_info = mon_type_at(*game_data, unit.type);
+                        return unit.targetable() && met(unit.unit, type_info ? type_info->size : 0);
+                    };
+                    for (const Hero* mate : heroes) {
+                        if (may_strike(*mate)) continue;
+                        if (mate->pmode != kModeDT && mate->pmode != kModeDD && met(mate->player, 2)) return true;
+                        if (mate->merc && met_monster(*mate->merc)) return true;
+                        if (std::ranges::any_of(mate->pets, [&](const Pet& pet) { return pet.where == level && !pet.untargetable && met_monster(pet.monster); })) return true;
+                    }
+                }
                 return false;
             }, [&](int owner) {
                 const int index = monster_index(owner);
@@ -923,7 +941,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet ? &pet->seed : nullptr;
             }, [&](int owner, int rolled) { leech_shooter(owner, rolled); },
             [&](const Foe& foe, const Missile& missile, d2d::rules::Rng& seed) { vortex_heals(foe, missile, seed, now_ms); },
-            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; }, &quakes, screen ? &*screen : nullptr);
+            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; }, &quakes, screen ? &*screen : nullptr, &game_data->skills);
             if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
                 Hero& was_acting = *actor;
                 for (const auto& side : sides) {
@@ -938,7 +956,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 for (const int owner : foe.shot_by)
                     if (const int shooter = monster_index(owner); shooter >= 0) {
                         monprop_hit(monsters[std::size_t(shooter)], foe, true);
-                        cursed_hit(*game_data, *level, monsters[std::size_t(shooter)], foes, foe);
+                        cursed_hit(*game_data, *level, monsters[std::size_t(shooter)], foes, foe, monsters);
                     }
             monster_blows();                                     // the monsters' missiles' blows on monsters
             foes.resize(allies);
@@ -1024,8 +1042,9 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
 // Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds (FUN_00552f60's hash walk by id): a wild
 // Vampire or a revived one. Neither tests the unit's mode, so a dead owner whose unit stays takes the life too: its
 // corpse's stat 6 goes up and it stays a corpse (Monster::alive() reads the mode as well as the life).
-// ponytail: d2d finds a dead owner for as long as its Monster entry stands. game.exe's goes when its room is freed
-// (missiles.md "When a dead unit leaves the hash"); what else frees a corpse sooner is not traced.
+// ponytail: d2d finds a dead owner for as long as its Monster entry stands. game.exe's goes when its room is freed,
+// or sooner when Raise Skeleton or RegurgitatorEat consumes it (missiles.md "When a dead unit leaves the hash").
+// A life written here to such a corpse is read by nothing.
 auto Fight::leech_shooter(int owner, int rolled) -> void {
         const int index = monster_index(owner);
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);

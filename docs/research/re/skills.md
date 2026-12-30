@@ -326,8 +326,8 @@ Assassin, a Shadow) goes on, by the used skill's record byte `+0x168`, Skills.tx
 `weapsel` (every 1.14d row's matches, read from the loaded tables in `tools/emu`,
 `drlg.boot()`): Double Swing, Double Throw, Frenzy and the
 Assassin's claw skills Fists of Fire, Dragon Claw, Claws of Thunder,
-Blades of Ice 3; Whirlwind 2; Dragon Talon, Dragon Tail, Dragon Flight 4;
-every other row 0):
+Blades of Ice 3; Whirlwind 2; Left Hand Throw, Left Hand Swing 1; Kick,
+Smite, Dragon Talon, Dragon Tail, Dragon Flight 4; every other row 0):
 - 0: the right-hand component's item (`d2d_inv_worn_by_component(inv, 5)`)
   when it's a weapon (ItemTypes 0x2d), else the left hand's (6).
 - 1: the left hand's.
@@ -2436,8 +2436,15 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     without flag 0x1000, returns before both walks (0x57c6e1..0x57c6f5); d2d:
     `Target::takes_blow`, asked by `strike_hooks` for a swing, kick or missile. Oracle:
     `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
-    handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
-    inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,
+    handlers, `test_item_hook_order`).
+    A skill on hit casts inside its hook: FUN_005c0470 calls FUN_005fdca0 (0x5c0536 /
+    0x5c0558) or FUN_005fdd60 (0x5c0584) itself, which go through FUN_005fda80 to
+    FUN_0056f7f0, and that calls the srvdofunc (table 0x7322b0) and makes the srvmissile
+    before it returns. So the cast's draws on the wearer's seed come before those of every
+    older hook in the walk, and the whole walk (FUN_0057c6c0) is before the blow's damage
+    (FUN_0057cee0). d2d casts before the damage too (`Fight::land` runs
+    `item_hit_events`, then `blow_hurt`), but after all the hooks' draws: game.exe's order needs `rules::strike_hooks` to call back at the skill hook.
+    Not traced: PvP (the handlers draw on a player struck,
     d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
     Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
