@@ -315,6 +315,7 @@ auto NetGame::pump(std::uint32_t now_ms, std::uint32_t elapsed_ms) -> void {
     }
 }
 
+// The unit's states' stat lists (0xa8 / 0xaa) summed: the rates FUN_00623f50 reads.
 auto NetGame::Unit::animation_stats() const -> d2d::net::d2gs::s2c::AnimationStats {
     d2d::net::d2gs::s2c::AnimationStats total;
     for (const auto& [state, stats] : animation_states) {
@@ -322,6 +323,7 @@ auto NetGame::Unit::animation_stats() const -> d2d::net::d2gs::s2c::AnimationSta
         total.attack_rate += stats.attack_rate;
         total.ias += stats.ias;
         total.frw += stats.frw;
+        total.other_rate += stats.other_rate;
     }
     return total;
 }
