@@ -2721,7 +2721,9 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // made together in that order by rules::strike_hooks (Fighter::hook_order, Blow::hook_rolls; FUN_005c0c30 walks the
 // hooks, each handler on the wearer's seed); the freeze, the howl and the skills here take theirs from the blow, the
 // values the blow carried. A blow with none (a fighter without an order: a pet's, a fan's side missile) rolls them now.
-// ponytail: a skill cast's own draws come after all the hooks' here; FUN_005c0470 casts inside its hook (not traced).
+// ponytail: a skill cast's own draws come after all the hooks' here. FUN_005c0470 casts inside its hook (skills.md
+// "A skill on hit casts inside its hook"), so in game.exe they come before the older hooks' draws; porting it needs
+// rules::strike_hooks (combat.cpp) to hand the skill hook to the fight between the draws.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();
