@@ -29,8 +29,10 @@ In this order (`FUN_005431f0`; `tools/emu/unload_monster_store.py`):
 
 | | |
 |---|---|
-| kept | place, class, unit id, experience, max life, life, name seed, the nine unique mods, champion / unique / superunique / minion, its leader and minions, the special AI and its args, alignment, dead or not |
-| lost | every state: the `curse` ones are ended first, the rest aren't written, so poison and chill go too. Its mode, path and target |
+| kept | place, class, unit id, experience, max life, life, name seed, the nine unique mods, champion / unique / superunique / minion, its leader and minions, alignment, dead or not |
+| kept of its AI | the special AI and its args, and one of its think's three words (AI control +0x14, +0x18, +0x1c) in two families: a sand maggot's third (BaseId 0x44), Baal's first on his throne (0x21f). `FUN_00541fe0` writes the record's word +0x4c, `FUN_00541e20` reads it back |
+| unit flags | no drop (0x20000) always. No experience (0x4000000) only while +0x4c is the mark 0xdeaddead: a word kept there, or the part byte of a doom knight (rows 0x137, 0x138; monster data +0xe), takes its place, and the kill gives experience again |
+| lost | the other words, its AI commands, last mode and first-sight taunt: the monster made anew has a control of its own, zeroed (`FUN_0058ebc0`). Every state: the `curse` ones are ended first, the rest aren't written, so poison and chill go too. Its mode, path and target |
 
 ## Coming back
 
@@ -43,6 +45,11 @@ Not made again:
   seals (`FUN_005b5210`), Diablo (row 243) aside;
 - one that was in a target list (8 or up) with alignment 1 or 2 (0x5425f7), so
   a friendly fighter left behind.
+
+`tools/emu/left_behind.py --mutation-check` runs the two and the lines of `FUN_005424f0` that take the flags back, against
+`rules::back_from_record` (`tests/monsters/test_left_behind_record.cpp`). Command 10's args, kept for a town's folk, Diablo,
+Blood Raven and the superunique of row 6, and the map AI of a town's folk aren't in it: d2d has neither for a monster it
+puts away.
 
 ## The lists
 
@@ -62,14 +69,16 @@ d2d keeps every monster of a level in memory (`Fight::monsters`, and
 `Fight::put_away` stops its live monsters where they stand, and
 `Fight::bring_back` wakes them once the room is up. So there's no list to search: a catapult's spotter looks for its dead
 catapult in the same `Fight::monsters` whether the room is up or not, and a
-quest takes its monster out of those.
+quest takes its monster out of those (`World::rite_put_back` an Ancient), or hides its NPC in a level's `npc_states`
+(`act5_hide` Anya, Drehya and Nihlathak, `cain_leaves_tristram` Cain), its room up or not.
 
 ## In d2d
 
 `Fight::put_away` and `Fight::bring_back` (`fight/inactive.cpp`,
 `tests/game/test_left_behind.cpp`) do this for the live evil monsters: a
 returning one stands, its poison, curses and chill gone, with the life it had,
-or all of it from 7500 frames on. Put away, it doesn't think, heal or get hit.
+or all of it from 7500 frames on, its think started over
+(`rules::back_from_record`). Put away, it doesn't think, heal or get hit.
 
 A room that stayed up is another case: it's there for 132 frames after the last
 player leaves, and for as long as an open town portal pins it (drlg.md "The
