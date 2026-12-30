@@ -42,8 +42,12 @@ bool used(int operate_fn, std::string_view part, bool floor) {
 
 int main() try {
     namespace operate_fn = d2d::rules::operate_fn;
-    assert(used(operate_fn::kSunAltar, "vip", true) && used(operate_fn::kShaftChest, "msf", true));
-    assert(!used(operate_fn::kSunAltar, "vip", false) && !used(operate_fn::kShaftChest, "msf", false));
+    const bool altar_lands = used(operate_fn::kSunAltar, "vip", true);
+    const bool chest_lands = used(operate_fn::kShaftChest, "msf", true);
+    const bool altar_off_floor = used(operate_fn::kSunAltar, "vip", false);
+    const bool chest_off_floor = used(operate_fn::kShaftChest, "msf", false);
+    assert(altar_lands && chest_lands);
+    assert(!altar_off_floor && !chest_off_floor);
     std::printf("OK: a part with no floor marks nothing identified\n");
     return 0;
 } catch (const std::exception& error) {

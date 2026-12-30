@@ -170,6 +170,7 @@ Numbers said(std::span<const int> fields) {
 
 // Anya's item from her thanks in a World: a single player's, or a hosted one's (game +0x6a not 3).
 Numbers reward(std::span<const int> fields) {
+    if (fields[0] < 0 || fields[0] > 2) throw std::invalid_argument("a difficulty outside 0..2");
     d2d::test::QuestParty party(Prison::kQuest, { ids::kHarrogath, ids::kHarrogath, ids::kHarrogath });
     auto& world = party.world;
     auto& player = *party.players[0];
