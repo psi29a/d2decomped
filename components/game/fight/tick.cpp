@@ -311,8 +311,8 @@ auto Fight::frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void
         const int most = skill.srvdofunc == ServerDoFunction::kStackingStrike ? d2d::rules::eval_calc(game_data->skills, skill.calc[1], env, skill.id, lvl) : lvl;
         const int frenzy_charges = std::min(found == actor->self_states.end() ? 1 : found->level + 1, most);
         const auto until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl), 1)) * 40;
-        if (found == actor->self_states.end()) actor->self_states.push_back({ skill.id, frenzy_charges, until, actor->next_effect_instance() });
-        else *found = { skill.id, frenzy_charges, until, found->instance };
+        if (found == actor->self_states.end()) actor->self_states.push_back({ skill.id, frenzy_charges, until, actor->next_effect_instance(), {}, most });
+        else *found = { skill.id, frenzy_charges, until, found->instance, {}, most };
     }
 
 auto Fight::next_target() -> bool {
@@ -574,7 +574,12 @@ auto Fight::plain_missile_hits(Missile& missile, std::size_t monster_index, std:
         flight.crit = missile.crit;
         auto& own_seed = missile_seed(missile, spawning.game);
         auto& struck_seed = monsters[monster_index].seed;
-        auto blow = missile.by_merc && actor->merc ? d2d::rules::player_blow(merc_fighter(), struck, actor->merc_st.level, owner_seed(missile), flight, &own_seed, &struck_seed)
+        d2d::rules::Fighter shooter;
+        if (missile.by_merc && actor->merc) {
+            shooter = merc_fighter();
+            cast_in_hooks(shooter, std::size_t(monster_index), true, now_ms);
+        }
+        auto blow = missile.by_merc && actor->merc ? d2d::rules::player_blow(shooter, struck, actor->merc_st.level, owner_seed(missile), flight, &own_seed, &struck_seed)
                                                    : d2d::rules::player_blow(d2d::rules::simple_fighter(missile.min, missile.max, missile.attack_rating), struck, missile.by_merc ? actor->merc_st.level : missile.level,
                                                                              owner_seed(missile), {}, &own_seed, &struck_seed);
         if (missile.info) blow.hit_class = missile.info->hit_class;   // an arrow's, not hand to hand's (as a skill's missile, Missiles.txt HitClass)
@@ -964,6 +969,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             for (const auto& side : sides) {
                 act_as(*side.hero);
                 return_fire(foes[side.at], now_ms);              // the missiles that reached the player just now
+                if (actor->merc) return_fire(foes[side.at + 1], now_ms);   // ... and its merc
             }
             landing_sounds(flying, now_ms);
             for (auto& monster : monsters) {
@@ -1332,6 +1338,7 @@ auto Fight::thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms
                 }
     }
 
+// A player's frame of blows and its merc's, taken off their life after their states' absorbs (FUN_0057c6c0).
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // Other players' blows on this one (hit_player), as a monster's land in its frame: the striker a player
         // (Foe's id for a player, -2 - 2 x Hero::id), so a death they cause names them (FUN_0054d8a0).
@@ -1357,6 +1364,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             // FUN_0057ac50 files a monster's event 3 (its regeneration) for the next frame, the merc's too.
             if (actor->merc && actor->merc->hit_points > 0) actor->merc->stats.regen = d2d::rules::merc_life_regen(actor->merc_st.life);
         }
+        // Its Bone / Cyclone Armor's absorbs (event 0xb, inside FUN_0057c1e0) come first: the drains read what is left.
+        if (actor->merc && actor->merc->hit_points > 0 && actor->merc->mode != "DT") side[1].damage = absorb(side[1], now_ms);
         // Each record's drain heals its striker on the merc's life as the records before left it (unit_drain_heal).
         if (actor->merc && actor->merc->hit_points > 0 && actor->merc->mode != "DT") {
             std::int64_t life = actor->merc->life_fine();
@@ -1385,7 +1394,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // record at a time (FUN_0057c6c0 then FUN_0057cee0 per hit): the divisor by that blow's hit class
         // (16 for every Act 1 melee class and any blow with an element), 37.5 % from that share of max
         // life, 75 % from twice it, sure from four times; every blow rolls; a hit inside a get-hit starts no new one (FUN_0057edd0).
-        // What the unit's states absorbed (Bone Armor, Cyclone Armor, Energy Shield: absorb) is off the
+        // What the unit's states absorbed (Bone Armor, Cyclone Armor, Energy Shield: absorb, the merc's armors above) is off the
         // blows already: an armor's from each blow's own part (rules::absorb_blows).
         // The merc's life carries the 256ths as a monster's (hurt).
         if (actor->merc && side[1].frac > 0 && actor->merc->mode != "DT") {

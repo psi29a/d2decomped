@@ -1769,7 +1769,7 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
 // takes the row's cold freeze, `function` the row's damage function (FUN_005adf10's table 0x73c960) for a direct hit.
 auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int& freeze,
                              d2d::rules::MissileRoll* roll, bool direct, d2d::rules::MissileFunction& function,
-                             const d2d::rules::HitLengths& lengths) -> d2d::rules::Blow {
+                             const d2d::rules::HitLengths& lengths, int struck_monster, std::uint32_t now_ms) -> d2d::rules::Blow {
         const auto* skill = game_data->skills.get(missile.skill);
         // A merc's skill missile (Fire Arrow): its weapon, attack rating and
         // level; its skill's calcs see no synergies (mercs have none).
@@ -1778,6 +1778,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // A pet's missile (a Shadow's Blade Fury, a Hydra's) its own unit's (missile_owner_fighter).
         auto owner_fighter = missile_owner_fighter(missile);
         if (!missile.by_merc && !missile_pet(missile) && !pet_made(missile)) owner_fighter.hook_order = hit_hook_order(false);   // the player's; the merc's comes with merc_fighter
+        if (struck_monster >= 0 && missile.striker < 0 && !owner_fighter.hook_order.empty()) cast_in_hooks(owner_fighter, std::size_t(struck_monster), missile.by_merc, now_ms);
         const auto fighter = missile_owner_event_fighter(std::move(owner_fighter), missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
@@ -1883,7 +1884,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         const auto target = missile.by_merc ? merc_target(monster_index) : target_of(monster_index);
         d2d::rules::MissileFunction function;
         int freeze = lengths.freeze;
-        auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function, lengths);
+        auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function, lengths, int(monster_index), now_ms);
         // A CollideFriend row's (cairnstonessky) reaches a unit of the owner's side: its record is rolled, then
         // FUN_0057c6c0 (0x57c6d5) takes nothing off it.
         if (missile.info->collide_friend && d2d::rules::friends(2, monsters[monster_index].align)) return;

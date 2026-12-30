@@ -72,6 +72,9 @@ struct NetGame {
         std::uint32_t follow_ms = 0;  // when it last was (steady ms)
         int velocity_pct = 100;       // a monster's stat 0x43 velocitypercent, from its moves (0x67 / 0x68)
         std::vector<int> states;      // the States.txt rows the host has on it (0xa8 / 0xaa set, 0xa9 end)
+        // A state list's charges (stat 0xa9) with its skill and level, by row: setfunc 16's (FUN_004d9480).
+        struct Charged { int skill = -1, level = 0, charges = 0; };
+        std::unordered_map<int, Charged> charged_states;
         std::optional<int> animation_base_velocity;
         std::unordered_map<int, d2d::net::d2gs::s2c::AnimationStats> animation_states;
         [[nodiscard]] auto animation_stats() const -> d2d::net::d2gs::s2c::AnimationStats;

@@ -990,6 +990,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     session.world.characters = g_no_save ? nullptr : &characters;
     if (!g_no_save) {
         session.cfg_file = g_user_dir / "d2d.cfg";
+        session.lan_ignored.open(g_user_dir / "ignorelist");   // a LAN game's (FUN_00611200; the file NetGame::ignored keeps)
         d2d::userdir::Config cfg;
         d2d::userdir::load_cfg(session.cfg_file, cfg);
         session.hireling_hint = cfg["popup_hireling"] != "1";   // FUN_004939b0 reads the registry's PopupHireling each game

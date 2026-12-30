@@ -180,6 +180,9 @@ struct View {
     int walk_percent = 100;                // a walk's / run's % (World::walk_percent): its animation's rate
     bool hostile_to_us = false;            // a player in the game hostile to ours (relation bit 8 their way: FUN_0047a560's roster walk)
     int armor_pool = 0, armor_max = 0;    // Bone / Cyclone Armor's stats 0x84 / 0x85 (256ths): its layers' tier (rules::ArmorOverlays)
+    // Maul's or Feral Rage's charges showing (States setfunc 16, rules::stacked_overlay_rows): stat 169 and calc2; 0 none.
+    struct Stacks { int count = 0, max = 0; bool operator==(const Stacks&) const = default; };
+    Stacks stacks{};
     int stance_rate = 100;                 // a stand's (NU, TN) animation %: Hero::other_rate, 15..175 (FUN_00623f50)
     std::vector<d2d::rules::SeqFrame> seq;   // an SQ skill's frames while it plays
     std::uint32_t seq_frame_ms = 40;
@@ -244,7 +247,7 @@ struct View {
     // A joined game's other players (a game.exe host's 0x59 / 0x0f): not
     // replicated, the client sets them after each View (apps/d2d netgame).
     struct OtherPlayer { UnitState unit; int cls = 0; std::string name; std::uint32_t id = 0; GameData::Appearance gfx{}; int mode = -1; bool running = false;
-                        std::vector<std::string_view> states; bool ghost = false, hostile = false, dead = false; int walk_percent = 100; d2d::rules::OneShots one_shots; };   // id: the host's unit; mode: an act, -1 walk / stand; states: the host's on it (States.txt names); ghost: local co-op's dead; hostile: relation flag 8 from this client; dead: a joined game's, dying or dead on the host (0x0d command 8 / 9; not replicated); walk_percent: as View's (a joined game's: its class's run or walk and chill, no FRW); flash: as View's
+                        std::vector<std::string_view> states; bool ghost = false, hostile = false, dead = false; int walk_percent = 100; d2d::rules::OneShots one_shots; Stacks stacks{}; };   // id: the host's unit; mode: an act, -1 walk / stand; states: the host's on it (States.txt names); ghost: local co-op's dead; hostile: relation flag 8 from this client; dead: a joined game's, dying or dead on the host (0x0d command 8 / 9; not replicated); walk_percent: as View's (a joined game's: its class's run or walk and chill, no FRW); flash: as View's
     std::vector<OtherPlayer> others;
     // The Party screen's roster: every other player in the game, on any level, as game.exe's
     // client keeps them (S->C 0x5b, 0x8b, 0x8c, 0x8d; party.md "The roster"): the party button's
@@ -359,6 +362,8 @@ struct World {
         std::uint32_t swung_at = 0;            // when the player's last swing sound began (unit +0x7c, FUN_004cb6a0), 0 none
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
         bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
+        bool waypoint_open = false;            // the waypoint's panel (FUN_00584e30: kind 2), till C->S 0x49
+        bool cube_open = false;                // the Cube's (FUN_005bf0c0: kind 4), till C->S 0x17
         bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
         int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie; client table 0x721d9c), -1 none
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
@@ -1121,6 +1126,7 @@ struct World {
     // The compelling orb's break: its mist to object 386 (FUN_005dfee0); when it lands, now_ms without one.
     std::uint32_t orb_mist(const Monster& orb, std::uint32_t now_ms);
     bool place_camp_cain();                                        // camp Cain made by his start object (FUN_00592960); false: no spot
+    [[nodiscard]] std::vector<RoomPosition> pinned_rooms() const;   // the portals' and quests' rooms kept from the sweep
     bool camp_cain_placed = false;                                 // placed since the town's NPC states were last current
     void camp_cain_state();                                        // those states take his new spot once they're current
     void music_cue(std::string_view sound);                       // one-shot quest music

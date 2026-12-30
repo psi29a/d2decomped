@@ -940,6 +940,22 @@ Prison's (19, `LAB_005c3270`: `FUN_00553540`'s target unit, in a room that isn't
 item's cast at a point has none, `FUN_00648ad0` clearing the path's +0x58). d2d's player cast of Bone Prison at
 bare ground isn't refused yet (not this path).
 
+### Bone Prison's start wants a unit (srvstfunc 19, traced 2026-12-30)
+`LAB_005c3270` takes the path's target unit (`FUN_00553540`), returns 0
+without one, else 0 when that unit's room is a town's (`FUN_00620bb0`,
+`FUN_0061ab00`). A cast at a spot names no unit: the cast mode's
+at-a-spot entry (0x6e1740, `0x57fe90`) clears the target (`FUN_00620c10(0)`)
+before `FUN_0056faf0`. At a unit, `FUN_0056cc60` also clears a dead or
+untargetable one. Refused, `FUN_0056f640` pays nothing, and `FUN_0056faf0`
+puts the player back in mode 5 (`FUN_005809d0`), no sound. The client's
+cltst 22 (`FUN_004f3eb0`) asks for no unit, so a click with nothing under
+`FUN_00467490` (SearchEnemyNear) still goes to the host and plays no mode
+there. d2d: `Fight::cast_summon` (`unit`), `World::apply`;
+test_bone_prison_cast. A summon at a unit casts from where the player
+stands (range none); d2d walked up and swung instead. Not ported: the mode
+5 ends a walk, and do 62 rings the target's spot as the do finds it
+(`FUN_0056d2c0`), d2d the spot the command had.
+
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
   max << 8 | left.
@@ -2451,8 +2467,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     FUN_0056f7f0, and that calls the srvdofunc (table 0x7322b0) and makes the srvmissile
     before it returns. So the cast's draws on the wearer's seed come before those of every
     older hook in the walk, and the whole walk (FUN_0057c6c0) is before the blow's damage
-    (FUN_0057cee0). d2d casts before the damage too (`Fight::land` runs
-    `item_hit_events`, then `blow_hurt`), but after all the hooks' draws: game.exe's order needs `rules::strike_hooks` to call back at the skill hook.
+    (FUN_0057cee0). An older Crushing Blow reads the life the cast left. d2d:
+    `rules::strike_hooks` calls `Fighter::skill_hook` (`Fight::cast_in_hooks`) at the
+    skill hook. Oracle: `item_hook_order.py --casting`, whose casts draw and hurt
+    inside the walk (`test_item_hook_order`, `test_cast_in_hooks`).
     Not traced: PvP (the handlers draw on a player struck,
     d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
     Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
@@ -2606,8 +2624,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
     dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
     d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
-    approximated). The merc's self states go through `Fight::merc_add_state`: Chilling Armor's (Fortitude) stats,
-    not its bolt; Bone and Cyclone Armor (absorbdamage, the Bone and Rain runewords) aren't taken.
+    approximated). The merc's self states go through `Fight::merc_add_state`. FUN_005c9480 registers a row's aura
+    events (FUN_0056e740) on whatever unit casts, so the merc's Chilling Armor (Fortitude) answers a ReturnFire
+    missile (`Fight::return_fire`) and its Bone and Cyclone Armor take from their pool in the state's stats
+    (`Fight::absorb`; `test_merc_armors`). Energy Shield isn't taken.
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of
@@ -4037,7 +4057,7 @@ parity is claimed. Recheck the bodies with
 | `FUN_004d8e60` | Cyclone Armor's (setfunc 8): the same tier. A higher one clears (`FUN_004d8d90`: each of overlay1..3 and the row after it) and adds overlay3's pair at tier 3, overlay2's at 2 or more, overlay1's always, kind 3. An equal or lower one (`jle` at 0x4d8f5b) removes overlay3's pair under tier 3 and overlay2's under 2; each row is tested against 0, not -1 (0x4d9028), so a missing one removes row 0; overlay1's test compares its row, not the tier, with 1 (0x4d906e). `rules::armor_calls`. |
 | `FUN_004d90f0` | Reads stat `0x15e` from the unit's stat list, validates it as a skill-row index, checks the row's signed field at `+0x10e`, then calls `FUN_004ba790(1)` only if `FUN_004ca900` also succeeds. The purpose of that row field and gate is not identified by this trace. |
 | `FUN_004d93b0` | Selects a unit's path coordinates (for path types 2 and 4–5, the stored target at path `+0xc/+0x10`; otherwise the path's current x/y), passes them to `FUN_00480c10`, then calls `d2d_ai_facing16` on the unit's path. |
-| `FUN_004d9480` | Validates a skill-tree row and skill index, calculates the effective skill level, then walks the row's two signed-short overlay intervals. In each interval it keeps a regular stride of rows based on the skill level and stat `0xa9`, adding a missing overlay or removing the others. |
+| `FUN_004d9480` | Setfunc 16 (Maul, Feral Rage): shows one row of each of the state's two overlay runs by the charges (stat `0xa9`) against the skill's `calc2`; see plrskills-verified.md, "Maul's and Feral Rage's charges". |
 | `FUN_004d9630` | Removes every overlay row in the two inclusive intervals stored at skill-tree row offsets `+2..+4` and `+6..+8`. |
 | `FUN_004d96b0` | Validates the row's skill index and initializes a zeroed `0x5c`-byte argument record for `FUN_004cd540`, storing that skill index at local offset `+0x10`, the row's `+0x38` value (or 0 if negative) at `+0x2c`, and flag 1 at `+0x30`. The consumer's record semantics are not established here. |
 

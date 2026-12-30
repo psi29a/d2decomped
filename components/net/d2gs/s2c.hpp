@@ -24,7 +24,7 @@ struct AnimationStats {
 
 struct StateStats {
     AnimationStats animation;
-    int skill = -1, level = 0;
+    int skill = -1, level = 0, charges = 0;   // stats 0x15e, 0x15f, 0xa9 (a charge skill's, FUN_004d9480)
 };
 
 // FUN_0045ee20 and FUN_0045efa0 read state lists using ItemStatCost's send widths.
@@ -46,6 +46,7 @@ inline auto read_state_stats(BitReader& bits, std::span<const std::pair<int, int
         case 69: out.animation.other_rate = bits.read_signed(width); break;
         case 93: out.animation.ias = bits.read_signed(width); break;
         case 96: out.animation.frw = bits.read_signed(width); break;
+        case 0xa9: out.charges = int(bits.read(width)); break;
         case 0x15e: out.skill = int(bits.read(width)); break;
         case 0x15f: out.level = int(bits.read(width)); break;
         default: bits.read(width); break;

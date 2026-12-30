@@ -25,6 +25,7 @@
 #include <d2s_items.hpp>
 #include <ground_expiry.hpp>
 #include <hud_globe.hpp>
+#include <level_ids.hpp>
 #include <light.hpp>
 #include <melee_reach.hpp>
 #include <monster_ids.hpp>
@@ -435,6 +436,40 @@ auto World::stamina_frame() -> void {
 // The client runs the look for its own player's level only (split levels: a lead elsewhere looks at nothing here).
 auto World::look_viewer() const -> const UnitState* { return here(lead()) ? &lead().player : nullptr; }
 
+// FUN_0056d130 pins the rooms (FUN_0061aed0(room, 0)) of both ends of any portal it opens, town or red,
+// FUN_00581410 the preset red portals' and FUN_005888d0 a cage's; FUN_00535430 clears a town pair's as
+// it closes, and the CairnStones missile (FUN_005a9930) its own end's (slot 2, the stones done this
+// game; the stones' timer FUN_00592d50 leaves it). Slot 6 (Duriel's, object 100) is no FUN_0056d130's.
+// The quests' pins that d2d's state tells (drlg.md "The pin"): the staff's two rooms while the way down's
+// timer runs (FUN_0059dd80 pins the orifice's room and the one at x - 13, y + 3; FUN_0059d870 clears them,
+// none for a staff placed in an earlier game); the gibbet's once open (FUN_00593480); frozen Anya's once
+// thawed (FUN_0058abc0); the Chamber's under Baal's light till Tyrael comes (FUN_0058df20, FUN_005ad970); the
+// Countess's chests' while their treasure spawners fly (FUN_005954f0, hit func 33 FUN_005abeb0).
+auto World::pinned_rooms() const -> std::vector<RoomPosition> {
+        std::vector<RoomPosition> pins;
+        const auto pin = [&](const Portal& end) { if (end.level) pins.push_back({ end.level, end.x, end.y }); };
+        for (std::size_t end = 0; end < portal.size(); ++end)
+            if (portal_object(end) != 100 && !(end == 2 && cain.stones_done)) pin(portal[end]);
+        for (const auto& cage : cage_portal) pin(cage);
+        const auto pin_npc = [&](const Level* where, const Npc& npc) { pins.push_back({ where, npc.x, npc.y }); };
+        if (const Level* tomb = tombs.timer_started && !tombs.lair_open && !tombs.later ? game_data->level(tombs.true_tomb) : nullptr)
+            if (const auto orifice = std::ranges::find(tomb->npcs, d2d::rules::operate_fn::kOrifice, &Npc::operate_fn);
+                orifice != tomb->npcs.end()) {
+                pin_npc(tomb, *orifice);
+                pins.push_back({ tomb, orifice->x - 13.f / 5, orifice->y + 3.f / 5 });
+            }
+        for (const auto& [object, when] : operated)
+            if (const auto& [where, index] = object; where && where->npcs[std::size_t(index)].operate_fn == d2d::rules::operate_fn::kGibbet)
+                pin_npc(where, where->npcs[std::size_t(index)]);
+        if (fana.first && (prison.thawing || prison.thaw_step > 0)) pin_npc(fana.first, fana.first->npcs[std::size_t(fana.second)]);
+        if (const Level* chamber = tyrael_at ? game_data->level(d2d::rules::level_ids::kWorldstoneChamber) : nullptr)
+            pins.push_back({ chamber, baal_fell.first, baal_fell.second });
+        for (const auto& spawner : treasure)
+            if (spawner.level && spawner.left > 0 && std::size_t(spawner.npc) < spawner.level->npcs.size())
+                pin_npc(spawner.level, spawner.level->npcs[std::size_t(spawner.npc)]);
+        return pins;
+    }
+
 // One game frame (FUN_0052fc20): the movie flags off first, then the level's turns.
 auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms) -> void {
         // The movie flag goes off on C->S 0x48 (FUN_0054c590 -> FUN_005350b0: player data +0x4c = 0)
@@ -450,11 +485,7 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
             room_positions.reserve(players.size());
             for (const auto& player : players)
                 room_positions.push_back({ level_of(*player), player->player.x, player->player.y });
-            // FUN_0056d130 pins both ends' rooms (FUN_0061aed0(room, 0)) of a town portal pair, FUN_00535430
-            // clears them as it closes: a room holding an open end is not freed meanwhile.
-            std::vector<RoomPosition> pins;
-            for (std::size_t end = 0; end < portal.size(); ++end)
-                if (portal[end].level && portal_object(end) == 59) pins.push_back({ portal[end].level, portal[end].x, portal[end].y });
+            const auto pins = pinned_rooms();
             for (std::size_t at = 0; at < day_frames.size(); ++at) {
                 const std::uint32_t frame = quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at);
                 const auto freed = sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
@@ -739,6 +770,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (actor->pmode == kModeDT) {
                     death_penalty(now_ms);
                     actor->interact_npc = -1;
+                    // FUN_00580ec0 -> FUN_005350f0: its interaction ends, the stash's and the waypoint's
+                    // (FUN_005854d0) and the Cube's, whose tomes are rebuilt (FUN_00567330).
+                    actor->storage_open = actor->waypoint_open = false;
+                    if (std::exchange(actor->cube_open, false)) tome_rebuild();
                     actor->character.header.status |= 0x08;   // the save's died bit (FUN_00580ec0: FUN_00538650 with 8 at 00580f7c); 0x44b860
                     // The slain message (FUN_00580ec0 -> FUN_0054d8a0) goes out only with a killer, named as
                     // the client's FUN_0049eb10 shows it: a monster's MonStats NameStr or its SuperUnique's
@@ -835,7 +870,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         set_waypoint(0);
                         set_waypoint(waypoint_index(*game_data, level->id));
                         if (npc.mode == "NU" && !operated.contains({ level, actor->interact_npc })) operated[{ level, actor->interact_npc }] = now_ms;
-                        else actor->events.push_back(ev::OpenUI{ ev::OpenUI::waypoint, actor->interact_npc });
+                        else if (!player_busy(*actor)) {   // 0x584e30: busy, no panel
+                            actor->waypoint_open = true;   // FUN_00554120(player, 2, id), till C->S 0x49
+                            actor->events.push_back(ev::OpenUI{ ev::OpenUI::waypoint, actor->interact_npc });
+                        }
                     } else {
                         if (d2d::rules::is_healer(npc.hc_idx)) { d2d::rules::heal(actor->character.stats); fight.cure(now_ms, false); }
                         // In Hell, a Den of Evil done before the reset existed
@@ -854,8 +892,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         // with Tristram Cain once a talk with him closed (a1q4 +0x93, FUN_00594610).
                         // FUN_00535060's three arms are one player_busy: the hand, an interaction
                         // (an NPC's talk or the stash) and the movie flag.
-                        // ponytail: a trade, the waypoint's and other objects' panels, the Cube
-                        // aren't kept as interactions (busy.cpp).
+                        // ponytail: a trade and other objects' panels aren't kept as interactions
+                        // (busy.cpp).
                         const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
                                                          .dying = state.mode == "DT" || state.mode == "DD",
                                                          .busy = player_busy(*actor),

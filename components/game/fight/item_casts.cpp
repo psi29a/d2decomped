@@ -58,8 +58,7 @@ using d2d::rules::ServerDoFunction;
 // caster in a room and the point (FUN_0056d2c0) in it or its near list, not a town's; Bone Prison's (19,
 // LAB_005c3270) wants a target unit (FUN_00553540; FUN_00648ad0's point clears it) in a room that isn't a town's.
 // ponytail: the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent. The merc casts its
-// missiles, curses (Caster's spot kinds) and self states only; a self state's aura event isn't hooked: its
-// Chilling Armor answers no missile, and Bone and Cyclone Armor (their pool is the event's) aren't taken.
+// missiles, curses (Caster's spot kinds) and self states only, Energy Shield not among them.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
         if (!skill || skill->item_effect == 0 || cast.level < 1) return false;
@@ -202,6 +201,19 @@ auto Fight::hit_hook_order(bool merc) const -> std::vector<d2d::rules::ItemHook>
         auto filed = merc ? actor->merc_hook_filing : actor->hook_filing;
         d2d::rules::file_hooks(props, filed);
         return d2d::rules::item_hooks(props, kStats, filed);
+    }
+
+// FUN_005c0470 casts before it returns to the walk (FUN_005c0c30), so the cast's draws on the wearer's seed come before
+// the older hooks', and their Crushing Blow and the leech find the life it left (rules::strike_hooks).
+auto Fight::cast_in_hooks(d2d::rules::Fighter& fighter, std::size_t struck_monster, bool merc, std::uint32_t now_ms) -> void {
+        fighter.skill_hook = [this, struck_monster, merc, now_ms](const d2d::rules::ItemHook& hook, int roll) {
+            if (!merc || (actor->merc && actor->merc->alive())) {
+                const bool landing = std::exchange(merc_blow, merc);   // a kill of the cast's is its caster's
+                item_event_skill(d2d::rules::event_skill(hook), merc, int(struck_monster), true, true, now_ms, roll);
+                merc_blow = landing;
+            }
+            return monsters[struck_monster].life_fine();
+        };
     }
 
 auto Fight::worn_event_skills(int stat, bool merc) -> std::vector<d2d::rules::EventSkill> {

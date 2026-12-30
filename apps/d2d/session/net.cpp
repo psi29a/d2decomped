@@ -863,6 +863,7 @@ auto ClientSession::net_overlay() -> void {
                 View::OtherPlayer other{ .cls = unit.cls, .name = unit.name, .id = unit.id };
                 auto worn = worn_items(unit);
                 other.states = host_states(unit.states);
+                other.stacks = host_stacks(*scene, unit);
                 other.gfx = scene->look_of(worn, other.states, d2d::compcode::LookTarget::sprite, unit.cls);
                 const auto leap = net_leap_pose(unit_key, unit);   // first: over, it leaves the unit where it landed
                 other.unit.x = cell_x(unit.x);

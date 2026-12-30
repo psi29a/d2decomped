@@ -369,7 +369,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                                 / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         if (other.ghost) { out.back().spirit = true; out.back().shadow = false; out.back().pick_rank = 1; }   // local co-op's dead, walking along
         out.back().effect = d2d::rules::fade_effect(true, scene.fades(other.states) ? 1 : 0, false);
-        dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk);
+        dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk, { -1, 0 }, other.stacks);
         flash(scene, out.back(), other.one_shots);
     }
     auto shot = [&](const View::Shot& shot_state) {

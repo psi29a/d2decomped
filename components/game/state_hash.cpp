@@ -313,7 +313,7 @@ void put_curse(Stream& out, const game::Fight::Hero::Curse& curse) {
 
 
 void put_charge(Stream& out, const game::Fight::Hero::Charge& charge) { out.i(charge.skill); out.i(charge.level); out.i(charge.count); out.t(charge.until); }
-void put_self_state(Stream& out, const game::Fight::Hero::SelfState& self) { out.i(self.skill); out.i(self.level); out.t(self.until); out.u(self.instance); }
+void put_self_state(Stream& out, const game::Fight::Hero::SelfState& self) { out.i(self.skill); out.i(self.level); out.t(self.until); out.u(self.instance); out.i(self.most); }
 void put_potion(Stream& out, const game::Fight::Hero::PotionState& potion) {
     out.count(potion.stats.size()); for (const auto& [stat, value] : potion.stats) { out.i(stat); out.i(value); }
     out.t(potion.until); out.s(potion.state);

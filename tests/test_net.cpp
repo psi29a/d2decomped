@@ -213,6 +213,18 @@ int main() try {
         d2gs::BitReader other_bits(other_bytes);
         const auto other = d2gs::s2c::read_state_stats(other_bits, send_widths);
         assert(other && other->animation.other_rate == -50 && !other->animation.empty());
+        // Stat 0xa9 (169, a charge skill's stacks) with its skill 233 and level 3, then the end (0x1ff).
+        std::array<std::pair<int, int>, 352> charged_widths{};
+        charged_widths[0xa9] = {12, 0}; charged_widths[0x15e] = {9, 0}; charged_widths[0x15f] = {8, 0};
+        d2d::net::Bytes charged_bytes(9, 0);
+        std::size_t bit_at = 0;
+        const auto put = [&](std::uint32_t value, int width) {
+            for (int bit = 0; bit < width; ++bit, ++bit_at) if ((value >> bit) & 1) charged_bytes[bit_at / 8] |= std::uint8_t(1u << (bit_at % 8));
+        };
+        put(0xa9, 9); put(4, 12); put(0x15e, 9); put(233, 9); put(0x15f, 9); put(3, 8); put(0x1ff, 9);
+        d2gs::BitReader charged_bits{std::span<const std::uint8_t>(charged_bytes)};
+        const auto charged = d2gs::s2c::read_state_stats(charged_bits, charged_widths);
+        assert(charged && charged->charges == 4 && charged->skill == 233 && charged->level == 3);
         // 0x27 mode 1: Atma's greeting (kind 0) and a topic (kind 2); a lone
         // kind 3 is a number, not lines. 0x5d's record 8 (Radament) is word 9.
         d2d::net::Bytes info(40, 0);

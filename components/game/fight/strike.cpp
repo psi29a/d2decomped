@@ -1846,10 +1846,10 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
             if (!monsters[target].alive()) actor->attack_mon = -1;
             return;
         }
-        auto made = built ? std::move(*built) : build_blow(target);
+        auto made = built ? std::move(*built) : build_blow(target, true);
         auto& blow = made.blow;
         const auto target_view = target_of(target);
-        resolve_hooks(made, target_view);
+        resolve_hooks(made, target_view, int(target), now_ms);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
         // Attack lets its charges go before its blow lands (FUN_0056f070: FUN_005d5220, then FUN_0057d4f0).
         // 0x56f115: its part on a unit.
@@ -1931,7 +1931,7 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
             return;
         }
         auto made = built ? std::move(*built) : build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false));
-        resolve_hooks(made, player_struck(*struck));
+        resolve_hooks(made, player_struck(*struck), -1, now_ms);
         const auto& blow = made.blow;
         const bool released = finishing && blow.hit && actor->swing_skill == 0;      // before the blow, as at a monster
         if (released) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
@@ -2055,9 +2055,10 @@ auto Fight::build_blow(std::size_t monster_index, bool stored) -> Hero::BuiltBlo
 // FUN_0057dbf0 stores a skill's record with no event raised; FUN_0057d4f0 raises the strike events (FUN_0057c6c0 ->
 // FUN_005c0c30) as it resolves in reach, so the hooks run in the order they are filed then. A record dropped before
 // (out of reach, or the target converted by FUN_005d0350) draws none.
-auto Fight::resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target) -> void {
+auto Fight::resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target, int struck_monster, std::uint32_t now_ms) -> void {
         if (!made.striker) return;
         made.striker->hook_order = hit_hook_order(false);
+        if (struck_monster >= 0) cast_in_hooks(*made.striker, std::size_t(struck_monster), false, now_ms);
         d2d::rules::strike_hooks(made.blow, *made.striker, target, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed);
         made.striker.reset();
     }
@@ -2391,6 +2392,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     flight_swing.ar_pct += progressive_tohit();
                     auto kicker = kick_fighter();
                     kicker.hook_order = hit_hook_order(false);
+                    cast_in_hooks(kicker, std::size_t(tgt), false, now_ms);
                     const auto kick = d2d::rules::player_blow(kicker, target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
                                                               nullptr, &monsters[std::size_t(tgt)].seed);
                     if (land(std::size_t(tgt), kick, true, now_ms, striker_of(caster))) player_thorns(std::size_t(tgt), kick);   // a melee blow like any kick
@@ -2719,11 +2721,9 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // The three run in the order the wearer's hooks do (rules::item_hooks): the newest key first, so of one item skill on
 // hit (198), then Crushing Blow (136) and Open Wounds (135), then the freeze (134), then the howl (112). Their draws are
 // made together in that order by rules::strike_hooks (Fighter::hook_order, Blow::hook_rolls; FUN_005c0c30 walks the
-// hooks, each handler on the wearer's seed); the freeze, the howl and the skills here take theirs from the blow, the
-// values the blow carried. A blow with none (a fighter without an order: a pet's, a fan's side missile) rolls them now.
-// ponytail: a skill cast's own draws come after all the hooks' here. FUN_005c0470 casts inside its hook (skills.md
-// "A skill on hit casts inside its hook"), so in game.exe they come before the older hooks' draws; porting it needs
-// rules::strike_hooks (combat.cpp) to hand the skill hook to the fight between the draws.
+// hooks, each handler on the wearer's seed); the freeze and the howl here take theirs from the blow, the values the blow
+// carried, and a skill cast inside its hook (HookOutcome::cast, cast_in_hooks) isn't cast again. A blow with none (a
+// fighter without an order: a pet's, a fan's side missile) rolls them now.
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();
@@ -2736,7 +2736,7 @@ auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& b
             else if (hook.stat == d2d::rules::kStatHowl && !howled) { howled = true; item_howl(monster_index, blow, by_merc, now_ms); }
             else if (hook.stat == d2d::rules::kStatSkillOnHit && (!by_merc || actor->merc->alive())) {
                 const auto* drawn = d2d::rules::rolled_hook(blow.hook_rolls, hook.stat, hook.layer);
-                item_event_skill(d2d::rules::event_skill(hook), by_merc, int(monster_index), true, true, now_ms, drawn ? drawn->result : -1);
+                if (!drawn || !drawn->cast) item_event_skill(d2d::rules::event_skill(hook), by_merc, int(monster_index), true, true, now_ms, drawn ? drawn->result : -1);
             }
         }
         if (!froze) item_freeze(monster_index, blow, by_merc, now_ms);   // a blow made before its gear came off

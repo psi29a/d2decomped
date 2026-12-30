@@ -342,8 +342,13 @@ hooked; `--mutation-check` 6 ways).
   others.
 - **d2d** (`World::player_busy`, components/game/world/busy.cpp): the hand,
   the player listed among an NPC's talkers on its level (the talk's
-  interaction), `Player::storage_open` (the stash, off at cmd::CloseStorage)
-  and `Player::cutscene`. Used at the NPC talk's gate (`TalkGate::busy`:
+  interaction), `Player::storage_open` (the stash, off at cmd::CloseStorage),
+  `Player::waypoint_open` (set as the panel opens, never for a busy player;
+  off at cmd::Waypoint, level 0 the panel shut with no travel),
+  `Player::cube_open` (cmd::UseItem on the Cube, which ends the stash's and
+  does nothing for a player busy otherwise; off at cmd::CloseStorage of the
+  Cube) and `Player::cutscene` (`tests/game/test_panel_interactions.cpp`).
+  Used at the NPC talk's gate (`TalkGate::busy`:
   with the player already listed even the same NPC's second click is refused,
   as the original's) and the visitor's busy test. `World::start_movie` sets
   that player's flag and `movie` unless the flag is set already, at Warriv's and
@@ -351,8 +356,8 @@ hooked; `--mutation-check` 6 ways).
   their `movie` was taken: d2d's screen plays the video between two ticks, so
   that tick is its C->S 0x48. The last portal (act5.cpp) sets both for its
   taker. **Not ported:** the classic end's (the game closes), a LAN joiner's
-  movie (d2d's view carries none), the other interactions (waypoint, orifice,
-  trade, Cube) and the pickup callers' busy tests.
+  movie (d2d's view carries none), the other interactions (orifice,
+  trade) and the pickup callers' busy tests.
 
 ## Checked
 
