@@ -174,18 +174,18 @@ struct GpuRenderer::Parts {
 
     // One palette with the index a blend finds each colour by; the 32 of a light; one with its own alphas.
     enum class Row : std::uint8_t { plain, lit, alpha };
-    std::optional<std::uint32_t> row_of(const Palette* first, Row kind, Blender& blender) {
-        const auto [now, asked] = rows_now[std::size_t(kind)].try_emplace(first, 0U);
+    std::optional<std::uint32_t> row_of(std::span<const Palette> asked_for, Row kind, Blender& blender) {
+        const auto [now, asked] = rows_now[std::size_t(kind)].try_emplace(asked_for.data(), 0U);
         if (!asked) return now->second;
-        const std::uint32_t count = kind == Row::lit ? kLitLevels : 1U;
+        const auto count = std::uint32_t(asked_for.size());
         auto key = std::uint64_t(kind);
-        for (std::uint32_t level = 0; level < count; ++level) key = (key ^ hash_of(first[level].entries())) * 0x9e3779b97f4a7c15U;
+        for (const auto& palette : asked_for) key = (key ^ hash_of(palette.entries())) * 0x9e3779b97f4a7c15U;
         const auto [found, made] = palettes.try_emplace(key, rows_used);
         if (made) {
             if (rows_used + count > kPaletteRows) return std::nullopt;
             auto* out = send(kPalettes, rows_used * kPaletteBytes, count * kPaletteBytes);
-            for (std::uint32_t level = 0; level < count; ++level)
-                for (const auto& colour : first[level].entries()) {
+            for (const auto& palette : asked_for)
+                for (const auto& colour : palette.entries()) {
                     const std::array<std::uint8_t, 4> entry{ colour.r, colour.g, colour.b, kind == Row::alpha ? colour.a : blender.index_of(colour) };
                     std::memcpy(out, entry.data(), entry.size());
                     out += entry.size();
@@ -268,7 +268,7 @@ struct GpuRenderer::Parts {
             const bool solid = !draw.pixels, loose = draw.pixels && draw.picture == 0;
             const bool cover = draw.mix == Mix::share && draw.share.how == Share::How::cover;
             const auto cel = solid ? std::optional(colour_word(draw.colour, cover ? draw.colour.a : blender.index_of(draw.colour))) : loose ? std::optional(loose_cel(draw)) : cel_of(draw);
-            const auto row = solid ? std::optional(0U) : row_of(draw.palettes, lit ? Row::lit : cover ? Row::alpha : Row::plain, blender);
+            const auto row = solid ? std::optional(0U) : row_of({ draw.palettes, lit ? kLitLevels : 1U }, lit ? Row::lit : cover ? Row::alpha : Row::plain, blender);
             if (!cel || !row) return false;
             if (draw.mix == Mix::hole && draw.hole != hole) {
                 if (hole) return false;                        // two different holes: none of ours has them
@@ -390,7 +390,7 @@ SDL_GPUTexture* GpuRenderer::paint(SDL_GPUCommandBuffer* commands, const DrawLis
     for (;;) {
         const bool nothing_kept = parts.cels.empty();
         if (parts.gather(list, frame, blender))
-            if (const auto row = parts.row_of(&blender.palette(), Parts::Row::plain, blender), ramp = parts.row_of(&parts.ramp, Parts::Row::plain, blender); row && ramp) {
+            if (const auto row = parts.row_of({ &blender.palette(), 1 }, Parts::Row::plain, blender), ramp = parts.row_of({ &parts.ramp, 1 }, Parts::Row::plain, blender); row && ramp) {
                 frame.palette = *row;
                 frame.ramp = *ramp;
                 break;
