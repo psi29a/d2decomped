@@ -419,6 +419,18 @@ void run_behavioral_checks(const GameData& data) {
             assert(pack[0].ai_command == 0);
             assert(pack[0].chase == 99);
         }
+        // Its unit gone, a copy left from another level: no command, so its own target.
+        Monster left_behind = make_unit(data, kRowBlowgun, kHomeX, kHomeY + 20, 99);
+        left_behind.gone = true;
+        foes[1].monster = &left_behind;
+        for (const int row : { kRowBlowgun, kRowFetish }) {
+            std::vector<Monster> pack{ make_unit(data, row, kHomeX, kHomeY, 20) };
+            pack[0].ai_command = 1;
+            pack[0].command_foe = 99;
+            monster_update(data, level, pack[0], foes, rng, 40000, 0.04f, crowd, shots, pack);
+            assert(pack[0].chase != 99);
+        }
+        foes[1].monster = nullptr;
         // Sent by the shaman itself: Skill1's inferno at a target under its level's distance off.
         auto casting = make_fixture();
         casting.skill(1, "ShamanFire");

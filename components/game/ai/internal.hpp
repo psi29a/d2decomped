@@ -173,7 +173,7 @@ struct ThinkCtx {
     // (FUN_00552f60): 1 the shaman's target, 0xe the corpse it raises. One that's gone is no command.
     void shaman_command() {
         if (*input.command == 1) {
-            const auto sent = std::ranges::find(foes, monster.command_foe, &Foe::id);
+            const auto sent = std::ranges::find_if(foes, [&](const Foe& foe) { return foe.id == monster.command_foe && !(foe.monster && foe.monster->gone); });
             input.command_unit = sent != foes.end();
             if (input.command_unit) second = &*sent;
         } else if (*input.command == 14) {
