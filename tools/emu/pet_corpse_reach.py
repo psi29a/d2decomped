@@ -46,7 +46,7 @@ MUTATIONS = (                            # (patches, what they do)
     (((0x65AADF, b"\x7d"),), "the unit test refuses a corpse on the radius itself (jge for jg)"),
     (((0x5ED5C4, b"\xd3"),), "Fenris searches round its owner (mov edx, ebx for mov edx, esi)"),
     (((0x5ED5C1, b"\x09"),), "Fenris searches 9 round itself, not 10"),
-    (((0x5EC9D2, b"\x31"),), "the vines' calc is held to 49, not 50"),
+    (((0x5EC9D6, b"\x31"),), "the vines' calc is held to 49, not 50 (the loaded cap)"),
     (((0x6488E9, b"\x0f\xb7\x40\x00"),), "a unit's x read from its fraction word"),
 )
 EXPECTED = (                             # (address, bytes): the code this oracle runs, as 1.14d has it
@@ -130,7 +130,7 @@ class Rig:
         """1 when the caller's search returns the corpse, else 0."""
         e, mu = self.e, self.e.mu
         kind, value, *coordinates = case
-        for unit, (x, y) in zip((self.pet, self.owner, self.corpse), zip(coordinates[::2], coordinates[1::2]), strict=True):
+        for unit, (x, y) in zip((self.pet, self.owner, self.corpse), zip(coordinates[::2], coordinates[1::2], strict=True), strict=True):
             e.w32(self.paths[unit], x)
             e.w32(self.paths[unit] + 4, y)
         self.tested.clear()
