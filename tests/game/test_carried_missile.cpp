@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -54,6 +55,10 @@ int main() try {
     assert(missiles.back().src.a2_min == 90);
     andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, nullptr);
     assert(missiles.back().src.a2_min == 6);
+    row.skill.clear();                                                   // MissileSkill alone: the caster's still
+    andariel_missile(game_data, monster, "bolt", 1, 0, 0, missiles, 4, &other);
+    assert(missiles.back().src.a2_min == 90);
+    row.skill = "Carried";
     row.missile_skill = false;
     missiles.erase(missiles.begin() + 2, missiles.end());
     // Blockable from the record's final physical (FUN_005ad730: can-block is record + 8, the carried skill's physical when the row names a Skill).

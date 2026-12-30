@@ -4550,8 +4550,8 @@ d2d::rules::MonStats missile_blow(const GameData::MissileInfo& info, const d2d::
 // (+0x194 over 0); a MissileSkill row (+5 bit 7) the missile's own (`carried`, FUN_0064a280) when there is one,
 // else the row's. Null: no Skill, the row's own damage.
 const d2d::rules::Skill* record_skill(const d2d::rules::SkillTables& skills, const GameData::MissileInfo& info, const d2d::rules::Skill* carried) {
-    if (info.skill.empty()) return nullptr;
     if (info.missile_skill && carried && carried->id > 0) return carried;
+    if (info.skill.empty()) return nullptr;
     const auto same = [](char left, char right) { return std::tolower(std::uint8_t(left)) == std::tolower(std::uint8_t(right)); };
     for (const auto& [name, id] : skills.by_name)
         if (std::ranges::equal(name, info.skill, same)) return skills.get(id);
