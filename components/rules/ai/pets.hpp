@@ -603,8 +603,8 @@ void spirit_wolf_think(PetBrain<World>& brain) {
 // the owner Skill2 to it; over aip5 (or over aip4 with the owner running) a
 // run after it, over aip4 with the owner walking a walk after it. Then
 // FUN_005e45d0 (staying, reach 6). Its rage (Skill1, not while in state
-// 0x8a; with a foe, while +0x14 is clear, only aip3 in 100): a unit near the
-// owner (FUN_005d2f80, 10) under aip4 / 2 off in melee: Skill1 at it; out of
+// 0x8a; with a foe, while +0x14 is clear, only aip3 in 100): a corpse within
+// 10 of the pet (FUN_005d2f80) under aip4 / 2 off in melee: Skill1 at it; out of
 // melee a run at it (+0x14 1, +0x18 its id). Else out of melee a run at
 // the foe (pet's pace), or aip2 in 100 wander 10, else stand 15; in melee
 // a swing and a wait of aip1.
@@ -769,8 +769,8 @@ void poison_creeper_think(PetBrain<World>& brain) {
 
 // MonAI 111 CycleOfLife (FUN_005ec8c0: Carrion Vine 0x1aa, Solar Creeper
 // 0x1ab). aip5 or over from the owner, a teleport. The driver's target
-// unless dying. A corpse near the owner (FUN_005d2f80 within Skill1's calc,
-// 5..50) under aip2 off: FUN_005e45d0 first; in melee of it, while the
+// unless dying. A corpse near the vine (FUN_005d2f80 within Skill1's
+// aurarangecalc, 5..50) under aip2 off: FUN_005e45d0 first; in melee of it, while the
 // owner's life (Carrion Vine) or mana (Solar Creeper) is short of its max,
 // Skill1 in mode 8 every aip1 frames. Else hit by the target, 25 in 100
 // aip4 away from it; no corpse, stand aip3; else a walk at it.
