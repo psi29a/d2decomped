@@ -1737,6 +1737,10 @@ address	replacement	doc
 0053ac70	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0053afb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0053afd0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0053cc10	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
+0053cc40	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
+0053cc90	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
+0053cd80	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
 0053f4b0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0053f500	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0053f530	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
