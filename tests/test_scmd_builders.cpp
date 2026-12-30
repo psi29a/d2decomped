@@ -360,7 +360,7 @@ auto monster_answer(const std::vector<std::string>& args) -> std::string {
         const auto parts = split_on(args[7], ':');
         const std::uint32_t flags = word_of(parts.at(0));
         if (parts.at(2) != "-") mods = from_hex(parts[2]);
-        auto& boss = monster.boss.emplace();
+        auto& boss = monster.boss.emplace(scmd::MonsterAssign::Boss{});
         boss.champion = (flags & 4) != 0;
         boss.unique = (flags & 8) != 0;
         boss.superunique = (flags & 2) != 0;
