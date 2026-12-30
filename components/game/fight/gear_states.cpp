@@ -40,15 +40,20 @@ auto Fight::gear_states_worn() -> void {
         if (sources == actor->gear_state_sources) return;
         const auto before = std::exchange(actor->gear_state_sources, std::move(sources));
         auto running = before;                                  // the lists on the unit as each callback comes
+        // Two lists can be alike (an item with the stat twice): each counts, so one of them can come or go alone.
+        auto added = actor->gear_state_sources;
+        std::vector<Hero::GearStateSource> gone;
+        for (const auto& old : before) {
+            if (const auto same = std::ranges::find(added, old); same != added.end()) added.erase(same);
+            else gone.push_back(old);
+        }
         const auto call = [&](const Hero::GearStateSource& changed) {
             int total = 0;
             for (const auto& source : running) if (source.row == changed.row && source.merc == changed.merc) total += source.value;
             gear_state_changed(changed.row, changed.merc, total);
         };
-        for (const auto& old : before)
-            if (!std::ranges::contains(actor->gear_state_sources, old)) { running.erase(std::ranges::find(running, old)); call(old); }
-        for (const auto& fresh : actor->gear_state_sources)
-            if (!std::ranges::contains(before, fresh)) { running.push_back(fresh); call(fresh); }
+        for (const auto& old : gone) { running.erase(std::ranges::find(running, old)); call(old); }
+        for (const auto& fresh : added) { running.push_back(fresh); call(fresh); }
     }
 
 // The callback's case: a nonzero sum on a unit without the state (FUN_00639df0) ends the others of its States.txt group

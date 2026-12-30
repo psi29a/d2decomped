@@ -27,6 +27,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -180,6 +181,28 @@ void check_set() {
     assert(shown());
 }
 
+// An item with the stat twice, alike: each is a list of its own, so one of them alone changes the sum.
+void check_alike() {
+    d2d::test::TestData test;
+    test.state("glow").row = 1;
+    test.data.state_names = { "none", "glow" };
+    const auto prop = [](int value) { return d2d::d2s::ItemProp{ .stat = d2d::rules::kStatState, .param = 1, .value = value }; };
+    auto character = wearer();
+    character.items.push_back(piece(0));
+    d2d::game::World world(&test.data, -1, -1);
+    world.enter(character);
+    auto& item = world.actor->character.items[0];
+    item.flags = 0;
+    const auto glows = [&](std::vector<d2d::d2s::ItemProp> props) {
+        item.props = std::move(props);
+        world.fight.gear_worn(1000);
+        return world.actor->gear_states.size() == 1;
+    };
+    assert(glows({ prop(1), prop(1), prop(-1) }));
+    assert(!glows({ prop(1), prop(-1) }));
+    assert(glows({ prop(1), prop(1), prop(-1) }));
+}
+
 // The game's own six (Sets.txt FCode "state", loaded): each full set's list names its row, Trang-Oul's a look.
 void check_tables(const d2d::game::GameData& data) {
     int glows = 0, disguises = 0;
@@ -212,6 +235,7 @@ int main() try {
         return 1;
     }
     check_set();
+    check_alike();
     std::printf("OK: %zu runs of game.exe's gear states; a full set's state goes on and off with its pieces\n", std::size(kRuns));
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !std::filesystem::exists(std::filesystem::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: the game's own sets (D2_MPQ_DIR)"); return 0; }
