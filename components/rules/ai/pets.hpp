@@ -43,8 +43,8 @@ struct PetView {
 
 // The units a think deals with: itself, its owner, the foe its search
 // found (FUN_005dd7f0), the one the merc's search or the AI driver found
-// (FUN_005ddc30, AI params [2]), and one `nearby` the owner (FUN_005d2f80) or
-// the corpse the Death Sentry blasts (FUN_0056e390).
+// (FUN_005ddc30, AI params [2]), and one `nearby`: the corpse round the pet
+// (FUN_005d2f80) or the one the Death Sentry blasts (FUN_0056e390).
 enum class PetUnit { none, pet, owner, foe, foe2, nearby };
 
 // A think's outcome: a move that found a path, every move failing, a stand
