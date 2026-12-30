@@ -4,7 +4,7 @@
 // under Range - Param1 and over Param1, every Param2 frames passed (FUN_005a9820), each at rand(2r) - r on
 // each axis (r = Param3 - 1) on its seed set to {its subtile x + the frames passed, 666}. Each is a server
 // missile of the operator's (a game seed step) that strikes a monster, and takes nothing off one on their side
-// (FUN_0057c6c0). The drop frames and spots are game.exe's (tools/emu/cairn_sky.py inc).
+// (FUN_0057c6c0); it is spent on the owner's side (FUN_005a8730 with CollideFriend). The drop frames and spots are game.exe's (tools/emu/cairn_sky.py inc).
 // Zero-MPQ regression test using d2d::test::TestData (made-up rows, so it runs in CI).
 
 #include <ai/units.hpp>
@@ -88,6 +88,39 @@ int main() try {
     fight.monsters[0].align = 2;                                     // a converted one: its own side
     fight.strike(bolt, 0, kBorn + 302 * 40, {}, nullptr, true);
     assert(fight.monsters[0].hit_points == 994);
+    // On the owner's side it is spent and takes nothing: the caster, then its merc, then a pet, each standing on it;
+    // with nothing under it, it flies on.
+    fight.monsters.clear();
+    auto& hero = *world.actor;
+    hero.character.stats.values[d2d::d2s::kLife] = hero.character.stats.values[d2d::d2s::kMaxLife] = 100 << 8;
+    Monster friendly;
+    friendly.type = 0;
+    friendly.align = 2;
+    friendly.hit_points = friendly.stats.hit_points = 1000;
+    friendly.unit.x = bolt.x; friendly.unit.y = bolt.y;
+    const auto spent = [&] {
+        Missile sent = bolt;
+        sent.born = 302 * 40; sent.dies = sent.born + 40000;
+        sent.struck = std::make_shared<std::vector<int>>();
+        fight.missiles.clear();
+        fight.missiles.push_back(std::move(sent));
+        fight.world(true, 303 * 40, 0.04f, Crowd{});
+        return fight.missiles.empty();
+    };
+    hero.player.x = hero.player.y = 1.f;
+    assert(!spent());
+    hero.player.x = bolt.x; hero.player.y = bolt.y;
+    assert(spent() && hero.character.stats.values[d2d::d2s::kLife] == 100 << 8);
+    hero.player.x = hero.player.y = 1.f;
+    hero.merc = friendly;
+    hero.merc->id = 101;
+    assert(spent() && hero.merc->hit_points == 1000);
+    hero.merc.reset();
+    auto& pet = hero.pets.emplace_back();
+    pet.monster = friendly;
+    pet.monster.id = 102;
+    pet.where = &open;
+    assert(spent() && !hero.pets.empty() && hero.pets.front().monster.hit_points == 1000);
     std::printf("OK: %zu drops; 6 lightning on an enemy, none on one of its side\n", drops);
     return 0;
 } catch (const std::exception& error) {

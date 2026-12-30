@@ -896,6 +896,24 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                         if (moving ? !missile_struck(*level, missile, struck->player.x, struck->player.y, 2) : !standing_struck(missile, struck->player.x, struck->player.y, 2)) continue;
                         if (player_missile_hits(missile, *struck, now_ms)) return true;
                     }
+                // A CollideFriend row with no hit function (cairnstonessky): FUN_005a8730 passes its own side too,
+                // the caster included, so CollideKill spends it on them; FUN_0057c6c0 (0x57c6d5) takes nothing off
+                // one not hostile. FUN_005ad730's avoid rolls on the unit are not modelled.
+                if (missile.friendly && missile.owner < 0 && missile.info && missile.info->collide_friend && missile.info->collide_kill && missile.info->hit_func == 0) {
+                    const auto met = [&](const UnitState& unit, int size) {
+                        return moving ? missile_struck(*level, missile, unit.x, unit.y, size) : standing_struck(missile, unit.x, unit.y, size);
+                    };
+                    const auto met_monster = [&](const Monster& unit) {
+                        const auto* type_info = mon_type_at(*game_data, unit.type);
+                        return unit.alive() && met(unit.unit, type_info ? type_info->size : 0);
+                    };
+                    for (const Hero* mate : heroes) {
+                        if (may_strike(*mate)) continue;
+                        if (mate->pmode != kModeDT && mate->pmode != kModeDD && met(mate->player, 2)) return true;
+                        if (mate->merc && met_monster(*mate->merc)) return true;
+                        if (std::ranges::any_of(mate->pets, [&](const Pet& pet) { return pet.where == level && met_monster(pet.monster); })) return true;
+                    }
+                }
                 return false;
             }, [&](int owner) {
                 const int index = monster_index(owner);
