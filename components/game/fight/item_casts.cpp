@@ -10,6 +10,7 @@
 #include "level.hpp"
 #include "spawning.hpp"
 
+#include <combat.hpp>
 #include <item_events.hpp>
 #include <monsters.hpp>
 #include <rules.hpp>
