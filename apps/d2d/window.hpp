@@ -137,7 +137,7 @@ struct Window {
     SDL_Cursor* cursor = nullptr;
     CursorImage cursor_points;
     bool cursor_shown = false;
-    bool show_cursor(const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal) {
+    bool show_cursor(const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int rise = 0) {
         SDL_FRect drawn{};
         if (!SDL_GetRenderLogicalPresentationRect(renderer, &drawn)) return false;
         const float density = SDL_GetWindowPixelDensity(window);
@@ -147,7 +147,7 @@ struct Window {
         const auto cursor_scale = scale_mode == SDL_SCALEMODE_LINEAR ? CursorScaleMode::linear
                                 : scale_mode == SDL_SCALEMODE_NEAREST ? CursorScaleMode::nearest
                                                                       : CursorScaleMode::pixelart;
-        auto image = cursor_image(frame, pal, pixels / density, cursor_scale);
+        auto image = cursor_image(frame, pal, pixels / density, cursor_scale, rise);
         d2d::palette::Palette::ramp_rgba(image.rgba);                  // shown as the frame is: through the display ramp
         if (!cursor || image != cursor_points) {
             const auto surface_of = [](CursorImage& made) {
@@ -155,7 +155,7 @@ struct Window {
             };
             SDL_Surface* base = surface_of(image);
             if (!base) return false;
-            auto dense = density > 1 ? cursor_image(frame, pal, pixels, cursor_scale) : CursorImage{};
+            auto dense = density > 1 ? cursor_image(frame, pal, pixels, cursor_scale, rise) : CursorImage{};
             d2d::palette::Palette::ramp_rgba(dense.rgba);
             if (SDL_Surface* sharp = dense.width > 0 ? surface_of(dense) : nullptr) {
                 SDL_AddSurfaceAlternateImage(base, sharp);

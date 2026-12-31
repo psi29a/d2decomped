@@ -119,7 +119,7 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
                     if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
                         sum[std::size_t(id)] += state_stat(*skill, state, i, merc_env(*actor));
         if (actor->merc)
-            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y)) {
+            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y, &*actor->merc)) {
                 std::vector<std::pair<int, int>> entries;
                 for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
                     if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
@@ -612,7 +612,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             // monster's curse on it (Decrepify), as on the player (update_fighters), and a boss's Holy Freeze list on it.
             int states_pct = 0;
             for (const auto& [id, value] : merc_holy_freeze_stats()) if (id == d2d::d2s::kVelocityPercent) states_pct += value;
-            for (const auto& aura : friendly_auras(unit.x, unit.y))
+            for (const auto& aura : friendly_auras(unit.x, unit.y, &*actor->merc))
                 for (std::size_t k = 0; k < aura.skill->aurastat.size(); ++k)
                     if (aura.skill->aurastat[k] == d2d::d2s::kVelocityPercent)
                         states_pct += d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[k], aura.env, aura.skill->id, aura.level);
