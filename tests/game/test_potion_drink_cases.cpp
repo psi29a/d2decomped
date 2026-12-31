@@ -2,7 +2,7 @@
 // test-links: game
 // The potion handlers against game.exe 1.14d's own answers (tools/emu/potion_drink.py): a healing
 // or mana potion's state (FUN_005be3f0), a rejuvenation (FUN_005beac0) and a pSpell 6 drink
-// (FUN_005bef90, FUN_005beda0), on the player and, for a healing potion, the hireling. Made-up
+// (FUN_005bef90, FUN_005beda0), on the player and, for a healing potion or a rejuvenation, the hireling. Made-up
 // rows (test_data.hpp); no game data.
 
 #include <d2s_items.hpp>
@@ -85,10 +85,21 @@ std::string heal(World& world, d2d::test::TestData& test, std::istringstream& in
 // An R case: life and mana after, in 256ths.
 std::string rejuv(World& world, d2d::test::TestData& test, std::istringstream& in) {
     using namespace d2d::d2s;
+    std::string unit;
     int cls = 0, life = 0, max_life = 0, mana = 0, max_mana = 0, pct_life = 0, pct_mana = 0;
-    in >> cls >> life >> max_life >> mana >> max_mana >> pct_life >> pct_mana;
+    in >> unit >> cls >> life >> max_life >> mana >> max_mana >> pct_life >> pct_mana;
     test.data.rules.potions.insert_or_assign("rxx", d2d::rules::Tables::Potion{ pct_life, pct_mana, 0, true });
-    auto& values = world.actor->character.stats.values;
+    auto& hero = *world.actor;
+    if (unit == "m") {
+        auto& merc = hero.merc.emplace();
+        hero.merc_st.life = max_life >> 8;
+        merc.set_life_fine(life);
+        world.fight.merc_drinks("rxx", kNow);
+        const int after = merc.life_fine();
+        hero.merc.reset();
+        return std::to_string(after) + " 0";
+    }
+    auto& values = hero.character.stats.values;
     values[kLife] = life;
     values[kMaxLife] = max_life;
     values[kMana] = mana;

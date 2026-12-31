@@ -22,7 +22,7 @@ Case lines (tests/game/test_potion_drink_cases.cpp):
     H unit cls vit ene kind calc len old left lo hi | rate frames lo hi
         unit p (player) or m (hireling), kind l (life) or m (mana), old / left the state already on
         (its stat per frame and its frames, 0 0 none)
-    R cls life max_life mana max_mana pct_life pct_mana | life mana        (all 256ths)
+    R unit cls life max_life mana max_mana pct_life pct_mana | life mana   (all 256ths)
     S self other ends len v1 v2 v3 stamina max_stamina | states | stamina
 """
 import random
@@ -177,8 +177,8 @@ def heal(m, case):
 
 
 def rejuv(m, case):
-    cls, life, max_life, mana, max_mana, pct_life, pct_mana = case
-    m.reset("p", cls, {6: life, 7: max_life, 8: mana, 9: max_mana})
+    unit, cls, life, max_life, mana, max_mana, pct_life, pct_mana = case
+    m.reset(unit, cls, {6: life, 7: max_life, 8: mana, 9: max_mana})
     m.item_row(-1, (-1, -1), (6, 8, -1), (pct_life, pct_mana, 0), 0)
     m.call(REJUV)
     return m.stats[6], m.stats[8]
@@ -268,7 +268,7 @@ def model_heal(case, mutant):
 
 
 def model_rejuv(case, mutant):
-    _, life, max_life, mana, max_mana, pct_life, pct_mana = case
+    _, _, life, max_life, mana, max_mana, pct_life, pct_mana = case
     out = []
     for value, most, pct in ((life, max_life, pct_life), (mana, max_mana, pct_mana)):
         if pct <= 0:
@@ -320,11 +320,20 @@ def build_cases(seed=20261231):
                            (1234, 777 * 256 + 3), (1, 0x100000), (1, 0x100001), (1, 0x12345F), (1 << 8, 9000 * 256 + 255)):
         for pct in ((35, 35), (100, 100), (0, 35), (35, 0)):
             max_mana = max_life // 3 + 7
-            rejuvs.append((rng.randrange(7), life, max_life, min(life // 2, max_mana), max_mana, *pct))
+            rejuvs.append(("p", rng.randrange(7), life, max_life, min(life // 2, max_mana), max_mana, *pct))
     for _ in range(60):
         max_life, max_mana = rng.randrange(1, 12000 * 256), rng.randrange(1, 6000 * 256)
-        rejuvs.append((rng.randrange(7), rng.randrange(max_life + 1), max_life, rng.randrange(max_mana + 1), max_mana,
+        rejuvs.append(("p", rng.randrange(7), rng.randrange(max_life + 1), max_life, rng.randrange(max_mana + 1), max_mana,
                        rng.choice((35, 100)), rng.choice((35, 100))))
+    # A hireling: its class id is its MonStats row; no vitality of its own.
+    for kind, calc, length in potions[:5]:
+        for left in (0, 77):
+            heals.append(("m", 338, 0, 0, kind, calc, length, 61 if left else 0, left, rng.randrange(1, 1 << 32), 666))
+    # A hireling's maximum is whole life here; it has no mana.
+    for max_life in (100, 401, 4097, 9001):
+        for life in (0, 1, max_life * 128 + 77, max_life * 256):
+            for pct in (35, 100):
+                rejuvs.append(("m", 338, life, max_life * 256, 0, 0, pct, pct))
     for ends in range(4):
         for mine, other in ((0, 0), (300, 0), (0, 200), (300, 200)):
             states.append((mine, other, ends, 750, -15, 50, 0, 100, 500))

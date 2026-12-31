@@ -72,6 +72,10 @@ std::vector<int> dying_stop_groups(const GameData::MonSound& sounds) {
     return groups;
 }
 
+
+// A rejuvenation's share of a maximum (FUN_005beac0): FUN_00483360, the whole one at 100.
+std::int64_t potion_share(std::int64_t most, int pct) { return pct == 100 ? most : d2d::rules::mul_div(int(most), pct, 100); }
+
 }  // namespace
 
 // A skill start's cast overlay (FUN_004c6140, rules::cast_overlay_starts) on its caster's
@@ -373,13 +377,18 @@ auto Fight::merc_drinks(const std::string& code, std::uint32_t now_ms) -> void {
         if (code.empty() || !actor->merc) return;
         const auto& potion = game_data->rules.potions.at(code);
         if (const auto spell = game_data->state_spells.find(code); spell != game_data->state_spells.end()) merc_drink_state(spell->second, now_ms);
-        if (potion.percent) actor->merc->hit_points = std::min(merc_max_life(), actor->merc->hit_points + merc_max_life() * potion.life / 100);
+        if (potion.percent) {                          // FUN_005beac0, on its life in 256ths
+            const auto most = std::int64_t(merc_max_life()) << 8;
+            actor->merc->set_life_fine(int(std::min(most, actor->merc->life_fine() + potion_share(most, potion.life))));
+        }
         else if (potion.life > 0) {
             const int len = std::max(potion.ticks, 1);
-            const double amount = d2d::rules::potion_amount(potion.life, -1, true, int(merc_gear().sum[d2d::d2s::kVit]), actor->merc->seed) / 256.0;   // FUN_0062a5d0: a non-player's x2, on its seed
-            const double left = actor->merc_heal_until > now_ms ? actor->merc_heal_rate * double(actor->merc_heal_until - now_ms) : 0;
-            actor->merc_heal_until = std::max(actor->merc_heal_until, now_ms) + std::uint32_t(len) * 40;
-            actor->merc_heal_rate = (left + amount) / double(actor->merc_heal_until - now_ms);
+            const int amount = d2d::rules::potion_amount(potion.life, -1, true, int(merc_gear().sum[d2d::d2s::kVit]), actor->merc->seed);   // FUN_0062a5d0: a non-player's x2, on its seed
+            // FUN_005be3f0: whole 256ths a frame, toward zero, as the player's state.
+            const int left = actor->merc_heal_until > now_ms ? int((actor->merc_heal_until - now_ms) / 40) : 0;
+            const int rate = d2d::rules::potion_rate(int(std::lround(actor->merc_heal_rate * 40.0 * 256.0)), left, amount, len);
+            actor->merc_heal_until = now_ms + std::uint32_t(left + len) * 40;
+            actor->merc_heal_rate = rate / 256.0 / 40.0;
             // A non-player's potion state files its event 3 (FUN_005be3f0, 0x5be62b..0x5be659): its regeneration starts.
             if (actor->merc->hit_points > 0) actor->merc->stats.regen = d2d::rules::merc_life_regen(actor->merc_st.life);
         }
@@ -420,10 +429,9 @@ auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         if (potion.stamina) actor->stamina_pot = { potion.stamina, now_ms + std::uint32_t(std::max(potion.ticks, 1)) * 40 };
         if (potion.stamina) { cues.cue("item_potion_drink", now_ms, actor->player.x, actor->player.y); return; }
         if (potion.percent) {                          // FUN_005beac0: its share of each maximum, the whole one at 100
-            const auto share = [](std::int64_t most, int pct) -> std::int64_t { return pct == 100 ? most : d2d::rules::mul_div(int(most), pct, 100); };
             auto& values = actor->character.stats.values;
-            values[kLife] = std::min(values[kMaxLife], values[kLife] + golem_share(share(values[kMaxLife], potion.life)));
-            values[kMana] = std::min(values[kMaxMana], values[kMana] + share(values[kMaxMana], potion.mana));
+            values[kLife] = std::min(values[kMaxLife], values[kLife] + golem_share(potion_share(values[kMaxLife], potion.life)));
+            values[kMana] = std::min(values[kMaxMana], values[kMana] + potion_share(values[kMaxMana], potion.mana));
         } else {                                       // FUN_005be3f0: into the healthpot / manapot state, with what's left of it
             const bool life = potion.life > 0;
             const int stat = int(actor->character.stats.get(life ? kVit : kEne) + actor->character.panel.bonus[life ? kVit : kEne]);

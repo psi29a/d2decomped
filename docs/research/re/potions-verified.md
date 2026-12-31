@@ -10,14 +10,17 @@ calc1 in 256ths, the class's share (FUN_0062a5d0 life, FUN_0062a620
 mana), doubled when rand(vitality or energy) >> 1 beats rand(100) on the
 drinker's seed. The healthpot / manapot state then gives
 (old per frame × frames left + amount) / (len + frames left) a frame,
-toward zero, for len + frames left frames. d2d's player agrees.
+toward zero, for len + frames left frames. The hireling is the same with a
+non-player's class bonus; d2d spread the exact amount over its frames and
+so gave the remainder too. It now keeps the whole rate.
 
 ## Rejuvenation (FUN_005beac0, pSpell 5)
 
 Each share of a maximum is FUN_00483360(maximum, pct, 100), the whole
 maximum at 100. FUN_00483360 divides first once the maximum is over
 0x100000 (4096 life), so the share is up to pct / 256 of a life below
-maximum × pct / 100. d2d took the latter; it now takes game.exe's.
+maximum × pct / 100. d2d took the latter; it now takes game.exe's, for the player and the
+hireling (whose share it also cut to whole life).
 
 ## State potions (FUN_005bef90, FUN_005beda0, pSpell 6)
 
