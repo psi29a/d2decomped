@@ -1805,8 +1805,12 @@ address	replacement	doc
 00541650	d2d keeps a unit's timers on the unit	game-frontier.md
 00541800	d2d keeps a unit's timers on the unit	game-frontier.md
 00541860	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
+005418c0	d2d keeps a put-away room's monsters and items where they are (Monster::away): no list of put-away rooms to take one back out of	inactive-monsters.md
+00541c50	d2d keeps a put-away monster in Fight::monsters / Fight::kept: no record of it to drop, a quest marks the monster itself gone	inactive-monsters.md
 00541cd0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00541d20	d2d keeps a put-away room's monsters and items where they are (Monster::away): no list of put-away rooms to find or add one in	inactive-monsters.md
 00543080	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00543140	d2d keeps a put-away monster where it is, so the quests that call this take the monster or NPC itself, its room up or not: World::rite_put_back (0x21c..0x21e), act5_hide (0x20f, 0x200, 0x202), cain_leaves_tristram (0x92)	inactive-monsters.md
 00543590	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005435c0	d2d's quests hook their own monsters as they die: no list of quest records on the unit	preset-specials.md
 00543800	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
