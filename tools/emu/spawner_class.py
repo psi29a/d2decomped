@@ -84,7 +84,7 @@ def answers(todo, patch=None):
     for case in todo:
         try:
             out.append(spawner.run(case))
-        except Exception as error:                          # a mutant may run off: that's caught
+        except Exception as error:                          # a mutant may run off: no answer, so not caught by it
             if not patch:
                 raise
             out.append(f"error {type(error).__name__}")
@@ -120,7 +120,7 @@ def main():
     if args.mutation_check:
         missed = 0
         for name, patch in MUTANTS.items():
-            differ = sum(a != b for a, b in zip(real, answers(todo, patch)))
+            differ = sum(a != b and not b.startswith("error") for a, b in zip(real, answers(todo, patch), strict=True))
             print(f"{'caught' if differ else 'MISSED'}: {name}: {differ} differ")
             missed += not differ
         return 1 if missed else 0
