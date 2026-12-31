@@ -779,9 +779,16 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
         } else if (skill.srvdofunc == ServerDoFunction::kNova || skill.srvdofunc == ServerDoFunction::kWarCry) {
             // A war cry (do 68, FUN_005d83e0): the nova of its missile (range
             // its row's), then its state on the caster (FUN_005d8290). The client's own ring: do 25 (FUN_004e34e0 -> FUN_004c70d0).
+            // A nova's calc1 is added to the velocity, not the range (do 22, FUN_005c9b50 -> FUN_0056d400's velocity,
+            // FUN_00663270 + calc1: Howl's; tools/emu/release_missiles.py).
+            const int faster = skill.srvdofunc == ServerDoFunction::kNova ? calc1 : 0;
+            const float speed = missile_speed(d2d::rules::missile_velocity(missile_info.vel + faster, missile_info.vel_lev, lvl));
             for (int k = 0; k < 64; ++k) {
                 const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
-                auto& shot = send(float(aim_x), float(aim_y), skill.srvdofunc == ServerDoFunction::kWarCry ? missile_info.range : missile_info.range + calc1);
+                auto& shot = send(float(aim_x), float(aim_y), missile_info.range + missile_info.lev_range * lvl);
+                const float length = std::hypot(float(aim_x), float(aim_y));
+                shot.velocity_x = float(aim_x) / length * speed;
+                shot.velocity_y = float(aim_y) / length * speed;
                 // FUN_0056d400 passes an explicit target offset in subtiles.
                 shot.aim_at = { (std::floor(caster.x * 5) + float(aim_x) + 0.5f) / 5,
                             (std::floor(caster.y * 5) + float(aim_y) + 0.5f) / 5 };
