@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -19,6 +20,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace d2d::net::d2gs::scmd {
 
@@ -495,8 +497,10 @@ auto party_roster(std::uint32_t player_id, std::uint16_t party, std::uint16_t le
 // FUN_0053c900 (10), 0053d710 (6), 0053d780 (8), 0053d7e0 (15), 0053d8d0
 // (7), 0053d960 (0x15), 0053e060 (0x1a), 0053c8d0 (0x28), 0053d700 (0x61),
 // 0053dfe0 (2), 0053cad0 (0x15, 0x78 trade with), 0053d830 (0x26, 0x5e the
-// quests open in this game), 0053d840 (0x2a, 0x52 the quest log): the first n
-// bytes of the structure at EDX, whose first byte the caller set to the id.
+// quests open in this game), 0053d840 (0x2a, 0x52 the quest log), 0053d7b0 (7,
+// 0x4e a hireling), 0053da10 (0x20, 0x73 a missile), 0053dff0 (6, 0x8a an NPC's
+// alert): the first n bytes of the structure at EDX, whose first byte the caller
+// set to the id. FUN_0053e8d0 takes n from the stack (a0).
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
     const auto kept = filled.first(std::min(size, filled.size()));
     return { kept.begin(), kept.end() };
@@ -749,6 +753,272 @@ auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes>
     const auto name = filled.subspan(kName, kNameField);
     if (std::ranges::find(name, std::uint8_t{ 0 }) == name.end()) return std::nullopt;
     return record(filled, kRecord);
+}
+
+// FUN_0053b400: DL, u32 a0.
+auto id_dword(std::uint8_t id, std::uint32_t word) -> Bytes {
+    Bytes out{ id };
+    put_u32(out, word);
+    return out;
+}
+
+// FUN_0053b470: DL, u8 a0, u32 a1, u8 a2, u8 a3, u32 a4 (+8). Its caller 581a20 passes 0x0e, 2, the object's id,
+// 3, bit 1 of its +0xc4 and its mode.
+auto object_state(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t byte_7,
+                  std::uint32_t mode) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, command);
+    put_u8(out, byte_7);
+    put_u32(out, mode);
+    return out;
+}
+
+// FUN_0053c1d0: DL, u32 a0, u8 a1 (the word is fatal at 0xff or more, from 0x53c1ea), u32 a2. Its caller 548520
+// sends 0x20 to a client whose own player isn't the unit (-1 for none), else FUN_0053be40's.
+auto player_stat(std::uint8_t id, std::uint32_t player_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes> {
+    if (stat >= kStatLimit) return std::nullopt;
+    Bytes out{ id };
+    put_u32(out, player_id);
+    put_u8(out, static_cast<std::uint8_t>(stat));
+    put_u32(out, value);
+    return out;
+}
+
+// FUN_0053d850: 0x11, DL, u32 a0, u16 a1.
+auto unit_overlay(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t overlay) -> Bytes {
+    Bytes out{ 0x11, unit_type };
+    put_u32(out, unit_id);
+    put_u16(out, overlay);
+    return out;
+}
+
+// FUN_0053d220: 0x3f, u8 a0, or 0xff when a1 != 0, EDX's id (+2, 0 for none), u16 a3 (+6). a2 isn't read.
+auto stackable_used(std::uint8_t cursor, bool cleared, std::uint32_t item_id, std::uint16_t skill) -> Bytes {
+    Bytes out{ 0x3f, cleared ? std::uint8_t{ 0xff } : cursor };
+    put_u32(out, item_id);
+    put_u16(out, skill);
+    return out;
+}
+
+// FUN_0053d3c0: 0x48, EDX's type (6 for none), u8 a0, its id (+3, -1 for none), four zeros.
+auto check_equipment_48(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t byte_2) -> Bytes {
+    Bytes out{ 0x48, unit_type, byte_2 };
+    put_u32(out, unit_id);
+    put_u32(out, 0);
+    return out;
+}
+
+// FUN_0053d370: the same under 0x47, +2 zero.
+auto check_equipment(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes {
+    Bytes out = check_equipment_48(unit_type, unit_id, 0);
+    out[0] = 0x47;
+    return out;
+}
+
+// FUN_0053d880: 0x57, u32 EDX, u8 a0, u16 a1 (+6), a2, a3, a4. Its caller 597c70 passes 1, the name seed
+// (5a0140), the mod list's bytes 0 and 1, its byte 2 and FUN_005a0180(monster, 4).
+auto monster_enchants(std::uint32_t unit_id, std::uint8_t unit_type, const MonsterEnchant& enchant) -> Bytes {
+    Bytes out{ 0x57 };
+    put_u32(out, unit_id);
+    put_u8(out, unit_type);
+    for (const std::uint16_t word : { enchant.name_seed, enchant.mods_0_1, enchant.mod_2, enchant.champion }) put_u16(out, word);
+    return out;
+}
+
+// FUN_0053d900 (EDX the object): 0x60, the low byte of 6222c0, its data's byte +4 (read with no null test), its id.
+auto portal_state(std::uint8_t state, std::uint8_t area, std::uint32_t object_id) -> Bytes {
+    Bytes out{ 0x60, state, area };
+    put_u32(out, object_id);
+    return out;
+}
+
+// FUN_0053da40: 0x74, u8 a1, EDX's id, a0's id (each -1 for none).
+auto assign_corpse(std::uint8_t flag, std::uint32_t player_id, std::uint32_t corpse_id) -> Bytes {
+    Bytes out{ 0x74, flag };
+    put_u32(out, player_id);
+    put_u32(out, corpse_id);
+    return out;
+}
+
+// FUN_0053db20: 0x7b, DL, u16 a0 & 0xfff (0x8000 set when a1 != 0), u32 a2.
+auto skill_hotkey(std::uint8_t slot, std::uint32_t skill, bool left, std::uint32_t item_id) -> Bytes {
+    Bytes out{ 0x7b, slot };
+    put_u16(out, static_cast<std::uint16_t>((skill & 0xfff) | (left ? 0x8000u : 0u)));
+    put_u32(out, item_id);
+    return out;
+}
+
+// FUN_0053e110: 0x97.
+auto weapon_switch() -> Bytes { return { 0x97 }; }
+
+// FUN_0053e0a0: 0x98, u32 EDX, u16 a0. Its caller FUN_00571f90 sends it for monster 0x210 (the Evil Hut) with its AI
+// control's spawn class (FUN_0058f710).
+auto hut_spawn(std::uint32_t unit_id, std::uint16_t monster_class) -> Bytes {
+    Bytes out{ 0x98 };
+    put_u32(out, unit_id);
+    put_u16(out, monster_class);
+    return out;
+}
+
+// FUN_0053e0e0: 0x9b, u16 DX, u32 a0 (its callers in PlayerPets.cpp: the merc's node's word and FUN_006637b0's cost).
+auto merc_revive_cost(std::uint16_t name, std::uint32_t cost) -> Bytes {
+    Bytes out{ 0x9b };
+    put_u16(out, name);
+    put_u32(out, cost);
+    return out;
+}
+
+// FUN_0053de20 (0x8c), FUN_0053dec0 (0x8d) and FUN_0053df80 (0x8e): ECX the game. Each makes player_relation's,
+// assign_party's or corpse's bytes once and walks the game's players (FUN_005538d0, all but those with state 7) with a
+// callback, FUN_0053ddf0, FUN_0053de90 or FUN_0053df50: EDX the player, whose client (FUN_005531c0) queues the packet.
+auto send_to_all(std::span<PacketQueue* const> clients, std::span<const std::uint8_t> packet) -> void {
+    for (PacketQueue* const client : clients)
+        if (client != nullptr) client->push(packet);
+}
+
+// FUN_0053e130 (ECX the client): 0x16, u16 9 x count + 13, u8 the client's count (+0x3bc), then its 9-byte records at
+// +0x1cc. It writes them straight into the queue's head block and nothing for a count of 0; its caller 52da00
+// asks for as many as still fit there.
+// Deviation: the length is 9 more than what it writes, so 9 bytes of the block's old contents go out; zero here. The
+// client (0x45d2e0) reads the records alone.
+auto unit_places(std::span<const UnitPlace> units) -> Bytes {
+    constexpr std::size_t kUnwritten = 9;
+    if (units.empty()) return {};
+    Bytes out{ 0x16 };
+    put_u16(out, static_cast<std::uint16_t>(9 * units.size() + 4 + kUnwritten));
+    put_u8(out, static_cast<std::uint8_t>(units.size()));
+    for (const auto& unit : units) {
+        put_u8(out, unit.unit_type);
+        put_u32(out, unit.unit_id);
+        put_u16(out, unit.place.x);
+        put_u16(out, unit.place.y);
+    }
+    out.resize(out.size() + kUnwritten, 0);
+    return out;
+}
+
+namespace {
+
+// The packet's length byte once the item is in; past this game.exe stops.
+constexpr std::size_t kItemPacketMost = 0xfc;
+
+// Both packets' first eight bytes: id, event, length (set last), category, u32 item id.
+auto item_head(std::uint8_t id, ItemEvent event, const ItemPiece& item) -> Bytes {
+    Bytes out{ id, static_cast<std::uint8_t>(event), 0, item.category };
+    put_u32(out, item.item_id);
+    return out;
+}
+
+auto item_tail(Bytes out, std::span<const std::uint8_t> bits) -> std::optional<Bytes> {
+    if (out.size() + bits.size() > kItemPacketMost) return std::nullopt;
+    out.insert(out.end(), bits.begin(), bits.end());
+    out[2] = static_cast<std::uint8_t>(out.size());
+    return out;
+}
+
+} // namespace
+
+// FUN_0053eae0 (ECX the client, EDX the item, a0 the event, a1 flags, a2 header only): 0x9c, the event, u8 length,
+// the category (FUN_00623d60), u32 item id (-1 none), the bits 6313e0 writes. a1 goes into the item's flags
+// (+0x18) for the writing and the old ones come back; then its contents (item_contents). Each event has its sender:
+// FUN_0053ec00 New, FUN_0053ec20 PickedUp (which first zeroes the item's place), FUN_0053ec90 Dropped, FUN_0053ecf0
+// InView, FUN_0053ed50 IntoGrid, FUN_0053edb0 Updated, FUN_0053ee10 GridSwapped, FUN_0053ee70 IntoBelt, FUN_0053eed0
+// OutOfBelt, FUN_0053eef0 BeltSwapped, FUN_0053ef10 OntoCursor, and FUN_0053ef30 by its code: 0x38 IntoStore (header
+// only for quality 4 to 9 not identified), 0x39 OutOfStore (written with the page byte +0x47 in +0x45's stead).
+// ponytail: nothing in d2d writes an item's network bits (d2s_write.hpp writes a save's), so no caller has them yet.
+auto item_in_world(ItemEvent event, const ItemPiece& item) -> std::optional<Bytes> {
+    return item_tail(item_head(0x9c, event, item), item.bits);
+}
+
+// FUN_0053cef0 (EDX the owner, a0 the item, a1 the event, a2 flags, a3 header only): 0x9d, as 0x9c, then the owner's
+// type and id and the bits from +0xd. Its senders: FUN_0053d090 Equipped, FUN_0053d0b0 HandsSwapped, FUN_0053d0d0
+// Unequipped, FUN_0053d0f0 BodySwapped, FUN_0053d110 WeaponsSwitched, FUN_0053d2c0 UnequippedIntoGrid, FUN_0053d350
+// Placed14, FUN_0053d420 Placed15, FUN_0053d4b0 OneOntoCursor.
+auto item_owned(ItemEvent event, const ItemPiece& item, std::uint8_t owner_type, std::uint32_t owner_id) -> std::optional<Bytes> {
+    Bytes out = item_head(0x9d, event, item);
+    put_u8(out, owner_type);
+    put_u32(out, owner_id);
+    return item_tail(std::move(out), item.bits);
+}
+
+// FUN_0053ea50 (EDX the item, a0 its flags as sent): with an ItemsTxt hasinv (+0x137), an inventory and no flag 0x20,
+// each item in it goes out as 0x9d event 0x13 owned by this one, its own flags with a0 and 8 added.
+auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece> inside) -> std::optional<std::vector<Bytes>> {
+    constexpr std::uint8_t kItemType = 4;
+    std::vector<Bytes> out;
+    if (sealed) return out;
+    for (const auto& item : inside) {
+        auto packet = item_owned(ItemEvent::Contained, item, kItemType, item_id);
+        if (!packet) return std::nullopt;
+        out.push_back(std::move(*packet));
+    }
+    return out;
+}
+
+// FUN_0053e2e0 (ECX the client, EDX the monster; nothing for another unit): 0xac, u32 id, u16 class, u16 x, u16 y
+// (its path's, 0 without one), u8 life (5a5650), u8 total length, then the bits.
+// The boss block is for a monster with a mod (FUN_005a0380) or unit flag +0xc4 bit 9; its flags are FUN_005a0180's 4,
+// 8, 2, 0x10 and 0x40, its row FUN_005a01e0, its seed 5a0140. The hirer is the player FUN_0058f0d0 finds when
+// the monster is his PetType row 7 (FUN_00574a20). The owner is +0x98 when flag +0xc8 bit 10 is set and +0x94 is 0; 28
+// of its 31 bits are kept. The stats are the list 6257d0(unit, 0, 0x40), those whose ItemStatCost flags (+4) have
+// the byte at 0x6ce268 and whose send bits (+8) aren't 0: a list with none of them takes a second 0 bit.
+auto assign_monster(const MonsterAssign& monster) -> Bytes {
+    constexpr std::size_t kHead = 0xd, kMostMods = 9;
+    std::array<std::uint8_t, 0xf4> buffer{};
+    BitWriter writer(buffer);
+    const auto bits = [&](std::uint32_t value, int count) { writer.write(static_cast<std::int32_t>(value), count); };
+    const auto flag = [&](bool set) { bits(set ? 1 : 0, 1); };
+
+    const bool mode_kept = monster.mode == 0 || monster.mode == 8 || monster.mode == 9 || monster.mode == 0xc;
+    bits(mode_kept ? monster.mode : 1, 4);
+    flag(!monster.components.empty());
+    for (const auto& component : monster.components)
+        bits(component.value, component.choices < 3 ? 1 : std::bit_width(static_cast<unsigned>(component.choices - 1)));
+
+    flag(monster.boss.has_value());
+    if (monster.boss) {
+        const auto& boss = *monster.boss;
+        for (const bool set : { boss.champion, boss.unique, boss.superunique, boss.minion, boss.ghostly }) flag(set);
+        if (boss.superunique) bits(boss.super_row, 16);
+        for (const std::uint8_t mod : boss.mods.first(std::min(boss.mods.size(), kMostMods))) {
+            if (mod == 0) break;
+            bits(mod, 8);
+        }
+        bits(0, 8);
+        bits(boss.name_seed, 16);
+        flag(boss.hirer.has_value());
+        if (boss.hirer) bits(*boss.hirer, 32);
+    }
+
+    flag(monster.owner.has_value());
+    if (monster.owner) bits(*monster.owner & 0x0fffffff, 31);
+
+    bool any = false;
+    if (monster.stats) {
+        for (const auto& stat : *monster.stats) {
+            if (stat.value_bits <= 0) continue;
+            if (!any) flag(true);
+            any = true;
+            bits(stat.stat, 9);
+            bits(stat.param, stat.param_bits);
+            bits(static_cast<std::uint32_t>(stat.value), stat.value_bits);
+        }
+        if (any) bits(0x1ff, 9);
+        else flag(false);
+    }
+    if (!any) flag(false);
+
+    Bytes out{ 0xac };
+    put_u32(out, monster.unit_id);
+    put_u16(out, monster.monster_class);
+    put_u16(out, monster.place.x);
+    put_u16(out, monster.place.y);
+    put_u8(out, monster.life);
+    const auto used = static_cast<std::size_t>(writer.cursor().bytes_used());
+    put_u8(out, static_cast<std::uint8_t>(kHead + used));
+    out.insert(out.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(used));
+    return out;
 }
 
 } // namespace d2d::net::d2gs::scmd
