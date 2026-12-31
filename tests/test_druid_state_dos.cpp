@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The Druid's state dos through Fight, on the cases tools/emu/druid_state_dos.py ran in game.exe (no game data):
-// Werewolf / Werebear (FUN_005c6ec0: shift_back, start_state), Armageddon / Hurricane (FUN_005c8190: start_state)
-// and Feral Rage / Maul's charges (FUN_005c77c0: frenzy).
+// Werewolf / Werebear (FUN_005c6ec0: shift_back, start_state), Armageddon / Hurricane (FUN_005c8190: start_state),
+// Feral Rage / Maul's charges (FUN_005c77c0: frenzy) and Rabies' infection (FUN_005c7db0: rabies_infect).
 
 #include <ai/units.hpp>
 #include <fight.hpp>
@@ -135,6 +135,31 @@ int charge_checks(d2d::test::SkillScene& scene) {
     return failed;
 }
 
+// FUN_005c7db0: {frame, level, length, held, srvmissilea, took, end frame, the plague's frames, its level}.
+int rabies_checks(d2d::test::SkillScene& scene) {
+    int failed = 0;
+    for (std::size_t index = 0; const auto& row : kRabies) {
+        const auto now = std::uint32_t(row[0]) * 40;
+        auto& skill = typed_skill(scene, ServerDoFunction::kRabies, "rabies", row[2], 0);
+        skill.srvmissilea = row[4] ? "rabiesplague" : "";
+        auto& monsters = scene.world.fight.monsters;
+        monsters.clear();
+        auto& monster = scene.add(10, 10);
+        if (row[3]) monster.states.push_back({ kSkill, 1, now + 4 });
+        scene.world.fight.pending.clear();
+        scene.world.fight.rabies_infect(0, int(row[2]), skill, int(row[1]), now);
+        const bool infected = monster.states.size() > std::size_t(row[3]);
+        const auto& pending = scene.world.fight.pending;
+        bool same = expect("rabies", index, "took", row[1] >= 1, row[5]);
+        same = expect("rabies", index, "end", infected ? static_cast<long long>(monster.states.back().until / 40) : -1, row[6]) && same;
+        same = expect("rabies", index, "plague frames", pending.empty() ? -1 : static_cast<long long>((pending.back().dies - pending.back().born) / 40), row[7]) && same;
+        same = expect("rabies", index, "plague level", pending.empty() ? -1 : pending.back().level, row[8]) && same;
+        failed += int(!same);
+        ++index;
+    }
+    return failed;
+}
+
 }  // namespace
 
 // Replay every kind of case over one scene of made-up rows.
@@ -143,8 +168,13 @@ int main() try {
     rows.skill(kSkill, "Cast");
     for (int bit = 1; bit < 6; ++bit)
         rows.skill(kOther + bit, "Other " + std::to_string(bit)).aurastate = "s" + std::to_string(10 + bit);
+    // Missiles.txt rabiesplague's Range 10 and LevRange 5: FUN_005c7ce0's request overrides both.
+    auto& plague = rows.data.missiles["rabiesplague"];
+    plague.range = 10;
+    plague.lev_range = 5;
+    plague.srv_do = 30;
     d2d::test::SkillScene scene(std::move(rows));
-    const int failed = shape_checks(scene) + storm_checks(scene) + charge_checks(scene);
+    const int failed = shape_checks(scene) + storm_checks(scene) + charge_checks(scene) + rabies_checks(scene);
     std::printf("test_druid_state_dos: %d cases differ\n", failed);
     return failed ? 1 : 0;
 } catch (const std::exception& error) {

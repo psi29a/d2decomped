@@ -1115,7 +1115,9 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
 // auratargetstate (rabies) on the unit till the game frame plus length (FUN_006251f0, end FUN_006260b0) with its
 // aurastats, only when it isn't on already (FUN_006256b0); when it went on, FUN_005c7ce0 makes srvmissilea
 // (rabiesplague, FUN_005d3cf0) through FUN_0059fa30 with flags 0x8000: owner and source the infected unit, its
-// data (+0x28 / +0x2c, FUN_0064a710 / FUN_0064a760) the caster's type and id, at the skill and level.
+// data (+0x28 / +0x2c, FUN_0064a710 / FUN_0064a760) the caster's type and id, at the skill and level, and its
+// frames the request's +0x4c (flag 0x8000 at 0x59fa30): the length, not the row's Range + LevRange (0x5c7d3f).
+// tools/emu/druid_state_dos.py runs the three.
 // A contagion's hit (hit 53) calls it too, with its frames left for the length.
 auto Fight::rabies_infect(int struck, int length, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> void {
         if (lvl < 1) return;
@@ -1140,7 +1142,7 @@ auto Fight::rabies_infect(int struck, int length, const d2d::rules::Skill& skill
         }
         if (found == game_data->missiles.end()) return;
         const auto& plague_info = found->second;
-        auto& plague = launch(plague_info, skill, lvl, x, y, 0, 0, plague_info.range + plague_info.lev_range * lvl, now_ms);
+        auto& plague = launch(plague_info, skill, lvl, x, y, 0, 0, length, now_ms);
         plague.infected = struck >= 0 ? monsters[std::size_t(struck)].id : struck;
     }
 
