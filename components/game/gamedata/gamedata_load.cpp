@@ -390,7 +390,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             if (!fired->empty()) skill_missiles.emplace(*fired);
     // Thrown weapons' rows (weapons.txt missiletype: Missiles.txt Id), for
     // Double Throw.
-    std::unordered_map<int, std::string> thrown_ids;
+    std::unordered_multimap<int, std::string> thrown_ids;   // every code: several share a missiletype (tax, 9ta, 7ta)
     {
         const auto weapons_table = txt("weapons");
         for (std::size_t row_index = 0; row_index < weapons_table.size(); ++row_index)
