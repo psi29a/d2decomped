@@ -181,6 +181,8 @@ auto World::act1_said(int hc_idx, int message_string) -> void {
         if (andy.said(quests(), hc_idx, message_string, actor->id)) {
             d2d::log::info("Sisters to the Slaughter: done, Warriv's caravan goes east");
         }
+        if (hc_idx == d2d::rules::AndyQuest::kCain && message_string == 166)   // FUN_00595c60: every player marked (LAB_00595bd0)
+            each_in_game([&](Player&, int) { andy.mark(quests()); });
         const int tools_was = tools.state;
         if (tools.said(quests(), hc_idx, message_string, holding_malus())) {   // FUN_00544160: the malus goes
             class_cue("act1_complete_tools", now);   // Charsi's completion voice, unit event 0x24

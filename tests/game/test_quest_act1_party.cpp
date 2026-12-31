@@ -71,6 +71,12 @@ int main() try {
         paid.enter(bits, rules::level_ids::kRogueEncampment, 2, 1);
         check(!paid.rewarded.has(1), "out of town: off the paid list");
     }
+    {   // Cain gives Sisters to the Slaughter (string 166, FUN_00595c60): every player is marked.
+        QuestParty party(rules::AndyQuest::kQuest, { 1, 1, 1 });
+        party.world.andy.state = 1;
+        party.world.act1_said(rules::monster_ids::kCampCain, 166);
+        check(party.world.andy.state == 2 && all_have(party, 2), "Cain's 166: every player marked");
+    }
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;
 } catch (const std::exception& error) {
