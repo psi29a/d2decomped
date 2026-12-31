@@ -8,12 +8,14 @@
 #include "level.hpp"
 
 #include <monsters.hpp>
+#include <monsters/left_behind.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace d2d::game {
 
@@ -47,6 +49,20 @@ void end_states(Monster& monster, std::uint32_t now_ms) {
                                &monster.laid_until })
         *until = std::min(*until, now_ms);
     monster.dot_acc = 0;
+}
+
+// Its think starts over but for what a record keeps, its commands and last mode forgotten and its first-sight taunt to come
+// again: the monster that comes back has an AI control of its own, zeroed (58ebc0).
+void forget(const GameData& game_data, Monster& monster) {
+    const auto& types = game_data.monsters.types;
+    const int base = monster.type >= 0 && std::size_t(monster.type) < types.size() ? types[std::size_t(monster.type)].base : -1;
+    const auto back = d2d::rules::back_from_record({ monster.type, base, { monster.ai_state, monster.ai_state2, monster.ai_state3 }, monster.no_exp, monster.no_drop });
+    monster.ai_state = back.scratch[0]; monster.ai_state2 = back.scratch[1]; monster.ai_state3 = back.scratch[2];
+    monster.no_exp = back.no_exp; monster.no_drop = back.no_drop;
+    monster.ai_command = monster.command_until = 0;
+    monster.command_foe = monster.command_corpse = -1;
+    monster.left_mode = "NU";
+    monster.first_sight = false;
 }
 
 }  // namespace
@@ -87,6 +103,7 @@ auto Fight::put_away(std::span<const std::pair<const Level*, std::size_t>> freed
                 stop_acting(*game_data, monster, now_ms);
                 on_the_ground(monster);
                 end_states(monster, now_ms);
+                forget(*game_data, monster);
                 monster.steps.clear();
                 monster.step = monster.budget = 0;
                 monster.chase = monster.searched = -1;

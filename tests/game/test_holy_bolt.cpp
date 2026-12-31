@@ -49,6 +49,7 @@ int main() try {
     assert(holy_skill && holy_skill->target_pet && holy_skill->target_ally);
     assert(fist_skill && !fist_skill->target_pet && !fist_skill->target_ally);
     assert(bolt->second.hit_func == 7 && bolt->second.hit_par1 != 0 && bolt->second.hit_par2 == 1);
+    assert(bolt->second.clt_rows.size() == 1 && bolt->second.clt_rows[0]->id == 204);   // the row its hit lays (FUN_004cf3c0)
     assert(!data->monsters.types[std::size_t(fallen_row->second)].undead);
 
     d2d::rules::Rng made_rng{ 7 };
