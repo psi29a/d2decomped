@@ -12,7 +12,7 @@ filed (FUN_0057dbf0).
 
 A case line is `level tohit levtohit calc1 calc4 etype srcdam found foe hit result_flags`, then `started rating ed
 srcdam_used etype_set conv wears`: rating the to-hit bonus rolled against, ed the damage % of the physical, etype_set
-the record's element (0 none) and conv calc4 where it is set, wears whether FUN_005daa40 ran.
+the record's element (0 none) and conv its percent (calc4), wears whether FUN_005daa40 ran.
 """
 # gaps-runs: 005dab40 006449f0 00681ef0
 import random
@@ -23,12 +23,13 @@ from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP
 import emu
 
 START = 0x5DAB40
-ROW, ETYPE_AT = 0x23C, 0x65
+ROW = 0x23C
 MUTANTS = {
     "row_flags_instead_of_calc1": (0x5DABE0, "38010000", "30010000"),
     "no_foe_test": (0x5DAB9D, "0f8420010000", "909090909090"),
     "wears_on_a_miss": (0x5DABD5, "0f84c3000000", "909090909090"),
     "element_at_zero": (0x5DAC2D, "7e09", "7c09"),
+    "percent_from_calc1": (0x5DAC19, "8b8b44010000", "8b8b38010000"),
 }
 
 
@@ -62,7 +63,8 @@ class Game:
             """FUN_0057dbf0(ECX game, EDX unit; target, record, 0x80)."""
             need((e.mu.reg_read(UC_X86_REG_ECX), e.mu.reg_read(UC_X86_REG_EDX)) == (self.game, self.unit), "record regs")
             need((e.arg(0), e.arg(2)) == (self.foe, 0x80), "record args")
-            self.seen["etype"] = e.read(e.arg(1) + ETYPE_AT, 1)[0]
+            record = e.view("damage", e.arg(1))
+            self.seen["etype"], self.seen["conv"] = record.conv_etype, record.conv_pct
             return 0
 
         def wear(e):
@@ -114,12 +116,11 @@ class Game:
         e.mu.mem_write(row + 0x1A5, bytes([srcdam]))
         e.mu.mem_write(row + 0x1DC, bytes([etype]))
         self.now = {"found": found, "foe": foe, "hit": hit, "calcs": {0x1001: calc1, 0x1002: 30, 0x1003: 2, 0x1004: calc4}}
-        self.seen = {"rating": 0, "ed": 0, "srcdam": 0, "etype": 0, "wears": 0}
+        self.seen = {"rating": 0, "ed": 0, "srcdam": 0, "etype": 0, "conv": 0, "wears": 0}
         done = e.call(START, 0, level, ecx=self.game, edx=self.unit, limit=100_000)
         need(e.mu.reg_read(UC_X86_REG_EIP) == emu.RET_MAGIC, "the start did not return")
         seen = self.seen
-        return (done, seen["rating"], seen["ed"], seen["srcdam"], seen["etype"], calc4 if seen["etype"] else 0,
-                seen["wears"])
+        return (done, seen["rating"], seen["ed"], seen["srcdam"], seen["etype"], seen["conv"], seen["wears"])
 
 
 def model(case):
