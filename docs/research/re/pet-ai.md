@@ -87,6 +87,8 @@ uv run --no-sync --project tools/emu python tools/emu/ai_necropet_owner_distance
    (`FUN_005dd230`: the next search needs sight), then 70 in 100 a wander
    of 4 (`FUN_005de200`), else stand 10.
 7. No foe: wander 4 about itself (`FUN_005df400`).
+   `tools/emu/offset_walks.py` holds d2d's offsets and seed to its own, and
+   to `FUN_005df680`'s about the target.
 
 ### FUN_005e45d0 (follow or fight)
 
