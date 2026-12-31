@@ -44,6 +44,16 @@ def need(cond, what):
         raise SystemExit(f"self_state_do: {what}")
 
 
+class Mismatch(SystemExit):
+    """A cast that ended with an answer the row doesn't give."""
+
+
+def check(cond, what):
+    """do()'s own tests: a mutant that fails one is caught, where the emulator's own stop isn't."""
+    if not cond:
+        raise Mismatch(f"self_state_do: {what}")
+
+
 class Game:
     """game.exe with its tables loaded, a caster and the callees hooked."""
 
@@ -63,7 +73,7 @@ class Game:
 
         def write(e):
             """FUN_006270b0(list, stat, value, layer)."""
-            need(e.arg(0) == self.list and e.arg(3) == 0, "stat write")
+            check(e.arg(0) == self.list and e.arg(3) == 0, "stat write")
             self.stats[e.arg(1)] = e.arg(2)
             return 0
 
@@ -92,20 +102,20 @@ class Game:
         e.mu.mem_write(self.skill_list, bytes(0x400))
         e.w32(self.caster + 4, 1)
         e.w32(self.caster + 0xA8, self.skill_list)       # no skills: every synergy reads 0
-        done = e.call(DO, skill, level, ecx=self.game, edx=self.caster, limit=20_000_000)
-        need(done == self.list and len(self.puts) == 1, f"skill {skill} level {level}: do 18 refused")
+        done = e.call(DO, skill, level, ecx=self.game, edx=self.caster, limit=20_000_000, require_return=True)
+        check(done == self.list and len(self.puts) == 1, f"skill {skill} level {level}: do 18 refused")
         request = self.puts[0]
         state = self.word(skill, 0x80)
-        need(request[0] == request[1] == self.caster and request[2:4] == (skill, level) and request[7] == state
-             and request[5] == 0xFFFFFFFF, f"skill {skill}: request {request}")
-        need(e.r32(self.caster + 0xC4) & 0x40, "unit flag 0x40 left clear")
-        need((self.stats.pop(0x15E), self.stats.pop(0x15F)) == (skill, level), "stats 350 / 351")
+        check(request[0] == request[1] == self.caster and request[2:4] == (skill, level) and request[7] == state
+              and request[5] == 0xFFFFFFFF, f"skill {skill}: request {request}")
+        check(e.r32(self.caster + 0xC4) & 0x40, "unit flag 0x40 left clear")
+        check((self.stats.pop(0x15E, None), self.stats.pop(0x15F, None)) == (skill, level), "stats 350 / 351")
         want = []
         for k in range(3):                               # auraevent1..3 at +0x84, their funcs at +0x8a
             if self.word(skill, 0x84 + 2 * k) < 0:
                 break
             want.append((self.word(skill, 0x84 + 2 * k), self.word(skill, 0x8A + 2 * k)))
-        need(self.events == want, f"skill {skill}: events {self.events}, row {want}")
+        check(self.events == want, f"skill {skill}: events {self.events}, row {want}")
         return request[4], dict(sorted(self.stats.items()))
 
 
@@ -137,7 +147,8 @@ def flip(e, at):
 
 
 def mutants(game, table):
-    """Turn each function's jumps round, one at a time: some answer must leave the table. A crash doesn't count."""
+    """Turn each function's jumps round, one at a time: some answer must leave the table. A crash, a stop by the
+    emulator or a run cut at its limit doesn't count."""
     for start, size in MUTATED:
         tried = caught = 0
         for at in branches(game.e, start, size):
@@ -145,9 +156,9 @@ def mutants(game, table):
             flip(game.e, at)
             try:
                 caught += any(game.do(skill, level) != answer for (skill, level), answer in table.items())
-            except SystemExit:                           # do()'s own test of the request, the flag or the events
+            except Mismatch:                             # do()'s own test of the request, the flag or the events
                 caught += 1
-            except (UcError, RuntimeError):
+            except (UcError, RuntimeError, SystemExit):
                 pass
             finally:
                 flip(game.e, at)

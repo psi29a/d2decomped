@@ -10,7 +10,7 @@ Both run on the loaded Skills.txt rows with their calcs (FUN_00646ca0), the miss
 seed draws (FUN_0045c390, FUN_0045c3e0) and the motion setters (FUN_004da1d0, FUN_004da200) for real. Hooked: the
 unit's room and its town test (FUN_00620bb0, FUN_0061ab00), its position (FUN_0045adf0, FUN_0045ae20), the client
 missile maker (FUN_004cd540, which keeps the request), the gleam's facing (FUN_006488a0), the target point
-(FUN_004c52e0) and the missile's motion record (FUN_0046f060, a planted one).
+(FUN_004c52e0) and the missile's motion record (FUN_0046f060, a planted one each).
 
 A gleam line is `level seed low high count {{x, y, dir}...}`: the caster's client seed (high 666), the seed left,
 and each gleam's subtiles off the caster with its facing. A rock line is `skill level {x y z vx vy vz}`: the
@@ -50,14 +50,16 @@ class Game:
         """Plant the hooks."""
         e = self.e = drlg.boot()
         need(e.r32(e.r32(0x744304) + 0xBA0) > max(ROCKS), "tables not loaded")
-        self.caster, self.missile, self.path, self.motion = (e.alloc(0x400) for _ in range(4))
+        self.caster, self.path = e.alloc(0x400), e.alloc(0x400)
+        self.motions = {e.alloc(0x400): e.alloc(0x400) for _ in range(2)}     # each rock piece's missile: its motion record
         self.made = []
 
         def make(e):
             """FUN_004cd540(ECX request): keep it and the missile's facing."""
             self.made.append({"request": struct.unpack("<23I", e.read(e.mu.reg_read(emu.UC_X86_REG_ECX), 0x5C)), "dir": None})
-            e.w32(self.missile + 0x2C, self.path)
-            return self.missile
+            missile = list(self.motions)[(len(self.made) - 1) % 2]
+            e.w32(missile + 0x2C, self.path)
+            return missile
 
         def face(e):
             """FUN_006488a0(path, facing)."""
@@ -78,12 +80,13 @@ class Game:
         e.hook(0x4CD540, make, 0)
         e.hook(0x6488A0, face, 2)
         e.hook(0x4C52E0, point, 1)
-        e.hook(0x46F060, lambda e: self.motion, 0)
+        e.hook(0x46F060, lambda e: self.motions[e.mu.reg_read(emu.UC_X86_REG_ECX)], 0)
 
     def reset(self, seed):
         """A fresh caster with its seed."""
         self.e.mu.mem_write(self.caster, bytes(0x400))
-        self.e.mu.mem_write(self.motion, bytes(0x400))
+        for motion in self.motions.values():
+            self.e.mu.mem_write(motion, bytes(0x400))
         self.e.w32(self.caster + 0x20, seed)
         self.e.w32(self.caster + 0x24, 666)
         self.made = []
@@ -101,7 +104,7 @@ class Game:
         return (self.e.r32(self.caster + 0x20), self.e.r32(self.caster + 0x24)), out
 
     def rock(self, skill, level):
-        """One rock: the motion its two pieces end with."""
+        """One rock: the motion its two pieces end with, each read from its own record."""
         self.reset(1)
         need(self.e.call(ROCK, level, ecx=self.caster, edx=skill, limit=20_000_000) == 1, "prg 92 refused")
         need(len(self.made) == 2, f"{len(self.made)} pieces")
@@ -109,7 +112,8 @@ class Game:
             request = made["request"]
             need(request[0] == 1 and request[1] == self.caster and request[5:7] == POINT and request[11] == skill,
                  f"rock request {request[:13]}")
-        words = struct.unpack("<6i", self.e.read(self.motion + 4, 24))
+        words, second = (struct.unpack("<6i", self.e.read(motion + 4, 24)) for motion in self.motions.values())
+        need(words == second, f"the pieces' motions differ: {words} {second}")
         need(all(word & 0x7FF == 0 for word in words), "motion not shifted by 11")
         return tuple(word >> 11 for word in words)
 
