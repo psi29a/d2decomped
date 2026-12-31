@@ -33,9 +33,10 @@ enum class CursorScaleMode { pixelart, nearest, linear };
 // The frame through `pal`, scaled `scale` times and placed as blit_sprite
 // places it: the frame's top-left at the mouse position plus
 // (offset_x, offset_y - height + 1), so that offset gives the hot spot.
+// `rise`: drawn that many pixels higher (the menus' hand), clear rows below it holding the hot spot.
 // `scale_mode` defaults to nearest, which is also what pixel art uses.
 inline CursorImage cursor_image(const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, float scale,
-                                CursorScaleMode scale_mode = CursorScaleMode::nearest) {
+                                CursorScaleMode scale_mode = CursorScaleMode::nearest, int rise = 0) {
     CursorImage image;
     if (frame.width == 0 || frame.height == 0 || scale <= 0) return image;
     image.width  = std::max(1, int(std::lround(float(frame.width) * scale)));
@@ -88,7 +89,11 @@ inline CursorImage cursor_image(const d2d::dc6::Frame& frame, const d2d::palette
         }
     }
     image.hot_x = std::clamp(int(std::lround(float(-frame.offset_x) * scale)), 0, image.width - 1);
-    image.hot_y = std::clamp(int(std::lround(float(int(frame.height) - 1 - frame.offset_y) * scale)), 0, image.height - 1);
+    if (rise > 0) {
+        image.height += int(std::ceil(float(rise) * scale));
+        image.rgba.resize(std::size_t(image.width) * std::size_t(image.height) * 4, 0);
+    }
+    image.hot_y = std::clamp(int(std::lround(float(int(frame.height) - 1 - frame.offset_y + rise) * scale)), 0, image.height - 1);
     return image;
 }
 

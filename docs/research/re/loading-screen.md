@@ -40,7 +40,8 @@ no code fades anything.
 
 1. While the window is active (`FUN_004f6070` returns 0), clear the buffer
    (`renderer_clear` `FUN_004f63b0`, driver slot `+0xc4`).
-2. `FUN_0044cd70`: at most every 5000 ms, `FUN_00477dd0` (not traced).
+2. `FUN_0044cd70`: at most every 5000 ms, `FUN_00477dd0`, the ping (C->S 0x6d), which keeps its own 5000 ms too
+   (0x477e8b). d2d: `JoinSession::tick`.
 3. Still active: `FUN_004fb0d0` (the palette re-upload timer, below), then
    begin the scene (`FUN_004f60f0`, slot `+0x18`). If the scene began:
    - Load the DC6 first if it isn't loaded (`loading_screen_begin`).
@@ -196,7 +197,9 @@ also has flag 1, so it fades too unless the current skill blocks it.
 
 For the own player, the 0x15 handler also calls `FUN_0044db40(3000)`, which
 pushes `DAT_007a04bc` to at least now + 3000 ms. `FUN_0044e100` does the
-same with 10 000 ms. What reads `0x7a04bc` is not traced.
+same with 10 000 ms. The game's main loop reads `0x7a04bc` at 0x44f0cc: until then a late frame
+restarts its clock instead of skipping frames; 0x44e1ea reads it too. d2d's clock (rules::GameClock)
+drops a stall by itself, so it has no counterpart.
 
 ## Addresses
 

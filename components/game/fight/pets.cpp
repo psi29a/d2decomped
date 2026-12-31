@@ -2200,9 +2200,9 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
                     if (given_id == skill->id) cast_level = given_level;
                 const auto& corpse = monsters[std::size_t(target)].unit;
                 launch(recycler->second, *skill, cast_level, corpse.x, corpse.y, 0, 0, recycler->second.range, now_ms);
-                // Its client do 51 hides the corpse with the explosion at age CltParam2 (FUN_004d5dd0, 0x4d5f02).
+                // Its client do 51 hides the corpse with the explosion at age CltParam2 (FUN_004d5dd0, 0x4d5f02), 0 on the next frame.
                 if (recycler->second.clt_do == 51 && recycler->second.clt_sub2_info)
-                    monsters[std::size_t(target)].corpse_hide_at = now_ms + std::uint32_t(std::max(recycler->second.clt_params[1], 0)) * 40;
+                    monsters[std::size_t(target)].corpse_hide_at = now_ms + std::uint32_t(std::max(recycler->second.clt_params[1], 0) + 1) * 40;
             }
             return;
         }

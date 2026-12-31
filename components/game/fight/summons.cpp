@@ -717,6 +717,9 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
 // monster's breath (ai.cpp breathe, the same do 95): again calc3 frames on while the frame is before the end and
 // state 0xc holds, its mode held (rules::breath_mode_end), else the breath ends and its mode InfernoLen frames on
 // (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends.
+// ponytail: these are the server's flames, one in calc3 frames. The client lays its own each frame till calc2 on (cltdo 77,
+// FUN_004f0b50), one in two cltmissileb, cltcalc1 (-37) pixels up. Missing: what its calcs' skill() reads on the
+// client's sentry (the owner's levels, or none), which sets how far and how long they go.
 auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
         auto& monster = pet.monster;
         if (monster.breath < 0 || now_ms < monster.breath_next) return;
