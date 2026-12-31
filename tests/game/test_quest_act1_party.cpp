@@ -46,6 +46,13 @@ int main() try {
         check(tower.talk(bits, rules::monster_ids::kAkara, 1).empty(), "closed Tower: no talk");
         check(tower.chain(), "closed Tower: the chain goes on");
     }
+    {   // The Countess's "!" (FUN_005952c0): every NPC asked but Warriv and Gheed.
+        rules::TowerQuest tower;
+        tower.due.add(1);
+        const rules::QuestBits bits{};
+        check(tower.alert(bits, rules::monster_ids::kFlavie, 1), "Tower balloon over Flavie");
+        check(!tower.alert(bits, rules::monster_ids::kWarriv, 1) && !tower.alert(bits, rules::monster_ids::kGheed, 1), "none over Warriv or Gheed");
+    }
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;
 } catch (const std::exception& error) {

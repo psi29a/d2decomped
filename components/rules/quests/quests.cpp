@@ -1461,7 +1461,7 @@ auto TowerQuest::talk(const QuestBits& quest_bits, int npc, int player) const ->
 // The balloon over `npc` (FUN_005952c0): the success talk's due, not
 // with Warriv or Gheed.
 auto TowerQuest::alert(const QuestBits&, int npc, int player) const -> bool {
-    return due.has(player) && (npc == monster_ids::kKashya || npc == monster_ids::kCharsi || npc == monster_ids::kAkara || npc == monster_ids::kCampCain);
+    return due.has(player) && npc != monster_ids::kWarriv && npc != monster_ids::kGheed;
 }
 
 // The player went from level `from` to `dest` (FUN_00595010). True: the
