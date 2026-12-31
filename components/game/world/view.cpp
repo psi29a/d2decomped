@@ -20,6 +20,7 @@
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <hotkey.hpp>
+#include <layer_effect.hpp>
 #include <light.hpp>
 #include <merc.hpp>
 #include <merc_sheet.hpp>
@@ -115,6 +116,17 @@ auto World::view() const -> View {
         view.pmode_until = actor->pmode_until; view.knocked = actor->knock.has_value(); view.fhr = actor->player_combat.fhr;
         view.walk_percent = walk_percent(*actor, now);
         view.stance_rate = std::clamp(actor->other_rate, 15, 175);
+        // The player's Maul or Feral Rage charges (their states' setfunc 16, FUN_004d9480): one at a time, one group.
+        const auto stacks_of = [&](const Player& player) {
+            for (const auto& own : player.self_states) {
+                const auto* skill = now < own.until ? game_data->skills.get(own.skill) : nullptr;
+                if (!skill) continue;
+                if (const auto state = game_data->states.find(skill->aurastate); state != game_data->states.end() && state->second.set_func == 16)
+                    return View::Stacks{ own.level, own.most };
+            }
+            return View::Stacks{};
+        };
+        view.stacks = stacks_of(*actor);
         view.armor_pool = actor->absorb_pool * 256 + actor->absorb_frac; view.armor_max = actor->absorb_max;
         view.seq.assign(actor->seq.begin(), actor->seq.end()); view.seq_frame_ms = actor->seq_frame_ms; view.seq_loop = actor->seq_loop;
         view.gfx = fight.gfx();
@@ -128,7 +140,7 @@ auto World::view() const -> View {
             for (const auto& source : players)
                 if (here(*source)) {
                     const bool ally = allied(*source, owner);
-                    auto found = fight.auras_of(*source, x, y, false, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
+                    auto found = fight.auras_of(*source, x, y, false, [&](const d2d::rules::Skill& skill, const Monster* /*holder*/, float from_x, float from_y) {
                         return pet ? fight.aura_takes(skill, *pet, from_x, from_y, ally) : fight.player_takes(skill.aura_filter, x, y, dead, ally, from_x, from_y);
                     });
                     std::ranges::move(found, std::back_inserter(auras));
@@ -139,10 +151,18 @@ auto World::view() const -> View {
                     if (!std::ranges::contains(states, state)) states.push_back(state);
             return states;
         };
+        // A merc's: the auras over it, then its own casts' that still run (Fight::merc_add_state: Treachery's Fade).
+        const auto merc_states_over = [&](const Player& owner) {
+            auto states = states_over(owner.merc->unit.x, owner.merc->unit.y, owner.merc_aura, owner, &*owner.merc, false, 1);
+            for (const auto& own : owner.merc_self_states)
+                if (const auto* skill = now < own.until ? game_data->skills.get(own.skill) : nullptr; skill && !skill->aurastate.empty() && !std::ranges::contains(states, std::string_view(skill->aurastate)))
+                    states.emplace_back(skill->aurastate);
+            return states;
+        };
         if (actor->merc && actor->merc_npc) {
             view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {}, actor->merc->id, actor->merc->type };
             if (actor->merc->alive() && actor->merc->mode != "DT")   // its own aura runs while it lives (Fight::auras_at)
-                view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false, 1);
+                view.merc->states = merc_states_over(*actor);
             const auto fighter = fight.merc_fighter();
             view.merc->fhr = fighter.fhr;
             const auto gear = fight.merc_gear();
@@ -188,6 +208,8 @@ auto World::view() const -> View {
             sheet.colour = d2d::rules::merc_sheet_colours(sheet_unit);
             view.merc_sheet = sheet;
         }
+        // Only MonProp's irongolem row has a fade over 15, so only a golem's item is asked (rules::fade_effect). No 1.14d MonStats row names it.
+        const auto pet_fade = [](const Fight::Pet& pet) { return d2d::rules::fade_effect(false, pet.monster.props.fade, pet.golem_item && pet.golem_item->ethereal); };
         const auto pet_states = [&](const Fight::Pet& pet, const Player& owner) {
             std::vector<std::string_view> states;
             if (!pet.monster.alive()) return states;
@@ -204,7 +226,7 @@ auto World::view() const -> View {
                                       std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100),
                                       pet.monster.one_shots, 0,
                                       pet_states(pet, *actor),
-                                      pet.monster.id, std::uint32_t(actor->id), pet.monster.type });
+                                      pet.monster.id, std::uint32_t(actor->id), pet.monster.type, pet_fade(pet) });
                 view.pets.back().npc.colour = monster_colour(pet.monster, true);
             }
         const auto hostile_to = [&](const Player& other) { return actor->relations.get(actor->id, other.id, d2d::rules::kRelationHostile) != 0; };
@@ -214,7 +236,7 @@ auto World::view() const -> View {
                 const bool live = player->merc->alive() && player->merc->mode != "DT";
                 view.party_pets.push_back({ player->merc->npc, player->merc->unit, player->merc->mode, "hireable", 100, {},
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
-                                            live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false, 1) : std::vector<std::string_view>{},
+                                            live ? merc_states_over(*player) : std::vector<std::string_view>{},
                                             player->merc->id, std::uint32_t(player->id), player->merc->type });
                 view.party_pets.back().npc.colour = player->merc_npc->type_colour();
             }
@@ -224,7 +246,7 @@ auto World::view() const -> View {
                     view.party_pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
                                                 pet_states(pet, *player),
-                                                pet.monster.id, std::uint32_t(player->id), pet.monster.type });
+                                                pet.monster.id, std::uint32_t(player->id), pet.monster.type, pet_fade(pet) });
                     view.party_pets.back().npc.colour = monster_colour(pet.monster, !hostile_to(*player));
                 }
         }
@@ -241,7 +263,7 @@ auto World::view() const -> View {
                                         player->character.appearance ? *player->character.appearance : game_data->starting_gear[std::size_t(cls)],
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
                                         hostile_to(*player), false, walk_percent(*player, now),
-                                        player->one_shots });
+                                        player->one_shots, stacks_of(*player) });
                 view.others.back().unit.rush = rush_of(*game_data, *player, now);
                 if (player->pmode < 0) view.others.back().unit.cast_light = 0;
             }

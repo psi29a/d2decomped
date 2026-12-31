@@ -78,11 +78,13 @@ enum class ServerStartFunction : int {
     kFend = 9,                     // FUN_005dae30
     kLightningStrike = 10,
     kCheckMana = 11,               // FUN_005c8fa0: Inferno, Arctic Blast
+    kUnitInReach = 12,             // FUN_005c9030: Telekinesis, Dragon Flight; the named unit within aurarange subtiles
     kThunderStorm = 13,
     kHydra = 14,                   // FUN_005c9220: the point in a near room that isn't a town's
     kRaiseSkeleton = 15,          // LAB_005c3070: a corpse rules::raise_takes passes
     kPoisonDagger = 16,            // FUN_005c30a0
     kCorpseBlast = 17,             // LAB_005c31c0: Corpse / Poison Explosion, a corpse rules::blast_takes passes
+    kBonePrison = 19,              // LAB_005c3270: a target unit whose room isn't a town's
     kRevive = 21,                  // LAB_005c3350: a corpse rules::revive_takes passes
     kChargeUp = 23,                // the Assassin's charge-ups (FUN_005d3490 hits)
     kDragonTalon = 24,             // FUN_005d5970: calc1 kicks
@@ -300,6 +302,7 @@ struct Skill {
     std::string monanim;                   // +0x11: a monster's mode for it (FUN_00647110; xx: SQ)
     std::string clt_missile;                // +0xe8: the missile made on the client's action frame
     std::array<std::string, 3> clt_missile_abc;   // cltmissilea..c (+0xea / +0xec / +0xee): a client func's rows (Hurricane's debris)
+    std::string clt_missile_d;                    // cltmissiled (+0xf0): the druid's vines' neutral one
     std::array<Calc, 3> clt_calc;                 // cltcalc1..3 (+0x114 / +0x118 / +0x11c)
     int aitype = 0, aibonus = 0;           // +0x230 / +0x232: how the Shadows' AIs score it (pet-ai.md)
     int attack_rank = 0;                   // attackrank (+0x18e): Diablo's target score weighs it (FUN_005e8530)
@@ -730,6 +733,8 @@ SummonStats summon_stats(const SkillTables& skill_tables, const Skill& skill, co
 
 // Its max life in 256ths.
 int summon_life(int max_fine, int pct);
+// A Shadow's (do 49).
+[[nodiscard]] int shadow_life(int max_fine, int param1, int lvl);
 
 // Its skills: sumskill k at sumsk calc k, the ones at level 1 or more, in order, as (skill id, level).
 std::vector<std::pair<int, int>> summon_skill_levels(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl);

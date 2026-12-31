@@ -44,6 +44,7 @@
 #include "scene.hpp"
 #include "session/host_leap.hpp"
 #include "session/host_shows.hpp"
+#include "session/lan_ignore.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -126,6 +127,9 @@ struct StateClock {
     // Bone / Cyclone Armor's layers (States setfunc 6 / 8), by (unit key, state row): staged as the pool changes.
     struct Armor { d2d::rules::ArmorOverlays layers; int pool = -1, max = 0; std::uint32_t ticked = 0, last = 0; };
     std::map<std::pair<int, int>, Armor> armors;
+    // Setfunc 16's rows now shown and since when (a kind 3 overlay starts as it is added), by (unit key, state row).
+    struct Stacked { std::array<int, 2> rows{ -1, -1 }; std::array<std::uint32_t, 2> since{}; };
+    std::map<std::pair<int, int>, Stacked> stacked;
     std::map<int, d2d::rules::Flight> flights;                // a vulture's, by monster id
     std::map<int, std::uint32_t> splats;                      // when Duriel's death burst, by monster id
     struct Load { const GameData::MissileInfo* ball = nullptr; std::uint32_t since = 0, fired = 0; bool attacks = false; d2d::rules::Rng seed; };
@@ -188,8 +192,20 @@ inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<
         seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
     }
 }
+// A Maul or Feral Rage state's front and back overlay by its charges (FUN_004d9480, rules::stacked_overlay_rows);
+// each loops from when its row came on.
+inline void dress_stacks(const Scene& scene, Unit& unit, int key, const GameData::StateInfo& state, View::Stacks stacks, std::uint32_t start, StateClock* clk) {
+    const auto rows = d2d::rules::stacked_overlay_rows(state.rows, stacks.count, stacks.max);
+    auto* held = clk ? &clk->stacked[{ key, state.row }] : nullptr;
+    for (std::size_t run = 0; run < rows.size(); ++run) {
+        const int row = rows[run];
+        if (held && held->rows[run] != row) { held->rows[run] = row; held->since[run] = clk->now; }
+        if (row >= 0 && std::size_t(row) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(row)])
+            unit.overs.push_back({ scene.overlay_rows[std::size_t(row)], held ? held->since[run] : start, false });
+    }
+}
 // The unit's state overlays and colour shift by its states' names; `clk` times those that play once or wait.
-inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
+inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }, View::Stacks stacks = {}) {
     StateClock::Auras* auras = nullptr;
     if (clk) see_states(scene, unit, key, names, *clk);
     if (clk) {
@@ -222,6 +238,7 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         }
         const StateClock::Seen since = clk ? clk->seen.at({ key, &state }) : StateClock::Seen{};
         if (clk && dress_armor(scene, unit, key, state, armor, *clk)) continue;
+        if (state.set_func == 16) { dress_stacks(scene, unit, key, state, stacks, since.start, clk); continue; }
         for (std::size_t row = 0; row < state.over.size(); ++row) {
             const bool kind8 = auras && state.aura && row < 2;   // shown only while its state's turn
             const bool casting = clk && row < 2 && clk->now - since.start < since.wait;
@@ -291,6 +308,18 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
     else if (view.aura > 0) if (const auto* skill = scene.skills.get(view.aura)) out.push_back(skill->aurastate);
     if (const auto state = d2d::rules::shrine_state(view.boost_code); !state.empty()) out.push_back(state);   // its overlays
     return out;
+}
+// A joined game's Maul or Feral Rage charges on a player's unit (FUN_004d9480): its state list's stat 0xa9 and the
+// skill's calc2 at the list's level (stats 0x15e / 0x15f).
+inline View::Stacks host_stacks(const Scene& scene, const NetGame::Unit& unit) {
+    for (const auto& [row, held] : unit.charged_states) {
+        if (row < 0 || std::size_t(row) >= scene.state_names.size()) continue;
+        const auto state = scene.states.find(scene.state_names[std::size_t(row)]);
+        const auto* skill = scene.skills.get(held.skill);
+        if (skill && state != scene.states.end() && state->second.set_func == 16)
+            return { held.charges, d2d::rules::eval_calc(scene.skills, skill->calc[1], {}, skill->id, held.level) };
+    }
+    return {};
 }
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
@@ -564,9 +593,10 @@ struct ClientSession {
     struct LanPlayer {
         int client = -1, id = 0; ViewEncoder view_enc; std::vector<Command> orders;
         std::vector<std::byte> save;            // their .d2s as last sent (the Hello's, then each Save): the next one's base
-        std::uint32_t saved_ms = 0;             // when it was last sent (every kLanSaveMs while they play)
+        std::uint32_t saved_ms = 0;             // when it was last sent (D2D_LAN_SAVE_SECONDS)
         LanQuestNotices quest_notices{};
         LanPanelHistory panel_history{};
+        std::vector<d2d::game::Cues::Cue> kept_cues{};   // on them, from a turn after their level's: their next View's (joiner_cues)
     };
     std::optional<d2d::net::lan::Host> lan_host;
     std::vector<LanPlayer> lan_players;
@@ -575,13 +605,15 @@ struct ClientSession {
     std::size_t lan_cue_from = 0;                          // split levels: this turn's sounds start here in cues.due
     // A joiner's character, built and sent to them (their machine keeps it). False if it couldn't be.
     bool lan_send_save(LanPlayer& lan_player);
-    // A joiner gone: out of the World, never saved on this machine.
-    void lan_remove(LanPlayer& lan_player, const std::string& why);
+    // A joiner gone: out of the World, never saved on this machine. `dropped`: its connection failed.
+    void lan_remove(LanPlayer& lan_player, const std::string& why, bool dropped);
     // --connect: this d2d plays in a d2d host's game. Its World doesn't tick; the host's Views
     // come in and are taken as publish takes the local one, its commands go out over the socket.
     std::optional<d2d::net::lan::Client> lan_client;
     // A d2d-to-d2d LAN game, hosting or joined: a multiplayer game (the wide mini-panel, the Party screen).
     [[nodiscard]] bool lan_game() const { return lan_host.has_value() || lan_client.has_value(); }
+    // A LAN game's squelched names on this screen (session/lan_ignore.hpp); a joined game.exe host's are NetGame's.
+    d2d::rules::IgnoreList lan_ignored;
     // A Party screen click in a LAN game: its command to the host (World::party_action).
     void lan_party_click(const PartyPanel::Click& click);
     std::string lan_lost;                         // why the host's game ended for us ("" while it's on)
@@ -928,6 +960,7 @@ struct ClientSession {
     bool  cube_open = false;               // right-click the Horadric Cube item
     bool  transmute_down = false;          // its Transmute button held (FUN_0048a190)
     bool  stash_was_open = false, cube_was_open = false;   // at the last report_storage_closes
+    int   waypoint_was_npc = -1;           // the waypoint panel's object then, -1 shut
     d2d::rules::TransmuteFlash transmute_flash;
     std::vector<std::uint32_t> transmute_flash_items;      // the ids of the staff or Khalim's Will in the Cube last frame
     bool  transmute_flash_items_known = false;              // that list taken once: what a loaded save holds flashes nothing
@@ -1116,7 +1149,6 @@ struct ClientSession {
     std::vector<int> unclickable_npcs;             // Level::npcs indices a quest's 0x5d made unclickable (ev::OpenUI::unclickable), till the level changes
     bool questdone_sound = false;                  // the quest log's done animation began (draw → update)
     bool quest_log_was_open = false;               // UI 0xf last frame: shutting it marks the animations seen (FUN_004a28d0)
-    int replay_speech = 0;                         // questlast: a quest message to play again
     d2d::rules::Rain rain;                         // the weather (its state lasts the session, like game.exe's)
     auto rain_join() -> void;
     std::uint32_t thunder_at = 0;                  // the thunder queued by a strike (FUN_004b9a00's delay)

@@ -10,6 +10,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 #include "spawning.hpp"
+#include "tile_files.hpp"   // IWYU pragma: keep
 
 #include <compcode.hpp>
 #include <disguise.hpp>
@@ -219,6 +220,10 @@ const GameData::AnimTiming& GameData::composite_timing(int d2s_class, int mode, 
     return timing_of(*this, composite_timings, key, [&] { return player_cof(mpqs, comp, d2s_class, mode, gfx, canonical).timing; });
 }
 
+bool GameData::fades(std::span<const std::string_view> held) const {
+    return std::ranges::any_of(held, [&](std::string_view name) { return std::ranges::contains(fade_states, name); });
+}
+
 // FUN_00657010 (MonStats2 HDv..S8v): one leading '"' is skipped and any later
 // '"' ends the text; the list stops at an empty entry or one longer than 4
 // characters, and keeps at most 12 codes. 1.14d's lists hit none of these.
@@ -268,12 +273,14 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.hc_idx = std::atoi(std::string(monstats.get(row, "hcIdx")).c_str());
     npc.id     = std::string(monstats.get(row, "Id"));
     npc.interact = monstats.get(row, "interact") == "1";
+    npc.flying = monstats.get(row, "flying") == "1";
+    npc.in_town = monstats.get(row, "inTown") == "1";
     npc.base_w = std::string(ms2.get(row2, "BaseW"));
     npc.composite_death = ms2.get(row2, "compositeDeath") == "1";
     npc.size_x = std::atoi(std::string(ms2.get(row2, "SizeX")).c_str());
     npc.size_y = d2d::rules::unit_size_y(int(d2d::rules::UnitType::kMonster), std::atoi(std::string(ms2.get(row2, "SizeY")).c_str()));   // FUN_006205a0
-    npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || monstats.get(row, "inTown") == "1") && monstats.get(row, "interact") != "1",
-                                   monstats.get(row, "flying") == "1", monstats.get(row, "opendoors") == "1");
+    npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || npc.in_town) && !npc.interact, npc.flying,
+                                   monstats.get(row, "opendoors") == "1");
     npc.light  = std::atoi(std::string(ms2.get(row2, "Light")).c_str());
     npc.light_colour = colour_cells([&](const std::string& column) { return ms2.get(row2, column); }, "light-r", "light-g", "light-b");
     npc.bleed  = std::atoi(std::string(ms2.get(row2, "bleed")).c_str());
@@ -281,6 +288,7 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.hit_class = std::atoi(std::string(ms2.get(row2, "HitClass")).c_str());
     npc.trans_lvl = std::atoi(std::string(monstats.get(row, "TransLvl")).c_str());
     npc.no_unique_shift = ms2.get(row2, "noUniqueShift") == "1";
+    npc.shadow = ms2.get(row2, "Shadow") == "1";   // FUN_004aedd0: +5 & 0x40 clears unit +0xc4 bit 5, which FUN_00471620 draws no shadow for
     npc.dead_col = ms2.get(row2, "deadCol") == "1";
     npc.height = std::atoi(std::string(ms2.get(row2, "Height")).c_str());
     npc.automap = std::atoi(std::string(ms2.get(row2, "automapCel")).c_str());   // MonStats2 +0x118 (FUN_00458dc0's unit type 1)
@@ -916,14 +924,13 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
 // FUN_0052d240: each act's room1 list from its head (FUN_0061a180, next +0x7c), each room aged
 // (FUN_0061a790: held while some client sees it, room1 +0x78), and one past 10 sweeps freed
 // (FUN_0061a910).
-// FUN_0061a3f0 -> FUN_0061ba30 must agree too (room_may_go). A pinned room2 stays: `pins` holds the
-// rooms of the open town portal ends, FUN_0056d130 pinning both (FUN_0061aed0(room, 0)) and
-// FUN_00535430 clearing both as the pair closes; a pinned room keeps ageing and goes the sweep after
-// its pin clears. Status: a room not in `held` is past status 1, and a town or the Summit goes only
+// FUN_0061a3f0 -> FUN_0061ba30 must agree too (room_may_go). A pinned room2 stays (FUN_0061aed0(room, 0)):
+// `pins` holds the rooms of the open portal ends (FUN_0056d130, cleared for a town pair by FUN_00535430) and
+// the quests' (World::pinned_rooms); a pinned room keeps ageing and goes the sweep after its pin clears. Status: a room not in `held` is past status 1, and a town or the Summit goes only
 // while none of its rooms is held.
-// ponytail: the pin is modelled for town portals (object 59) only. FUN_0056d130 pins the red portals'
-// too (drlg.md "The pin" has the change); the quest objects' and missiles' FUN_0061aed0 calls are not
-// traced to d2d's state. The pin is one bit per room2, not a count, as FUN_0061bac0 sets it.
+// ponytail: `pins` is the ends open now (World::pinned_rooms; drlg.md "The pin"), so a room two ends share stays
+// pinned when a town pair closes there, where game.exe's one bit per room2 (FUN_0061bac0) clears. Some quest
+// pins are not derived (drlg.md "The pin" lists them).
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
                                                                     std::span<const RoomPosition> players,
                                                                     std::span<const RoomPosition> pins) {
@@ -1260,7 +1267,7 @@ void finish_level(Level& level) {
     // Each DT1 once: a level laid again keeps its lookup.
     if (level.lookup_dt1s > level.dt1s.size()) level.lookup_dt1s = 0;
     for (std::size_t file = level.lookup_dt1s; file < level.dt1s.size(); ++file)
-        for (const auto& tile : level.dt1s[file].tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
+        for (const auto& tile : level.dt1s[file]->tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
     level.lookup_dt1s = level.dt1s.size();
     // Collision grid from the same tiles the renderer draws: floors
     // (type 0) and walls/objects, but not shadows (13) or roofs (15).
@@ -1303,21 +1310,24 @@ void finish_level(Level& level) {
     level.tile_walk = level.walk;
 }
 
-LevelDt1s load_level_dt1s(Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, int type, d2d::dt1::Pixels pixels) {
+LevelDt1s load_level_dt1s(const GameData& game_data, Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets) {
     LevelDt1s dt1s;
-    dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, type);
+    dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, level.type);
     std::vector<std::pair<const d2d::drlg::Dt1File*, std::string>> files;
     for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)   // File 1..32: the row's 60-byte names (FUN_0061eb40)
-        if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == type)
+        if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == level.type)
             for (int i = 0; i < 32; ++i)
                 if (dt1s.heads.by_bit[std::size_t(i)]) files.emplace_back(dt1s.heads.by_bit[std::size_t(i)], std::string(assets.lvl_types.get(row, "File " + std::to_string(i + 1))));
     for (std::size_t k = 0; k < 3; ++k)
         if (dt1s.heads.always[k]) files.emplace_back(dt1s.heads.always[k], std::array{ "Act1/Outdoors/Blank.dt1", "Act1/Barracks/InvisWal.dt1", "Act1/Barracks/Warp.dt1" }[k]);
-    level.dt1s.reserve(files.size());                      // archive points into it
+    level.dt1s.reserve(files.size());
     for (const auto& [file_key, file] : files) {
-        auto bytes = mpqs.try_read(R"(data\global\tiles\)" + ds1_path_to_mpq(file));
-        if (!bytes) continue;
-        try { dt1s.archive[file_key] = &level.dt1s.emplace_back(*bytes, pixels); } catch (const std::exception& error) { d2d::log::warn("level {}: {}: {}", level.id, file, error.what()); }
+        try {
+            auto archive = game_data.tile_files->get(mpqs, R"(data\global\tiles\)" + ds1_path_to_mpq(file));
+            if (!archive) continue;
+            dt1s.archive[file_key] = archive.get();
+            level.dt1s.push_back(std::move(archive));
+        } catch (const std::exception& error) { d2d::log::warn("level {}: {}: {}", level.id, file, error.what()); }
     }
     return dt1s;
 }
@@ -2146,8 +2156,8 @@ static std::vector<d2d::drlg::Outdoor::RoomSeed> preset_generated(const GameData
     const auto row = d2d::drlg::level_row(assets.levels, level_id);
     if (!row) return {};
     std::vector<std::string> notes;
-    return d2d::drlg::generate_preset(assets.data, level_id, d2d::drlg::to_int(assets.levels.get(*row, "SizeX")),
-                                      d2d::drlg::to_int(assets.levels.get(*row, "SizeY")), d2d::drlg::level_seed(game_data.map_seed, level_id), notes);
+    const auto [width, height] = d2d::drlg::level_size(assets.levels, *row, game_data.difficulty);
+    return d2d::drlg::generate_preset(assets.data, level_id, width, height, d2d::drlg::level_seed(game_data.map_seed, level_id), notes);
 }
 
 // The DT1s a preset level's rooms pick from (FUN_0066d820); none for the miniature towns.
@@ -2359,7 +2369,7 @@ bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::
     const auto outdoor_level = d2d::rules::level_ids::act_of(level.id) == 2 ? d2d::drlg::act3_outdoor_level(assets.levels, game_data.layouts.act3_layout, level.id)
                                                                             : d2d::drlg::outdoor_level(assets.levels, game_data.layouts.layout_of(level.id), level.id);
     if (outdoor_level.rect.width == 0) { d2d::log::warn("{}: the layout didn't place it", level.name); return false; }
-    const auto dt1s = load_level_dt1s(level, mpqs, assets, level.type, game_data.tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
+    const auto dt1s = load_level_dt1s(game_data, level, mpqs, assets);
     assets.data.dt1s = &dt1s.heads;                          // stamps pick their shadows as they go (game.exe's rolls)
     auto outdoor = d2d::drlg::generate_outdoor(assets.data, outdoor_level, d2d::drlg::level_seed(game_data.map_seed, level.id));
     assets.data.dt1s = nullptr;
@@ -2410,7 +2420,7 @@ bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::Out
     const bool preset_level = d2d::drlg::to_int(assets.levels.get(row, "DrlgType")) == 2;
     if (maze.width == 0 && !preset_level) { d2d::log::warn("{}: no LvlMaze row", level.name); return false; }
     std::vector<std::string> notes;
-    const int size_x = d2d::drlg::to_int(assets.levels.get(row, "SizeX")), size_y = d2d::drlg::to_int(assets.levels.get(row, "SizeY"));
+    const auto [size_x, size_y] = d2d::drlg::level_size(assets.levels, row, game_data.difficulty);
     const auto seed = d2d::drlg::level_seed(game_data.map_seed, level.id);
     int court_file = level.id == d2d::rules::level_ids::kOuterCloister || level.id == d2d::rules::level_ids::kBarracks ? d2d::drlg::courtyard_file(game_data.layouts.act1_layout, d2d::drlg::act_seed(game_data.map_seed)) : -1;
     if (level.id == d2d::rules::level_ids::kLutGholein) court_file = d2d::drlg::lut_gholein_file(game_data.layouts.act2_layout);   // LutW / LutN by the Rocky Waste's side
@@ -2420,7 +2430,8 @@ bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::Out
         auto court_seed = d2d::drlg::level_seed(game_data.map_seed, 27);
         court_file = d2d::drlg::preset_file(assets.data, 27, court_seed, court_file);
         const auto [court_x, court_y] = d2d::drlg::level_origin(assets.levels, *court);
-        rect = { court_x, court_y, d2d::drlg::to_int(assets.levels.get(*court, "SizeX")), d2d::drlg::to_int(assets.levels.get(*court, "SizeY")) };
+        const auto [court_w, court_h] = d2d::drlg::level_size(assets.levels, *court, game_data.difficulty);
+        rect = { court_x, court_y, court_w, court_h };
     }
     if (level.id == d2d::rules::level_ids::kRiverOfFlame)   // FUN_00673320 hangs it under the Chaos Sanctuary
         for (const auto& placement : game_data.layouts.act4_layout)
@@ -2432,7 +2443,7 @@ bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::Out
     level.ds1 = d2d::ds1::Map(width, height, 4, 2);
     level.world_x = rect[0];
     level.world_y = rect[1];
-    const auto dt1s = load_level_dt1s(level, mpqs, assets, level.type, game_data.tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
+    const auto dt1s = load_level_dt1s(game_data, level, mpqs, assets);
     const auto placed = set_level_tiles(level, assets, dt1s, made, {}, notes);
     const auto walks = walk_slot_flags(assets, game_data, level.id);     // every room is a preset's (FUN_00667970)
     for (auto& flags : level.room_flags) flags |= walks;
@@ -2454,8 +2465,8 @@ std::optional<std::vector<d2d::drlg::Outdoor::RoomSeed>> camp_room_seeds(const G
     const auto row = d2d::drlg::level_row(assets.levels, d2d::rules::level_ids::kRogueEncampment);
     if (!row) return std::vector<d2d::drlg::Outdoor::RoomSeed>{};
     std::vector<std::string> notes;
-    return d2d::drlg::generate_preset(assets.data, d2d::rules::level_ids::kRogueEncampment, d2d::drlg::to_int(assets.levels.get(*row, "SizeX")),
-                                      d2d::drlg::to_int(assets.levels.get(*row, "SizeY")), d2d::drlg::level_seed(game_data.map_seed, d2d::rules::level_ids::kRogueEncampment), notes);
+    const auto [width, height] = d2d::drlg::level_size(assets.levels, *row, game_data.difficulty);
+    return d2d::drlg::generate_preset(assets.data, d2d::rules::level_ids::kRogueEncampment, width, height, d2d::drlg::level_seed(game_data.map_seed, d2d::rules::level_ids::kRogueEncampment), notes);
 }
 
 // The camp's DRLG rooms (preset_generated): the room seeds its tile picks roll on.
@@ -2494,7 +2505,7 @@ void lay_camp_picks(GameData& game_data, const d2d::drlg::OutdoorAssets& assets,
     const auto list = d2d::drlg::room_dt1_list(preset->second.dt1_mask, heads->second);
     if (list.size() != town.dt1s.size()) return;
     LevelDt1s dt1s{ heads->second, {} };
-    for (std::size_t index = 0; index < list.size(); ++index) dt1s.archive[list[index]] = &town.dt1s[index];
+    for (std::size_t index = 0; index < list.size(); ++index) dt1s.archive[list[index]] = town.dt1s[index].get();
     town.assets = &assets;                                // lay_tiles reads these three, relevel again later
     town.tile_dt1s = std::move(dt1s);
     town.preset_split = std::move(made);

@@ -31,8 +31,13 @@ struct HitRecords {
 
     // FUN_0057ca80 (from FUN_0057dbf0, the build's end): a new head, for a
     // player or monster target only (an object, a missile or an item none).
-    void add(UnitKey owner, UnitKey target, Record record) {
-        if (target.type == 0 || target.type == 1) nodes.insert(nodes.begin(), Node{ owner, target, std::move(record) });
+    void add(UnitKey owner, UnitKey target, Record&& record) {
+        if (target.type != 0 && target.type != 1) return;
+        auto& node = nodes.emplace_back();
+        node.owner = owner;
+        node.target = target;
+        node.record = std::move(record);
+        std::ranges::rotate(nodes, nodes.end() - 1);
     }
     // FUN_0057d690: the first (newest) record whose node names this pair.
     [[nodiscard]] Record* find(UnitKey owner, UnitKey target) {

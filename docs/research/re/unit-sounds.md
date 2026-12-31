@@ -426,8 +426,13 @@ The clock is `FUN_0044db00` (DAT_007a0498), 25 a second. In address order:
 | `004cbb35` | 0x34, the Tainted Sun | music_quest_tainted | 0 | 425 | 375 | yes | yes |
 | `004cbb5c` | 0x42, Mephisto | music_quest_mephisto | 0 | 425 | 375 | yes | no |
 | `004cbb83` | 0x4b, Diablo | music_quest_diablo | 0 | 475 | 325 | yes | no |
+| `004cbbaa` | 0x50, Shenk | music_quest_shenk | 0 | 500 | 475 | yes | yes |
+| `004cbbd1` | 0x52, Nihlathak | music_quest_nihlathak | 0 | 550 | 400 | yes | yes |
+| `004cbbf8` | 0x53, Baal | music_quest_baal | 0 | 525 | 425 | yes | yes |
 
-LoD's 0x50 (Shenk), 0x52 (Nihlathak) and 0x53 (Baal) follow at 0x4cbbaa..0x4cbbf8.
+The line is the class row's +0x24 + event - 0x21: for 0x50, 0x52 and 0x53,
+`<class>_act5_defeat_overseer`, `_defeat_nihlathak` and `_defeat_baal`.
+`tools/emu/quest_music_events.py` runs `FUN_004cb9c0` for events 0x21..0x53.
 The server sends 0x4b from `FUN_005b49c0` to each player with Terror's End
 bit 13 (0x5b4a20). d2d: `rules::QuestMusic`, `World::music_cue` and
 `rules::quest_line_due` (the line's delay), `Audio::quest_music`
@@ -874,8 +879,12 @@ The executable SHA-256 is pinned by the oracle. This is instruction-level
 execution under Unicorn with stubbed clock, random offsets, unit lookup and
 audio backend; it does not establish live visual or by-ear parity.
 
-Not done: the control missiles' fire/debris visuals, horadricstaff (31),
-anya center (54), royalstrikechaosice (58), skill
+Andariel's columns, floor fires and roof (`andycontrol0`, with
+andycolumnfirebase's ProgSound at age `0x13b`) are `client_shows.cpp`'s
+`andariel_burns` (`test_client_shows`, `test_andariel_control`).
+
+Not done: the other control missiles' fire/debris visuals, horadricstaff (31),
+royalstrikechaosice (58), skill
 client function 145 and the Diablo Walks the Earth realm event's shake.
 
 ## Plumbing d2d does its own way

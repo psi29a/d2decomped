@@ -41,9 +41,13 @@ Differences left in d2d (no way to reach either from its client is traced):
   (`FUN_0054b930`). d2d also opens talks its own way (its comment in
   `World::apply`).
 
-The walk to a skill's target holds that skill too (`FUN_00580a70` sets it
-before the walk starts), and d2d still switches weapons during it. Whether
-a get-hit that cuts a skill leaves it set is not traced.
+The walk up to a skill's target holds no skill, so game.exe switches weapons
+during it, as d2d does: `FUN_00549ba0` hands the skill's id to `FUN_00548a50`
+as the pending marker, `FUN_00548a50` calls `FUN_00580a70` with skill 0, and the
+walk's start (`FUN_0057f190` -> `FUN_0057f090`, 0x57f11f) clears the used skill
+(`FUN_00620210(unit, 0)`). The skill is set when the walk's end starts it
+(`FUN_00580c20`, 0x580e01). `uv run python skill_walk_hold.py --mutation-check`;
+`tests/game/test_swap_mid_skill.cpp`.
 
 ## The senders (SCmd.cpp)
 

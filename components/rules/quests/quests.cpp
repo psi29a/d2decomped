@@ -131,6 +131,19 @@ void chain(int quest, DenQuest& den, BurialQuest& burial, CainQuest& cain, Tower
     }
 }
 
+// Act 2's +0xf0s: FUN_005991c0 and FUN_0059a480 pass on once their quest is done (state 5) or shut, FUN_0059d450 always,
+// LAB_0059b500 only as it opens (FUN_0059b4a0: back round to the Seven Tombs', to stop here).
+void act2_chain(int quest, const RadamentQuest& radament, SevenTombsQuest& tombs, const TaintedSunQuest& tainted, ArcaneQuest& arcane) {
+    for (;;) {
+        switch (quest) {
+        case RadamentQuest::kQuest: if (radament.open && radament.state != 5) return; quest = SevenTombsQuest::kQuest; break;
+        case SevenTombsQuest::kQuest: tombs.chain(); quest = TaintedSunQuest::kQuest; break;
+        case TaintedSunQuest::kQuest: if (tainted.open && tainted.state != 5) return; quest = ArcaneQuest::kQuest; break;
+        default: if (!arcane.open || arcane.state != 0) return; arcane.chain(); quest = SevenTombsQuest::kQuest; break;
+        }
+    }
+}
+
 QuestText quest_text(const d2d::rules::QuestBits& quest_bits, int quest, const QuestState& quest_state) {
     // The entries at 0x723f30: quests 1..6, 9..14, 17..22, 25..27 and 35..40 have a record.
     const bool act4 = quest >= 25 && quest <= 27, act5 = quest >= 35 && quest <= 40;
@@ -942,7 +955,8 @@ auto SummonerQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int string
 auto SevenTombsQuest::join(QuestBits& quest_bits) -> void {           // LAB_0059d4f0
     quest::set(quest_bits, 10, 9, false);
     if (quest::bit(quest_bits, 10, 0)) { later = true; staff_placed = true; }
-    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { open = false; return; }
+    // Done: data +0x3d (0x59d5a4). He is still there, and goes at his first think (World::tyrael_frame).
+    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { open = false; tyrael_done = true; return; }
     if (quest::bit(quest_bits, kQuest, 2)) { log = 1; state = 2; }
     else if (quest::bit(quest_bits, kQuest, 3)) { log = 5; state = 5; }
     else if (quest::bit(quest_bits, kQuest, 4)) { log = 6; state = 5; }
@@ -984,8 +998,8 @@ auto SevenTombsQuest::enter(QuestBits& quest_bits, int from, int dest, int playe
     mark(quest_bits);
 }
 
-// `summoner_done`: the game's quest 13 bit 13 (Drognan stays quiet in block 1).
-auto SevenTombsQuest::talk(const QuestBits& quest_bits, int npc, bool summoner_done, int player) const -> std::vector<QuestMsg> {
+// `arcane_done`: the game's quest 12 bit 13 (0x59c61e), the journal's portal open: Drognan stays quiet in block 1.
+auto SevenTombsQuest::talk(const QuestBits& quest_bits, int npc, bool arcane_done, int player) const -> std::vector<QuestMsg> {
     auto lines = [&](int block) {
         std::vector<QuestMsg> out;
         for (const auto& entry : kBlocks[block]) if (entry.npc == npc) out.push_back({ entry.string, entry.greet });
@@ -1001,7 +1015,7 @@ auto SevenTombsQuest::talk(const QuestBits& quest_bits, int npc, bool summoner_d
     const bool b13 = quest::bit(quest_bits, kQuest, 13);
     if ((quest::bit(quest_bits, kQuest, 0) && !b13) || (state > 3 && !b13)) return {};
     const int block = state - 1;
-    if (block == 1 && npc == 177 && summoner_done) return {};
+    if (block == 1 && npc == 177 && arcane_done) return {};
     if (block < 0 || block > 4) return {};
     return lines(block);
 }
@@ -1031,7 +1045,6 @@ auto SevenTombsQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
             quest::set(quest_bits, kQuest, 3);
             out.act3 = true;
         }
-        if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 3) && !quest::bit(quest_bits, kQuest, 4)) quest::set(quest_bits, kQuest, 14);   // LAB_0059c9f0
         tyrael_portal = true;
         tyrael_pending = true;
         return out;
@@ -1061,14 +1074,15 @@ auto SevenTombsQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
 
 // The talk with `npc` closed (LAB_0059c760): Tyrael's log 4 (0x59c798), Jerhyn's log 1 after 430 (0x59c7c4) or
 // 6 after 442 (0x59c7e2), each flag 1.
-auto SevenTombsQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
-    if (npc == kTyrael) { if (tyrael_pending) { log = 4; tyrael_pending = false; news = true; } return; }
-    if (npc != kJerhyn) return;
+auto SevenTombsQuest::talk_closed(QuestBits& quest_bits, int npc) -> bool {
+    if (npc == kTyrael) { if (tyrael_pending) { log = 4; tyrael_pending = false; news = true; } return false; }
+    if (npc != kJerhyn) return false;
     if (jerhyn_pending) { log = 1; jerhyn_pending = false; }
     else if (reward_pending) { log = 6; reward_pending = false; }
-    else return;
+    else return false;
     news = true;
     mark(quest_bits);
+    return true;                                         // 0x59c7fb
 }
 
 // Duriel died (FUN_0059d050). `by_him`: the player at his death without
@@ -1134,9 +1148,11 @@ auto TaintedSunQuest::enter(int from, int dest, int player) -> bool {
 // A quest-clock step (QuestClock). The darkness's dark_in counts ticks:
 // it goes on the (dark_in + 1)th step (LAB_0059ed80: log 1, flag 1 at 0x59a364); the altar's timer
 // (LAB_0059a700) sends log 3 (flag 1, 0x59a71e).
-auto TaintedSunQuest::tick(QuestBits& quest_bits) -> void {
-    if (dark_in >= 0 && dark_in-- == 0 && !dark) { darken(); news = true; mark(quest_bits); }
+auto TaintedSunQuest::tick(QuestBits& quest_bits) -> bool {
+    const bool darkens = dark_in >= 0 && dark_in-- == 0 && !dark;
+    if (darkens) { darken(); news = true; mark(quest_bits); }
     if (log_in > 0 && --log_in == 0 && state == 4) { log = 3; news = true; }
+    return darkens;                                      // 0x59edb3
 }
 
 // The altar's room comes up (InitFn 20 -> FUN_0059a3f0): in the temple,
@@ -1186,6 +1202,7 @@ auto TaintedSunQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
     if (!open) quest::set(game_bits, kQuest, 13);
 }
 
+// The altar used (FUN_0059a7e0): refused, or once: the operator's bits, the sun back, state 4.
 auto TaintedSunQuest::use_altar(QuestBits& quest_bits, QuestBits& game_bits, bool has_amulet, bool has_staff) -> Use {
     const bool has_it = quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1);
     if (has_it && (quest::bit(quest_bits, 10, 0) || has_amulet || has_staff)) return { .refused = true };
@@ -1196,7 +1213,12 @@ auto TaintedSunQuest::use_altar(QuestBits& quest_bits, QuestBits& game_bits, boo
     if (!open) return out;
     dark = false;
     quest::state_to(state, 4);
-    out.took_part = credit(quest_bits);       // LAB_0059a730: voice 0x34
+    if (!quest::bit(quest_bits, kQuest, 0)) {   // the operator's own share: a closed one too
+        quest::set(quest_bits, kQuest, 1);
+        quest::set(quest_bits, kQuest, 13);
+        quest::set(quest_bits, kQuest, 14, false);
+    }
+    out.took_part = quest::bit(quest_bits, kQuest, 13);   // LAB_0059a730: voice 0x34
     quest::set(game_bits, kQuest, 13);
     log_in = quest_timer_steps(10);
     return out;
@@ -1276,11 +1298,13 @@ auto CainQuest::said(QuestBits& quest_bits, int npc, int string, bool bks, int p
 }
 
 // The talk with `npc` closed (FUN_005921b0): Tristram Cain's sets +0x93.
-auto CainQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
+auto CainQuest::talk_closed(QuestBits& quest_bits, int npc) -> bool {
     if (npc == kCain) tristram_talked = true;
-    if (npc != kAkara) return;
+    if (npc != kAkara) return false;
+    const bool marks = akara_log || decipher_log;        // 0x5921fe, 0x592230
     if (akara_log) { log = 1; akara_log = false; news = true; mark(quest_bits); }      // flag 1 (0x5921e9)
     if (decipher_log) { log = 3; mark(quest_bits); decipher_log = false; news = true; }   // flag 1 (0x59221f)
+    return marks;
 }
 
 // The player went from level `from` to `dest` (FUN_00596de0). True:

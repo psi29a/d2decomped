@@ -115,6 +115,7 @@ struct UnitState {
     bool hidden = false;              // a quest-gated NPC who isn't here (yet)
     d2d::rules::Rng client_seed;      // the client unit's seed (+0x20: client_unit_seed), once client_seeded: its look's draw
     bool client_seeded = false;
+    int shiver_frames = 0;            // client frames its Shiver Armor's state function has run (Fight::sanctuary_gleams)
     bool alert = false;               // has something new to say on a quest: the balloon over its head
     std::string_view mode;            // an object's mode now, "" = its start mode (Npc::mode)
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
@@ -246,6 +247,8 @@ struct Monster {
     bool help_sound = false;                  // a caged prisoner's cry (RescueQuest::kHelpMe)
     int skill_sound = -1;                     // the skill it just started (its start sounds, FUN_004c6140: Fight::monster_sounds), -1 none
     struct Landed { int skill = -1, to_x = 0, to_y = 0; float from_x = 0, from_y = 0; };
+    struct VineTrail { int count = 0, x = 0, y = 0; };
+    VineTrail vine_trail;                     // a druid's vine: the frames since its client last laid one, and the act subtile it lay on (player_shows.hpp)
     Landed landed;                            // the skill whose do just ran, for what only a client shows of it (monster_shows.hpp)
     // In a game target list (+0xd0 not 0xb): an evil monster's search takes a
     // good one only from list 8. A prisoner (FUN_00588600's) is in none till its
@@ -439,6 +442,9 @@ struct Monster {
     // Gone from the game without dying (FUN_005ddfc0: the Dark Wanderer at
     // his walk's end): no corpse, no kill, not drawn.
     bool gone = false;
+    // Its room was freed with no player near (Fight::put_away): the frame that was, and the room it's to come back with.
+    struct Away { std::uint32_t frame = 0; std::size_t room = 0; };
+    std::optional<Away> away;
     // MonStats killable (game.exe: unit flag 0x4 off, FUN_005dca70's test):
     // the Dark Wanderer, the compelling orb. No one targets or hits it.
     bool killable = true;
@@ -466,6 +472,9 @@ struct Monster {
     int breath = -1;
     std::uint32_t breath_until = 0, breath_next = 0;
     bool breath_state = false;
+    // A breath's mode under way (its mode_ms) and where it's aimed, for the client's flames (Fight::monster_shows).
+    struct BreathAim { std::uint32_t mode_ms = 0; std::optional<std::pair<float, float>> target; };
+    std::optional<BreathAim> breath_aim;
     // Act 4's: Diablo's kept point (his leader word, kind 10: his own spot at
     // his first think, FUN_0058ef40); a knight's Bone Armor up since its
     // think, and its absorb pool (stat 132, the cast's aurastat calc, in 256ths).
@@ -532,7 +541,7 @@ struct Monster {
     // state on it): not gone, in DD, not used (raised, eaten, exploded: corpse_used
     // stands for revive / corpseexp / redeemed), not shattered (state 107).
     [[nodiscard]] bool usable_corpse() const { return !gone && mode == "DD" && !corpse_used && !shatter; }
-    [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
+    [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising && !away; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
     [[nodiscard]] bool takes_blow() const { return targetable() && align != 2; }   // Fight::land's test: a converted one is no foe (FUN_00554200)
     // The cursor drops it (FUN_00466870 -> FUN_00465c60, cursor-units.md): in town
     // nothing for alignment; elsewhere MonStats2 alSel passes, noSel refuses, else
@@ -739,6 +748,7 @@ struct Missile {
     std::optional<std::pair<int, int>> clt_burn;       // client hit 12's radius and frames (its skill's, Fight::burst)
     bool unseen = false;                               // the server's alone (Blizzard's shards): no client sees or seeds it
     int birth_sound = 0;                               // a Sounds.txt row cued on it as it's made (client do 51's ProgSound)
+    bool holy_puff = false;                            // Holy Bolt's puff on what it struck (rules::client_holy_touch)
     bool healed = false;                               // a recycler delay's heal given (missile do 29 / 33)
     // Its unit seed (+0x20): {a game seed step, 666}, as FUN_0059fa30 makes it
     // (FUN_00555230 type 3 -> FUN_00552df0 -> FUN_00650e40). Fight::missile_tick

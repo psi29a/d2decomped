@@ -98,6 +98,7 @@ dead, +0xac freed, +0xb0 prisoner ids (3 × 5), +0x108 cage emptied,
   door +2, prisoners only); still caged → log 5 (`FUN_00588dd0`) and
   rand(1000) < 100 S->C 0x8a (its client plays wussie_help_me, 0x11ff).
   Stands 25.
+  Checked: `tools/emu/wussie_think.py`, `tests/game/test_wussie_think.cpp`.
 - The portal's spot (`FUN_005888d0`): the dead door's subtile + 2 on x
   (`FUN_00620870`, then `+2`), in the room near the player's that holds it
   (`FUN_00463740`, 0x5889ef), made there by `FUN_00555230` (0x588a13)
@@ -175,7 +176,8 @@ second scroll.
   (drehyaiced goes, `FUN_005891d0`); again once if lost.
 - Anya 20136 with bit 1: a rare class item at the player's level
   (0x735f6c / 0x735efc / 0x735f34 by difficulty, {codes, count} per class,
-  rand(count) on the quest seed), bit 9 (done with 8), bit 10.
+  rand(count) on the quest seed; not a single player game (+0x6a not 3):
+  normal's up to level 45 in Nightmare, 65 in Hell, 0x5898d0), bit 9 (done with 8), bit 10.
 
 - **Anya's walk home**: once thawed, `Q33_AnyaTimerCallback`
   (`FUN_0058a730`) re-arms itself every 25 frames and drives her anim
@@ -338,7 +340,8 @@ those helpers are not established by this check.
   do 34 (`FUN_005b04a0`): from frame Param1 (25), each frame rand(2) picks
   SubMissile1 (lightning control, delay Param2 3) or SubMissile2 (poison
   control, Param3 45), laid when its age divides by that delay; Range 75.
-  The controls live a frame (srvdo 3, AlwaysExplode); at their end hit 58
+  The controls hit as they're laid (0x5b0620) and again a frame on, as their
+  Range (1) ends (missile-do-34.md): hit 58
   (`FUN_005acdf0`): baal taunt lightning at a random subtile within sHitPar1
   (10), or hit 59 (`FUN_005acf20` → `FUN_005a9370`): baal taunt poison the
   8 even ways of 0x6e2510 / 0x6e24d0 at Param1 << 7 and the odd ones at
@@ -546,7 +549,9 @@ main menu.
   `Screen::Endgame` in endgame2's layout. A local co-op partner's D2X_OUT
   plays on the shared screen and they alone leave (`coop_ending`; no
   endgame screen, d2d's call). A host's 0x61 goes the same way
-  (netgame.cpp). ponytail: a LAN joiner gets bit 10 and no 0x61, and stays.
+  (netgame.cpp). A LAN joiner's is left pending by the World and sent by the
+  LAN host as its `Movie` frame (`Host::send_movie`, FUN_0053d940's message);
+  the joiner plays it, leaves and gets the endgame screen.
   Without bit 13 the portal plays `Fight::impossible`. The screen's skip
   for a character already titled past the game's difficulty isn't kept:
   the portal needs this game's first clear.

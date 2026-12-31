@@ -8,6 +8,7 @@
 #include "language.hpp"
 #include "level.hpp"
 #include "log.hpp"
+#include "tile_files.hpp"
 
 #include <bin_table.hpp>
 #include <combat.hpp>
@@ -86,6 +87,7 @@ std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
     if (info.clt_do == 62) return { 607, 608, 609, 610, 611, 285, 618, 617 };
     if (info.clt_do == 64) return { 626, 631, 632, 633, 634, 635, 636, 637 };
     if (info.clt_do == 66) return { 635, 636, 637 };
+    if (info.clt_hit == 9) return { 204 };
     if (info.clt_hit == 37) return { 349 };
     if (info.clt_hit == 38) return { 352 };
     if (info.clt_hit == 42) return { 375 };
@@ -155,10 +157,8 @@ void load_town(GameData& game_data, d2d::mpq::Stack& mpqs, const char* ds1_path)
     game_data.town.dt1s.reserve(files.size());
     for (const auto& file : files) {
         const auto mpq_path = ds1_path_to_mpq(file);
-        auto dt1_bytes = mpqs.try_read(mpq_path);
-        if (!dt1_bytes) continue;
         try {
-            game_data.town.dt1s.emplace_back(*dt1_bytes, game_data.tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
+            if (auto archive = game_data.tile_files->get(mpqs, mpq_path)) game_data.town.dt1s.push_back(std::move(archive));
         } catch (const std::exception& error) {
             d2d::log::warn("world: {}: {}", mpq_path, error.what());
         }
@@ -174,7 +174,7 @@ void load_town(GameData& game_data, d2d::mpq::Stack& mpqs, const char* ds1_path)
 // Blood Moor went) and where both sit.
 void place_act1(GameData& game_data, d2d::mpq::Stack& mpqs, const d2d::drlg::OutdoorAssets& act1, std::uint32_t map_seed) {
     game_data.map_seed = map_seed;
-    const auto layout = d2d::drlg::act1_from_map_seed(d2d::drlg::level_defs(act1.levels), map_seed);
+    const auto layout = d2d::drlg::act1_from_map_seed(d2d::drlg::level_defs(act1.levels, game_data.difficulty), map_seed);
     static constexpr std::array<const char*, 4> kTown = { R"(data\global\tiles\ACT1\TOWN\townN1.ds1)",
                                                            R"(data\global\tiles\ACT1\TOWN\townE1.ds1)",
                                                            R"(data\global\tiles\ACT1\TOWN\townS1.ds1)",
@@ -184,10 +184,10 @@ void place_act1(GameData& game_data, d2d::mpq::Stack& mpqs, const d2d::drlg::Out
         if (placement.level == 1) { game_data.town.world_x = placement.x; game_data.town.world_y = placement.y; }
     game_data.layouts.act1_layout = layout;
     // Each act's layout, as FUN_00678ad0 picks it by act.
-    game_data.layouts.act2_layout = d2d::drlg::act2_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
-    game_data.layouts.act3_layout = d2d::drlg::act3_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
-    game_data.layouts.act4_layout = d2d::drlg::act4_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
-    game_data.layouts.act5_layout = d2d::drlg::act5_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act2_layout = d2d::drlg::act2_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act3_layout = d2d::drlg::act3_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act4_layout = d2d::drlg::act4_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act5_layout = d2d::drlg::act5_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
 }
 
 // Monster tables (MonStats, MonStats2, MonLvl), unique names and mods, and
@@ -372,7 +372,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (std::size_t row_index = 0; row_index < skills_table.size(); ++row_index) {
         skill_missiles.emplace(skills_table.get(row_index, "srvmissile"));
         skill_missiles.emplace(skills_table.get(row_index, "CltMissile"));
-        for (const char* column : { "srvmissilea", "srvmissileb", "srvmissilec", "cltmissilea", "cltmissileb", "cltmissilec" }) skill_missiles.emplace(skills_table.get(row_index, column));
+        for (const char* column : { "srvmissilea", "srvmissileb", "srvmissilec", "cltmissilea", "cltmissileb", "cltmissilec", "cltmissiled" }) skill_missiles.emplace(skills_table.get(row_index, column));
         const auto srvdofunc = d2d::rules::ServerDoFunction(num(skills_table.get(row_index, "srvdofunc")));
         if (const std::string missile_name(skills_table.get(row_index, "srvmissilea"));
             (srvdofunc == d2d::rules::ServerDoFunction::kVariantMissile || srvdofunc == d2d::rules::ServerDoFunction::kDoomKnightMissile) && !missile_name.empty())   // necromage1..4, undeadmissile1..4
@@ -425,6 +425,10 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_ids.emplace(name, id);
     }
     const auto id_of = [&](const std::string& name) { const auto found = missile_ids.find(name); return found == missile_ids.end() ? -1 : found->second; };
+    // cltactivefunc 89 (FUN_004f0f30, the druid's walking vines, on Skills.txt row 294): cltmissilec or the row after it, by number.
+    if (constexpr std::size_t kVineAttack = 294; skills_table.size() > kVineAttack)
+        if (const auto next = missile_names.find(id_of(std::string(skills_table.get(kVineAttack, "cltmissilec"))) + 1); next != missile_names.end())
+            skill_missiles.emplace(next->second);
     // and the rows those name in turn, to a fixed point: every sub, hit and explosion column, the server's and the
     // client's, and the ones a client function takes by number (client do 13's between CltSubMissile1 and 2: blizzard1..4;
     // client_rows).
@@ -712,6 +716,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.do_sound = sound("dosound"); skill_row.tgt_sound = sound("tgtsound"); skill_row.prg_sound = sound("prgsound"); skill_row.clt_st_func = number("cltstfunc");
         skill_row.do_sound_a = sound("dosound a"); skill_row.do_sound_b = sound("dosound b"); skill_row.clt_do_func = number("cltdofunc");
         skill_row.clt_missile = text("cltmissile");
+        skill_row.clt_missile_d = text("cltmissiled");
         for (std::size_t i = 0; i < 3; ++i) {
             skill_row.clt_missile_abc[i] = text("cltmissile" + std::string(1, char('a' + i)));
             skill_row.clt_calc[i] = calc("cltcalc" + std::to_string(i + 1));
@@ -874,6 +879,10 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     }
     d2d::log::info("  Skills: {} rows, {} calcs, {} unreadable", skill_tables.rows.size(), calcs, bad.size());
     for (const auto& failed : bad) d2d::log::info("  not implemented: calc {}", failed);
+    // FUN_005c9480 (do 18) -> FUN_005c6dc0: a self state takes its skill's passivestats too, Fade's stat 181.
+    for (const auto& skill : game_data.skills.rows)
+        if (skill.srvdofunc == d2d::rules::ServerDoFunction::kSelfState && std::ranges::contains(skill.passive_stat, int(d2d::d2s::kFade)))
+            game_data.fade_states.push_back(skill.aurastate);
 }
 
 // Act 1 town NPCs from the DS1's type-1 objects: id -> MonPreset.txt
@@ -1081,6 +1090,13 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         const auto found = game_data.overlays.find(std::string(name));
         return found == game_data.overlays.end() || found->second.file.empty() || found->second.file == "null" ? nullptr : &found->second;
     };
+    // A mod's param as FUN_006336a0 looks it up once no skill has it: a MonType row, then a States one.
+    const auto param_rows = [&](const d2d::txt::Table& table, const char* column) {
+        for (std::size_t row = 0; row < table.size(); ++row)
+            if (const auto name = table.get(row, column); !name.empty()) game_data.rules.param_row.emplace(d2d::rules::lower_case(name), int(row));
+    };
+    param_rows(txt("MonType"), "type");
+    param_rows(txt("States"), "state");
     struct StateSounds { std::string state, on, off; };
     std::vector<StateSounds> state_sounds;     // resolved once Sounds.txt is in, below
     if (const auto states_table = txt("States"); states_table.size() > 0)
@@ -1221,7 +1237,9 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 std::atoi(std::string(table->get(row, "levelreq")).c_str()), std::string(table->get(row, "flippyfile")),
                 std::string(table->get(row, "dropsound")), std::atoi(std::string(table->get(row, "dropsfxframe")).c_str()),
                 std::string(table->get(row, "usesound")),
-                table == &weapons ? std::atoi(std::string(table->get(row, "rangeadder")).c_str()) : 0 };
+                table == &weapons ? std::atoi(std::string(table->get(row, "rangeadder")).c_str()) : 0,
+                std::string(table->get(row, "uniqueinvfile")), std::string(table->get(row, table->col("setinvfile"))),   // misc.txt has no setinvfile
+                table->get(row, "transparent") == "1" ? std::atoi(std::string(table->get(row, "transtbl")).c_str()) : -1 };
     std::vector<std::string> type_order;
     for (std::size_t row = 0; row < types.size(); ++row) {
         const std::string code(types.get(row, "Code"));
@@ -2257,7 +2275,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         if (patched) check_patch_layer(mpqs);
 
         GameData game_data;
-        game_data.tile_pixels = tile_pixels;
+        game_data.tile_files = std::make_shared<TileFiles>(tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
         {
             const auto use = mpqs.try_read(R"(data\local\use)");
             game_data.language = language_id(use && !use->empty() ? std::optional((*use)[0]) : std::nullopt);

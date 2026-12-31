@@ -317,8 +317,11 @@ needing a flail / a Cube (`FUN_005bb7b0`).
   class's case in `FUN_005a49b0`'s switch, 0x5a4ea4 → 2) carry the record.
   Each death (`FUN_005bbc00`): the first drops `qf1 ` per player needing it,
   the next `box ` per player without; the last: state 6 / 7, everyone in act
-  3 in the killer's room or next to it bit 13 and bit 0 (Khalim's Will done)
-  or bit 4 (`FUN_005bae20`), the rest bit 14. The orb (0x16e) dying: unit flag
+  3 by the last Councillor's body (its room or one next to it) bit 13 and
+  bit 0 (Khalim's Will done) or bit 4 (`FUN_005bae20`), then each with bit
+  13 brings their party in act 3 (`LAB_005bb6c0`, `LAB_005bb640`), the rest
+  bit 14 (`LAB_005bb710`); each with bit 13 gets unit event 0x40
+  (`LAB_005bb770`). The orb (0x16e) dying: unit flag
   0x20000.
 - **Object initialization** (`FUN_005bbb70`): looks up quest record 0x13
   and, when its data byte +0xc is nonzero, sets the supplied object's mode

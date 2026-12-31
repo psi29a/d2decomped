@@ -15,6 +15,7 @@
 #include <dc6.hpp>
 #include <dcc.hpp>
 #include <font.hpp>
+#include <layer_effect.hpp>
 #include <log.hpp>
 #include <palette.hpp>
 
@@ -118,6 +119,7 @@ struct Scene : GameData {
         std::function<std::shared_ptr<const d2d::dcc::Sprite>(const std::string& file)> open_layer;
         mutable std::array<std::shared_ptr<const d2d::dcc::Sprite>, 16> opened;
         std::array<const std::uint8_t*, 16>            tint{};   // each layer's colormap (256), null: none
+        std::array<int, 16> effect = [] { std::array<int, 16> none{}; none.fill(d2d::rules::kNoEffect); return none; }();   // each layer's item's draw effect (rules::layer_effect)
         std::string                                    kind;     // D2D_ANIM_LOG's kind (chars, monsters, objects, ...)
         mutable bool                                   noted = false;   // logged: a frame of it reached the screen
         [[nodiscard]] const d2d::dcc::Sprite& layer(std::size_t layer_index) const {
@@ -137,7 +139,7 @@ struct Scene : GameData {
     };
     // Loaded on first use and kept — decoding every composite up front
     // doubled startup. `mutable` so the const Scene renderers can fill it.
-    mutable std::map<std::array<std::uint8_t, 35>, PlayerAnim> composites;
+    mutable std::map<std::array<std::uint8_t, 38>, PlayerAnim> composites;
     // Class animations — 7 classes × 5 states, per the RE'd class table at
     // 0x00708a00. State order matches D2's suffix scheme: nu1, nu2, fw,
     // nu3, bw. Class order (rows in the table): assassin, druid, amazon,
@@ -164,9 +166,10 @@ struct Scene : GameData {
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> item_sprites;
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> flippy_sprites;
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> hireable_icons;
-    const d2d::dc6::Sprite* flippy(const std::string& code) const;   // an item code's ground animation
-    // An item's inventory graphic: the unique's/set item's own invfile,
-    // else the picture variant (ItemTypes InvGfx<n>), else the base's.
+    // An item's ground animation's file, "" none (rules::ground_art), and the file's sprite.
+    [[nodiscard]] std::string_view flippy_file(const d2d::d2s::Item& item) const;
+    const d2d::dc6::Sprite* flippy(std::string_view file) const;
+    // An item's inventory graphic (rules::inventory_art).
     const d2d::dc6::Sprite* item_sprite(const d2d::d2s::Item& item) const;
     const d2d::dc6::Sprite* hireable_icon(const std::string& name) const;   // ui\Hireables\<name>.dc6: a merc's / pet's portrait
     // The item's colormap (256 entries), or null (FUN_0062c100): inv, the
@@ -193,6 +196,7 @@ struct Scene : GameData {
         return mapped(base, item_map(item, true));
     }
     std::vector<std::string> unique_inv, set_inv;             // invfile, rows as item_names
+    std::vector<std::string> unique_flippy, set_flippy;       // flippyfile, the same rows
     d2d::dc6::Sprite popbelt;                          // PANEL\ctrlpnl_popbelt
     std::unordered_map<std::string, std::array<std::string, 6>> type_invgfx;
     std::array<d2d::dc6::Sprite, 2> stash_panel;
@@ -286,7 +290,7 @@ struct Scene : GameData {
     // The town miniatures' cel files 1..3 (FUN_0045a2b0): Act2Map, Act4Map,
     // ExTnMap, and their "...S" for the mini map; [0] unused (MaxiMap above).
     std::array<d2d::dc6::Sprite, 4> automap_miniatures, automap_miniatures_small;
-    std::unordered_map<std::string, d2d::dcc::Sprite> missile_cels;   // a missile's CelFile DCC, by Missiles.txt row name
+    std::unordered_map<std::string, d2d::dcc::Sprite> missile_cels;   // by CelFile: the rows that name one share it
     std::array<d2d::dc6::Sprite, 4> rain_splash;       // UncompOverlays\Rain1..4 (Rain3 / 4 splash where drops fall)
     std::array<d2d::dc6::Sprite, 4> mud_bubble;        // UncompOverlays\bubble1..4 (bubble3 where a Mud level's water bubbles)
     d2d::dcc::Sprite npc_alert;                        // Overlay.txt npcalert: NPCSpeechBalloon.dcc

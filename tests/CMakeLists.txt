@@ -114,6 +114,9 @@ set_tests_properties(test_load_gold_missing_cases PROPERTIES SKIP_REGULAR_EXPRES
 # End-to-end: headless d2d driven over devctl (SDL dummy driver).
 # Python3_EXECUTABLE rather than `python3`: Windows installs it as python.exe.
 if (Python3_Interpreter_FOUND)
+    # The scripts' own socket helper, without d2d.
+    add_test(NAME test_devctl_client
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_devctl_client.py)
     add_test(NAME smoke_d2d
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/smoke_d2d.py $<TARGET_FILE:d2d>)
     # Local co-op over devctl's virtual pads (docs/design/local-coop.md).
@@ -192,3 +195,6 @@ if (d2d_test_env)
         set_tests_properties(smoke_d2d coop_d2d coop_lobby_d2d keyboard_bindings_d2d pad_identify_classic_d2d pad_identify_d2d pad_menus_d2d pad_controls_ux_d2d pad_portal_d2d pad_seed_d2d pad_skill_use_d2d pad_use_d2d renderer_d2d touch_controls_d2d touch_corpse_d2d ${d2d_quest_tests} PROPERTIES ENVIRONMENT "${d2d_test_env}")
     endif()
 endif()
+
+# With the game files, a skipped test fails.
+add_subdirectory(no_skips)

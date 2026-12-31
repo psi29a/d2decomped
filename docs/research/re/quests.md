@@ -732,8 +732,13 @@ timing oracle and regression cases.
 - **Stats:** each stat goes back to the class's CharStats base, with the
   difference moved to or from stat 4. Energy (`FUN_00570a80`) and
   vitality (`FUN_00570b60`) also change max mana, life and stamina by the
-  per-point quarters. Current values rise with them, or are cut down to
-  the new max.
+  per-point quarters. Current values rise with them; then a current
+  above its total max (`FUN_00625480`) is set to it (0x570b1b, 0x570c0b,
+  0x570c5e). A stat already at its base changes nothing (0x570a85,
+  0x570b69 return for 0), so a stamina potion's max + 0x100 (0x5bef4e)
+  stays. A stat point spent (`FUN_0054bd10` -> `FUN_00570d60`) runs the
+  same two with 1, so there it is cut. Oracle:
+  `tools/emu/stat_point_pools.py` (tests/test_stat_point_pools.cpp).
 
 d2d: `rules::respec`, `cmd::Respec` (0x38 kind 3), `open_respec_menu`.
 Quest menus now open after the quest speech, as game.exe builds them
@@ -831,6 +836,19 @@ Den's count. All six Act 1 records are in (quests-act1.md).
   the lines left-aligned at x 16 (0x724214), from y 270 (0x724210), 20
   apart, wrapped to 270 (FUN_00502970). Not drawn while a questlast replay
   plays (0x7bf2b3).
+- **The replay** (`FUN_004a27d0`, questlast let go): `FUN_004a1320` with the
+  message, EDX 1 (0x4a281a) and 0 opens the speech in the panel: x the
+  panel's, top 0x105 below the panel's (0x4a1356), its voice with it. With
+  `DAT_007bf236` 1 `FUN_0049d5a0` draws the rising lines and no dark box.
+  0x7bf2b3 is set, and the log's presses and releases do nothing.
+  `FUN_0049e7e0` keeps 0x4a27b0 as the speech's end: it clears 0x7bf2b3 and
+  itself, called when the speech is over (`FUN_004a0770`) or cut
+  (`FUN_004a08c0`), so the log answers again.
+- **What cuts it:** a press or a typed key after 100 ms, as any speech
+  (`FUN_004a1770`). The speech's handlers are registered after the log's, run
+  first (npc-menu.md) and end the message (`FUN_00420290`), so a press on
+  Close, or Esc, only cuts it; the next one shuts the log. A quest's news
+  doesn't move the pick meanwhile (0x4a2f4a).
 - **Clicks:** an icon is held only when it has text (+0x264), with
   cursor_button_click (Sounds.txt 4); let go on the same icon and it is
   picked and remembered for the tab (0x7bf2bd). Hit boxes 0x38 × 0x34 at
@@ -1167,8 +1185,7 @@ In a joined game the log is the host's (0x52 / 0x5d / 0x29, net-packets.md
 "Quests"), and d2d's own records don't act (`World::hosted_quests`).
 ponytail: a change in the View's log state stands in for each 0x5d (so a
 log change the server keeps to itself, Burial's 13 at the reward, also
-brings the button); the player's act is taken as Act 1's; the description
-stays up while questlast replays.
+brings the button); the player's act is taken as Act 1's.
 
 ## QUESTS.CPP helpers (second pass)
 

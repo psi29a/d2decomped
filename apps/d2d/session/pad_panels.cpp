@@ -430,7 +430,8 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
     const int screen_kind = pad_screen();
     // Something is always lit: where the last choice went, the nearest one.
     if (pad_playing && !controls.open && !game_menu.open && !help.open && !gold_box && skillbar.picking != 3)
-        if (const auto all = pad_boxes(); !all.empty() && pad::box_at(all, mouse.x, mouse.y) < 0) pad_goes(mouse, all[std::size_t(pad::box_nearest(all, mouse.x, mouse.y))]);
+        if (const auto all = pad_boxes(); pad::box_at(all, mouse.x, mouse.y) < 0)
+            if (const int nearest = pad::box_nearest(all, mouse.x, mouse.y); nearest >= 0) pad_goes(mouse, all[std::size_t(nearest)]);
     if (std::exchange(pad_items.screen, screen_kind) != screen_kind) pad_items.side_at = {};
     if (screen_kind == kPadNone) return;
     drive_pad_leaving(mouse);
@@ -638,7 +639,7 @@ auto ClientSession::drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, 
     const int stock = shop && !held ? store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x()) : -1;
     std::string press, hold;
     if (identify_with >= 0 || use_item.open() || gold_box || pad_items.belting.item >= 0 || button == pad::Bindings::kNone) {}
-    else if (stock >= 0) {
+    else if (stock >= 0 && item) {
         press = "Buy";
         const auto base = scene->rules.item_base.find(item->code);
         if (!store.gamble && base != scene->rules.item_base.end() && base->second.multibuy) hold = "Buy to fill up";
@@ -667,7 +668,7 @@ auto ClientSession::drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, 
     if (step == hold_confirm::Step::Click && !press.empty()) {
         if (stock >= 0) buy_stock(stock);
         else if (shop) {
-            if (std::erase(pad_items.marked, item->id) == 0) pad_items.marked.push_back(item->id);
+            if (item && std::erase(pad_items.marked, item->id) == 0) pad_items.marked.push_back(item->id);
         }
         else pad_moves(*box, *item, mouse);
     } else if (step == hold_confirm::Step::Act) {

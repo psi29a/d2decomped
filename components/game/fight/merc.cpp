@@ -119,7 +119,7 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
                     if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
                         sum[std::size_t(id)] += state_stat(*skill, state, i, merc_env(*actor));
         if (actor->merc)
-            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y)) {
+            for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y, &*actor->merc)) {
                 std::vector<std::pair<int, int>> entries;
                 for (std::size_t i = 0; i < aura.skill->aurastat.size(); ++i)
                     if (const int id = aura.skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
@@ -141,13 +141,18 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
     }
 
 auto Fight::merc_holy_freeze_stats() const -> std::vector<std::pair<int, int>> {
-        const auto* skill = actor->merc ? game_data->skills.get(actor->merc_holy_freeze.skill) : nullptr;
+        if (!actor->merc) return {};
+        return holy_freeze_stats(actor->merc_holy_freeze, *actor->merc);
+    }
+
+auto Fight::holy_freeze_stats(const Hero::BossAura& list, const Monster& unit) const -> std::vector<std::pair<int, int>> {
+        const auto* skill = game_data->skills.get(list.skill);
         if (!skill) return {};
-        const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_holy_freeze.monster_level, nullptr };
+        const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, list.monster_level, nullptr };
         std::array<int, 6> values{};
         for (std::size_t i = 0; i < skill->aurastat.size() && i < values.size(); ++i)
-            values[i] = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, actor->merc_holy_freeze.level);
-        return d2d::rules::aura_list(skill->aurastat, values, chill_pct(*game_data, *actor->merc));   // FUN_0057af30: its coldeffect
+            values[i] = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, list.level);
+        return d2d::rules::aura_list(skill->aurastat, values, chill_pct(*game_data, unit));   // FUN_0057af30: its coldeffect
     }
 
 // The merc as a striker: its level's stats and its gear's, its hooks in their walk's order (FUN_005c0c30).
@@ -526,6 +531,12 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 else if (skill && spot_skill(*skill)) spot(*skill, now_ms, caster);
                 else if (skill && self_cast(*skill)) {                    // Frozen Armor: its state on the merc for auralen frames
                     const int length = d2d::rules::eval_calc(game_data->skills, skill->auralen, merc_calc_env(), skill->id, caster.level);
+                    // An item's state of its group (Chilling Armor) goes off (FUN_0056c740), as merc_add_state takes this one off.
+                    const int group = state_group(skill->aurastate);
+                    std::erase_if(actor->merc_self_states, [&](const SelfState& state) {
+                        const auto* other = game_data->skills.get(state.skill);
+                        return state.skill == skill->id || (group != 0 && other && state_group(other->aurastate) == group);
+                    });
                     actor->merc_buff = { skill->id, caster.level, length > 0 ? now_ms + std::uint32_t(length) * 40 : ~0u };
                 }
                 else {
@@ -578,7 +589,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             // monster's curse on it (Decrepify), as on the player (update_fighters), and a boss's Holy Freeze list on it.
             int states_pct = 0;
             for (const auto& [id, value] : merc_holy_freeze_stats()) if (id == d2d::d2s::kVelocityPercent) states_pct += value;
-            for (const auto& aura : friendly_auras(unit.x, unit.y))
+            for (const auto& aura : friendly_auras(unit.x, unit.y, &*actor->merc))
                 for (std::size_t k = 0; k < aura.skill->aurastat.size(); ++k)
                     if (aura.skill->aurastat[k] == d2d::d2s::kVelocityPercent)
                         states_pct += d2d::rules::eval_calc(game_data->skills, aura.skill->aura_calc[k], aura.env, aura.skill->id, aura.level);

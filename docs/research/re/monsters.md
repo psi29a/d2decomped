@@ -751,20 +751,13 @@ if (local_28 == 0 && local_54 != 0) {           // bright pass gate
 - `local_54 = FUN_00464370()` — cursor hover check ("is this the unit
   under the cursor"), which lighting.md confirms doubles a hovered unit's
   light. Not the ghostly gate.
-- `local_28 = FUN_004db360(&local_c, local_40)` in
-  `.\ENGINE\GfxUtil.cpp` — a state-driven draw-type override reading
-  stat 0xb5 and the layer's state at `+0x12d`. This IS the state /
-  ghostly path in game.exe, but the +0x16 & 0x40 bit itself isn't read
-  here — the ghostly mod's link is through the stat / state pipeline
-  (untraced this pass).
+- `local_28 = FUN_004db360(&local_c, local_40)`: a layer's see-through
+  effect from the unit's stat 0xb5 and its items (gfx.md "See-through
+  layers"). Not the Ghostly gate: `FUN_005a1080` sets the bit and stats
+  0x24 and 0x36..0x38, never 0xb5.
 
-**Ponytail note:** the formula above (double the alpha, clamp
-[0x40, 0xff], draw type 7) is the same shape D2 uses for both the
-cursor highlight and the ghostly effect — the difference is which gate
-sets `local_c = 7`. Wiring it in d2d for cursor hover is the smaller,
-verified port; the +0x16 → 0x40 → type 7 hookup for champion-Ghostly
-monsters needs a second trace of `FUN_004db360` and stat 0xb5's
-setter (a state or a stat FUN_005a1080 sets after `|= 0x40`).
+The doubled light is the cursor highlight's. What reads the 0x40 bit for the
+draw isn't traced; d2d draws a Ghostly champion as a highlighted unit.
 
 Concrete examples of monsters that carry `|= 0x40`: any champion mob
 rolled with cpick 36 (Blood Moor fallen1 champions, Cold Plains
@@ -1038,7 +1031,7 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_004add90`, `FUN_004ade40`, `FUN_004ade50`, `FUN_004ade60`, `FUN_004ade70`, `FUN_004ade80` | walks the monster's 9 modifier bytes and calls the client table 0x724e28 + mod x 0x14 at slot 0..4 | its rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp) |
-| `FUN_0058f440`, `FUN_0058f4d0`, `FUN_005a4440`, `FUN_005a46e0` | callers FUN_005421a0 / FUN_005424f0 only (a room's units parked and brought back): copies the mod bytes, name seed, boss flag, superunique row and minion list out and back | keeps a left level's monsters whole (Fight::kept), their mods, leader and minions with them: no inactive-unit record to remake them from |
+| `FUN_0058f440`, `FUN_0058f4d0`, `FUN_005a4440`, `FUN_005a46e0` | callers FUN_005421a0 / FUN_005424f0 only (a room's units parked and brought back): copies the mod bytes, name seed, boss flag, superunique row and minion list out and back | keeps a left level's monsters whole (Fight::kept, stopped by Fight::put_away), their mods, leader and minions with them: no inactive-unit record to remake them from |
 | `FUN_005a4390` | FUN_005a4270 with event 1 (a mode's start) and 3 (its hit lands), nothing else | its rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp) |
 | `FUN_00642820` | Levels SaveMonsters, asked as a unit's room sleeps: 0 only for the towns and the empty Harem 1 in 1.14d, whose NPCs d2d keeps in npc_states | keeps a left level's monsters whole (Fight::kept) |
 | `FUN_00664930` | a part's number of choices (+0x15 + part) and code n of it, bounds checked: container reads | reads MonStats2's look lists into vectors (GameData, gamedata_look.cpp) |

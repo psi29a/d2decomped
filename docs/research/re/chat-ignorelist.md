@@ -1,7 +1,21 @@
 # Chat/Ignorelist.cpp and the allocator it uses
 
-Traced from game.exe 1.14d (cited; the sections "Account mapping" and "Node teardown" run in `tools/emu/ignorelist.py`, and the remaining five entries in `tools/emu/ignorelist_remaining.py`). d2d has no ignore list and
+Traced from game.exe 1.14d (cited; the sections "Account mapping" and "Node teardown" run in `tools/emu/ignorelist.py`, and the remaining five entries in `tools/emu/ignorelist_remaining.py`). d2d keeps the list itself for squelch (below) but
 no Storm allocator port: the functions below are `not ported`.
+
+## What d2d ports
+
+The vtable is at `0x6e62dc`: slot 0 `FUN_00610eb0` (add), 1 `FUN_0060fb20`
+(delete, then `FUN_0060f0a0` rewrites the file), 2 `FUN_00610380` (is the
+name listed), 8 `FUN_0060ddf0` (Persistent Ignore: with it off, the first
+three do nothing). Names are keyed by `FUN_0060dff0` (from the first `*`,
+else the whole name, 17 characters) and matched without case
+(`FUN_00413590`). The file holds one `name` a line (`%s\n`), a second list
+as `!text`. `rules::IgnoreList` is the name list: squelch adds and removes,
+and a joined client drops 0x26 lines by it (`FUN_0049f490`), as a d2d LAN
+game's screens drop a listed speaker's chat (`session/lan_ignore.hpp`). V:
+`tools/emu/ignore_key.py`. Not ported: the account map (slot 6), the text
+list (slot 5, `/filtermsg`), the chat commands and "Persistent Ignore".
 
 ## IgnoreList singleton (`.\Chat\Ignorelist.cpp`)
 

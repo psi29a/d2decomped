@@ -11,6 +11,7 @@
 #include <d2gs/c2s.hpp>
 #include <d2gs/c2s_names.hpp>
 #include <d2gs/exe_tables.hpp>
+#include <d2gs/near_positions.hpp>
 #include <d2gs/s2c.hpp>
 #include <d2gs/s2c_names.hpp>
 #include <d2gs/wire.hpp>
@@ -18,6 +19,7 @@
 #include <join.hpp>
 #include <log.hpp>
 #include <monster_ids.hpp>
+#include <player_relations.hpp>
 #include <shake.hpp>
 #include <tcp.hpp>
 
@@ -95,7 +97,7 @@ NetGame::NetGame(d2d::net::JoinSession joined, d2d::net::TcpConnection socket, c
 auto NetGame::join(const std::string& host, const std::filesystem::path& game_exe, std::vector<std::uint8_t> save,
                    const std::filesystem::path& log_path, int timeout_ms, const d2d::d2s::ItemTables* item_tables, bool auto_party,
                    std::vector<std::pair<int, int>> send_bits, std::vector<std::array<std::uint8_t, 16>> monster_parts,
-                   std::uint8_t language)
+                   std::uint8_t language, const std::filesystem::path& ignore_file)
     -> std::expected<std::unique_ptr<NetGame>, JoinError> {
     const auto tables = d2d::net::d2gs::load_exe_tables(game_exe);
     if (!tables) return std::unexpected(JoinError{ tables.error() });
@@ -108,6 +110,7 @@ auto NetGame::join(const std::string& host, const std::filesystem::path& game_ex
     game->item_tables = item_tables;
     game->auto_party = auto_party;
     game->stat_send_bits = std::move(send_bits);   // before the first 0xaa: join pumps the world in
+    if (!ignore_file.empty()) game->ignored.open(ignore_file);   // and the first 0x26 (FUN_00611560 reads it as it's made)
     game->monster_parts = std::move(monster_parts);   // and the first 0xac (the bosses near where we land)
     game->log.note("joining " + host + " as " + game->session.name());
     const auto deadline = steady_ms() + std::uint32_t(timeout_ms);
@@ -201,6 +204,13 @@ auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs:
 auto NetGame::relation(std::uint32_t player, int flag) -> void {   // FUN_0049b990 (session/roster_click.cpp)
     const auto click = d2d::client::roster_box_click(roster, self_id, player, flag);
     if (click.sent.type == 0) return;
+    // FUN_00479e20: the ignore list takes the name, or drops it, by the flag alone. A listed player who joins again has a
+    // new record with no flags (FUN_0047a6f0 doesn't ask the list), so as in game.exe their button starts off and it
+    // takes a click on and one off to hear them.
+    if (flag == int(d2d::rules::kRelationSquelched)) {
+        const auto& name = roster.find(player)->name;
+        if (!(click.sent.enable ? ignored.add(name) : ignored.remove(name))) d2d::log::warn("net: the ignore list wasn't saved");
+    }
     if (const auto unit = units.find(key(0, player)); unit != units.end()) unit->second.flags = roster.find(player)->flags;
     send({ d2d::net::d2gs::c2s::relation(std::uint8_t(click.sent.type), click.sent.enable, player) });
     if (click.leaves_party) out_of_party();                       // after the send, 0x47a05b
@@ -315,6 +325,7 @@ auto NetGame::pump(std::uint32_t now_ms, std::uint32_t elapsed_ms) -> void {
     }
 }
 
+// The unit's states' stat lists (0xa8 / 0xaa) summed: the rates FUN_00623f50 reads.
 auto NetGame::Unit::animation_stats() const -> d2d::net::d2gs::s2c::AnimationStats {
     d2d::net::d2gs::s2c::AnimationStats total;
     for (const auto& [state, stats] : animation_states) {
@@ -322,6 +333,7 @@ auto NetGame::Unit::animation_stats() const -> d2d::net::d2gs::s2c::AnimationSta
         total.attack_rate += stats.attack_rate;
         total.ias += stats.ias;
         total.frw += stats.frw;
+        total.other_rate += stats.other_rate;
     }
     return total;
 }
@@ -403,6 +415,25 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto target = units.find(key(int(move->record[0]), move->record[1])); target != units.end() && &target->second != &unit)
                 walk(unit, target->second.x, target->second.y);   // once, to where it is: a player's path doesn't follow (FUN_00480780)
             unit.running = move->command == 0x18;
+        }
+        break;
+    case 0x16:   // the near players' places, ours among them (45d2e0)
+        // ponytail: one within the drift but walled off from its spot is moved there too (4806ad); no map here.
+        for (const auto& spot : d2d::net::d2gs::near_positions(packet)) {
+            if (spot.type != 0 || spot.x == 0 || spot.y == 0) continue;
+            if (spot.id == self_id) {
+                host_x = float(spot.x);
+                host_y = float(spot.y);
+                spot_heard_ms = steady_ms();
+                continue;
+            }
+            const auto known = units.find(key(0, spot.id));
+            if (known == units.end() || known->second.mode == 8 || known->second.mode == 9) continue;   // unknown, dying or dead (0x464820)
+            auto& unit = known->second;
+            if (!d2d::net::d2gs::drifted(int(unit.x), int(unit.y), spot)) continue;
+            unit.x = float(spot.x);
+            unit.y = float(spot.y);
+            if (!unit.moving) { unit.goal_x = unit.x; unit.goal_y = unit.y; }   // a walk goes on to its goal from there (463180)
         }
         break;
     case 0x18:   // our life, mana, stamina, regeneration and place (FUN_0045d900); stats 6 / 8 / 10 as 0x95's
@@ -651,6 +682,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto stats = d2d::net::d2gs::s2c::read_state_stats(bits, stat_send_bits)) {
                 if (stats->animation.empty()) unit.animation_states.erase(state);
                 else unit.animation_states.insert_or_assign(state, stats->animation);
+                if (stats->charges > 0) unit.charged_states.insert_or_assign(state, NetGame::Unit::Charged{ stats->skill, stats->level, stats->charges });
+                else unit.charged_states.erase(state);
                 if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
                     cloak_casts.push_back({ .skill = stats->skill, .level = stats->level,
@@ -664,6 +697,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             auto& unit = unit_at(packet[1], read_u32(packet, 2));
             std::erase(unit.states, int(packet[6]));
             unit.animation_states.erase(packet[6]);
+            unit.charged_states.erase(packet[6]);
         }
         break;
     case 0xaa:   // state snapshot as the unit comes into view (FUN_0045efa0)
@@ -672,11 +706,13 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             const bool own = packet[1] == 0 && read_u32(packet, 2) == self_id;
             unit.states.clear();
             unit.animation_states.clear();
+            unit.charged_states.clear();
             if (own) self_state_skills.clear();
             for (const auto& [state, stats] : d2d::net::d2gs::s2c::state_snapshot(packet, stat_send_bits)) {
                 if (!std::ranges::contains(unit.states, state)) unit.states.push_back(state);
                 if (!stats) break;
                 if (!stats->animation.empty()) unit.animation_states.insert_or_assign(state, stats->animation);
+                if (stats->charges > 0) unit.charged_states.insert_or_assign(state, NetGame::Unit::Charged{ stats->skill, stats->level, stats->charges });
                 if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
                     cloak_casts.push_back({ .skill = stats->skill, .level = stats->level,
@@ -687,6 +723,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x0d:   // a unit stops at s[0], s[1]: its unit command (0x13 hit, 8 dying, 9 dead) (FUN_0045ccc0)
         if (const auto stop = d2d::net::d2gs::s2c::unit_command(packet)) {
             auto& unit = unit_at(stop->type, stop->id);
+            if (stop->party_life) roster.life_heard(stop->party_life->first, stop->party_life->second);   // FUN_0047a690
             place(unit, float(stop->record[0]), float(stop->record[1]));
             if (unit.type == 0) unit.mode = stop->command;   // a player's death (8, then its corpse's 9): net-packets.md "Player death"
             if (stop->type == 0 && stop->id == self_id && stop->command == 8) died = true;
@@ -838,6 +875,12 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto speaker = units.find(key(0, read_u32(packet, 2))); speaker != units.end()) phrases.push_back({ speaker->second.cls, read_u16(packet, 6) - 0x19, read_u32(packet, 2) });
         break;
     case 0x26:   // chat / overhead: +1 type (1 to all, 2 a whisper, 5 overhead), +10 name\0, the message\0; 0x45dfc0
+        // FUN_0049f490 drops a line from a player on the ignore list: by the unit's name (+3 type 0, +4 id), else +10's.
+        if (size >= 12) {
+            const auto* record = packet[3] == 0 ? roster.find(read_u32(packet, 4)) : nullptr;
+            const auto* text = reinterpret_cast<const char*>(packet.data());
+            if (ignored.ignores(record ? std::string_view(record->name) : std::string_view(text + 10, strnlen(text + 10, size - 10)))) break;
+        }
         if (size >= 12 && packet[1] == 5) {                   // +3 unit type, +4 id (FUN_0049f410)
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::size_t message_at = 10 + strnlen(text + 10, size - 10) + 1;
@@ -878,12 +921,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x7f:   // party member: +1 is a player, +2 u16 life %, +4 the id, +8 u16 area; a known player regroups (FUN_0047a0d0)
         if (size >= 10 && packet[1] == 1) {
             auto& member = unit_at(0, read_u32(packet, 4));
-            member.party_life = read_u16(packet, 2);
             member.area = read_u16(packet, 8);
-            if (auto* record = roster.find(read_u32(packet, 4))) {
-                record->area = member.area;
-                regroup_roster();
-            }
+            if (roster.member_heard(read_u32(packet, 4), read_u16(packet, 2), member.area)) regroup_roster();
         }
         else if (size >= 10)   // a pet's (FUN_00479010): its list node's life (+0x1c)
             if (const auto pet = std::ranges::find(pets, read_u32(packet, 4), &Pet::id); pet != pets.end()) pet->life = read_u16(packet, 2);

@@ -2,7 +2,7 @@
 // test-links: game
 // Runewords (FUN_0062bed0, FUN_006600a0) with the game's MPQs (D2_MPQ_DIR;
 // the 1.14d ones with D2_PATCH_INSTALLER): the runes in order in a base its
-// row takes, every socket filled; not in a magic item, nor a ladder row.
+// row takes, every socket filled; not in a magic item, nor a ladder row unless it's allowed.
 
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
@@ -68,6 +68,31 @@ int main() try {
     assert(!d2d::rules::runeword_row(tables, socketed("buc", { "r03", "r01" })));             // a shield isn't Steel's
     assert(!d2d::rules::runeword_row(tables, socketed("lsd", { "r07", "r10", "r09", "r11" })));   // Spirit: a ladder row
     std::printf("OK: order, quality, a free socket, the base's type and ladder rows refuse\n");
+
+    // d2d.cfg's ladder_runewords (deviations.md improvement 38): every ladder row is made in a base it takes, with a name and stats.
+    int ladder_rows = 0;
+    for (const auto& word : tables.runewords) {
+        if (!word.complete || !word.ladder) continue;
+        ++ladder_rows;
+        bool made = false;
+        for (const auto& [code, info] : tables.item_info) {
+            auto item = socketed(code, {});
+            item.sockets = int(word.runes.size());
+            for (const auto& rune : word.runes) item.socketed_items.push_back({ .code = rune });
+            if (d2d::rules::runeword_row(tables, item, true) != &word) continue;
+            const bool barred = d2d::rules::make_runeword(tables, item);
+            assert(!barred && !item.runeword);
+            made = d2d::rules::make_runeword(tables, item, true);
+            assert(made && item.runeword && item.runeword_id == word.save_id && !item.props.empty());
+            assert(word.save_id == 2718 || data->item_names.runeword[std::size_t(word.save_id - 27)] == word.name);
+            break;
+        }
+        if (!made) std::printf("no base takes %s\n", word.name.c_str());
+        assert(made);
+    }
+    assert(ladder_rows > 0);
+    assert(d2d::rules::runeword_row(tables, socketed("lsd", { "r03", "r01" }), true) == row);   // Steel, the same either way
+    std::printf("OK: allowed, all %d ladder runewords are made\n", ladder_rows);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

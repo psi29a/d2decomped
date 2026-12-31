@@ -62,12 +62,13 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         wire::Out chunk;
         wire::unit(chunk, view.player);
         chunk.f32(view.path_target_x).f32(view.path_target_y);
-        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(std::uint8_t(view.seq_loop)).u8(view.uninterruptable);
+        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(std::uint8_t(view.seq_loop)).u8(view.uninterruptable).i32(view.stacks.count).i32(view.stacks.max);
         wire::one_shots(chunk, view.one_shots);   // its one-shot overlays (its casts': FUN_004c6140)
         chunk.u32(view.pmode_until).u8(view.knocked).i32(view.fhr);   // its get-hit's drawn frame (session/draw.cpp, FUN_00463390)
         chunk.u16(int(view.seq.size()));
         for (const auto& frame : view.seq) chunk.u8(frame.mode).u8(frame.frame).u8(frame.event);
         for (const auto look_byte : view.gfx) chunk.u8(look_byte);
+        chunk.u16(view.gfx.ethereal).u8(view.gfx.holy_shield);
         std::string merc_type;
         if (view.merc) for (const auto& [merc_key, merc] : game_data.mercs) if (&merc.npc == view.merc->npc) merc_type = std::to_string(merc_key);
         chunk.u8(view.merc && !merc_type.empty());
@@ -125,7 +126,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             chunk.u16(int(pets->size()));
             for (const auto& pet : *pets) {
                 wire::npc(chunk, pet.npc); wire::unit(chunk, pet.unit); chunk.str(pet.mode).str(pet.pettype).u8(pet.life); wire::one_shots(chunk, pet.one_shots);
-                chunk.i32(pet.fhr).i32(pet.id).u32(pet.owner).i32(pet.type).u16(int(pet.states.size()));
+                chunk.i32(pet.fhr).i32(pet.id).u32(pet.owner).i32(pet.type).i32(pet.fade).u16(int(pet.states.size()));
                 for (const auto state : pet.states) chunk.str(state);
             }
         }
@@ -134,14 +135,17 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             wire::unit(chunk, other.unit);
             chunk.u8(other.cls).str(other.name).u32(other.id).i32(other.mode).u8(other.running);
             for (const auto look_byte : other.gfx) chunk.u8(look_byte);
+            chunk.u16(other.gfx.ethereal).u8(other.gfx.holy_shield);
             chunk.u16(int(other.states.size()));
             for (const auto state : other.states) chunk.str(state);
             chunk.u8(other.ghost).u8(other.hostile).i32(other.walk_percent); wire::one_shots(chunk, other.one_shots);
+            chunk.i32(other.stacks.count).i32(other.stacks.max);
         }
         chunk.u8(view.ghost).u8(view.all_dead).u16(int(view.bodies.size()));
         for (const auto& body : view.bodies) {
             chunk.f32(body.x).f32(body.y).u8(body.dir).i32(body.id).u8(body.cls).f32(body.raised).u8(body.raisers);
             for (const auto look_byte : body.gfx) chunk.u8(look_byte);
+            chunk.u16(body.gfx.ethereal).u8(body.gfx.holy_shield);
         }
         chunk.i32(view.party).u16(int(view.roster.size()));
         for (const auto& row : view.roster)
@@ -168,8 +172,10 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     {
         wire::Out chunk;
         chunk.u16(int(view.ground.size()));
+        // The row only of an identified item, as FUN_0062cbe0's cases 5 and 7 read one: its picture and tint (Scene::flippy_file, item_map).
+        const auto named_row = [](const d2d::d2s::Item& item) { return !item.identified ? -1 : item.quality == 7 ? item.unique_id : item.quality == 5 ? item.set_id : -1; };
         for (const auto& ground_item : view.ground)
-            chunk.i32(ground_item.id).str(ground_item.item.code).i32(ground_item.gold).f32(ground_item.x).f32(ground_item.y).u32(ground_item.now_ms).str(ground_item.label).u8(ground_item.rgb[0]).u8(ground_item.rgb[1]).u8(ground_item.rgb[2]);
+            chunk.i32(ground_item.id).u8(ground_item.item.quality).i32(named_row(ground_item.item)).str(ground_item.item.code).i32(ground_item.gold).f32(ground_item.x).f32(ground_item.y).u32(ground_item.now_ms).str(ground_item.label).u8(ground_item.rgb[0]).u8(ground_item.rgb[1]).u8(ground_item.rgb[2]);
         wire::section(out, enc.section[3], std::move(chunk.bytes));
     }
     {
@@ -182,6 +188,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         for (const auto& corpse : view.corpses) {
             chunk.f32(corpse.x).f32(corpse.y).u8(corpse.dir).u8(corpse.which);
             for (const auto look_byte : corpse.gfx) chunk.u8(look_byte);
+            chunk.u16(corpse.gfx.ethereal).u8(corpse.gfx.holy_shield);
         }
         wire::section(out, enc.section[4], std::move(chunk.bytes));
     }
@@ -333,7 +340,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
     body([&] {
         view.player = wire::unit(input);
         view.path_target_x = f32(); view.path_target_y = f32();
-        view.running = byte(); view.dead = byte(); view.poisoned = byte(); view.chilled = byte(); view.stamina_blue = byte(); view.stamina_shrine = byte(); view.life_preview = i32(); view.mana_preview = i32(); view.curse = i32(); view.stunned = byte(); view.pmode = i32(); view.prate = f32(); view.walk_percent = i32(); view.stance_rate = i32(); view.armor_pool = i32(); view.armor_max = i32(); view.hostile_to_us = byte() != 0; view.seq_frame_ms = u32(); view.seq_loop = byte(); view.uninterruptable = byte();
+        view.running = byte(); view.dead = byte(); view.poisoned = byte(); view.chilled = byte(); view.stamina_blue = byte(); view.stamina_shrine = byte(); view.life_preview = i32(); view.mana_preview = i32(); view.curse = i32(); view.stunned = byte(); view.pmode = i32(); view.prate = f32(); view.walk_percent = i32(); view.stance_rate = i32(); view.armor_pool = i32(); view.armor_max = i32(); view.hostile_to_us = byte() != 0; view.seq_frame_ms = u32(); view.seq_loop = byte(); view.uninterruptable = byte(); view.stacks.count = i32(); view.stacks.max = i32();
         view.one_shots = wire::one_shots(input);
         view.pmode_until = u32(); view.knocked = byte() != 0; view.fhr = i32();
         view.seq.clear();
@@ -342,6 +349,8 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             view.seq.push_back({ mode, frame, event });
         }
         for (auto& look_byte : view.gfx) look_byte = std::uint8_t(byte());
+        view.gfx.ethereal = std::uint16_t(u16());
+        view.gfx.holy_shield = byte() != 0;
         view.merc.reset();
         if (byte()) {
             const auto type = input.str();
@@ -423,9 +432,10 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
                 const int id = i32();
                 const auto owner = input.get<std::uint32_t>();
                 const int type = i32();
+                const int fade = i32();
                 std::vector<std::string_view> states;
                 for (int states_left = u16(); states_left > 0 && input.ok; --states_left) states.push_back(wire::intern(input.str()));
-                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id, owner, type });
+                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id, owner, type, fade });
             }
         }
         view.others.clear();
@@ -434,9 +444,12 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             other.unit = wire::unit(input);
             other.cls = byte(); other.name = input.str(); other.id = u32(); other.mode = i32(); other.running = byte() != 0;
             for (auto& look_byte : other.gfx) look_byte = std::uint8_t(byte());
+            other.gfx.ethereal = std::uint16_t(u16());
+            other.gfx.holy_shield = byte() != 0;
             for (int states = u16(); states > 0 && input.ok; --states) other.states.push_back(wire::intern(input.str()));
             other.ghost = byte() != 0; other.hostile = byte() != 0; other.walk_percent = i32();
             other.one_shots = wire::one_shots(input);
+            other.stacks.count = i32(); other.stacks.max = i32();
             view.others.push_back(std::move(other));
         }
         view.ghost = byte() != 0; view.all_dead = byte() != 0;
@@ -445,6 +458,8 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             View::Body lying;
             lying.x = f32(); lying.y = f32(); lying.dir = byte(); lying.id = i32(); lying.cls = byte(); lying.raised = f32(); lying.raisers = byte();
             for (auto& look_byte : lying.gfx) look_byte = std::uint8_t(byte());
+            lying.gfx.ethereal = std::uint16_t(u16());
+            lying.gfx.holy_shield = byte() != 0;
             view.bodies.push_back(lying);
         }
         view.party = i32();
@@ -482,7 +497,9 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
         view.ground.clear();
         for (int count = u16(); count > 0 && input.ok; --count) {
             Loot::GroundItem ground_item;
-            ground_item.id = i32(); ground_item.item.code = input.str(); ground_item.gold = i32(); ground_item.x = f32(); ground_item.y = f32(); ground_item.now_ms = u32(); ground_item.label = input.str();
+            ground_item.id = i32(); ground_item.item.quality = byte();
+            (ground_item.item.quality == 5 ? ground_item.item.set_id : ground_item.item.unique_id) = i32();
+            ground_item.item.code = input.str(); ground_item.gold = i32(); ground_item.x = f32(); ground_item.y = f32(); ground_item.now_ms = u32(); ground_item.label = input.str();
             for (auto& channel : ground_item.rgb) channel = std::uint8_t(byte());
             view.ground.push_back(std::move(ground_item));
         }
@@ -505,6 +522,8 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             View::Corpse corpse{};
             corpse.x = f32(); corpse.y = f32(); corpse.dir = byte(); corpse.which = byte();
             for (auto& look_byte : corpse.gfx) look_byte = std::uint8_t(byte());
+            corpse.gfx.ethereal = std::uint16_t(u16());
+            corpse.gfx.holy_shield = byte() != 0;
             view.corpses.push_back(corpse);
         }
     });

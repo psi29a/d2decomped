@@ -64,7 +64,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004e2d40` | `spiderlay_missile_trigger` | ECX the unit, no stack words, plain RET. Path at `+0x2c` or `path_flag_8` zero returns 0. Otherwise the skill node of id `0xad`, its `skill_level(unit, node, 1)` and `unit_room(unit)` are read; x / y come from the static path `+0xc` / `+0x10` for unit types 2, 4, 5 and from `path_get_x` / `path_get_y` otherwise; the path node byte `+0x65` goes through the step table at `0x745600` into the eight-byte array `(0xa, 0x8, 0x16, 0x14, 0x12, 0x10, 0xe, 0xc)`, and `FUN_0063e7e0` turns that byte into a signed (dx, dy) added to x / y. A nonzero `FUN_0061ab00` answer on the room cell of (x, y) returns 0; else a `0x5c`-byte record zeroed by `FUN_00681ef0` gets `+0x00` `0x25`, `+0x04` the unit, `+0x10` `0x8f`, `+0x14` / `+0x18` x / y, `+0x1c` / `+0x20` x + 2·dx / y + 2·dy, `+0x28` 3 and `+0x30` the level, is fed to `FUN_004cd540` (make missile) and then `FUN_004b9a00` queues sound row `0x726` for the unit with three zero words. EAX is the missile handle (XrefsTo: one call site, `FUN_004807c0` at 0x4807e9, measured 2026-12-18) | no counterpart found in the tree (measured 2026-12-18) |
+| `FUN_004e2d40` | `spiderlay_missile_trigger` | ECX the unit, no stack words, plain RET. Path at `+0x2c` or `path_flag_8` zero returns 0. Otherwise the skill node of id `0xad`, its `skill_level(unit, node, 1)` and `unit_room(unit)` are read; x / y come from the static path `+0xc` / `+0x10` for unit types 2, 4, 5 and from `path_get_x` / `path_get_y` otherwise; the path node byte `+0x65` goes through the step table at `0x745600` into the eight-byte array `(0xa, 0x8, 0x16, 0x14, 0x12, 0x10, 0xe, 0xc)`, and `FUN_0063e7e0` turns that byte into a signed (dx, dy) added to x / y. A nonzero `FUN_0061ab00` answer on the room cell of (x, y) returns 0; else a `0x5c`-byte record zeroed by `FUN_00681ef0` gets `+0x00` `0x25`, `+0x04` the unit, `+0x10` `0x8f`, `+0x14` / `+0x18` x / y, `+0x1c` / `+0x20` x + 2·dx / y + 2·dy, `+0x28` 3 and `+0x30` the level, is fed to `FUN_004cd540` (make missile) and then `FUN_004b9a00` queues sound row `0x726` for the unit with three zero words. EAX is the missile handle (XrefsTo: one call site, `FUN_004807c0` at 0x4807e9, measured 2026-12-18) | `game::spider_lays` (ai.cpp) lays the server's, unseen, at its row's Vel and sets its sound, played by `Fight::flight_sounds`; it lays the client's, a sight only, at velocity 3 (`+0x28`, flag 4) |
 
 ## What belongs to it
 
@@ -101,3 +101,14 @@ model predicts the ordered hook log — including the 23 dwords of the missile r
 (including a negative unit type against the signed compares), the two early returns, the null path,
 each of the eight direction bytes and its (dx, dy) pair, and distinct answer values; 22 planted model
 defects are each caught by a fixed case at the default count and at `--count 1` (run 2026-12-18).
+
+## In d2d
+
+The two missiles, the server's (`FUN_005ce4f0`, row Vel 1) and this one (velocity 3), are both made by
+`spider_lays`. Both records hold 3 at `+0x28`, but only this one's flags (0x25, the server's
+0x21) have the bit 4 that makes the constructors (`FUN_004cd540`, `0x59fa30`) read it.
+The server's is `unseen`, with its hit 15 puddle: a client in the room isn't sent a new missile
+(`FUN_0053a500`), so it only holds who steps in it. One who comes into the room later is sent it (both
+rows are ClientSend, `FUN_0059fee0`); d2d shows that one the client's instead, as with Blaze. This one is a sight: AlwaysExplode, so at its
+Range's end (`FUN_004d2d70`) its ExplosionMissile spidergoo is the puddle seen, further out than the one
+that holds (tests/game/test_spider_goo.cpp).

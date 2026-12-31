@@ -21,6 +21,7 @@
 #include <combat.hpp>
 #include <dc6.hpp>
 #include <dt1.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light_colour.hpp>
@@ -652,15 +653,25 @@ void list_world(DrawList& list, int screen_w,
             // Objects too: the unit draw (FUN_004dc7b0) sends an object
             // (type 2, 0x4dc909) through the same FUN_00471ec0, whose
             // hover test (0x4720f6) and mode 7 don't look at the type.
-            const bool bright = unit.highlight || unit.ghostly;
-            const int unit_light = !light ? 0xff : bright ? std::clamp(light->unit_at(unit.x, unit.y) * 2, 0x40, 0xff) : light->unit_at(unit.x, unit.y);
-            const Tint* tint = light && light->coloured() ? &list.tints.emplace_back(Tint{ .corners = { light->unit_colour(unit.x, unit.y, unit_light) } }) : nullptr;
-            const auto& lpal = !light || tint ? upal0 : (*light->pal)[std::size_t(unit_light >> 3)];
+            // A faded unit isn't brightened (0x471358 on: only with FUN_004db360's 0).
+            // A composite asks a layer at a time (FUN_00470ec0): under the cursor, a see-through layer (an ethereal
+            // weapon's) is not brightened; the light carries on from layer to layer (rules::CursorLight).
+            const bool bright = (unit.highlight && unit.effect < 0) || unit.ghostly;
+            const int base_light = !light ? 0xff : light->unit_at(unit.x, unit.y);
             // A state's colour shift wins over the unit's own colour
             // (a monster's palshift / RandTransforms, an item's colormap).
             const auto* umap = unit.shift ? unit.shift : unit.cmap;
-            // 0x6072f0, 0x607480: the rows through both maps, whole and clipped.
-            const auto& upal = umap ? list.palettes.emplace_back(Scene::mapped(lpal, umap)) : lpal;
+            // The palette and tint at a light; 0x6072f0, 0x607480: the rows through both maps, whole and clipped.
+            const auto look_at = [&](int shade) -> std::pair<const d2d::palette::Palette*, const Tint*> {
+                const Tint* shade_tint = light && light->coloured() ? &list.tints.emplace_back(Tint{ .corners = { light->unit_colour(unit.x, unit.y, shade) } }) : nullptr;
+                const auto& lpal = !light || shade_tint ? upal0 : (*light->pal)[std::size_t(shade >> 3)];
+                return { umap ? &list.palettes.emplace_back(Scene::mapped(lpal, umap)) : &lpal, shade_tint };
+            };
+            const auto [unit_pal, tint] = look_at(bright ? d2d::rules::CursorLight{ base_light, true }.layer(false) : base_light);
+            const auto& upal = *unit_pal;
+            d2d::rules::CursorLight cursor{ base_light, true };
+            LayerLook hovered;
+            if (light && unit.highlight && !unit.ghostly) hovered = [&](bool see_through) { return look_at(cursor.layer(see_through)); };
             // Its overlays: PreDraw ones behind it, the rest in front
             // (FUN_00470390: AnimRate x 16 / 256 frames a tick).
             auto draw_overs = [&](bool pre) {   // 0x46e300
@@ -680,7 +691,7 @@ void list_world(DrawList& list, int screen_w,
             draw_overs(true);
             std::array<int, 4> bounds{};
             if (unit.missile) {
-                const auto cel = scene.missile_cels.find(unit.missile->name);
+                const auto cel = scene.missile_cels.find(unit.missile->cel_file);
                 if (cel == scene.missile_cels.end()) continue;
                 const auto& spr = cel->second;
                 const std::uint32_t dirs = spr.directions(), fpd = std::uint32_t(spr.frames_per_direction());
@@ -747,7 +758,7 @@ void list_world(DrawList& list, int screen_w,
                         if (copy.before != before) continue;
                         const auto older = (elapsed + 8 * frame_ms - std::uint32_t(copy.frames_back) * frame_ms) % std::max(frame_ms * 8, 1u);
                         list_composite(list, screen_w, *unit.anim, upal, copy.facing >= 0 ? int(game::missile_direction(copy.facing, 16)) : unit.dir, copy.frames_back ? older : elapsed,
-                                       anchor_x + copy.x, anchor_y + copy.y, -1, true, tint);
+                                       anchor_x + copy.x, anchor_y + copy.y, -1, true, tint, unit.effect);
                     }
                 };
                 if (!blank && unit.hit_flash) {
@@ -758,9 +769,9 @@ void list_world(DrawList& list, int screen_w,
                 }
                 if (!blank) draw_copies(true);
                 if (!blank && unit.spirit) list_composite(list, screen_w, *unit.anim, list.palettes.emplace_back(tinted(upal, 205, 230, 255)), unit.dir, elapsed, anchor_x, anchor_y, 4, true, tint);   // half, pale
-                else if (!blank) list_composite(list, screen_w, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y, -1, true, tint);
+                else if (!blank) list_composite(list, screen_w, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y, -1, true, tint, unit.effect, hovered);
                 if (!blank) draw_copies(false);
-                if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->name) : scene.missile_cels.end(); unit.ball && cel != scene.missile_cels.end()) {
+                if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->cel_file) : scene.missile_cels.end(); unit.ball && cel != scene.missile_cels.end()) {
                     const auto& spr = cel->second;
                     if (const int frames = std::min(unit.ball->anim_len, int(spr.frames_per_direction())); spr.directions() && frames > 0) {
                         const auto [off_x, off_y] = ball_place(*unit.anim, unit.dir, elapsed);
@@ -930,10 +941,16 @@ void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, s
 }
 
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans, bool last_shown, const Tint* tint) {
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans, bool last_shown, const Tint* tint, int unit_effect, const LayerLook& look) {
     bool listed = false;
     composite_frames(anim, dir_want, elapsed_ms, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer* layer) {
-        listed |= list_frame(list, screen_w, frame, pal, anchor_x, anchor_y, trans >= 0 ? trans : layer_trans(layer), tint);
+        const int effect = layer ? d2d::rules::layer_effect(unit_effect, anim.effect[layer->type]) : d2d::rules::kNoEffect;
+        const int mode = trans >= 0 ? trans : layer_trans(layer, effect);
+        if (!look) listed |= list_frame(list, screen_w, frame, pal, anchor_x, anchor_y, mode, tint);
+        else {
+            const auto [layer_pal, layer_tint] = look(effect >= 0 || (layer && layer->transparent));
+            listed |= list_frame(list, screen_w, frame, *layer_pal, anchor_x, anchor_y, mode, layer_tint);
+        }
     }, last_shown);
     // D2D_ANIM_LOG counts what reached the screen, not what loaded (the Tree of Inifuss loaded and drew nothing).
     if (listed && !anim.noted && !anim.kind.empty()) { anim.noted = true; Scene::note_drawn(anim.kind, anim.name); }

@@ -237,12 +237,12 @@ struct Act5Thinks : Thinker {
         if (roll() < aip[0]) return roll() < aip[2] ? cast(0) : Think{ MonAct::a1 };
         return { MonAct::idle, aip[3] };
     }
-    // CatapultSpotter (126, FUN_005ee040): a check for its catapult (FUN_005edf70,
-    // 3 % of thinks once it has called one, state3): none, it dies (mode 0).
+    // CatapultSpotter (126, FUN_005ee040): if its catapult is dead (catapult_gone,
+    // 3 % of thinks once it has called one, state3), it dies (mode 0).
     // Every aip2 frames since its last call (state3) with a target, aip1 %:
     // a strike (0x6e3514[rand(5)], kept for aip5 calls: state its pick, state2
-    // the calls left) at a point within aip4 of the target, where a spot's
-    // free (else stands 15); else stands aip2.
+    // the calls left) at the free spot by a point within aip4 of the target
+    // (strike_spot; none: stands 15); else stands aip2.
     Think catapult_spotter() {
         if (*input.state3 == 0 || roll() <= 2) { if (input.catapult_gone) return { MonAct::die }; }
         if (*input.state3 == 0) *input.state3 = 1;
@@ -253,9 +253,11 @@ struct Act5Thinks : Thinker {
             else { pick = *input.state; --*input.state2; }
             Think out{ MonAct::skill, pick >= 0 && pick < 5 ? kStrikes[std::size_t(pick)] : 0 };   // only rand(5) is ever kept
             out.unit = ThinkUnit::none;
-            out.x = rng(2 * aip[3]) - aip[3] + input.target_x;
-            out.y = rng(2 * aip[3]) - aip[3] + input.target_y;
-            if (!input.strike_spot) return { MonAct::idle, 15 };
+            const int point_x = rng(2 * aip[3]) - aip[3] + input.target_x;
+            const int point_y = rng(2 * aip[3]) - aip[3] + input.target_y;
+            const auto spot = input.strike_spot ? input.strike_spot(point_x, point_y) : std::nullopt;
+            if (!spot) return { MonAct::idle, 15 };
+            out.x = spot->first; out.y = spot->second;
             *input.state3 = input.frame;
             return out;
         }

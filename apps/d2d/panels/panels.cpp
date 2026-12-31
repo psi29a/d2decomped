@@ -12,15 +12,9 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
-#include <ai/units.hpp>
 #include <ammo_alert.hpp>
-#include <automap_cells.hpp>
-#include <automap_miniature.hpp>
-#include <automap_scroll.hpp>
 #include <d2s.hpp>
-#include <d2s_automap.hpp>
 #include <d2s_items.hpp>
-#include <drlg.hpp>
 #include <durability_alert.hpp>
 #include <font.hpp>
 #include <help_button.hpp>
@@ -29,26 +23,22 @@
 #include <item_text.hpp>
 #include <label.hpp>
 #include <language.hpp>
-#include <level_ids.hpp>
 #include <number_text.hpp>
-#include <object_ids.hpp>
 #include <palette.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <screen_size.hpp>
 #include <skills.hpp>
-#include <spawning.hpp>
+#include <speech_box.hpp>
 #include <use_marks.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <filesystem>
 #include <functional>
 #include <iterator>
 #include <span>
@@ -470,7 +460,7 @@ void draw_hud(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Sta
     fill(1, 1, width - 0x6f, mana_shown, stats.values[kMaxMana], hud.mana_preview);
     at_bottom(scene.globe_glass, 0, 28, height - 5);
     at_bottom(scene.globe_glass, 1, width - 0x6e, height - 9);
-    auto str = [&](int id) {
+    auto str = [&](int id) -> std::string {
         const auto found = lookup_string(scene, std::uint16_t(id));
         return found ? u16_to_utf8(*found) : std::string{};
     };
@@ -875,230 +865,6 @@ void draw_belt(const Canvas& framebuffer, const Scene& scene, const std::vector<
     }
 }
 
-// The level type is the LevelDefs row's +0x34 (FUN_00642750), as FUN_00457cf0 reads it.
-int automap_cel(const Scene& scene, const Level& level, int orientation, int main, int sub, d2d::rules::Rng& seed) {
-    const auto key = [](const Scene::AutomapRule& rule) { return std::pair(rule.level_type, rule.orientation); };
-    for (const auto& rule : std::ranges::equal_range(scene.automap_rules, std::pair(level.type, orientation), {}, key)) {
-        if (rule.main >= 0 && rule.main != main) continue;
-        if (rule.sub0 >= 0 && (sub < rule.sub0 || sub > rule.sub1)) continue;
-        return rule.cels[std::size_t(seed(int(rule.cels.size())))];   // FUN_0045c3e0 on the automap's seed
-    }
-    return -1;
-}
-
-// FUN_00457b00 on the cell's list: false when the tree drops it (same (x, y), no group or the group of the cell it meets).
-bool Automap::add(const Cell& cell) {
-    if (cell.list < 0 || cell.list > 3) return false;
-    if (!trees[std::size_t(cell.list)].insert(cell.cel, cell.x, cell.y, d2d::rules::automap_cel_group(cell.cel))) return false;
-    cells.push_back(cell);
-    return true;
-}
-
-std::array<int, 4> automap_cel_counts(const Scene& scene) {
-    // A file not there: unchecked (else every record of its cells cut).
-    const auto count = [](const d2d::dc6::Sprite& cels) { return cels.frames_per_direction() > 0 ? int(cels.frames_per_direction()) : -1; };
-    return { count(scene.automap_cels), count(scene.automap_miniatures[1]), count(scene.automap_miniatures[2]), count(scene.automap_miniatures[3]) };
-}
-
-void load_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, std::uint32_t map_seed, int layer,
-                  const std::array<int, 4>& cel_counts) {
-    if (dir.empty() || name.empty()) return;
-    const auto file = d2d::d2s::automap_file(dir, name, map_seed);
-    if (file.empty()) return;
-    const auto loaded = d2d::d2s::read_automap(file, layer, game::object_seed(map_seed).low, cel_counts);
-    if (loaded.cel_file != 0 && loaded.cel_file < 4) automap.cel_file = int(loaded.cel_file);
-    for (std::size_t list = 0; list < loaded.lists.size(); ++list)
-        for (const auto& cell : loaded.lists[list]) automap.add({ cell.cel, cell.x, cell.y, int(list), true });
-}
-
-void automap_town(Automap& automap, const GameData& game_data, int layer) {
-    for (const int town_id : { d2d::rules::level_ids::kLutGholein, d2d::rules::level_ids::kPandemoniumFortress, d2d::rules::level_ids::kHarrogath }) {
-        const auto built = game_data.levels.find(town_id);
-        if (built == game_data.levels.end() || !built->second || built->second->layer != layer) continue;
-        const auto& layout = game_data.layouts.layout_of(town_id);
-        const auto placed = std::ranges::find(layout, town_id, &d2d::drlg::Placed::level);
-        if (placed == layout.end()) continue;
-        // FUN_00668100: the level's middle, x + w / 2, y + h / 2; its preset's file (Lut Gholein's by the Rocky Waste).
-        const int preset_file = town_id == d2d::rules::level_ids::kLutGholein ? d2d::drlg::lut_gholein_file(game_data.layouts.act2_layout) : 0;
-        automap.cel_file = d2d::rules::miniature_cel_file(town_id);
-        const auto& town = *built->second;                       // where d2d draws it: its act tiles
-        for (const auto& cell : d2d::rules::automap_miniature(town_id, preset_file, town.world_x + placed->width / 2, town.world_y + placed->height / 2))
-            automap.add({ cell.cel, cell.x, cell.y, 3 });
-    }
-}
-
-void save_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, std::uint32_t map_seed, int layer) {
-    if (dir.empty() || name.empty()) return;
-    d2d::d2s::AutomapLayer fresh;
-    fresh.object_seed = game::object_seed(map_seed).low;
-    fresh.cel_file = std::uint32_t(automap.cel_file);
-    for (const auto& cell : automap.cells)
-        if (!cell.saved) fresh.lists[std::size_t(cell.list)].push_back({ std::int16_t(cell.cel), std::int16_t(cell.x), std::int16_t(cell.y) });
-    if (std::all_of(fresh.lists.begin(), fresh.lists.end(), [](const auto& list) { return list.empty(); })) return;
-    const auto file = d2d::d2s::automap_file(dir, name, map_seed);
-    if (file.empty() || !d2d::d2s::append_automap(file, layer, fresh)) return;
-    for (auto& cell : automap.cells) cell.saved = true;
-}
-
-// FUN_00458dc0 over a room's units: an object the view draws (unit flag
-// 0x10000000, FUN_004dc7b0) with an Objects.txt AutoMap cel adds it once
-// (flag 0x20000000), at its world px / 10 + (1, -3) (FUN_00457e80): the
-// bank (267) only in Acts 3 and 4, the sewer stairs (366) when ON, the
-// waypoint 402 only in the Arcane Sanctuary. The view draws the units of
-// the player's room and its near rooms whose box meets the view's, those
-// in its unit grid (rules::room_in_view, rules::in_unit_grid). A monster
-// (unit type 1) with a MonStats2 automapCel (+0x118) the same way, with no
-// other condition: in 1.14d only barricadetower (1258).
-void automap_icons(const GameData& game_data, const Level& level, Automap& automap, float player_x, float player_y,
-                   const std::vector<UnitState>& states, std::span<const d2d::game::Monster> monsters, const d2d::game::Spawning* spawning) {
-    const int screen_w = ui_width(), view_h = ui_height() - 40;   // the view (FUN_00476000)
-    const float player_act_x = player_x + float(level.world_x), player_act_y = player_y + float(level.world_y);
-    const int view_x = int(std::lround((player_act_x - player_act_y) * 80)) - screen_w / 2;   // FUN_0044c990
-    const int view_y = int(std::lround((player_act_x + player_act_y) * 40)) - view_h / 2;
-    auto rooms = game::missile_rooms(game_data, level, player_x, player_y, spawning);   // act subtiles: the player's room, then its near list
-    if (rooms.empty()) return;
-    rooms.erase(rooms.begin());
-    std::erase_if(rooms, [&](const auto& room) {
-        return !d2d::rules::room_in_view(view_x, view_y, screen_w, view_h, room[0] / 5, room[1] / 5, room[2] / 5, room[3] / 5);
-    });
-    const auto add_icon = [&](const Level& owner, int cel, float x, float y) {
-        const float act_x = x + float(owner.world_x), act_y = y + float(owner.world_y);
-        const int subtile_x = int(std::floor(act_x * 5)), subtile_y = int(std::floor(act_y * 5));
-        if (std::ranges::none_of(rooms, [&](const auto& room) {
-                return subtile_x >= room[0] && subtile_y >= room[1] && subtile_x < room[0] + room[2] && subtile_y < room[1] + room[3];
-            })) return;
-        const int pixel_x = int(std::lround((act_x - act_y) * 80)), pixel_y = int(std::lround((act_x + act_y) * 40));
-        if (!d2d::rules::in_unit_grid(view_x, view_y, screen_w, view_h, pixel_x, pixel_y)) return;
-        automap.add({ cel, pixel_x / 10 + 1, pixel_y / 10 - 3, 2 });
-    };
-    const auto add_icons = [&](const Level& owner, const std::vector<UnitState>& owner_states) {
-        namespace ids = d2d::rules::object_ids;
-        const int act = d2d::rules::level_ids::act_of(owner.id);
-        for (std::size_t slot = 0; slot < owner.npcs.size(); ++slot) {
-            const auto& npc = owner.npcs[slot];
-            if (npc.root != "objects" || npc.automap <= 0) continue;
-            const auto* state = slot < owner_states.size() ? &owner_states[slot] : nullptr;
-            if (state && state->hidden) continue;
-            const float x = state ? state->x : npc.x, y = state ? state->y : npc.y;
-            const std::string_view mode = state && !state->mode.empty() ? state->mode : std::string_view(npc.mode);
-            if (npc.object_id == ids::kBank && act != 2 && act != 3) continue;
-            if (npc.object_id == ids::kSewerStairs && mode != "ON") continue;
-            if (npc.object_id == ids::kSanctuaryWaypoint && owner.id != d2d::rules::level_ids::kArcaneSanctuary) continue;
-            add_icon(owner, npc.automap, x, y);
-        }
-    };
-    add_icons(level, states);
-    for (const auto& monster : monsters)
-        if (monster.npc.automap > 0 && !monster.gone) add_icon(level, monster.npc.automap, monster.unit.x, monster.unit.y);
-    for (const auto& neighbour : level.nearby)   // a near room can be the next level's
-        if (neighbour.level->layer == level.layer) add_icons(*neighbour.level, {});
-}
-
-// The automap (FUN_00459700 / FUN_00459440 / FUN_0045a860): its cels
-// scrolled round the player, full screen or (mini) at half size in a
-// third of the screen's corner, faded by the option, then the marks.
-void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& automap, float player_x, float player_y) {
-    const bool mini = automap.mini == 1;
-    const auto& cels = mini && scene.automap_cels_small.frames_per_direction() > 0 ? scene.automap_cels_small : scene.automap_cels;
-    if (!automap.open || cels.frames_per_direction() == 0) return;
-    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const int screen_w = ui_width(), screen_h = ui_height();
-    const int divisor = mini ? 20 : 10;
-    // A panel open on one side: the full map moves a quarter over, the mini
-    // one goes to the other corner (FUN_00459700).
-    const bool on_left = automap.panel_side == 1 ? true : automap.panel_side == 2 ? false : automap.left;
-    const int shift = mini ? 0 : automap.panel_side == 1 ? -screen_w / 4 : automap.panel_side == 2 ? screen_w / 4 : 0;
-    // The player's cell on their feet, full size (rules/automap_scroll.hpp).
-    const auto [scroll_x, scroll_y] = d2d::rules::automap_scroll(int(std::lround((player_x - player_y) * 80)), int(std::lround((player_x + player_y) * 40)),
-                                                                 screen_w, screen_h, mini, on_left, automap.portraits, automap.panel_side);
-    // The cels' clip: the screen, or the mini map's box (FUN_00459440).
-    const int clip_x0 = !mini ? 0 : on_left ? 0 : screen_w - 0x119;
-    const int clip_y0 = !mini ? 0 : on_left ? (automap.portraits ? 0x60 : 0) - 0x15 : 0x39;
-    const int clip_x1 = !mini ? screen_w - 1 : clip_x0 + 0x117, clip_y1 = !mini ? screen_h - 1 : clip_y0 + 0xe1;
-    // Portraits off, the box pokes 0x15 above the screen; D2GFX clips its
-    // draws to the screen, so only the pixel writes stop at row 0.
-    const int draw_y0 = std::max(clip_y0, 0);
-    // The fade (FUN_004576c0's mode; mini takes Centre as Everything):
-    // draw modes 0 / 1 / 2 (a quarter, half, three quarters seen), 5 whole.
-    const int fade = mini && automap.fade == 1 ? 2 : automap.fade;
-    const auto mode_of = [&](int x, int y) {
-        if (fade == 2) return 1;
-        if (fade == 3) return automap.in_town ? (mini ? 1 : 2) : 5;
-        if (fade != 1 || mini) return 5;
-        const int centre_x = screen_w / 2 + shift, centre_y = (screen_h - 40) / 2;   // 0x7a5220 / 2, 0x7a521c / 2
-        if (x < centre_x - 0x8c || x > centre_x + 0x8c || y < centre_y - 0x96 || y > centre_y + 0x82) return 5;
-        const int across = std::abs(centre_x - x), down = std::abs(centre_y - 10 - y);
-        const int distance = (down < across ? down + across * 2 : across + down * 2) / 2;
-        return distance >= 0x96 ? 5 : distance < 50 ? 0 : distance < 100 ? 1 : 2;
-    };
-    // List 3, a town's miniature, takes the layer's cel file (FUN_00459700's
-    // fourth pass); the centre fade is MaxiMap's alone (FUN_00459440:
-    // *param_2 == 0x7a5168), the other fades every file's.
-    const auto& miniature = automap.cel_file > 0 && automap.cel_file < 4
-                                ? (mini && scene.automap_miniatures_small[std::size_t(automap.cel_file)].frames_per_direction() > 0
-                                       ? scene.automap_miniatures_small[std::size_t(automap.cel_file)] : scene.automap_miniatures[std::size_t(automap.cel_file)])
-                                : scene.automap_miniatures[0];
-    for (int list = 0; list < 4; ++list)                            // a pass a list, as FUN_00459700
-    for (const auto& cell : automap.cells) {
-        const auto& list_cels = list == 3 ? miniature : cels;
-        if (cell.list != list || cell.cel < 0 || std::uint32_t(cell.cel) >= list_cels.frames_per_direction()) continue;
-        const auto& frame = list_cels.frame(0, std::uint32_t(cell.cel));
-        const int x = cell.x * 10 / divisor - scroll_x, bottom = cell.y * 10 / divisor - scroll_y;
-        const int top = bottom - int(frame.height) + 1;
-        if (x > clip_x1 || x + int(frame.width) < clip_x0 || bottom < clip_y0 || top > clip_y1) continue;
-        const int mode = list == 3 && fade == 1 ? 5 : mode_of(x, bottom);
-        constexpr d2d::palette::Blend kShares[]{ d2d::palette::Blend::kAlpha25, d2d::palette::Blend::kAlpha50, d2d::palette::Blend::kAlpha75 };   // the cel's share over what's there (PL2 alpha tables, pl2.md)
-        Draw draw{ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = int(frame.width), .height = int(frame.height), .left = x, .top = top,
-                   .bottom = clip_y1 + 1, .clip_left = clip_x0, .clip_top = draw_y0, .clip_right = clip_x1 + 1, .palettes = &pal };
-        if (mode < 3) { draw.mix = Mix::table; draw.blend = kShares[mode]; }
-        framebuffer.add(draw);
-    }
-    // The marks (FUN_0045a860 -> FUN_0045a7f0): the 13-point shape at
-    // 0x6d6638 doubled, at (unit px / div - scroll + 8, py / div - scroll
-    // - 8), in the palette colour nearest FUN_004fb180(r, g, b) of each
-    // mark's (ClientSession::automap_frame picks them as FUN_00459bc0 does). Names
-    // in font6, centred, 10 above the mark (FUN_0045a760).
-    const auto nearest = [&](int want_r, int want_g, int want_b) {
-        const auto colour = pal[pal.nearest(want_r, want_g, want_b)];
-        return std::array<std::uint8_t, 3>{ colour.r, colour.g, colour.b };
-    };
-    const auto mark = [&](float unit_x, float unit_y, const std::array<std::uint8_t, 3>& colour) {
-        const int marker_x = int(std::lround((unit_x - unit_y) * 80 / float(divisor))) - scroll_x + 8;
-        const int marker_y = int(std::lround((unit_x + unit_y) * 40 / float(divisor))) - scroll_y - 8;
-        if (marker_x < clip_x0 - 8 || marker_x > clip_x1 || marker_y < clip_y0 || marker_y > clip_y1) return std::pair{ -1, -1 };
-        Pen pen(framebuffer, { colour[0], colour[1], colour[2], 0xFF });
-        for (int i = 0; i + 1 < 13; ++i) {                   // Bresenham, like a D2GFX line
-            int left = marker_x + kMark[i][0] * 2, top = marker_y + kMark[i][1] * 2;
-            const int right = marker_x + kMark[i + 1][0] * 2, bottom = marker_y + kMark[i + 1][1] * 2;
-            const int dx = std::abs(right - left), dy = -std::abs(bottom - top), step_x = left < right ? 1 : -1, step_y = top < bottom ? 1 : -1;
-            for (int err = dx + dy;;) {
-                pen.dot(left, top);
-                if (left == right && top == bottom) break;
-                const int doubled_error = 2 * err;
-                if (doubled_error >= dy) { err += dy; left += step_x; }
-                if (doubled_error <= dx) { err += dx; top += step_y; }
-            }
-        }
-        return std::pair{ marker_x, marker_y };
-    };
-    const auto& name_font = scene.font_tiny.line_height() > 0 ? scene.font_tiny : scene.font;
-    for (const auto& other : automap.marks) {
-        const auto [mark_x, mark_y] = mark(other.x, other.y, nearest(other.rgb[0], other.rgb[1], other.rgb[2]));
-        if (mark_x < 0 || other.name.empty()) continue;
-        name_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, mark_x - name_font.measure(other.name) / 2, mark_y - 10 - name_font.line_height() + 1,
-                              other.name, other.name_rgb[0], other.name_rgb[1], other.name_rgb[2]);
-    }
-    mark(player_x, player_y, nearest(0, 0, 0xff));                  // you: blue
-    // The top right's lines (FUN_0045ad60): font16 in gold, right-aligned
-    // 16 in from the edge, baselines from 0x18 every 0x10.
-    int baseline = 0x18;   // 0x459ff0
-    for (const auto& line : automap.lines) {
-        scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, screen_w - scene.font.measure(line) - 0x10, baseline - scene.font.line_height() + 1,
-                               line, 199, 179, 119);
-        baseline += 0x10;
-    }
-}
-
 bool waypoint_act_open(const d2d::d2s::Header& header, int act) {
     static constexpr int kQuest[5] = { -1, 7, 15, 23, 26 };
     return act == 0 || header.quest_flag(header.active_difficulty(), kQuest[act], 0);
@@ -1211,7 +977,8 @@ void quest_log_open(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits
     quest_log.frame.fill(0);
     quest_log.frame_ms.fill(0);
     quest_log.pressed = -1;
-    quest_log.close_down = quest_log.last_down = quest_log.replayed = false;
+    quest_log.close_down = quest_log.last_down = false;
+    quest_log.replay = {};
     quest_log_select(quest_log, quest_bits, quest_state, false);
 }
 
@@ -1222,7 +989,8 @@ void quest_log_close(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bit
     quest_log_mark_seen(quest_log, quest_bits, quest_state);
     quest_log.open = false;
     quest_log.pressed = -1;
-    quest_log.close_down = quest_log.last_down = quest_log.replayed = false;
+    quest_log.close_down = quest_log.last_down = false;
+    quest_log.replay = {};
 }
 
 void quest_log_tab(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits, const QuestState& quest_state, int act, bool expansion) {
@@ -1249,7 +1017,7 @@ void quest_log_notify(QuestLog& quest_log, int quest) {
     if (!quest_log.open) {
         quest_log.button = quest_log.notified = true;
         quest_log.pending[std::size_t(found->act)] = found->slot;     // FUN_004a2c30
-    } else if (found->act == quest_log.act) {
+    } else if (found->act == quest_log.act && !quest_log.replaying()) {   // 0x4a2f4a
         quest_log.slot = found->slot;
     }
 }
@@ -1321,7 +1089,9 @@ bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& que
     auto line = [&](const std::string& text, int x, int y) { font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + x, panel_y + y - font.line_height(), text); };
     const auto name = string_id(scene, std::uint16_t(sel->name));
     line(name, 0xa0 - font.measure(name) / 2, 248);
-    if (picked.string && !quest_log.replayed) {
+    if (quest_log.replaying()) {
+        if (d2d::rules::speech_option(g_npc_speech).text) draw_quest_replay(framebuffer, scene, quest_log.replay, now_ms);
+    } else if (picked.string) {
         std::string text = string_id(scene, std::uint16_t(picked.string)), row;
         if (const auto format_at = text.find("%d"); picked.count >= 0 && format_at != std::string::npos) text.replace(format_at, 2, std::to_string(picked.count));   // a format line (FUN_005269d0)
         else if (picked.count >= 0) text += std::to_string(picked.count);

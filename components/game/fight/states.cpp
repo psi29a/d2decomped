@@ -164,6 +164,7 @@ auto Fight::skill_element(d2d::rules::Fighter& fighter, const d2d::rules::Skill&
 // A state of the same States.txt group goes off as this one comes on (FUN_0056c740).
 auto Fight::add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t until) -> void {
         replace_state(actor->self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
+        end_gear_states(*actor, false, state_group(skill.aurastate));
     }
 
 auto Fight::replace_state(std::vector<SelfState>& states, const d2d::rules::Skill& skill, SelfState next) const -> void {
@@ -202,10 +203,12 @@ auto Fight::enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t 
             if (actor->cast_unit_type == 0) {
                 if (hero == actor || int(hero->id) != actor->cast_unit) continue;
                 replace_state(hero->self_states, skill, std::move(state));
+                end_gear_states(*hero, false, state_group(skill.aurastate));
                 return true;
             }
             if (hero->merc && hero->merc->alive() && hero->merc->id == actor->cast_unit) {
                 replace_state(hero->merc_self_states, skill, std::move(state));
+                end_gear_states(*hero, true, state_group(skill.aurastate));
                 return true;
             }
             for (auto& pet : hero->pets)
@@ -221,16 +224,30 @@ auto Fight::enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t 
 // FUN_005c9480 (do 18), FUN_005c9c10 (do 23) and do 25 on the merc, the caster an item's cast (FUN_0056f7f0 with the
 // merc in ECX): its aurastate for auralen frames at the merc's level, the same skill or another of its States.txt
 // group replaced (FUN_0056c740), its aurastats on its stats (merc_state_stats), Blaze's fire where it walks
-// (merc_blaze). A row with an aura event (the armors' absorbs and bolts, Energy Shield) isn't taken: d2d's merc
-// keeps no event hooks.
+// (merc_blaze). Its aura events are registered on it as on the player (FUN_005c9480 -> FUN_0056e740, no test of the
+// unit's type): Chilling Armor's bolt (return_fire) and Bone / Cyclone Armor's pool (absorb), which stays in the
+// state's stats (`given`, 256ths), as FUN_005c6370 reads it from the state's list. An absorbdamage row with no
+// bonearmor pool (Energy Shield) isn't taken.
 auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> bool {
         if (!actor->merc || lvl < 1) return false;
         if (skill.srvdofunc != ServerDoFunction::kSelfState && skill.srvdofunc != ServerDoFunction::kSelfStateWithMissile
             && skill.srvdofunc != ServerDoFunction::kEnchant) return false;
-        if (std::ranges::any_of(skill.aura_event, [](const std::string& event) { return !event.empty(); })) return false;
+        const bool pooled = std::ranges::contains(skill.aurastat, d2d::d2s::kBoneArmor);
+        if (!pooled && std::ranges::contains(skill.aura_event, "absorbdamage")) return false;
         const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, merc_calc_env(), skill.id, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
-        replace_state(actor->merc_self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
+        SelfState next{ skill.id, lvl, until, actor->next_effect_instance() };
+        if (pooled) {                                            // its stats as cast: the absorbs take from them
+            auto& given = next.given.emplace();
+            const auto env = merc_calc_env();
+            for (std::size_t i = 0; i < given.size(); ++i) given[i] = std::max(d2d::rules::eval_calc(game_data->skills, skill.aura_calc[i], env, skill.id, lvl), 0);
+        }
+        replace_state(actor->merc_self_states, skill, std::move(next));
+        // Its own Frozen Armor (merc_buff) is one of its states too.
+        const auto* own = actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr;
+        const int group = state_group(skill.aurastate);
+        if (own && (own->id == skill.id || (group != 0 && state_group(own->aurastate) == group))) actor->merc_buff = {};
+        end_gear_states(*actor, true, state_group(skill.aurastate));
         return true;
     }
 
@@ -269,10 +286,11 @@ auto Fight::state_group(const std::string& aurastate) const -> int {
 // none was on (or the group is 0), so the state goes on instead.
 auto Fight::shift_back(const d2d::rules::Skill& skill) -> bool {
         const int group = state_group(skill.aurastate);
-        return group != 0 && std::erase_if(actor->self_states, [&](const SelfState& state) {
+        const bool gear_off = end_gear_states(*actor, false, group);   // Trang-Oul's disguise
+        return (group != 0 && std::erase_if(actor->self_states, [&](const SelfState& state) {
             const auto* other = game_data->skills.get(state.skill);
             return other && state_group(other->aurastate) == group;
-        }) > 0;
+        }) > 0) || gear_off;
     }
 
 auto Fight::self_state(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
@@ -354,6 +372,24 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
             for (const auto& blow : foe.blows) sum += (std::int64_t(blow.damage) << 8) + blow.frac;
             return sum;
         };
+        // The merc's own Bone / Cyclone Armor, the same event 0xb on its records (FUN_005c6370 / FUN_005c87a0 take
+        // whatever unit holds the state): its pool is the state's (merc_add_state).
+        if (foe.hireling) {
+            for (auto state = actor->merc_self_states.begin(); state != actor->merc_self_states.end(); ++state) {
+                const auto* skill = game_data->skills.get(state->skill);
+                if (!skill || !state->given) continue;
+                const auto pool_stat = std::ranges::find(skill->aurastat, kBoneArmor);
+                if (pool_stat == skill->aurastat.end()) continue;
+                const std::int64_t before = blows_fine();
+                int& pool = (*state->given)[std::size_t(pool_stat - skill->aurastat.begin())];
+                (void)d2d::rules::absorb_blows(foe.blows, pool, skill->aurastate == "cyclonearmor");
+                fine += blows_fine() - before;
+                if (pool <= 0) actor->merc_self_states.erase(state);
+                break;                                           // one armor at a time (its States.txt group)
+            }
+            foe.frac = int(fine & 255);
+            return int(fine >> 8);
+        }
         // FUN_0057c1e0 raises the absorb event (0xb) on each record BEFORE it reduces it (the loop at 0x57c378): the
         // states take from the unreduced physical (StruckBlow::raw) and the flat and percent reduction are put back on
         // what is left (settle_blow).
@@ -513,19 +549,28 @@ auto Fight::buff_events(Foe& foe, std::uint32_t now_ms) -> void {
         }
     }
 
+// The player's or (a hireling foe) its merc's Chilling Armor answering this frame's ReturnFire missiles (FUN_005cab40).
 auto Fight::return_fire(const Foe& foe, std::uint32_t now_ms) -> void {
         // Chilling Armor (event 1, FUN_005cab40): a ReturnFire missile's
         // owner, alive and hostile, gets the skill's srvmissilea (+0x48)
-        // back from the wearer at where it stands.
-        if (const auto* chilling_armor = state_of("chillingarmor"))
-            for (const int owner : foe.fired_by) {
-                const auto* skill = game_data->skills.get(chilling_armor->skill);
-                const auto found = game_data->missiles.find(skill->srvmissilea);
-                const int shooter = monster_index(owner);
-                if (shooter < 0 || !monsters[std::size_t(shooter)].alive() || found == game_data->missiles.end()) continue;
-                const auto& shooter_unit = monsters[std::size_t(shooter)].unit;
-                launch(found->second, *skill, chilling_armor->level, actor->player.x, actor->player.y, shooter_unit.x - actor->player.x, shooter_unit.y - actor->player.y, found->second.range, now_ms);
-            }
+        // back from the wearer at where it stands; the merc's the same.
+        const SelfState* chilling_armor = nullptr;
+        if (!foe.hireling) chilling_armor = state_of("chillingarmor");
+        else if (actor->merc && actor->merc->alive())
+            for (const auto& state : actor->merc_self_states)
+                if (const auto* skill = game_data->skills.get(state.skill); skill && skill->aurastate == "chillingarmor") chilling_armor = &state;
+        if (!chilling_armor) return;
+        const auto& wearer = foe.hireling ? actor->merc->unit : actor->player;
+        for (const int owner : foe.fired_by) {
+            const auto* skill = game_data->skills.get(chilling_armor->skill);
+            const auto found = game_data->missiles.find(skill->srvmissilea);
+            const int shooter = monster_index(owner);
+            if (shooter < 0 || !monsters[std::size_t(shooter)].alive() || found == game_data->missiles.end()) continue;
+            const auto& shooter_unit = monsters[std::size_t(shooter)].unit;
+            casting_merc = foe.hireling;
+            launch(found->second, *skill, chilling_armor->level, wearer.x, wearer.y, shooter_unit.x - wearer.x, shooter_unit.y - wearer.y, found->second.range, now_ms);
+            casting_merc = false;
+        }
     }
 
 auto Fight::monster_return_fire(std::size_t monster_index, const Missile& missile, bool by_merc, std::uint32_t now_ms) -> void {
@@ -936,8 +981,8 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         const auto& mname = count <= 1 ? skill.srvmissilea : count == 2 ? skill.srvmissileb : skill.srvmissilec;
         const auto mit = game_data->missiles.find(mname);
         const GameData::MissileInfo* missile_info = mit == game_data->missiles.end() ? nullptr : &mit->second;
-        int radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(count - 1)], env, skill.id, lvl);
-        if (radius == 0) radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[0], env, skill.id, lvl);
+        const int clamped = std::clamp(count, 1, 3);
+        const int prg_val = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(clamped - 1)], env, skill.id, lvl);
         if (func == ServerDoFunction::kReleaseAreaHit) {
             // Do 38 (FUN_005d3e80 -> FUN_005d3da0 -> FUN_0056b7e0 -> FUN_005d3cb0):
             // radius is prgcalc[charge - 1] (falling back to aurarangecalc at 0x5d3efd);
@@ -946,7 +991,7 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             // area_reach of (target_x, target_y) (none when <= 0) passing skill.aura_filter
             // (0 -> 0x583, kClearLine traced from caster at 0x56b65b) and FUN_0057c6c0's
             // hostility check (align != 2).
-            int area_radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(std::clamp(count, 1, 3) - 1)], env, skill.id, lvl);
+            int area_radius = prg_val;
             if (area_radius == 0) area_radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
             d2d::rules::MissileDamage damage = d2d::rules::missile_damage(game_data->skills, skill, env, lvl);
             damage.srcdam = 0;
@@ -971,8 +1016,9 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
                     land_on_player(*other, d2d::rules::missile_blow(damage, player_struck(*other), pierce, seed, { .hit = true }, &roll));
             return;
         }
-        // Do 39 (FUN_005d3f90) steps the caster's seed first thing and draws its tries on {that low, 666}.
+        // Do 39 (FUN_005d3f90) and do 41 (FUN_005d5080) step the caster's seed first thing and draw on {that low, 666}.
         d2d::rules::Rng scatter{ func == ServerDoFunction::kReleaseScatter ? seed.next() : 0 };
+        const std::uint32_t spread_seed = func == ServerDoFunction::kReleaseSpread ? seed.next() : 0;
         // 37 / 143 (FUN_005d4e70, FUN_005d4f40) step it first too and draw nothing on it, a missing missile or not:
         // Fists of Fire's first charge runs 143 with no missile (tools/emu/release_ring.py).
         if (func == ServerDoFunction::kReleaseMissileAtUnits || func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan)
@@ -987,8 +1033,11 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             };
             if (func == ServerDoFunction::kReleaseNova) {
                 const auto shared = std::make_shared<std::vector<int>>();
-                const float speed = missile_speed(*missile_info, lvl);
-                const int range = missile_info->range + missile_info->lev_range * lvl + d2d::rules::eval_calc(game_data->skills, skill.calc[0], env, skill.id, lvl);
+                // FUN_005d4db0: calc1 is added to the velocity (FUN_00663270 + calc1 into FUN_0056d400), the
+                // missiles live their row's frames (tools/emu/release_missiles.py).
+                const int faster = d2d::rules::eval_calc(game_data->skills, skill.calc[0], env, skill.id, lvl);
+                const float speed = missile_speed(d2d::rules::missile_velocity(missile_info->vel + faster, missile_info->vel_lev, lvl));
+                const int range = missile_info->range + missile_info->lev_range * lvl;
                 for (int k = 0; k < 64; ++k) {
                     const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                     const float length = std::hypot(float(aim_x), float(aim_y));
@@ -996,12 +1045,15 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
                     shot.struck = shared; shot.aim_at = offset_target(target_x, target_y, aim_x, aim_y);   // FUN_0056d400 round the target
                 }
             } else {
-                for (int k = 0; k < radius * radius; ++k) {
-                    const auto [offset_x, offset_y] = d2d::rules::release_scatter_offset(scatter, radius);
-                    if (offset_x * offset_x + offset_y * offset_y > radius * radius) continue;
-                    const float x = target_x + float(offset_x) / 5, y = target_y + float(offset_y) / 5;
-                    if (!level->blocked(x, y, 0x04)) put(x, y, 0, 0, missile_info->range + missile_info->lev_range * lvl);
-                }
+                // FUN_005d3f90 falls back to aurarange when prgcalc[clamped - 1] is 0; non-positive fires none.
+                const int radius = prg_val != 0 ? prg_val : d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+                if (radius > 0)
+                    for (int k = 0; k < radius * radius; ++k) {
+                        const auto [offset_x, offset_y] = d2d::rules::release_scatter_offset(scatter, radius);
+                        if (offset_x * offset_x + offset_y * offset_y > radius * radius) continue;
+                        const float x = target_x + float(offset_x) / 5, y = target_y + float(offset_y) / 5;
+                        if (!level->blocked(x, y, 0x04)) put(x, y, 0, 0, missile_info->range + missile_info->lev_range * lvl);
+                    }
             }
             return;
         }
@@ -1021,11 +1073,14 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         // The client's own releases send the same: 36's ring (prg 10, FUN_004f2e90 -> FUN_004c70d0), 37's (prg 11,
         // FUN_004f2f20 -> FUN_004f2b20, the callback FUN_004f2ac0), 143's (prg 83, FUN_004f2fe0 -> FUN_004f2dd0, the
         // route FUN_004f2be0), 40's (prg 14, FUN_004f33b0), 41's (prg 15, FUN_004f3430 -> FUN_004f3290) and 39's (prg 9).
-        if (func == ServerDoFunction::kReleaseAtTarget) { launch(*missile_info, skill, lvl, target_x, target_y, 0, 0, missile_info->range, now_ms); return; }
+        if (func == ServerDoFunction::kReleaseAtTarget) {
+            if (lvl > 0) launch(*missile_info, skill, lvl, target_x, target_y, 0, 0, missile_info->range, now_ms);
+            return;
+        }
         if (func == ServerDoFunction::kReleaseSpread) {
-            // FUN_005d5080 steps the caster's seed (EDX, 0x5d508a) and draws on {that low, 666} (0x5d50ae).
-            d2d::rules::Rng spread{ seed.next() };
-            for (int k = 0; k < std::max(radius, 1); ++k) {
+            // FUN_005d5080 uses prgcalc[clamped - 1] with no fallback and fires none when <= 0.
+            d2d::rules::Rng spread{ spread_seed };
+            for (int k = 0; k < prg_val; ++k) {
                 const auto [offset_x, offset_y] = d2d::rules::release_spread_offset(spread);
                 auto& released = launch(*missile_info, skill, lvl, target_x, target_y, float(offset_x) / 5, float(offset_y) / 5, missile_info->range + missile_info->lev_range * lvl, now_ms);
                 released.way_x = offset_x; released.way_y = offset_y;
@@ -1034,7 +1089,7 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             return;
         }
         if (func == ServerDoFunction::kReleaseMissileAtUnits || func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan) {
-            int step = radius > 0 ? radius : d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+            int step = prg_val > 0 ? prg_val : d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
             if (step < 1) step = 1;
             const bool second = func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan;
             const auto* hop_skill = game_data->skills.get(d2d::rules::kReleaseHopSkill);

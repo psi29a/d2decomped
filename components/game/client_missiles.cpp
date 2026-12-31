@@ -147,9 +147,9 @@ void puffs(const ClientMissiles& client, Missile& missile) {
 
 // FUN_004d33e0 (client do 2: blood): with its client px (the path's +8 / +0xc: (x - y) 80, (x + y) 40 over the act's
 // tiles) from the screen's top left in 0..width and 0..height + 0x40 its Range is put back to 0x80 (0x80 less this
-// frame's step) and it steps as FUN_004d30c0; off it, it is taken off (FUN_004d2d70, no unit, no hit). It stops
-// where its animation ends. ponytail: with no view given (a LAN host's, ClientMissiles::view) its Range runs out; whether
-// FUN_004d2d70's end path lays anything for a blood row is not traced.
+// frame's step) and it steps as FUN_004d30c0; off it, it is taken off (FUN_004d2d70, no unit, no hit). That end lays
+// nothing and plays nothing for any of the six rows of do 2 (tools/emu/blood_end.py). It stops where its animation
+// ends. ponytail: with no view given (a LAN host's, ClientMissiles::view) it isn't culled off screen: its Range runs out.
 void splash(const ClientMissiles& client, Missile& missile) {
     if (client.view) {
         const auto& view = *client.view;
@@ -399,6 +399,56 @@ void ice_burst(const ClientMissiles& client, Missile& missile) {
     }
 }
 
+// Re-aimed at its subtile plus (off_x, off_y) (FUN_00648ad0, FUN_00649970).
+void turn_to(Missile& missile, int off_x, int off_y) {
+    missile.retarget = std::pair{ centre(subtile(missile.x) + off_x), centre(subtile(missile.y) + off_y) };
+}
+
+// The client's do 60 (FUN_004d8400, Hurricane's debris; do 63, FUN_004d7880, Nihlathak's bones, every frame): on an
+// even age a quarter turn on round its centre (data +0x28 / +0x2c: target_x / target_y), so it goes round, facing
+// the way it's turned (FUN_0064fe40 -> FUN_006485f0).
+void circles(Missile& missile) {
+    const int off_x = subtile(missile.x) - subtile(missile.target_x), off_y = subtile(missile.y) - subtile(missile.target_y);
+    turn_to(missile, off_y, -off_x);
+    missile.dir = missile_facing(missile.x, missile.y, float(off_y), float(-off_x));
+}
+
+// The client's do 27 (FUN_004d5090, mephistofirewallmaker): its CltSubMissile1 (mephistofirewall) on a subtile the last
+// step entered (path flag 8); every CltParam1 frames of its age, the first too, a client seed step turns its way: & 3 == 0
+// to ((x - y) x 3 / 4, (y + x) x 3 / 4), == 2 to ((x + y) x 3 / 4, (y - x) x 3 / 4), else on, and it's re-aimed that way.
+void fire_maker(const ClientMissiles& client, Missile& missile, int age) {
+    const auto& info = *missile.info;
+    const int at_x = subtile(missile.x), at_y = subtile(missile.y);
+    if (info.clt_sub_info && !missile.flight.crossed.empty()) client.laid.push_back(standing(client, missile, *info.clt_sub_info, centre(at_x), centre(at_y)));
+    if (age % std::max(info.clt_params[0], 1) != 0) return;
+    const std::uint32_t pick = client_seed(client.level, missile).next() & 3;
+    const int way_x = missile.way_x, way_y = missile.way_y;
+    if (pick == 0) { missile.way_x = (way_x - way_y) * 3 / 4; missile.way_y = (way_y + way_x) * 3 / 4; }
+    else if (pick == 2) { missile.way_x = (way_x + way_y) * 3 / 4; missile.way_y = (way_y - way_x) * 3 / 4; }
+    turn_to(missile, missile.way_x, missile.way_y);
+}
+
+// The client's do 51 (FUN_004d5dd0, the recycler delays): at age CltParam1 (row +0x58) its CltSubMissile1 (+0x1e, the
+// recycler vine, flags 0x2001) where it is, then CltParam3 (+0x60) more each at x / y less CltParam4 (+0x64) plus a draw
+// below 2 x CltParam4 + 1 (x's first) on its client seed (+0x20, FUN_0045c390); at age CltParam2 (+0x5c) its CltSubMissile2
+// (+0x20, recycler explosion, flags 0x2000 on its unit) with its own ProgSound (+0x34) on that, and that unit's +0xc8
+// gains 0x40000: the corpse hidden (Monster::corpse_hide_at, set as the cast makes it).
+void recycles(const ClientMissiles& client, Missile& missile, int age) {
+    const auto& info = *missile.info;
+    if (const auto* vine = info.clt_sub_info; vine && age == info.clt_params[0]) {
+        client.laid.push_back(standing(client, missile, *vine, missile.x, missile.y));
+        const int spread = info.clt_params[3];
+        const int from_x = subtile(missile.x) - spread, from_y = subtile(missile.y) - spread;
+        for (int more = 0; more < info.clt_params[2]; ++more) {
+            auto& seed = client_seed(client.level, missile);
+            const int at_x = from_x + seed(2 * spread + 1), at_y = from_y + seed(2 * spread + 1);
+            client.laid.push_back(standing(client, missile, *vine, centre(at_x), centre(at_y)));
+        }
+    }
+    if (const auto* blast = info.clt_sub2_info; blast && age == info.clt_params[1])
+        client.laid.emplace_back(standing(client, missile, *blast, missile.x, missile.y)).birth_sound = info.prog_sound;
+}
+
 }  // namespace
 
 // Client do 13 (FUN_004d3f10, table 0x72a398 + 4 x 13): Blizzard's centre as the client's own (Skills.txt
@@ -438,6 +488,22 @@ std::optional<Missile> client_shard(const Level& level, Missile& centre, int rad
     shard.motion.position = { 0, 0, height };
     shard.motion.velocity = { 0, 0, -step };
     return shard;
+}
+
+// Its age (FUN_0064a3b0) is the frames it has run: 0 on its first, which here is the frame after it's made (these
+// three rows are only made in a frame's `laid` or `pending`). tools/emu/client_missile_lives.py runs all three.
+// ponytail: FUN_004d30c0 steps the local player's own missile twice on its first frame (0x4d331a, game types 0, 1, 6
+// and 8: 0x4d33d4), so game.exe draws their Hurricane's debris a frame further round, and all they shoot.
+void client_missile_start(const ClientMissiles& client, Missile& missile) {
+    if (!missile.info || missile.unseen) return;
+    const int age = age_of(client, missile) - 1;
+    switch (missile.info->clt_do) {
+        case 27: fire_maker(client, missile, age); break;
+        case 51: recycles(client, missile, age); break;
+        case 60: if (missile.visual_only && age % 2 == 0) circles(missile); break;
+        case 63: if (missile.visual_only) circles(missile); break;
+        default: break;
+    }
 }
 
 void client_missile_do(const ClientMissiles& client, Missile& missile) {

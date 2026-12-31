@@ -7,6 +7,8 @@
 #include "audio/audio.hpp"
 #include "load.hpp"
 #include "panels/panels.hpp"
+#include "session/lan_cues.hpp"
+#include "session/lan_left.hpp"
 #include "session/lan_recovery.hpp"
 #include "ui.hpp"
 
@@ -38,11 +40,11 @@
 namespace d2d::client {
 
 namespace {
-// A joiner's save goes back this often while they play, so a dead machine loses little.
-// D2D_LAN_SAVE_SECONDS shortens it (tests).
+// D2D_LAN_SAVE_SECONDS (tests): a joiner's save goes back this often too, besides the game's autosave
+// (session/autosave.hpp). 0: only with that one.
 auto lan_save_ms() -> std::uint32_t {
     if (const char* seconds = std::getenv("D2D_LAN_SAVE_SECONDS")) return std::uint32_t(std::max(1, std::atoi(seconds))) * 1000u;
-    return 5u * 60u * 1000u;
+    return 0;
 }
 auto steady_ms() -> std::uint32_t {
     return std::uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -97,13 +99,15 @@ auto ClientSession::lan_poll() -> void {
                     lan_send_save(*found);
                     lan_host->close(event.client);
                 }
-                lan_remove(*found, event.reason);
+                lan_remove(*found, event.reason, !event.goodbye);
                 lan_players.erase(found);
             }
         }
-        const auto now = steady_ms();
-        for (auto& lan_player : lan_players)
-            if (now - lan_player.saved_ms >= lan_save_ms()) lan_send_save(lan_player);
+        if (const auto every = lan_save_ms(); every != 0) {
+            const auto now = steady_ms();
+            for (auto& lan_player : lan_players)
+                if (now - lan_player.saved_ms >= every) lan_send_save(lan_player);
+        }
     }
 
 auto ClientSession::lan_send_save(LanPlayer& lan_player) -> bool {
@@ -120,10 +124,10 @@ auto ClientSession::lan_send_save(LanPlayer& lan_player) -> bool {
         return sent;
     }
 
-auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why) -> void {
+auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why, bool dropped) -> void {
         const auto* saved_store = std::exchange(world.characters, nullptr);   // their save is theirs: none written here
         if (const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; }); found != world.players.end())
-            world.announce({ ev::Message::left, (*found)->character.name, {} });
+            world.announce(lan_left((*found)->character.name, dropped));
         world.leave(lan_player.id);
         world.characters = saved_store;
         // FUN_0052c900: a player gone, everyone still in is saved too.
@@ -150,23 +154,25 @@ auto ClientSession::lan_leave() -> void {
         lan_client.reset();
     }
 
+// Each joiner's pending cinematic, then its View, after the host's tick.
 auto ClientSession::lan_publish() -> void {
         if (!lan_host || !scene) return;
         for (auto& lan_player : lan_players) {
             const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; });
-            if (found == world.players.end() || !world.here(**found)) continue;   // split levels: this turn's level only (a leaver: on its new level's)
+            // S->C 0x61 to its client (FUN_0053d940), whichever level's turn it is; its movie flag goes off next tick.
+            if (found != world.players.end() && (*found)->movie >= 0 && lan_host->send_movie(lan_player.client, (*found)->movie)) (*found)->movie = -1;
+            // Split levels: this turn's level only (a leaver: on its new level's). World::tick leaves the others out of `players`.
+            const bool on_turn = found != world.players.end() && world.here(**found);
+            // The tick's sounds (publish takes them after): this turn's, and what other levels' turns put on the joiner itself.
+            const auto cues_here = joiner_cues(world.cues.due, lan_cue_from, game::unit_key(game::kSoundOnPlayer, lan_player.id), on_turn, lan_player.kept_cues);
+            if (!on_turn) continue;
             world.act_as(**found);
             auto out = world.view();
             world.act_as(world.lead());
             out.clock_ms = world.now;                      // inside the tick: its time, not world_ms (the last one's)
-            // The tick's sounds (publish takes them after) that this joiner could hear where it stands,
-            // as delays from now: its clock isn't ours, it adds its own (lan_client_frame). This turn's,
-            // and an earlier turn's on the joiner itself (split levels: a quest line given from another
-            // level's turn, each_in_game); a joiner's published once a frame, so none goes twice.
-            const auto own = game::unit_key(game::kSoundOnPlayer, lan_player.id);
-            for (std::size_t index = 0; index < world.cues.due.size(); ++index) {
-                const auto& cue = world.cues.due[index];
-                if (index < lan_cue_from && cue.unit != own) continue;
+            // Those it could hear where it stands go as delays from now: its clock isn't ours, it adds its
+            // own (lan_client_frame).
+            for (const auto& cue : cues_here) {
                 if (cue.sound <= 0 || std::size_t(cue.sound) >= world.game_data->sounds.size()) continue;
                 const auto& row = world.game_data->sounds[std::size_t(cue.sound)];
                 const auto [screen_x, screen_y2] = d2d::rules::screen_offset(cue.x - out.player.x, cue.y - out.player.y);
@@ -231,9 +237,13 @@ auto ClientSession::lan_take_npcs() -> void {
         }
     }
 
+// One joiner frame: the host's cinematic (S->C 0x61), its Views and its save.
 auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint32_t frame_ms) -> void {
         if (!lan_client) return;
         auto events = lan_client->poll();
+        // S->C 0x61: the screen's player's cinematic, as a game.exe host's (walk.cpp); the ending leaves the game.
+        for (const auto& event : events)
+            if (event.type == d2d::net::lan::Client::Event::Type::Movie) hero.movie = event.movie;
         drain_lan_events(events, lan_lost,
             [&](std::vector<std::uint8_t>& bytes) {
                 // A View that doesn't apply (TCP keeps them in order, so a bug) leaves us behind the

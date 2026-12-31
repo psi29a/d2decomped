@@ -1,4 +1,4 @@
-![D2Decomped](assets/icon/hero.png)
+[![D2Decomped](assets/icon/hero.png)](https://psi29a.github.io/d2decomped/)
 
 # D2Decomp
 
@@ -9,7 +9,8 @@
 
 D2Decomp is a cross-platform, open-source reimplementation of the Diablo II:
 Lord of Destruction game engine. It aims to reproduce the original game's
-behavior, using version 1.14d as its reference. The long-term goal is a
+behavior, using version 1.14d as its reference. The project's website is
+[psi29a.github.io/d2decomped](https://psi29a.github.io/d2decomped/). The long-term goal is a
 drop-in replacement, with optional features beyond the original game.
 
 ## Why
@@ -37,7 +38,7 @@ keyboard.
 | Act II | ✅ 35 levels, 6 quests |
 | Act III | ✅ 28 levels, 6 quests |
 | Act IV | ✅ 6 levels, 3 quests |
-| Act V | ✅ 28 levels, 6 quests; uber levels' monster groups not yet exact |
+| Act V | ✅ 28 levels, 6 quests |
 | Nightmare and Hell | ✅ |
 | Single player, softcore and hardcore | ✅ |
 | Gamepad (Xbox, PlayStation, Switch, Steam Deck) | ✅ remappable ([apps/d2d](apps/d2d/README.md)) |
@@ -47,9 +48,8 @@ keyboard.
 | Dedicated server | Not started |
 
 Maps, placement, drops and monster AI have been checked against the original,
-but there are still gameplay and fidelity gaps, including skills and the
-uber levels. See the [open gaps](docs/research/re/todo.md) and
-[roadmap](docs/PLAN.md).
+but there are still gameplay and fidelity gaps, including skills. See the
+[open gaps](docs/research/re/todo.md) and [roadmap](docs/PLAN.md).
 
 The first badge is the [gap map](https://psi29a.github.io/d2decomped/gaps.html)'s
 estimate of the share of game.exe 1.14d function bytes marked ported or
@@ -86,8 +86,13 @@ this reimplementation.
 headless mode and local control channel for scripted play and testing, and
 opt-in crash reports from the launcher (off by default; see
 [apps/README.md](apps/README.md)), and gamepad play.
-Small comforts, each switchable off with `--toggle`: gold is picked up by
-walking over it, roofs turn see-through around your character, lights reach
+The graphics card can draw the game (Vulkan, Direct3D 12 or Metal; the
+launcher's Renderer box). The CPU stays the default and the fallback. The 3D
+drivers' look (coloured light, hit flash, smooth floors, perspective) is
+optional.
+Small comforts, each switchable in the game's Options > D2D Options, the
+launcher's Game options or with `--toggle`: magic items on the ground glow in
+their rarity's colour, gold is picked up by walking over it, roofs turn see-through around your character, lights reach
 the screen's edges at any resolution, the world's sounds pause with the
 game menu, and Configure Controls can put Attack and the right-hand skill on
 a mouse's extra buttons.
@@ -104,6 +109,15 @@ needs glibc 2.35 or newer (Ubuntu 22.04 and Debian 12 have it), and no FUSE 2.
 Its debug info is a separate download, `d2d-<version>-x86_64.AppImage-debug.zip`:
 to debug with gdb, run the AppImage with `--appimage-extract` and unzip the file
 into the `squashfs-root` folder it makes.
+
+## RecompLauncher
+
+The release packages carry a `recomplauncher.json`, so
+[RecompLauncher](https://github.com/elripalda/RecompLauncher) (a separate
+project) can set D2D up: pick your Diablo II folder, and Blizzard's 1.14d patch
+installer if your copy isn't on 1.14d. Saves and settings are then in its own
+`recompdata` folder, not the usual one: copy your `save` folder there to go on
+with a character.
 
 ## Steam Deck
 

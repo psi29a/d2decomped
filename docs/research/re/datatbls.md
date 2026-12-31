@@ -282,6 +282,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 
 | Address | What |
 |---|---|
+| `FUN_0061c540` | Loads levels (0x220; more than 0x3ff is fatal, 199). Verified by `tools/emu/load_levels.py` |
 | `FUN_0061ddf0` | Returns `0x96c9f4` and puts `0x96c9f8` in ECX's slot |
 | `FUN_0061de00` | Loads leveldefs (0x9c), then `FUN_0061dd00` |
 | `FUN_0061e440` | Frees leveldefs and `0x96c9f4` (line 0x1d9) |
@@ -319,6 +320,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_00634260` | Rare affix row n is 1-based: n from 1 through count returns table + `0x48 * (n - 1)`; a missing table is fatal at line 0x31f. Verified by `tools/emu/item_tbls.py` |
 | `FUN_006342b0` | Loads uniqueitems (0x14c; more than 0x7ffe is fatal, 0x37c): the row number at `+0`, the name link, the name's string at `+0x22` (0x1507 when missing) |
 | `FUN_00634d90` | Frees uniqueitems |
+| `FUN_00634dc0` | Loads sets (0x128) and setitems (0x1b8) and links them. Verified by `tools/emu/load_sets.py` |
 | `FUN_00636730` | Frees sets and setitems |
 | `FUN_00636770` | Loads qualityitems (0x70), the two effect strings at `+0x6c` / `+0x6e` |
 | `FUN_00636b00` / `FUN_00636b10` / `FUN_00636b20` | Free / count address / row (fatal 0x4f2, 0x4f3) |
@@ -342,6 +344,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_00638d80` | Loads itemtypes (0xe4) and builds the is-a bit matrix `0x96c834` (rows of `0x96c830` dwords, line 0x893) that `FUN_00629b50` reads |
 | `FUN_006393e0` | Unconditionally frees the ItemTypes matrix (line 0x8a7), then table rows and link; leaves their globals unchanged. Verified by `tools/emu/item_tbls.py` |
 | `FUN_00639420` | Does `DATA\GLOBAL\EXCEL\<name><ext>` open (`FUN_00516e46`). Caller `FUN_006394a0` |
+| `FUN_006394a0` | Loads runes (0x120), Name's string id at `+0x82`. Verified by `tools/emu/load_runes.py` |
 | `FUN_00639c90` / `FUN_00639cb0` | Free runes / its count address |
 | `FUN_00639cc0` | Writes runes row n (0x120 bytes), growing the array (line 0x95b) only when n is at least the current count. For the first row, bin mode allocates 0x124 bytes, writes count 1 before the row and passes `0xfffffffc` as the old pointer to realloc when the table pointer is null. For later n it preserves old rows, zeroes rows skipped since the old count, copies row n and sets count to n + 1. An in-range n replaces only that row without growth or count change. Verified by `tools/emu/item_tbls.py` (the realloc copy uses the hook's model) |
 
@@ -358,6 +361,8 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_00654080` | Appends an item with the class's running totals (`+8`, `+0xc`) |
 | `FUN_006540c0` | Changes an item's chance and moves the totals after it |
 | `FUN_00654410` | Splits off the next number at character AL (`FUN_00687740`), `_atol` |
+| `FUN_00654440` | Adds a TreasureClassEx cell and its Prob to a class (drops.md). Verified by `tools/emu/load_treasure.py` |
+| `FUN_006547d0` | Loads treasureclassex into the classes `FUN_0065a390` holds, up to the first empty name (drops.md). Verified by `tools/emu/load_treasure.py` |
 | `FUN_00654d50` | Frees the treasure classes (lines 0x643, 0x647) |
 | `FUN_00654dd0` | A treasure class by name. No caller |
 | `FUN_00654e80` | (difficulty, act, chest): the parsed treasure class at `0x96c5f4[15 d + 3 a + c]`, each clamped (d 0..2, a 0..4, c 0..2). Caller `FUN_00585b90` (objects.md "Chest treasure class") |
@@ -590,7 +595,8 @@ is read) and with `--mutation-check`.
   (a negative count is kept). `FUN_0065a390` is fatal (0x616) when the parsed
   treasure class count is 0xffff or more, also signed; its three callees
   (`FUN_006541c0`, `FUN_006547d0(pool)`, `FUN_0065a2c0`) run in that order after
-  the link (line 0x60e) and are hooked, so their own work is not covered.
+  the link (line 0x60e) and are hooked, so their own work is not covered
+  here (`FUN_006547d0`'s is, by `load_treasure.py`).
 - `FUN_00655720` after the compile: all 512 dwords of the two id-line tables
   `0x96bdd8..0x96c5d8` are set to -1; per row the string ids of NameFirst and
   NameLast go to `+0x114` / `+0x116` (low 16 bits of the lookup result); with
@@ -917,6 +923,43 @@ units.hpp:479, fight/states.cpp:480) and reads the row fields itself. Run by
 struct with decoy dwords beside base and count, the returned pointer and
 both memory images compared against a model; 8 mutants, each caught by the
 fixed cases (a wrapping id, id -1, id == count, a negative count).
+
+### Whole loads against d2d's (`load_*.py`)
+
+Each oracle runs one loader whole in stock game.exe 1.14d, `CompileTxt`, the
+column parser, the links and its own code after them included, on your own
+table (from its `.bin` and its `.txt`, which give the same lines) and on
+made-up rows. `tests/game/test_load_*.cpp` prints the same lines from what d2d
+keeps of the table: the made-up ones are frozen in `tests/load_*_cases.inc`,
+the 1.14d table's as a digest only. Re-check:
+`cd tools/emu && uv run python load_treasure.py --mutation-check`, with
+`--d2d <file>` of what `test_load_treasure real` prints for a line diff; the
+others alike.
+
+* **FUN_006547d0** (`load_treasure.py`, with `FUN_0065a390` and `FUN_00654440`):
+  every TreasureClassEx column. drops.md has the record.
+* **FUN_006394a0** (`load_runes.py`): Runes.txt's columns but `Rune Name`. The
+  loader's own field, `+0x82`, is Name's string id; its low 12 bits are the
+  runeword id d2d saves.
+* **FUN_00634dc0** (`load_sets.py`): Sets.txt and SetItems.txt, but the items'
+  `flippyfile` and `invfile`. After the parse it links each item to its set
+  in row order: the set's count (`+0xc`) and item pointers (`+0x110`, six),
+  the item's place (`+0x2e`) and its set's version (`+0x22`). An item past a
+  set's sixth keeps place 0 and version 0 and isn't counted.
+  Six sets' full bonuses have a `state` mod naming a States row
+  (`fullsetgeneric` 175, `monsterset` 176: Trang-Oul's), which `FUN_006336a0`
+  looks up; the stat (0x62) puts that state on its owner (`FUN_0055b800`, case
+  0x62: gear-states.md). d2d: `Tables::param_row`.
+* **FUN_00669130** (`load_cube.py`): every CubeMain.txt column but
+  `description` (d2d keeps it; the oracle doesn't compare it), inputs and
+  outputs compiled. cube.md has the record.
+* **FUN_0061c540** (`load_levels.py`): the Levels.txt columns d2d keeps in its
+  levels; the oracle's docstring lists the others. The loader counts each
+  monster list up to its first empty slot (`+0x33` mon, `+0x34` nmon, `+0x35`
+  umon) and keeps the texts of LevelName (`+0x16e`) and LevelWarp (`+0x1be`).
+  Its column list puts `camt1`..`camt4` all at `+0xdc`, so only the last
+  counts; 1.14d leaves the four blank. d2d keeps all four, as its critters'
+  counts, and the oracle doesn't compare them.
 
 ## Fourteen more functions, run in the emulator
 

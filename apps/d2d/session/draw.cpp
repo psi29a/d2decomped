@@ -49,6 +49,7 @@
 #include <hand_pick.hpp>
 #include <hire.hpp>
 #include <hover_box.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
@@ -380,8 +381,13 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         player_look.x = view.player.x; player_look.y = view.player.y;
         player_look.copies = rush_copies(view.player);
         player_look.jump = view.player.jump; player_look.jump_step = view.player.jump_step;
+        player_look.effect = d2d::rules::fade_effect(true, scene->fades(look_states) ? 1 : 0, false);
         player_look.id = net_game ? net_game->self_id : std::uint32_t(hero.id);
-        dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });
+        auto stacks = view.stacks;
+        if (net_game)
+            for (const auto& [seen_key, seen] : net_game->units)
+                if (seen.type == 0 && seen.id == net_game->self_id) stacks = host_stacks(*scene, seen);
+        dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max }, stacks);
         // Setfunc 7 (FUN_004d9090: Hurricane's) plays the prgsound of the state's skill (its stat 0x15e)
         // on the unit as it comes on; remfunc 4 (FUN_004d90f0) stops it as it goes (stop_owners).
         // Remfunc 4 alone stops it, so a state without one plays it unowned.
@@ -473,7 +479,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
-            const auto name = [&](pad::Action action) {
+            const auto name = [&](pad::Action action) -> std::string {
                 const auto button = pad::button_of(pad_config.bindings, action);
                 return looting() || button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
             };
@@ -1024,15 +1030,12 @@ auto ClientSession::draw_portraits(const Canvas& framebuffer, bool left_open) ->
         name_y = name_y == 0x48 ? 0x52 : 0x48;
         x += 0x38;
     };
-    if (net_game)
-        if (const auto self = net_game->units.find(std::uint64_t(net_game->self_id)); self != net_game->units.end() && self->second.party != 0xffff)
-            for (const auto& [unit_key, unit] : net_game->units) {
-                if (unit.type != 0 || unit.id == net_game->self_id || unit.party != self->second.party || unit.cls < 0 || unit.cls > 6) continue;
-                portrait(&scene->class_icons[std::size_t(unit.cls)], unit.party_life, unit.name, 0);
-            }
+    if (net_game)                                                     // the roster's: a member out of sight keeps theirs
+        for (const auto* record : net_game->roster.portraits(net_game->self_id))
+            portrait(&scene->class_icons[std::size_t(record->cls)], party_portrait_life(record->life), record->name, 0);
     if (lan_game() && view.party >= 0)                                // a LAN game's: the host's roster (its 0x7f life %)
         for (const auto& row : view.roster)
-            if (row.party == view.party && row.cls >= 0 && row.cls <= 6) portrait(&scene->class_icons[std::size_t(row.cls)], row.life, row.name, 0);
+            if (row.party == view.party && row.cls >= 0 && row.cls <= 6) portrait(&scene->class_icons[std::size_t(row.cls)], party_portrait_life(row.life), row.name, 0);
     const auto& game_data = *world.game_data;
     const auto icon_of = [&](const GameData::PetType& type, int monster_class) {
         for (std::size_t i = 0; i < type.class_icons.size(); ++i)

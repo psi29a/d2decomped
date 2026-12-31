@@ -61,6 +61,9 @@ and calls a2q4's hook:
   and the palace spot is made. d2d: `World::show_palace` leaves the three
   Jerhyns as they are while it finds anyone listed on the outside one (it
   resets every listed talker; they all talk to him). tests/game/test_quest_talkers.cpp.
+  Hearing him moves nothing (`FUN_0059af50` doesn't call it): his greeting
+  plays out. d2d asks as a player's level changes, on the way in, where
+  game.exe does on the way out of 40.
 - **The harem blocker**: `BlockHaremRoomForPlayerAccess` (`FUN_0059b710`,
   called from `SetTimerByMonsterId`) spawns an invisible object (classId
   0x13e) 2 west / 1 north of the player — or, if that spot is taken, at
@@ -169,9 +172,9 @@ d2d: `rules::RadamentQuest`, `World::radament_died`, the book in
 state 2 / log 1 / bit 2; out of town → state 3; the kill → bits
 1 2 3 5 13, log 3, the book dropped; read → +1 skill point, bit 5 clear;
 Atma 334 → state 5, log 0xd; the log's Act 2 tab says "Quest completed".
-The kill's credit goes to the players in the Lair by the killer (his
-room or one next to it, `World::near_room`) and their party
-(`World::kill_credit`); the rewarded list is a player list; the chain goes
+The kill's credit goes to the players in the Lair by Radament's body (its
+room or one next to it, `World::near_room`, FUN_00598e20) and their party
+(`World::radament_died`); the rewarded list is a player list; the chain goes
 on to record 13 (`tombs.chain()`).
 
 ## The Tainted Sun (a2q3.cpp, record 10, quest 11)
@@ -205,9 +208,11 @@ its room up → open and state < 2: dark, state 3; log 0 → 2; its mode
 data+8). OperateFn 24, `FUN_0059a7e0`: a player who has it (bit 0 / 1) and
 quest 10 done or carrying "vip" / "hst" gets voice 0x13; else once: mode
 1, the sun back (`FUN_0061c4d0`, S→C 0x53 `{2, 0, 0}`: sunrise), state 4,
-the game's bit 13; the operator bits 1 and 13 (14 off), the players in the
-altar's room too (`FUN_0059a680`), their parties (`0x59a040`); bit 13 →
-voice 0x34 (act2_complete_tainted); a Viper Amulet ("vip", item flag 0x10)
+the game's bit 13; the operator bits 1 and 13 (14 off), then every player
+on the altar's level without bit 15 (`FUN_0059a680`), the Act 2 parties of
+those with bit 13 (`0x59a040`); bit 13 → voice 0x34
+(act2_complete_tainted), bit 14 to those neither done nor due
+(`LAB_00599fe0`); a Viper Amulet ("vip", item flag 0x10)
 for each player without one, the staff or quest 10 done; the act's chest
 class with quality forced magic (`FUN_00585b90`, EDX 4); rand(5) + 5 gold
 piles on the quest seed (`FUN_00585970`); a 10-tick timer
@@ -222,8 +227,8 @@ altar in `World::operate`; a joined game takes 0x53 (`NetGame::sky`).
 Checked live (devctl, 2026-10-11): the Lost City darkens (light 32), the
 Act 1 sky stays clear, the temple is state 3, the altar gives state 4 →
 log 3, bits 1 2 13, the amulet, the chest roll and 8 gold piles, sunrise.
-The rewarded list is a player list; the altar credits the players in its
-room and the party in Act 2 (`World::operate`, OperateFn 24). N-player
+The rewarded list is a player list; the altar walks every player
+(`World::sun_altar_walks`). N-player
 gap: one day clock for all acts.
 
 ## The Horadric Staff (a2q2.cpp, record 9, quest 10)
@@ -341,7 +346,8 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
 - **The Sanctuary's portal** (objects.txt 298, OperateFn 34,
   `FUN_005846b0`): shut, it opens (mode 1); open, 54 → 74 and 74 → 54
   (`FUN_0053aec0`). **Teleport pads** (OperateFn 27, `FUN_00581bf0`): the
-  other pad of the row in the room, else a near room; the player beside it.
+  other pad of the row in the room, else a near room (the first on the room's
+  unit list, +0x74: the newest made); the player beside it.
 
 ## The Summoner (a2q5.cpp, record 12, quest 13)
 
@@ -358,8 +364,9 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
   (`LAB_0059bf80`), and it returns 0 (0x59bfee), so it's due again 3 ticks
   on; then log 4 (`FUN_00544300`, 0x59c006), data+8 clear, done: the voice
   on the 4th quest step, the log on the 8th); players by him (his room or next to it)
-  without bit 0 / 1 → bits 13, 1 (`FUN_0059be70`), their party; the rest
-  bit 14 (`LAB_0059c0f0`).
+  without bit 0 / 1 → bits 13, 1 (`FUN_0059be70`); then every player with
+  bit 13 brings their party's members in Act 2 (`LAB_0059c0a0`,
+  `LAB_0059c020`); the rest bit 14 (`LAB_0059c0f0`).
 - **+0xcc** (`FUN_0059bd70`): 419..429 with bit 1: bit 13 → log 0xd, the
   game's bit 13, state 3; rewarded, bit 0, bit 1 off.
 - **+0xa0** (`FUN_0059bbc0`): bit 1 → block 1; rewarded → 2; open, state ≠
@@ -387,10 +394,22 @@ open), 4 Jerhyn's reward heard, 5 at Duriel's death, 6..11 the town's
 lines after Tyrael, 13 took part, 14 by others, 15 closed.
 
 - **Open** (`FUN_0059d450`): the chain from Radament's +0xf0, and from
-  the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1.
+  the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1, then always
+  on to the Tainted Sun's +0xf0 (0x59d477). d2d: `rules::act2_chain`.
 - **Join** (`LAB_0059d4f0`): quest 10 bit 9 off; quest 10 done → the
   staff was placed in an earlier game (data+0xc, +0xd); bit 0 / 15 →
-  closed; bit 2 → log 1, state 2; bit 3 → 5 / 5; bit 4 → 6 / 5.
+  data +0x3d (`0x59d5a4`; its only write) and nothing else; bit 2 → log
+  1, state 2; bit 3 → 5 / 5; bit 4 → 6 / 5. The game's first player only
+  (+0xd4; a later one's +0xd8, `LAB_0059d4d0`, clears word 10 bit 9).
+- **A game joined done:** Tyrael is in the Lair and goes at his first
+  think: `FUN_0059df50` returns true on +0x3d before its sweep for a
+  player within 12, and `FUN_005ddf20` finds nobody, as it takes only a
+  player he has a quest message for. A talk still holds him
+  (`FUN_005e7350`). He goes as after the portal (`FUN_005ddfc0` mode 0,
+  DT then DD), and `FUN_0059c750` sends unit event 0x36 to players with
+  bit 13, which the save's load has just cleared (`FUN_0065c4d0`), so in
+  an ordinary game nobody hears it. d2d: `SevenTombsQuest::tyrael_done`,
+  `World::tyrael_frame`; test_tyrael_leaves.
 - **Log** (+0xe8): Act 2 not opened (quest 8 bit 0) or done → 0; bit 3 →
   5; bit 4 → 6; closed → 0; bit 5 or state < 3 → the record's; else 0xc.
 - **+0xac** (`FUN_0059d1c0`, levels 40..74): out of 40 → off the rewarded
@@ -400,7 +419,7 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **Mark** (`FUN_0059c6c0`): state > 1, not done → bit 2.
 - **+0xa0** (`FUN_0059c3c0`): blocks by state − 1: 0 Jerhyn's 430
   (greeting); 1 the town's 431..441 (Drognan quiet with the game's
-  quest 13 bit 13); 2 Tyrael's 302; 3 the town's 442..452 with Jerhyn's
+  quest 12 bit 13, the journal's portal open: EDX 0xc at 0x59c61e); 2 Tyrael's 302; 3 the town's 442..452 with Jerhyn's
   442 and Tyrael's 302 as greetings; 4 the same, Jerhyn's not; 5 Meshif's
   450; 6 the six town lines (444..449, 452) as greetings. Nothing when
   done or past state 3 without bit 13.
@@ -410,8 +429,11 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **+0xcc** (`FUN_0059cb20`): Tyrael's 302 (once) → a town portal by the
   player (`FUN_0056d130`: object 59 to level 40), state 4; heard in the
   Lair without bits 13 / 3 / 4 → bits 13, 3 and Act 3 open
-  (`FUN_0059c860` → `FUN_00538680`); not done and no bit 3 / 4 → bit 14
-  (`LAB_0059c9f0`). Jerhyn's 430 → state 2; his 442 with bit 3 → state 5
+  (`FUN_0059c860` → `FUN_0059c810` → `FUN_00538680`), every player there; the
+  party in Act 2 of each with bit 13 the same (0x59c9a0, 0x59c920: no bit 0,
+  3, 4); not done and no bit 3 / 4 → bit 14 (`LAB_0059c9f0`). d2d:
+  `tyrael_credit` (act2.cpp). Jerhyn's 430 → state 2, then the Tainted
+  Sun's +0xf0 (0x59cc72); his 442 with bit 3 → state 5
   (bit 13), bit 4 on, bit 3 off. Meshif's 450 with bit 4 → the staff and
   its parts taken if quest 10 is done; bit 13: the game's bit 13, state
   5, log 0xd; done, bit 4 off, rewarded. The town's 444..449, 452 → bits
@@ -419,9 +441,10 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **+0xa8** (`LAB_0059c760`): talk shut: Tyrael's → log 4; Jerhyn's 430 →
   log 1, his 442 → log 6; mark.
 - **Duriel's death** (+0xc0, `FUN_0059d050`): open → state 3, an
-  8-tick timer once (`LAB_0059cee0`: log 3 unless 3..5); players by him
-  (`FUN_0059cfb0`, the Lair) without bit 0 / 3 / 4 → bit 5; Tyrael talks
-  (data+0x18 2).
+  8-tick timer once (`LAB_0059cee0`: log 3 unless 3..5); the killer,
+  then (open or not) each player in the Lair (`FUN_0059cfb0`), without bit
+  0 / 3 / 4 / 5 → bit 5, each bringing their party's members in Act 2
+  (`LAB_0059cf20`); Tyrael talks (data+0x18 2).
 - **The orifice** (objects.txt 152, token HA, 3 x 3, one frame a mode;
   InitFn 21 at `0x59db50`, an entry of the InitFn table `0x731bc0` that
   Ghidra has no function for; OperateFn 25 `FUN_0059dc70`). In order:
@@ -430,7 +453,8 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
      (`FUN_00554120(player, 2, orifice id)`: player +0x64 the id, +0x68
      2, +0x6c 1), the orifice goes to mode 1, and S->C **0x58 {orifice id,
      UI 0}** (7 bytes, built at 0x59dd54) opens the panel. Without the
-     staff: `FUN_00553380`, "I can't use this yet". In mode 1, a click by
+     staff: `FUN_00553380`, "I can't use this yet"; a busy player
+     (`FUN_00535060`, an item in the hand among others) gets neither. In mode 1, a click by
      the player busy on it releases them (`FUN_00554190`) and sets mode 2.
   2. **The panel** is the item panel (`.\UI\UseItem.cpp`, act1-end.md
      "The item panel"): 0x58 UI 0 (`FUN_0045e490` -> `FUN_004c0550`) sets
@@ -446,7 +470,7 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
      player, orifice)`.
   4. **Placed** (`FUN_0059dd80`): quest 10 bits 0 and 13, the staff and
      its parts gone (`FUN_00544160` 'hst ', 'vip ', 'msf '), the party's
-     the same (`FUN_0059dbd0`); `FUN_00545760` (S->C 0x89); data +0xd and
+     in Act 2 the same (`FUN_0059dbd0`; one trading keeps the parts); `FUN_00545760` (S->C 0x89); data +0xd and
      +0xe = 1; once (+3), the quest timer `FUN_0059d870` at
      **(Range - 75) / 20** of Missiles.txt row 338 `horadricstaff`
      (+0x96, Range 440, loader `FUN_00661b20` at 0x66250f): **18 ticks**;

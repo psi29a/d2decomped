@@ -21,6 +21,7 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
+#include <automap_marks.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -28,6 +29,7 @@
 #include <hand_pick.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
@@ -260,8 +262,9 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         const auto& ground_item = view.ground[i];
         if (!in_view(ground_item.x, ground_item.y)) continue;
         Unit unit{ ground_item.x, ground_item.y, nullptr, 0, &ground_item.label, ground_item.now_ms, -1000 - int(i) };
-        unit.sprite = scene.flippy(ground_item.item.code);
-        if (unit.sprite) unit.sprite_file = scene.rules.item_info.at(ground_item.item.code).flippy;
+        const auto file = scene.flippy_file(ground_item.item);
+        unit.sprite = scene.flippy(file);
+        if (unit.sprite) unit.sprite_file = file;
         unit.cmap = scene.item_map(ground_item.item, false);   // FUN_00471ec0: the character's colours
         unit.rgb = ground_item.rgb;
         unit.glow = item_glow(scene.rules, ground_item.item.code, ground_item.rgb);
@@ -304,10 +307,13 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     const auto play_rate = [](Unit& drawn, const UnitState& unit, std::string_view mode) {
         if (unit.rate_pct != 0 && mode != "GH" && mode != "KB" && mode != "DT") drawn.rate = float(100 + unit.rate_pct) / 100.f;
     };
+    // A wraith, a willowisp and a few more cast none (MonStats2 Shadow).
+    const auto casts_shadow = [&](int type) { return type < 0 || std::size_t(type) >= scene.mon_npc.size() || scene.mon_npc[std::size_t(type)].shadow; };
     if (view.merc) {
         out.push_back({ view.merc->unit.x, view.merc->unit.y, &scene.npc_anim(*view.merc->npc, view.merc->mode), view.merc->unit.dir,
                         view.merc->mode == "DT" ? nullptr : merc_label, view.merc->unit.mode_ms, -2 });
         out.back().hold = view.merc->mode == "DT";
+        out.back().shadow = casts_shadow(view.merc->type);
         if (view.merc->type >= 0 && std::size_t(view.merc->type) < scene.mon_npc.size())
             out.back().cmap = scene.monster_map(view.merc->npc->code, scene.mon_npc[std::size_t(view.merc->type)].type_colour(), view.merc->type);
         play_rate(out.back(), view.merc->unit, view.merc->mode);
@@ -315,6 +321,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         // Its aura states' overlays (its own aura, the player's): its StateClock key below every
         // other's (the player -1, the others -2 - a 24-bit id, monsters their ids).
         constexpr int kMercStateKey = -0x2000000;
+        if (scene.fades(view.merc->states)) out.back().effect = d2d::rules::fade_effect(false, 1, false);
         dress(scene, out.back(), kMercStateKey, view.merc->states, clk);
         flash(scene, out.back(), view.merc->one_shots);
     }
@@ -330,8 +337,10 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                             !taken ? -3 : pets == &view.pets ? kOwnPetNpc - index : kPartyPetNpc - index });
             out.back().id = std::uint32_t(pet.id);
             out.back().hold = pet.mode == "DT";
+            out.back().shadow = casts_shadow(pet.type);
             out.back().cmap = scene.monster_map(pet.npc.code, pet.npc.colour, pet.type);
             out.back().jump = pet.unit.jump; out.back().jump_step = pet.unit.jump_step;
+            out.back().effect = pet.fade == d2d::rules::kNoEffect && scene.fades(pet.states) ? d2d::rules::fade_effect(false, 1, false) : pet.fade;
             play_rate(out.back(), pet.unit, pet.mode);
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
                 out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), pet.fhr));
@@ -359,7 +368,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                 out.back().rate = float(d2d::rules::moving_anim_rate_base(scene.move_anim_base(scene.disguise_of(other.states, mode), mode == kModeRN), other.walk_percent))
                                 / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         if (other.ghost) { out.back().spirit = true; out.back().shadow = false; out.back().pick_rank = 1; }   // local co-op's dead, walking along
-        dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk);
+        out.back().effect = d2d::rules::fade_effect(true, scene.fades(other.states) ? 1 : 0, false);
+        dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk, { -1, 0 }, other.stacks);
         flash(scene, out.back(), other.one_shots);
     }
     auto shot = [&](const View::Shot& shot_state) {
@@ -404,6 +414,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().hold = !row && monster.mode == "DT";             // a death outlasting its frames (the host's 1500 ms) stays on the last, not back to the first
         if (!row && !down && monster.mode == "GH") out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(anim.speed ? anim.speed : anim.cof_speed), monster.props.fhr));   // struck: its frame steps at the get-hit rate (rules::get_hit_frame)
         out.back().overlay_class = monster.npc.overlay_class;
+        out.back().shadow = casts_shadow(monster.type);
         out.back().cmap = scene.monster_map(monster.npc.code, monster.npc.colour, monster.type);
         if (g_hit_flash && !row && !down && hit_flashes(monster.mode, now_ms - monster.unit.mode_ms)) {
             const auto states = monster_states(scene, monster, now_ms, view.aura);
@@ -411,6 +422,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
             if (scene.state_names.size() <= kRiding || !std::ranges::contains(states, std::string_view(scene.state_names[kRiding])))
                 out.back().hit_flash = life_tint(scene.monsters.types[std::size_t(monster.type)].interact, monster.hit_points, monster.stats.hit_points);
         }
+        out.back().effect = d2d::rules::fade_effect(false, monster.props.fade, false);   // MonProp's: 1 or 2 in 1.14d, so no item is asked
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
@@ -719,11 +731,14 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
 // The automap's options from Options -> Automap (kept in d2d.cfg, as
 // game.exe keeps them in the registry) and this frame's marks.
 auto ClientSession::automap_frame() -> void {
-        const auto& values = game_menu.value[4];
+        auto& values = game_menu.value[4];
         // 0x4576f0, 0x457740, 0x457750, 0x457780, 0x4577b0, 0x4577c0, 0x4577e0, 0x4577f0, 0x45a710, 0x45a720,
         // 0x47d370, 0x47d3b0, 0x47d3f0, 0x47d430, 0x47d480, 0x47d4a0, 0x47d4d0: the options' getters and
         // setters, out of range 0.
         automap.mini = character.expansion ? values[1] : 0;
+        // The mini map turns Centre into another value, unsaved (rules::AutomapFade).
+        auto& fade = Automap::fade_option;
+        values[2] = fade.frame(values[2], automap.mini == 1, automap.open);
         automap.fade = values[2];
         automap.center = values[3] != 0;
         automap.party = values[4] != 0;
@@ -732,7 +747,7 @@ auto ClientSession::automap_frame() -> void {
         automap.panel_side = side_state == d2d::rules::panel_view::kRightOpen || side_state == d2d::rules::panel_view::kLeftOpen ? side_state : 0;
         automap.covered = side_state == d2d::rules::panel_view::kCovered;
         g_drawn.panel_side = automap.panel_side;
-        automap.in_town = level && d2d::rules::level_ids::is_town(level->id);
+        automap.act = level ? d2d::rules::level_ids::act_of(level->id) : 0;   // this screen's player's
         if (level) automap_town(automap, *world.game_data, level->layer);   // a town on this layer: its miniature (FUN_004591a0)
         automap.portraits = portraits_shown;
         automap.marks.clear();
@@ -757,16 +772,31 @@ auto ClientSession::automap_frame() -> void {
         };
         // Of the automap's colours (FUN_0045a620, 0x7a51b0..0x7a51ba).
         constexpr std::array<int, 3> kMagenta{ 0xff, 0, 0xff }, kTeal{ 0x44, 0x70, 0x74 }, kWhite{ 0xf4, 0xf4, 0xf4 }, kYellow{ 0xf4, 0xf4, 0 };
-        constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 };
-        for (const auto& corpse : view.corpses) if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta);
+        constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 }, kRed{ 255, 77, 77 };
+        // Players and corpses (FUN_0045a860): your mark, and who is named in green or red. A local co-op ghost
+        // (d2d's own) walks on, so it keeps its mark.
+        using d2d::rules::AutomapPlayer;
+        const auto player_mark = [&](AutomapPlayer who, bool dead) { return d2d::rules::automap_player_mark(who, dead, automap.party, automap.names); };
+        automap.self_shown = player_mark(AutomapPlayer::self, view.dead && !view.ghost).shown;
+        const auto& own_name = focus != 0 ? focused().character.name : character.name;   // the screen's player: their corpses
+        const bool corpse_named = player_mark(AutomapPlayer::corpse, true).name_colour != 0;
+        for (const auto& corpse : view.corpses)
+            if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta, corpse_named ? own_name : std::string{}, kRed);
         if (view.merc && view.merc->mode != "DT" && view.merc->mode != "DD" && close_by(view.merc->unit.x, view.merc->unit.y)) add(view.merc->unit.x, view.merc->unit.y, kTeal);
         for (const auto& pet : view.pets) {
             const auto* type = world.game_data->pet_type(pet.pettype);
             if (type && type->automap && pet.mode != "DT" && pet.mode != "DD" && close_by(pet.unit.x, pet.unit.y)) add(pet.unit.x, pet.unit.y, kTeal);
         }
         constexpr std::array<int, 3> kPartyPet{ 0x48, 0xa0, 0x34 };
+        // Whether another player is in ours: in a LAN game by the host's roster; local co-op is one party.
+        const auto our_party = [&](std::int64_t id) {
+            if (!lan_game()) return true;
+            const auto row = std::ranges::find(view.roster, std::uint32_t(id), &View::RosterRow::id);
+            return view.party >= 0 && row != view.roster.end() && row->party == view.party;
+        };
         if (automap.party)
             for (const auto& pet : view.party_pets) {
+                if (!our_party(pet.owner)) continue;
                 const auto* type = world.game_data->pet_type(pet.pettype);
                 if (type && type->automap && pet.mode != "DT" && pet.mode != "DD" && close_by(pet.unit.x, pet.unit.y)) add(pet.unit.x, pet.unit.y, kPartyPet);
             }
@@ -800,13 +830,19 @@ auto ClientSession::automap_frame() -> void {
                 add(portal.x, portal.y, kYellow);
         }
         for (const auto& other : view.others) {
-            bool same_party = !net_game;                                 // local co-op: one party
+            bool same_party = !net_game && our_party(other.id);
             if (net_game)
                 if (const auto unit = net_game->units.find(std::uint64_t(other.id)); unit != net_game->units.end())
                     same_party = own_party != 0xffff && unit->second.party == own_party;
-            if (same_party ? automap.party : close_by(other.unit.x, other.unit.y))
-                add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
-                    same_party && automap.names ? other.name : std::string{}, kGreen);
+            const bool in_rooms = close_by(other.unit.x, other.unit.y);
+            if (!same_party && !in_rooms) continue;
+            // A dead player's unit shows nothing. Out of the near rooms there is no unit: the roster marks the
+            // party (FUN_0045ab60).
+            const bool dead = in_rooms && (other.dead || other.mode == kModeDT || other.mode == kModeDD);
+            const auto [shown, name_colour] = player_mark(same_party ? AutomapPlayer::mate : AutomapPlayer::stranger, dead);
+            if (!shown) continue;
+            add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
+                name_colour != 0 ? other.name : std::string{}, name_colour == 2 ? kGreen : kRed);
         }
         // The top right (FUN_0045ad60): the level's name (FUN_0045a050 -> FUN_00453e70: rules::level_title_string, else
         // its LevelName text: level_title), the version, the
@@ -827,7 +863,7 @@ auto ClientSession::automap_frame() -> void {
         }
         if (character.expansion) automap.lines.push_back(string_id(*scene, 0x58ca));
         const std::array<std::pair<std::string, std::string>, 6> now = { {
-            { "automap_mode", std::to_string(values[1]) }, { "automap_fade", std::to_string(values[2]) }, { "automap_center", std::to_string(values[3]) },
+            { "automap_mode", std::to_string(values[1]) }, { "automap_fade", std::to_string(fade.saved) }, { "automap_center", std::to_string(values[3]) },
             { "automap_party", std::to_string(values[4]) }, { "automap_names", std::to_string(values[5]) }, { "automap_left", automap.left ? "1" : "0" } } };
         if (now != automap_saved) {
             if (automap_saved_once && !cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { now.begin(), now.end() }))

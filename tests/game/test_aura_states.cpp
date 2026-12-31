@@ -126,6 +126,21 @@ int main() try {
     beside.aura = kMight;                                    // its own Might too: one of each
     assert(same(world.view().others[0].states, { "might", "oaksage" }));
     beside.aura = 0;
+    // A merc's own cast (Fight::merc_add_state: Treachery's Fade) shows on it while it runs, ours and a party member's.
+    constexpr int kFade = 267;
+    test.skill(kFade, "Fade").aurastate = "fade";
+    beside.merc = actor.merc;
+    beside.merc_npc = actor.merc_npc;
+    actor.merc_self_states.push_back({ kFade, 1, world.now + 40 });
+    beside.merc_self_states.push_back({ kFade, 1, world.now + 40 });
+    const auto fading = [&](const std::vector<std::string_view>& states) { return std::ranges::contains(states, std::string_view("fade")); };
+    view = world.view();
+    assert(fading(view.merc->states) && view.party_pets.size() == 1 && fading(view.party_pets[0].states));
+    world.now += 40;                                         // run out
+    view = world.view();
+    assert(!fading(view.merc->states) && !fading(view.party_pets[0].states));
+    world.now -= 40;
+    actor.merc_self_states.clear();
     actor.party = beside.party = -1;
     std::erase(fight.heroes, static_cast<Fight::Hero*>(&beside));           // as World::leave, without its save
     world.players.pop_back();

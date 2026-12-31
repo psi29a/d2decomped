@@ -71,11 +71,14 @@ ghost spoke, +0x14 the killer.
   killer; in this game: the killer's bits 13 + 1 if not done (and cleared
   2..11), +0x10, his spot (`FUN_00620870`), every player in his room or its
   neighbours (`FUN_00619790`) bits 13 + 1 (`FUN_005b3f20`), the "returns"
-  callbacks (`LAB_005b3de0`: bit 13 → sound event `LAB_005b3d70`;
+  callbacks (`LAB_005b3de0`: with bit 13 and a party, `FUN_00540510` with
+  `LAB_005b3d70`: a member in act 4 without bit 0 or 1 gets bits 13 + 1, its
+  2..11 cleared;
   `LAB_005b3cd0`: not done → bit 14, message 0). Once: the 3-tick timer
   `FUN_005b3e60`: log 4 to everyone; the ghost (0x196) at his spot, mode 8,
   within −1, then 3, then 5 (`FUN_005b2f20`).
-  d2d plays the participant's `act4_free_izual` class voice at the kill.
+  All of it from the killer on needs the record open (+9). No unit event at
+  the death: 0x4a is the ghost leaving (`LAB_005b3d30`).
 - **Izual's first think** (`FUN_005b4390`, from his AI `FUN_005f89b0`'s
   first call): with +9 and the log (+0xb) under 2, data +0x14 cleared and
   every player not done (bit 0 or 15 without 13 / 14, `FUN_005b3940`) sent
@@ -152,7 +155,7 @@ deaths.
   reset, classic `FUN_00530590` (the game ends).
 - **Diablo dies** (+0xc0 `FUN_005b52e0`, class 0xf3): (classic: `FUN_00545760` first)
   +0x14, his room (+0x3c); with a killer, once: +2 0, +3 / +4 / +5 1, +1,
-  the tick; the timer. Every player: logs; unit callbacks `FUN_005b5140`
+  the tick; the timer. With the record open (+9), every player: logs; unit callbacks `FUN_005b5140`
   (in his room or a neighbour, not done: `FUN_005b4d20` — bits 13 and 0,
   bits 2..11 cleared; classic bits 6 / 7, sound 0x250 and the next
   difficulty opened `FUN_00538680(diff)`; +0x1c count), `LAB_005b4df0`,
@@ -286,8 +289,8 @@ flags 2} plus sound event 0x4b. The client (`FUN_004a2cb0`): classic sets
 
 The timer (`FUN_005b4be0`, real milliseconds, not frames):
 - 75 s: `FUN_0052e2a0` over the clients, once (+0x15): in a realm game
-  (game +0x6a 1 / 2) each client's character saved (`FUN_00532400`); a
-  single player or TCP/IP game (+0x6a 3) does nothing.
+  (game +0x6a 1 / 2) each client's character saved (`FUN_00532400`); any
+  other game does nothing (0x52e2aa; +0x6a 3 is single player only).
 - 90 s, classic: each player (`FUN_005b4a80`). With bit 13: warped to the
   Pandemonium Fortress (`FUN_0053aec0` level 103) and S→C 0x5d {0x17,
   flags 1}, which sets the client's leave flag (`DAT_007a0620`). Without:
@@ -299,7 +302,10 @@ LoD never runs the 90 / 95 s steps. The game goes on; Tyrael's portal
 (OperateFn 73, `FUN_005b5880`, LoD only, act 4 only) sets word 0x1c bits 0
 and 13 the first time and sends S→C 0x5d {0x17, flags 2} and S→C 0x61 {5}
 (`FUN_0053d940`: play cinematic 5), then warps to Harrogath (109). The
-hellgate sends 0x61 {4} the same way.
+cinematic and +0x4c = 1 go only to a player with a client (`FUN_005531c0`)
+and not busy (`FUN_00535060`). The hellgate sends 0x61 {4} the same way.
+d2d: `World::act4_operate` (`test_last_portal`); a LAN joiner's goes in the
+host's Movie frame.
 
 The client's cinematics (`FUN_00482ef0`, table 0x721d9c, 12 bytes each):
 0 d2_promo, 1 d2intro, 2..4 ACT0{2,3,4}START, 5 ACT04END, 6 D2X_INTRO, 7

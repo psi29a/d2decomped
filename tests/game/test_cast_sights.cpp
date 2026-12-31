@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // A player's casts lay what only a client shows (components/game/fight/client_casts.cpp), on the real tables: a curse's
-// ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame. What
-// each lays where is test_client_missiles', against game.exe.
+// ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame,
+// Shiver Armor's ice and Blaze's fires; and a monster's breath. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
 
+#include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -26,6 +27,7 @@
 #include <exception>
 #include <filesystem>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -127,6 +129,84 @@ int main() try {
     }
     assert(gleams > 0);
     std::printf("OK: the start flashes; %td gleams in 200 frames of Sanctuary\n", gleams);
+
+    // Shiver Armor (its state's client function 87): a sparkle every ten frames while it's on, thrown up to 30 pixels high.
+    hero.aura = -1;
+    fight.skill_level = {};
+    hero.self_states.push_back({ data->skills.by_name.at("Shiver Armor"), 1, now + 1000 * kFrame, 0 });
+    std::vector<std::uint32_t> thrown;
+    now += (14 - now / kFrame % 10) % 10 * kFrame;           // the next frame isn't a tenth of the world's: the count is its own
+    const auto first_frame = now + kFrame;
+    for (int frame = 0; frame < 40; ++frame) {
+        fight.pending.clear();
+        now += kFrame;
+        fight.sanctuary_gleams(now);
+        if (fight.pending.empty()) continue;
+        assert(fight.pending.size() == 1 && fight.pending[0].info->name == "sparkle" && fight.pending[0].visual_only);
+        assert(fight.pending[0].motion.toss.height >= 1 && fight.pending[0].motion.toss.height <= 30);
+        thrown.push_back(now);
+    }
+    assert(thrown.size() == 4 && thrown.front() == first_frame);
+    for (std::size_t at = 1; at < thrown.size(); ++at) assert(thrown[at] - thrown[at - 1] == 10 * kFrame);
+
+    // Blaze: each fire the server lays as the caster walks goes unseen under one of the client's three.
+    hero.self_states.clear();
+    hero.self_states.push_back({ data->skills.by_name.at("Blaze"), 1, now + 1000 * kFrame, 0 });
+    fight.missiles.clear(); fight.pending.clear();
+    for (int step = 0; step < 30; ++step) {
+        hero.player.x = hero.player.x + 0.2f;
+        hero.player.walking = true;
+        tick();
+        assert(fight.missiles.empty() || !fight.missiles.back().info || fight.missiles.back().sound > 0);
+    }
+    const auto laid_fires = count(fight.missiles, "blaze"), small = count(fight.missiles, "firesmall"), medium = count(fight.missiles, "firemedium"), big = count(fight.missiles, "firewall");
+    std::printf("%td fires: %td small, %td medium, %td big\n", laid_fires, small, medium, big);
+    assert(laid_fires >= 20 && small > 0 && medium > 0 && big > 0 && small + medium + big == laid_fires);
+    for (const auto& fire : fight.missiles) assert(fire.unseen == (fire.info->name == "blaze") && fire.visual_only != fire.unseen);
+
+    // A monster's breath (FUN_004af4c0): two flames each frame of its mode, DiabLight's one from its action while state 0xc holds.
+    const auto breathes = [&](const char* id, const char* skill, const char* mode) {
+        auto breather = make_monster(*data, data->monsters.row(id), from + 3, from, rng, 0);
+        breather.id = 77;
+        breather.skill = data->skills.by_name.at(skill);
+        breather.mode = mode;
+        breather.unit.mode_ms = now;
+        breather.breath_aim = { now, std::pair{ from, from } };
+        return breather;
+    };
+    const auto flames = [&](Monster& breather) {
+        now += kFrame;
+        fight.pending.clear();
+        fight.monster_shows(breather, now);
+        for (const auto& flame : fight.pending) assert(flame.visual_only && flame.velocity_x < 0 && flame.dies > flame.born);
+        return fight.pending.size();
+    };
+    auto shaman = breathes("fetishshaman1", "FetishInferno", "A1");
+    for (int frame = 0; frame < 20; ++frame) assert(flames(shaman) == 2);
+    shaman.frozen_until = now + 2 * kFrame;
+    assert(flames(shaman) == 0 && flames(shaman) == 2);
+    shaman.unit.mode_ms = now;                              // another mode
+    assert(flames(shaman) == 0 && !shaman.breath_aim);
+    auto struck = breathes("fetishshaman1", "FetishInferno", "A1");
+    set_mode(*data, struck, "GH", now);                     // hit in the tick its breath began
+    assert(flames(struck) == 0);
+    auto imp = breathes("imp1", "Imp Inferno", "SC");       // one a frame, of either picture, where the server's come every third
+    std::ptrdiff_t second = 0;
+    for (int frame = 0; frame < 20; ++frame) {
+        assert(flames(imp) == 1);
+        second += count(fight.pending, "impinfernoflame2");
+    }
+    assert(second > 0 && second < 20);
+    auto diablo = breathes("diablo", "DiabLight", "SC");
+    assert(flames(diablo) == 0);
+    diablo.landed.skill = diablo.skill;
+    assert(flames(diablo) == 1);
+    diablo.breath = diablo.skill;
+    diablo.breath_state = true;
+    assert(flames(diablo) == 1 && flames(diablo) == 1);
+    diablo.breath_state = false;
+    assert(flames(diablo) == 0);
+    std::puts("OK: a breath's flames, the client's own each frame");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cast_sights: %s\n", error.what());

@@ -34,6 +34,8 @@ Run:
       /opt/emu/bin/python cloak_of_shadows.py --dump-cases > ../../tests/cloak_of_shadows_cases.inc.tmp \\
       && mv ../../tests/cloak_of_shadows_cases.inc.tmp ../../tests/cloak_of_shadows_cases.inc
 """
+# gaps-runs: 0x5d6630 0x5d6520
+# gaps-runs: 0x56b7e0 0x6223f0
 import argparse
 import struct
 import sys

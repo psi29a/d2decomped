@@ -360,8 +360,8 @@ the state-list owner needed to credit a later poison kill.
   else 0. d2d: `MonStats::unblockable`, set by `monster_shot_stats` for the MissA / MissS1 /
   MissC shots (`!(phys.low > 0 && phys.high > 0)`), by `missile_blow` from the row's own
   physical (`!(min > 0 && max > 0)`: the Fallen Shaman's fire and Radament's bolt have none) and,
-  for a row that names a Skill, by `andariel_missile` from the carried skill's physical after it
-  replaces the row's (`FUN_0064b860`): a Death Mauler's maul has none in the row and 10 to 20 in
+  for a row that names a Skill, by `skill_missile_blow` from that skill's physical after it
+  replaces the row's (`FUN_0064b860`, missiles.md "Whose skill a record takes"): a Death Mauler's maul has none in the row and 10 to 20 in
   DeathMaul, so it stays blockable. Read by `monster_blow` for a missile. Checked by
   `tools/emu/missile_block.py` against `test_monster_missile --missile-block` and
   `--missile-block-skill`. Limits: the compared shooters are `mm_diff.py`'s Act 1 / 2 rows
@@ -387,7 +387,12 @@ the state-list owner needed to credit a later poison kill.
   enhanced damage + stat 25 (`damagepercent`) + str × StrBonus / 100 +
   dex × DexBonus / 100 + mastery damage (`madm`), at least −90. Then
   `min' = min + min × (stat 18 + p) / 100`, `max' = max + max × (stat 17 + p)
-  / 100`, a roll between them, times SrcDam / 128.
+  / 100`, a roll between them, times SrcDam / 128. Stats 18 / 17 there are
+  the unit's own, off the weapon: armor's and jewelry's (Fortitude's 300 % in
+  armor), and they join after the -90 floor. Smite builds its blow the same
+  way on the shield (EDX 0, its min / max given). d2d: `rules::melee_physical`;
+  `tools/emu/melee_build.py` runs the function (4000 cases, 0 differ,
+  2026-12-28), its fixture `tests/melee_build_cases.inc`.
 - Before that build, `FUN_0057b7d0` adds to the skill's enhanced damage
   (record +0xc) for a player, or a unit of alignment 2 (`FUN_006259b0`),
   striking a monster: the attacker's stat 121 against a demon
@@ -978,7 +983,11 @@ V (`tools/emu/swing_start.py`, game.exe's functions run natively, 11,270 cells o
   whose UseAttackRate is set (FUN_00621580: record +6 against the mask at `0x6ce274`) and whose seqtrans is not SC (FUN_006216e0 sends SC to the
   cast branch, which has no such term). `seq_rate.py table` runs the function on each sequence record: Jab, Impale, Double Swing,
   Double Throw, Frenzy and the four Assassin finishers take the 30 points; Lightning and Chain Lightning are casts; Charge, Leap Attack,
-  Whirlwind, Inferno and Arctic Blast (no UseAttackRate) take another stat's rate (U: not checked here). `rules::sequence_sias` is the term;
+  Whirlwind, Inferno and Arctic Blast (no UseAttackRate) take another stat's rate. For Leap and Leap Attack it is the last
+  branch's: AnimData speed x stat 69 (other_animrate) held to 15..175, neither stat 93 nor 68 read (V: `tools/emu/leap_rate.py`,
+  `rules::other_rate_speed`). A joined client rates another player's so, from the 100 its unit starts with (`FUN_00460bf0`) and its
+  states' stat lists (0xa8 / 0xaa). U: `Fight::start_sequence` still gives its own player's Leap the weapon's attack speed.
+  The other three are not checked here. `rules::sequence_sias` is the term;
   `Fight::start_sequence` adds it to the skill speed. U: Double Throw reaches d2d through `cast_missile` (mode SC), not `start_sequence`, so the term is not applied to it in play yet. A Jab at 0 IAS with bare hands lasts 19 ticks, not 13; Frenzy 25, not 17. The AnimData
   record a mode 0x12 sequence is counted at is the class's `GH` for the weapon class: FUN_00620f00 -> FUN_0066a9b0 -> FUN_0064f5b0, whose
   override table (0x745900) gives player modes 0x12 and 0x13 the mode token `gh` (compcode.md). d2d: `Fight::start_sequence`'s record;
@@ -1209,6 +1218,10 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
 - **Resurrecting** (C → S 0x41, `FUN_0054c0e0`): hardcore ends the game;
   otherwise life, mana and stamina full, and the player goes to the act's
   town at its start.
+  Taken in mode 0x11 alone (`0x54d7a2` in the dispatcher `FUN_0054d750`,
+  `0x54c107` again), which the death's end sets (`0x57fd8e`) after it makes
+  the corpse (`0x57fd1c`): nobody gets up with their gear on
+  (`tools/emu/respawn_corpse.py`).
 - **Taking one's corpse** (`FUN_0057fb70`): its experience, when not 0, back to the
   player as an award (`FUN_0057eab0` -> `FUN_0057e510`: lastexp, the cap, the level-up;
   `tools/emu/corpse_exp.py`); `FUN_00562f30` then runs two phases — Phase 1 repeats body

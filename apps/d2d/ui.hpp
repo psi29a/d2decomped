@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "frontend/create_rules.hpp"
 #include "frontend/edit_input.hpp"
+#include "panels/npc_menu_mouse.hpp"
 #include "scene.hpp"
 
 #include <class_anim.hpp>
@@ -215,13 +216,30 @@ struct NpcMenuState {
             if (!lines[i].header) { selected = int(i); return; }
         selected = -1;
     }
-    // FUN_004b7200 on a mouse move: the line under the mouse (FUN_004b7180), -1 if none. The
-    // first sight of the mouse only records where it is.
-    void track_mouse(int mouse_x, int mouse_y, int pad_y = 0) {
+    // Has the mouse moved since it was last seen? The first sight of it only records where it is.
+    bool mouse_moved(int mouse_x, int mouse_y) {
         const bool first = seen_x == std::numeric_limits<int>::min();
         const bool moved = mouse_x != seen_x || mouse_y != seen_y;
         seen_x = mouse_x; seen_y = mouse_y;
-        if (!first && moved) selected = line_at(mouse_x, mouse_y, pad_y);
+        return !first && moved;
+    }
+    // FUN_004b7200 on a move: the line under it (FUN_004b7180), -1 if none.
+    void track_mouse(int mouse_x, int mouse_y, int pad_y = 0) {
+        if (mouse_moved(mouse_x, mouse_y)) selected = line_at(mouse_x, mouse_y, pad_y);
+    }
+    // The mouse's (a finger's tap and a pad's A act on the press instead): when the menu was first seen
+    // open, a press of it held in the box, and an event of it at (mouse_x, mouse_y): menu_step.
+    std::optional<std::uint32_t> opened_ms;
+    bool pressed = false;
+    MenuStep mouse_event(MenuEvent event, int mouse_x, int mouse_y, int pad_y, std::uint32_t now_ms) {
+        const auto step = menu_step(selected, pressed, event, line_at(mouse_x, mouse_y, pad_y), now_ms - opened_ms.value_or(now_ms));
+        selected = step.lit;
+        pressed = step.pressed;
+        return step;
+    }
+    // Does a press there stay in the box? Within 4 px of it, edges in (FUN_004b73e0); one outside shuts the menu.
+    [[nodiscard]] bool takes_press(int mouse_x, int mouse_y) const {
+        return mouse_x >= x - 4 && mouse_x <= x + box_width + 4 && mouse_y >= y - 4 && mouse_y <= y + box_height + 4;
     }
     // Each list row's lines with text (FUN_004be340 / FUN_004bea50 count those).
     [[nodiscard]] std::vector<int> list_lines() const {
@@ -352,6 +370,8 @@ inline bool speech_line_visible(int baseline, int cell, int box_top = kSpeechBox
 Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint32_t now_ms);
 
 void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms, bool touch_layout = false);
+// The quest log's replay: the same lines rising in its panel, with no box behind them.
+void draw_quest_replay(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms);
 
 // FUN_004b8100: a black box at draw mode 1 (half transparent) in its frame of
 // boxpieces (FUN_00452e50 on x .. x + w - 1, y .. y + h - 1), each line's text

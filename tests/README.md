@@ -57,8 +57,15 @@ returns `D2D_TEST_SKIPPED` (77, defined in `CMakeLists.txt`; the .py tests
 `sys.exit(77)`).
 ctest lists those as skipped, not passed, so a bare checkout stays green
 and its summary shows which data-backed tests didn't run. A test that
-skips only part of its checks (test_d2s's real saves, test_mpq's
-installer) prints a `SKIP` line for that part and still passes.
+skips only part of its checks (test_mpq's installer) prints a `SKIP` line
+for that part and still passes.
+With the game files there (`D2_MPQ_DIR` and `D2_PATCH_INSTALLER`) no test
+may skip, whole or in part: ctest fails it (`tests/no_skips/`). So that
+machine needs `tools/emu`'s .venv, `game.exe` and a Vulkan driver too
+(Mesa's lavapipe will do, with no monitor). A case d2d can't replay stays
+out of the test's case file; its `tools/emu` script still runs it.
+`D2D_ALLOW_SKIPS=1` turns this off (`validate-linux.sh --asan`, whose
+container has neither).
 test_game and test_game_tables skip without d2data.mpq; the game's checks
 that need no data are in test_game_rules, which always runs.
 
@@ -68,11 +75,12 @@ test_boss_level and eleven more) print d2d's side for cases a
 `tools/emu/oracle_test.py`: the script's game.exe side, the test's d2d side
 on the same 2000 cases, then their compare. That needs the emu .venv
 (`cd tools/emu && uv sync`) and `bin/game.exe` beside the MPQs; without
-either it skips, as in CI. All thirteen take about a minute at `-j 6`.
+either it skips, as in CI (and fails if the MPQs and installer are there). All thirteen take about a minute at `-j 6`.
 
 `test_iso9660` generates primary ISO 9660 and Joliet images with a known
-payload. It checks the real install disc too when present at the usual
-Downloads path. The generated fixtures need no game files.
+payload. It reads the real install disc too when it's at the usual
+Downloads path: an extra, not a skip. The generated fixtures need no game
+files.
 
 Run: `ctest --test-dir build --output-on-failure`.
 
@@ -110,6 +118,8 @@ the machine sleeping: look for a time gap in its `$TMPDIR/d2d_quests_*/d2d.log`
 be short (AF_UNIX limit), so put it in `/tmp`. The smoke, co-op and pad
 scripts connect through `devctl_client.py`, Windows included
 (docs/control_channel.md "Windows"); `quests_d2d.py` doesn't yet.
+`test_devctl_client` checks that helper without d2d: its wait for a socket
+that isn't listening yet, and its removal of one a killed run left behind.
 
 `test_shake` checks screen-shake envelopes and quake-loop instance volumes
 against 175 captured stock 1.14d cases, plus 26 control-missile frame cases,

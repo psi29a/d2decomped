@@ -13,6 +13,7 @@
 #include <combat.hpp>
 #include <d2gs/s2c.hpp>
 #include <d2s_items.hpp>
+#include <ignore_list.hpp>
 #include <join.hpp>
 #include <net_log.hpp>
 #include <overlays.hpp>
@@ -44,7 +45,6 @@ struct NetGame {
         bool moving = false;
         bool running = false;         // a player's move is a run (command 0x17 / 0x18)
         int party = 0xffff;           // a player's party (0x8d, 0x75; 0xffff none)
-        int party_life = 100;         // a party member's life % (0x7f)
         int level = 0;                // a player's level (0x75 +7)
         int area = 0;                 // a party member's level id (0x7f +8)
         int relation = 0;             // the party button's state toward it (0x8b: 0 invite, 2 accept, 3 leave, 4 asked; roster +0x30)
@@ -72,6 +72,9 @@ struct NetGame {
         std::uint32_t follow_ms = 0;  // when it last was (steady ms)
         int velocity_pct = 100;       // a monster's stat 0x43 velocitypercent, from its moves (0x67 / 0x68)
         std::vector<int> states;      // the States.txt rows the host has on it (0xa8 / 0xaa set, 0xa9 end)
+        // A state list's charges (stat 0xa9) with its skill and level, by row: setfunc 16's (FUN_004d9480).
+        struct Charged { int skill = -1, level = 0, charges = 0; };
+        std::unordered_map<int, Charged> charged_states;
         std::optional<int> animation_base_velocity;
         std::unordered_map<int, d2d::net::d2gs::s2c::AnimationStats> animation_states;
         [[nodiscard]] auto animation_stats() const -> d2d::net::d2gs::s2c::AnimationStats;
@@ -97,11 +100,12 @@ struct NetGame {
     };
 
     // Connects, uploads the save and waits (up to timeout_ms) until the host
-    // has put the player in the world (0x04). The log goes to `log_path`.
+    // has put the player in the world (0x04). The log goes to `log_path`; the
+    // ignore list is kept in `ignore_file` (empty: in memory).
     static auto join(const std::string& host, const std::filesystem::path& game_exe, std::vector<std::uint8_t> save,
                      const std::filesystem::path& log_path, int timeout_ms, const d2d::d2s::ItemTables* item_tables, bool auto_party = true,
                      std::vector<std::pair<int, int>> send_bits = {}, std::vector<std::array<std::uint8_t, 16>> monster_parts = {},
-                     std::uint8_t language = 0)
+                     std::uint8_t language = 0, const std::filesystem::path& ignore_file = {})
         -> std::expected<std::unique_ptr<NetGame>, JoinError>;
 
     // What arrived, the ping when due, units walked on by `elapsed_ms`.
@@ -163,6 +167,7 @@ struct NetGame {
     // from `units` (a 0x0a leaves them). 0x5b puts a new one first (FUN_0047a6f0), 0x5c takes it
     // out (0x47a8b0), and each of those, 0x65, 0x75, 0x7f, 0x8d, the party button and LEAVE
     // regroup it (FUN_00479ab0: regroup_roster).
+    d2d::rules::IgnoreList ignored;   // squelched players' names: their chat and overhead lines are dropped (join opens its file)
     d2d::client::PartyRoster roster;
     std::uint32_t self_id = 0;        // our 0x59 / 0x15
     std::uint32_t merc_id = 0;        // our merc (0x81): d2d's World draws its own

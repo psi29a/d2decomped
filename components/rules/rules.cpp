@@ -1573,7 +1573,11 @@ std::int64_t mana_per_frame(std::int64_t max_mana, int regen_seconds, int bonus_
 // a packet, one at a time while stat 4 lasts (FUN_00570d60: strength and
 // dexterity + 1; energy FUN_00570a80, vitality FUN_00570b60: CharStats
 // ManaPerMagic +0x48, LifePerVitality +0x46, StaminaPerVitality +0x47, in
-// quarters, to the current and max); a stat past 3 spends none.
+// quarters, to the current and max, then a current above its max cut to
+// it: 0x570b1b, 0x570c0b, 0x570c5e, the totals as d2d's maxima hold them);
+// a stat past 3 spends none. A cut at the first point leaves the current at
+// the max for the rest, so one cut after the whole count is the same.
+// tools/emu/stat_point_pools.py runs it against game.exe (tests/test_stat_point_pools.cpp).
 int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGains& gains) {
     using namespace d2d::d2s;
     count = int(std::min<std::int64_t>(count, stats.get(kStatPts)));
@@ -1583,6 +1587,7 @@ int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGa
     auto both = [&](int cur, int max, int quarters) {
         stats.values[std::size_t(cur)] += std::int64_t(quarters) * 64 * count;
         stats.values[std::size_t(max)] += std::int64_t(quarters) * 64 * count;
+        stats.values[std::size_t(cur)] = std::min(stats.values[std::size_t(cur)], stats.values[std::size_t(max)]);
     };
     if (stat == kVit) { both(kLife, kMaxLife, gains.life_per_vit); both(kStamina, kMaxStamina, gains.stamina_per_vit); }
     if (stat == kEne) both(kMana, kMaxMana, gains.mana_per_energy);
@@ -1594,12 +1599,17 @@ int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGa
 // goes back to the class's CharStats base (str, energy, dex, vit — `base`
 // in stat order), the difference to or from stat 4; energy and vitality
 // take their mana / life and stamina max with them (current too when they
-// rise, else clamped to the new max).
+// rise), then a current above its max is cut to it. A stat already at its
+// base changes nothing (FUN_00570a80 / FUN_00570b60 return at once for 0:
+// 0x570a85, 0x570b69), so a current above its max (a stamina potion's
+// max + 0x100, 0x5bef4e) stays.
+// tools/emu/stat_point_pools.py runs it against game.exe (tests/test_stat_point_pools.cpp).
 void respec(d2d::d2s::Stats& stats, const std::array<int, 4>& base, const ClassGains& gains) {
     using namespace d2d::d2s;
     for (auto& skill_level : stats.skills) { stats.values[kSkillPts] += skill_level; skill_level = 0; }
     for (int stat = 0; stat < 4; ++stat) {
         const std::int64_t delta = base[std::size_t(stat)] - stats.values[std::size_t(stat)];
+        if (delta == 0) continue;
         stats.values[kStatPts] -= delta;
         stats.values[std::size_t(stat)] += delta;
         auto pool = [&](int cur, int max, int quarters) {
@@ -1692,7 +1702,9 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
         auto skill_found = tables.skill_id.find(name);
         if (skill_found == tables.skill_id.end())   // UniqueItems writes `feral rage` for Skills.txt's `Feral Rage`
             skill_found = std::ranges::find_if(tables.skill_id, [&](const auto& row) { return lower_case(row.first) == lower_case(name); });
-        return skill_found != tables.skill_id.end() ? skill_found->second : 0;
+        if (skill_found != tables.skill_id.end()) return skill_found->second;
+        const auto row = tables.param_row.find(lower_case(name));   // FUN_006336a0: then MonType's rows (0x96c868), then States' (0x96bcf0)
+        return row != tables.param_row.end() ? row->second : 0;
     };
     const int par = mod.param.empty() ? 0 : (mod.param[0] >= '0' && mod.param[0] <= '9') || mod.param[0] == '-'
                                                ? std::atoi(mod.param.c_str()) : skill(mod.param);
@@ -2959,16 +2971,17 @@ std::string drink_at(const Tables& tables, std::vector<d2d::d2s::Item>& items, s
 // filled, its fillers Rune1.. in order, a `complete` row, none of its
 // etypes, one of its itypes.
 
-// A `ladder` row only in a ladder game (FUN_00562660: game +0x74), which
-// d2d's never are.
-const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item& item) {
+// A `ladder` row only in a ladder game (FUN_00562660, 0x56280b: the row's
+// +0x81 against game +0x74), which d2d's never are: `ladder_allowed` is the
+// d2d.cfg's ladder_runewords (deviations.md improvement 38).
+const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item& item, bool ladder_allowed) {
     const auto base = tables.item_base.find(item.code);
     const auto info = tables.item_info.find(item.code);
     if ((item.quality >= 4 && item.quality <= 9) || base == tables.item_base.end() || base->second.quest || info == tables.item_info.end()
         || item.socketed_items.empty() || int(item.socketed_items.size()) != item.sockets)
         return nullptr;
     for (const auto& row : tables.runewords) {
-        if (!row.complete || row.ladder || row.runes.size() != item.socketed_items.size()) continue;
+        if (!row.complete || (row.ladder && !ladder_allowed) || row.runes.size() != item.socketed_items.size()) continue;
         if (!std::ranges::equal(row.runes, item.socketed_items, {}, {}, &d2d::d2s::Item::code)) continue;
         if (std::ranges::any_of(row.etypes, [&](const std::string& type) { return type_is(tables, info->second.type, type); })) continue;
         if (std::ranges::any_of(row.itypes, [&](const std::string& type) { return type_is(tables, info->second.type, type); })) return &row;
@@ -2984,8 +2997,8 @@ const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item&
 // The seed is the item's unit's (item_seed): fresh from its fingerprint
 // for one loaded from a save, where its making left it for one made in
 // play.
-bool make_runeword(const Tables& tables, d2d::d2s::Item& item) {
-    const auto* row = item.runeword ? nullptr : runeword_row(tables, item);
+bool make_runeword(const Tables& tables, d2d::d2s::Item& item, bool ladder_allowed) {
+    const auto* row = item.runeword ? nullptr : runeword_row(tables, item, ladder_allowed);
     if (!row) return false;
     const auto base = tables.item_base.find(item.code);
     const auto info = tables.item_info.find(item.code);

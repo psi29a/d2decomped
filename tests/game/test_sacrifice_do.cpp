@@ -142,7 +142,7 @@ int main() try {
             prebuilt.blow.phys_fine = entry.record_phys_fine;
             prebuilt.blow.damage = entry.record_phys_fine >> 8;
             prebuilt.blow.frac = entry.record_phys_fine & 255;
-            actor.hit_records.add(player_key, target_key, prebuilt);
+            actor.hit_records.add(player_key, target_key, std::move(prebuilt));
         }
 
         fight.hit(10000);

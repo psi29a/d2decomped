@@ -385,8 +385,9 @@ while n < 5:
   argument +8), at its skill 0 and level 1. The row: lightning 1 to 6 (HitShift 8), do 1, Range 5, CollideType 3,
   CollideKill, CollideFriend, no SrcDamage and no ToHit, so it strikes whoever it touches. `FUN_0057c6c0`'s hostility
   check (0x57c6d5) takes nothing off the owner's side. Oracle: `tools/emu/cairn_sky.py` (`--mutation-check`);
-  d2d: `Fight::missile_tick`, `tests/game/test_cairn_sky.cpp`. Not ported: CollideFriend spends a sky missile on the
-  owner's side too (the owner, their merc, pets and party), unharmed.
+  d2d: `Fight::missile_tick`, `tests/game/test_cairn_sky.cpp`. CollideFriend also spends a sky missile on the
+  owner's side (the caster, their merc, pets and party: `FUN_005a8730` passes any unit, `CollideKill` ends it),
+  unharmed (`Fight::world`'s missiles). Not ported: `FUN_005ad730`'s avoid rolls (`FUN_0057dfb0`) on such a unit.
 
 Re-created on join by stone InitFn 6, **FUN_005935e0** (not a Ghidra function; read from the disassembly):
 
@@ -597,7 +598,7 @@ Mapping by state: 1 -> blk 0, 2 -> blk 1, 3 -> blk 2, 4 -> blk 3 (with scroll) o
   - state 1, bits 0 and 1 clear;
   - state 6, bit 13 set, bit 0 clear;
   - bit 1 set.
-- **Cain (0x109):** true if the guid is in list B, or if it isn't and bit 13 is set.
+- **Cain (0x109):** true if the guid is in list A (+0xb4, those who missed the rescue; 0x593064), read first; else true if it isn't in list B (+0x138, those who thanked him; 0x593080) and bit 13 is set.
 
 ### Cow King (bit 10)
 

@@ -43,6 +43,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -436,6 +437,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
     // with them, so a new mode (a get-hit, a knockback) ends the breath.
     monster.breath = -1;
+    monster.breath_aim.reset();                               // and the client's flames go with their mode
     // FUN_005a68e0: a last command 0x13 or over loses 0x10 and the new one is dropped: a hit's 0x13
     // is 3 (GH), so it reads as got hit through one more mode.
     if (monster.left_mode == "hit") monster.left_mode = "GH";
@@ -943,6 +945,14 @@ bool move_frame(const Level& level, Monster& monster, const Foe* chased, bool sp
 
 }  // namespace
 
+// The damage stats 21 / 22 the monster's mode has set (FUN_005a4f50: A1's, S1's for SC and S1, else A2's).
+static std::array<int, 2> mode_damage(const Monster& monster) {
+    const auto swing = monster.swing_stats();
+    if (monster.mode == "A1") return { swing.a1_min, swing.a1_max };
+    if (monster.mode == "S1" || monster.mode == "SC") return { swing.s1_min, swing.s1_max };
+    return { swing.a2_min, swing.a2_max };
+}
+
 // A monster's skill missile toward (dx, dy) cells (FUN_0059fa30, ai.cpp).
 
 // One of Andariel's skill missiles (FUN_0059fa30, flags 0x20): from her
@@ -950,9 +960,7 @@ bool move_frame(const Level& level, Monster& monster, const Foe* chased, bool sp
 // (rules::monster_skill_level): physical in 256ths (SrcDamage 0: none of hers), its
 // poison per frame over ELen as the total, another element in 256ths.
 // ToHit 0: it always hits. A Fallen Shaman's fire bolts too. A row naming a
-// Skill (`carried`: the Summoner's Fire Ball, Glacial Spike, Frost Nova)
-// carries that skill's element at the level instead (FUN_0064b860), and its
-// physical in place of the row's (FUN_00647bc0 / FUN_00647d00: skill_phys).
+// Skill carries that skill's damage instead (record_skill, skill_missile_blow).
 // A CanSlow row's owner under Slow Missiles (state 0x57, slowmissiles; FUN_0059fa30 0x59fb3f..0x59fb5d):
 // that state's stat 161 (skill_handofathena, its aurastat at its level), else -1.
 static int slow_missiles_pct(const GameData& game_data, const Monster& monster, const GameData::MissileInfo& info, std::uint32_t now_ms) {
@@ -1007,25 +1015,11 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     const auto found = game_data.missiles.find(name);
     if (found == game_data.missiles.end()) return;
     const auto& missile_info = found->second;
-    const auto poison = carried && !missile_info.skill.empty()
-        ? d2d::rules::row_damage(carried->etype, carried->emin, carried->emax, carried->emin_lev, carried->emax_lev, carried->hitshift, carried->elen, carried->elen_lev, lvl)
-        : d2d::rules::row_damage(missile_info.etype, missile_info.emin, missile_info.emax, missile_info.emin_lev, missile_info.emax_lev,
-                                 missile_info.hitshift, missile_info.elen, missile_info.elen_lev, lvl);
-    auto stats = missile_blow(missile_info, poison, monster.stats.level);
-    if (carried && !missile_info.skill.empty()) {
-        // FUN_0064b860's Skill branch: the skill's SrcDam (+0x1a5; 0 when the row's SrcDamage is -1) of the owner's damage
-        // (stats 21 / 22 << 8, as the cast's mode set them: FUN_005a4f50, S1's for SC and S1) x SrcDam / 128, plus the
-        // skill's own physical (+4 / +8): MonFireArrow's and MonColdArrow's 128 carry the archer's A1 whole.
-        const int src = (missile_info.src_damage & 0xff) == 0xff ? 0 : carried->srcdam_raw;
-        const auto swing = monster.swing_stats();
-        const bool first = monster.mode == "A1", skill_mode = monster.mode == "S1" || monster.mode == "SC";
-        const int own_lo = first ? swing.a1_min : skill_mode ? swing.s1_min : swing.a2_min, own_hi = first ? swing.a1_max : skill_mode ? swing.s1_max : swing.a2_max;
-        const int phys_lo = int(std::int64_t(own_lo) * 256 * src / 128) + d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, false);
-        const int phys_hi = std::max(int(std::int64_t(own_hi) * 256 * src / 128) + d2d::rules::skill_phys(game_data.skills, *carried, {}, lvl, true), phys_lo);
-        stats.a2_min = phys_lo >> 8;
-        stats.a2_max = std::max(phys_hi >> 8, stats.a2_min);
-        stats.unblockable = !(phys_lo > 0 && phys_hi > 0);              // the record carries the skill's physical (FUN_0064b860), not the row's: a Death Mauler's maul stays blockable
-    }
+    const auto* damaging = record_skill(game_data.skills, missile_info, carried);
+    auto stats = damaging ? skill_missile_blow(game_data.skills, missile_info, *damaging, lvl, monster.stats.level, mode_damage(monster))
+                          : missile_blow(missile_info, d2d::rules::row_damage(missile_info.etype, missile_info.emin, missile_info.emax, missile_info.emin_lev,
+                                                                             missile_info.emax_lev, missile_info.hitshift, missile_info.elen, missile_info.elen_lev, lvl),
+                                         monster.stats.level);
     // Damage function 1 (FUN_005ad050): DmgCalc1 (FUN_0064b7c0, the missile's skill and level) of the physical into the EType.
     // 12 (FUN_005ad0f0) is lightningjavelin's alone, Lightning Bolt's, which no MonStats row casts.
     if (missile_info.dmg_func == int(d2d::rules::MissileDamageFunction::kMovePhysical) && missile_info.dmg_calc >= 0 && missile_info.etype >= 0) {
@@ -1535,6 +1529,7 @@ auto ThinkCtx::use(std::string_view mode, int skill) -> void {     // FUN_005dea
         const int length = d2d::rules::eval_calc(game_data.skills, calc, env, skill, skill_level(game_data, monster, skill));
         monster.breath_until = std::uint32_t(d2d::rules::breath_end(int(now_ms / 40), length)) * 40;
         monster.breath_state = true;
+        if (client_breathes(*fire)) monster.breath_aim = { unit.mode_ms, std::pair{ (float(target_x) + 0.5f) / 5, (float(target_y) + 0.5f) / 5 } };
     }
 }
 
@@ -1978,6 +1973,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             for (auto& other : pack)
                 if (&other != &monster && other.alive() && other.leader == int(pack_index(pack, monster))) {
                     other.ai_command = effect.id;
+                    if (effect.id == 1) other.command_foe = target->id;
                     if (effect.id == 14) other.command_corpse = pack[std::size_t(corpse)].id;
                 }
         // The wisps' dance: its finds' AI words (FUN_0058ec00), the blessing.
@@ -2404,6 +2400,7 @@ void breathe(const GameData& game_data, const Level& level, Monster& monster, st
     const bool made = missiles.size() > sent;
     if (made) {
         auto& flame = missiles.back();
+        flame.unseen = client_lays_its_own(*cast);
         int range = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.breath, lvl);
         if (range < 1) range = flame.info->param2 - 1 + lvl;
         range = std::clamp(range, 1, 255);
@@ -2445,6 +2442,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     d2d::rules::Region* const level_region = spawning ? spawning->region(level.id) : nullptr;   // a made monster's look (FUN_00547bc0)
     auto& unit = monster.unit;
     unit.turns_on = true;
+    if (monster.breath_aim) monster.breath_aim->target = skill_target_point(level, monster, foes);
     // FUN_004b13a0 turns every monster path a step each client frame (FUN_00648640). A walk's own
     // step does it while walking; DiabRun's wind-up is RN with no step, so it turns here too.
     if (!unit.walking || monster.diab_run == 1) turn_frame(unit);
@@ -2557,6 +2555,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl, cast);
                 if (missiles.size() > sent) {
                     auto& flame = missiles.back();
+                    flame.unseen = client_lays_its_own(*cast);
                     flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
                 }
                 file_breath_run(monster, now_ms + 3 * 40);   // FUN_005d1350
@@ -2860,7 +2859,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                         const std::size_t had = missiles.size();
                         andariel_missile(game_data, monster, tower->srvmissilea, float(aim_x), float(aim_y), now_ms, missiles, lvl, tower);
-                        if (missiles.size() > had) missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
+                        if (missiles.size() == had) continue;
+                        missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
+                        missiles.back().motion = { { 0, 0, 120 }, { 0, 0, -6 } };   // FUN_004e21d0, the client's: down from the spire's top to the ground
                     }
                 monster.seq_once = true;
             } else if (skill("GargoyleTrap")) {                               // srvdofunc 93 (FUN_005cc050; the client's own do 51, FUN_004e1120): srvmissilea shafire3 square on at its target
@@ -3198,8 +3199,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             near_foe.cursed = { monster.skill, lvl };
                 } else if (cast->srvdofunc == ServerDoFunction::kNova) {
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
-                    const int reach = ring == game_data.missiles.end() ? 0
-                        : ring->second.range + ring->second.lev_range * lvl + d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
+                    // FUN_005c9b50 adds calc1 to the velocity, not the range; no monster nova's row has one in 1.14d.
+                    const int reach = ring == game_data.missiles.end() ? 0 : ring->second.range + ring->second.lev_range * lvl;
                     for (int k = 0; k < 64; ++k) {
                         const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                         const std::size_t had = missiles.size();
@@ -3401,7 +3402,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // FUN_005ccd10: srvmissilea toward the even 8 of rules::kPoisonNova at
                     // Param1 << 6, then every calc2th from the second at Param2 << 6
                     // (calc2 2: the 8 between; under 2: none), as the chest trap's. Each runs on by calc1 of its
-                    // row's loop (flag 8).
+                    // row's loop (flag 8). FUN_004e1770, the client's do 55, sends the same.
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
                     const int step = d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.skill, lvl);
                     const int loops = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
@@ -3614,6 +3615,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             if (element.type < 0) { element = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
                 }
                 for (int* damage : { &stats.a1_min, &stats.a1_max }) *damage = std::max(*damage * (100 + monster.dmg_pct + monster.aura_dmg) / 100, 0);
+                // MonFrenzy's strike (FUN_005cddd0, 0x5cde36..0x5cde4a) hands the skill's to-hit (FUN_006449f0) to the
+                // roll: points on the rating, before stat 119's % (FUN_0057d9b0, 0x57db93).
+                if (struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kMonFrenzy)
+                    stats.to_hit += d2d::rules::skill_tohit(game_data.skills, *struck_with, {}, skill_level(game_data, monster, monster.skill));
                 stats.to_hit += stats.to_hit * (monster.aura_th + monster.given_to_hit) / 100;
                 if (monster.given_fire.second > 0) add_fire(stats, monster.given_fire);
                 const bool charge = struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kCharge;
@@ -3962,8 +3967,8 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // round its path's point (+0x10 / +0x12: where its route was planned to).
 // A monster foe is judged by its owner's side, the chain followed to its end (0x554250), found by id in `pack`
 // (a minion of another unique, confused or attracted, takes that unique's alignment: no enemy of an evil boss); the
-// boss's own owner goes once (0x55421d). A foe whose owner isn't in `pack` is its own.
-// ponytail: the missile hook's call (fight/tick.cpp) passes no `pack`, so a shot's hit judges a foe by itself.
+// boss's own owner goes once (0x55421d). A foe whose owner isn't in `pack` is its own. Both calls pass the level's
+// monsters, a melee hit's and a shot's (fight/tick.cpp; tests/game/test_cursed_shot.cpp).
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
@@ -4297,11 +4302,14 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 }
 
 // FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
-// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again.
+// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again. The server's, at its row's Vel, holds who
+// steps in its goo and isn't sent to a client there (FUN_0053a500; spiderlay-missile-trigger.md "In d2d"). The client makes its own (FUN_004e2d40,
+// from 0x4807e9; record +0x28: velocity 3) with spider_web_1 on the spider: the one seen, its puddle where it ends.
 void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto& unit = monster.unit;
     const int at_x = unit.x.subtile(), at_y = unit.y.subtile();
     if (now_ms >= monster.laid_until || !monster.alive() || (monster.mode != "WL" && monster.mode != "RN") || (at_x == from_x && at_y == from_y)) return;
+    constexpr int kWebSound = 0x726;
     const auto* lay = game_data.skills.get(skill_id(game_data, "SpiderLay"));
     const auto goo = game_data.missiles.find("spidergoolay");
     if (!lay || goo == game_data.missiles.end()) return;
@@ -4314,8 +4322,16 @@ void spider_lays(const GameData& game_data, const Monster& monster, int from_x, 
     laid.owner = monster.id; laid.owner_align = monster.align;
     laid.skill = lay->id; laid.level = lvl;
     laid.aim_at = { x + float(off_x) * 2 / 5, y + float(off_y) * 2 / 5 };
+    constexpr int kClientVelocity = 3;
+    const float shown_speed = missile_speed(d2d::rules::missile_velocity(kClientVelocity, 0, lvl, slow_missiles_pct(game_data, monster, goo->second, now_ms)));
+    Missile shown = laid;
+    shown.velocity_x = float(off_x) / length * shown_speed; shown.velocity_y = float(off_y) / length * shown_speed;
+    shown.visual_only = true;
+    laid.birth_sound = kWebSound;                          // on the spider, once (fight/missile_sounds.cpp birth_cue)
+    laid.unseen = true;
     laid.goo_frames = std::max(d2d::rules::eval_calc(game_data.skills, lay->calc[3], {}, lay->id, lvl), 5);   // FUN_005aae10
     missiles.push_back(std::move(laid));
+    missiles.push_back(std::move(shown));
 }
 
 // A monster's frame: finish an attack / get-hit / death; flee; notice the
@@ -4529,6 +4545,34 @@ d2d::rules::MonStats missile_blow(const GameData::MissileInfo& info, const d2d::
     stats.a2_min = info.min >> 8; stats.a2_max = std::max(info.max >> 8, stats.a2_min);
     stats.unblockable = !(info.min > 0 && info.max > 0);              // FUN_005ad730: can-block is the record's physical (+8) != 0 (Fallen Shaman fire has none)
     put_missile_element(stats, element);
+    return stats;
+}
+
+// FUN_0064b860's pick of the skill whose damage a missile's record takes (0x64b8ce..0x64b9c2): the row's Skill
+// (+0x194 over 0); a MissileSkill row (+5 bit 7) the missile's own (`carried`, FUN_0064a280) when there is one,
+// else the row's. Null: no Skill, the row's own damage.
+const d2d::rules::Skill* record_skill(const d2d::rules::SkillTables& skills, const GameData::MissileInfo& info, const d2d::rules::Skill* carried) {
+    if (info.missile_skill && carried && carried->id > 0) return carried;
+    if (info.skill.empty()) return nullptr;
+    const auto same = [](char left, char right) { return std::tolower(std::uint8_t(left)) == std::tolower(std::uint8_t(right)); };
+    for (const auto& [name, id] : skills.by_name)
+        if (std::ranges::equal(name, info.skill, same)) return skills.get(id);
+    return nullptr;
+}
+
+// FUN_0064b860's Skill branch (0x64b9c5..): `damaging`'s element at `lvl`, and as physical its own (+4 / +8,
+// FUN_00647bc0 / FUN_00647d00) plus `own` (the owner's stats 21 / 22) x its SrcDam (+0x1a5; 0 when the row's
+// SrcDamage is -1) / 128: MonFireArrow's and MonColdArrow's 128 carry the archer's A1 whole.
+d2d::rules::MonStats skill_missile_blow(const d2d::rules::SkillTables& skills, const GameData::MissileInfo& info, const d2d::rules::Skill& damaging,
+                                        int lvl, int monster_level, std::array<int, 2> own) {
+    auto stats = missile_blow(info, d2d::rules::row_damage(damaging.etype, damaging.emin, damaging.emax, damaging.emin_lev, damaging.emax_lev,
+                                                           damaging.hitshift, damaging.elen, damaging.elen_lev, lvl), monster_level);
+    const int src = (info.src_damage & 0xff) == 0xff ? 0 : damaging.srcdam_raw;
+    const int phys_lo = int(std::int64_t(own[0]) * 256 * src / 128) + d2d::rules::skill_phys(skills, damaging, {}, lvl, false);
+    const int phys_hi = std::max(int(std::int64_t(own[1]) * 256 * src / 128) + d2d::rules::skill_phys(skills, damaging, {}, lvl, true), phys_lo);
+    stats.a2_min = phys_lo >> 8;
+    stats.a2_max = std::max(phys_hi >> 8, stats.a2_min);
+    stats.unblockable = !(phys_lo > 0 && phys_hi > 0);                  // the record carries the skill's physical, not the row's: a Death Mauler's maul stays blockable
     return stats;
 }
 

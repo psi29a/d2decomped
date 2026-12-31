@@ -25,6 +25,8 @@ add_library(game STATIC
     fight/deaths.cpp
     fight/direct.cpp
     fight/gear_auras.cpp
+    fight/gear_states.cpp
+    fight/inactive.cpp
     fight/item_casts.cpp
     fight/merc.cpp
     fight/missile_sounds.cpp
@@ -40,11 +42,13 @@ add_library(game STATIC
     gamedata/gamedata.cpp
     gamedata/gamedata_load.cpp
     gamedata/gamedata_look.cpp
+    gamedata/tile_files.cpp
     items/inventory.cpp
     items/item_text.cpp
     items/loot.cpp
     monster_shows.cpp
     objgroups.cpp
+    player_shows.cpp
     protocol.cpp
     replication.cpp
     roof_pops.cpp

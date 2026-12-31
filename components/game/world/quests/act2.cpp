@@ -19,6 +19,7 @@
 #include <object_ids.hpp>
 #include <optional>
 #include <outdoor_data.hpp>
+#include <quest_music.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
@@ -28,6 +29,33 @@
 #include <vendor.hpp>
 
 namespace d2d::game {
+
+namespace {
+
+// Tyrael's portal is open: each player in the game's share of it, as FUN_0059cb20 walks them. Those in the Lair without bit
+// 13, 3 or 4 (FUN_0059c860), then the party in Act 2 of each with bit 13 (0x59c9a0, 0x59c920: not with bit 0, 3 or 4) get
+// bits 13 and 3 and Act 3 (FUN_0059c810); the rest without bit 0, 3 or 4 get bit 14 (0x59c9f0).
+void tyrael_credit(World& world) {
+        using Tombs = d2d::rules::SevenTombsQuest;
+        const auto has = [&](int bit) { return d2d::rules::quest::bit(world.quests(), Tombs::kQuest, bit); };
+        const auto credit = [&] {
+            d2d::rules::quest::set(world.quests(), Tombs::kQuest, 13);
+            d2d::rules::quest::set(world.quests(), Tombs::kQuest, 3);
+            world.open_act(2);
+        };
+        world.each_in_game([&](World::Player& player, int) {
+            if (world.level_of(player)->id == Tombs::kLair && !has(13) && !has(3) && !has(4)) credit();
+        });
+        std::vector<int> credited;
+        world.each_in_game([&](World::Player& player, int) { if (player.party >= 0 && has(13)) credited.push_back(player.party); });
+        world.each_in_game([&](World::Player& player, int their_act) {
+            if (has(0) || has(3) || has(4)) return;
+            if (their_act == 1 && std::ranges::contains(credited, player.party)) credit();
+            else d2d::rules::quest::set(world.quests(), Tombs::kQuest, 14);
+        });
+    }
+
+}  // namespace
 
 auto World::act2_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const -> void {
         log[d2d::rules::RadamentQuest::kQuest] = std::uint8_t(radament.log_state(bits));
@@ -54,7 +82,7 @@ auto World::act2_join() -> void {
         tombs.join(quests());
         staff = {};
         staff.join(quests(), staff_items(), false);
-        if (radament.state == 5 || !radament.open) tombs.chain();   // Act 2's root, Radament's +0xf0 (FUN_005991c0): on to record 13's
+        d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);   // Act 2's root (FUN_00546270 at 0x546455)
     }
 
 auto World::act2_enter(const Level& from, const Level& into) -> void {
@@ -79,23 +107,26 @@ auto World::act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
                               return std::uint32_t(guard_line - 187);
                           }, actor->id), std::back_inserter(out));
         std::ranges::copy(summoner.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
-        std::ranges::copy(tombs.talk(quests(), hc_idx, d2d::rules::quest::bit(game_bits, d2d::rules::SummonerQuest::kQuest, 13), actor->id), std::back_inserter(out));
+        std::ranges::copy(tombs.talk(quests(), hc_idx, d2d::rules::quest::bit(game_bits, d2d::rules::ArcaneQuest::kQuest, 13), actor->id), std::back_inserter(out));
     }
 
 auto World::act2_talk_closed(int hc_idx) -> void {
         radament.talk_closed(quests(), hc_idx);
         arcane.talk_closed(quests(), hc_idx);
-        tombs.talk_closed(quests(), hc_idx);
+        if (tombs.talk_closed(quests(), hc_idx)) each_in_game([&](Player&, int) { tombs.mark(quests()); });
     }
 
 auto World::act2_said(int hc_idx, int message_string) -> void {
         opening2.said(quests(), game_bits, hc_idx, message_string, actor->id);
         const int radament_was = radament.state;
         radament.said(quests(), game_bits, hc_idx, message_string, actor->id);
-        if (radament_was != 5 && radament.state == 5) tombs.chain();        // Radament's +0xf0: on to record 13's
+        if (radament_was != 5 && radament.state == 5) d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);
         const int tainted_was = tainted.state;
         tainted.said(quests(), game_bits, hc_idx, message_string, actor->id);
-        if (tainted_was != 5 && tainted.state == 5 && arcane.chain()) tombs.chain();   // the Tainted Sun's +0xf0: on to record 11's, then 13's
+        if (tainted_was == 1 && tainted.state == 2) each_in_game([&](Player&, int) { tainted.mark(quests()); });   // Drognan's 348 (0x59ed05)
+        // Its own end (0x59ed15) or Jerhyn's 430 (0x59cc72..0x59cccf) runs the Tainted Sun's +0xf0.
+        if ((tainted_was != 5 && tainted.state == 5) || (hc_idx == d2d::rules::SevenTombsQuest::kJerhyn && message_string == d2d::rules::SevenTombsQuest::kStart))
+            d2d::rules::act2_chain(d2d::rules::TaintedSunQuest::kQuest, radament, tombs, tainted, arcane);
         arcane.said(quests(), game_bits, hc_idx, message_string, room_of(*level, actor->player.x, actor->player.y), actor->id);
         summoner.said(quests(), game_bits, message_string, actor->id);
         if (const auto heard = tombs.said(quests(), game_bits, hc_idx, message_string, level->id == d2d::rules::SevenTombsQuest::kLair, actor->id); heard.town_portal) {
@@ -107,17 +138,17 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
             const Level* lut = game_data->town_of(level->id);
             open_portal_at(from_x, from_y, now, -1, lut && lut->spawn_at[10].first >= 0 ? std::optional(lut->spawn_at[10]) : std::nullopt);
             if (heard.act3) open_act(2);                                  // Act 3 open
+            tyrael_credit(*this);
             d2d::log::info("The Seven Tombs: Tyrael's portal");
         } else if (heard.take_staff) {
             for (const char* code : { "hst", "vip", "msf" }) take_carried(code);
         }
-        if (hc_idx == d2d::rules::ArcaneQuest::kDrognan || hc_idx == d2d::rules::ArcaneQuest::kJerhyn) show_palace();   // the guard steps aside
         if (staff.said(quests(), hc_idx, message_string, actor->id)) take_carried("tr1");   // the scroll read: it goes
     }
 
 auto World::act2_quest_step() -> void {
         radament.tick();
-        tainted.tick(quests());
+        if (tainted.tick(quests())) each_in_game([&](Player&, int) { tainted.mark(quests()); });
         if (tombs.tick()) durielportal_open(day_at);
         if (summoner.tick())                                // each player with bit 13 in the Sanctuary: voice 0x33
             each_in_game([&](Player& player, int) {
@@ -128,7 +159,8 @@ auto World::act2_quest_step() -> void {
 
 // Tyrael's think (NpcStationary, FUN_005e73a0), each frame of the Lair's
 // turn: once his portal is open (FUN_0059df50: record +0xf) and no player is
-// within 12 of him (FUN_006416d0, the sweep at 0x59df30), not in a talk
+// within 12 of him (FUN_006416d0, the sweep at 0x59df30), or at once in a game
+// joined done (+0x3d returns before the sweep), and not in a talk
 // (FUN_005e7350: FUN_00572dc0 0, then mode 0), he leaves (FUN_005ddfc0 mode
 // 0: npc_collapse, DT then DD), for good; every player (FUN_0059c750 -> FUN_005537d0) with the quest's
 // bit 13 gets unit event 0x36, act2_complete_tombs (LAB_0059c710).
@@ -156,13 +188,14 @@ auto World::tyrael_frame() -> void {
                 break;
             }
         }
-        if (!tombs.tyrael_portal || tombs.tyrael_gone) return;
+        if (!(tombs.tyrael_portal || tombs.tyrael_done) || tombs.tyrael_gone) return;
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
             const auto& npc = level->npcs[i];
             if (npc.hc_idx != d2d::rules::SevenTombsQuest::kTyrael) continue;
             // Every player on the Lair: this turn's, and one ticked in an earlier turn that came here since (elsewhere).
             const auto holds = [&](const Player& player) {
-                return level_of(player) == level && (player.talking[0] == int(i) || std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
+                if (level_of(player) != level) return false;
+                return player.talking[0] == int(i) || (!tombs.tyrael_done && std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
             };
             const bool held = std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
                            || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); });
@@ -198,7 +231,19 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::SevenTombsQuest::kDuriel) {     // FUN_0059d050: each player in the Lair (FUN_0059cfb0)
             // The client's quake (durieldeathcontrol, do 36), whatever the quest: the death hook's (0x4ad368).
             each_player([](Player& player) { player.events.push_back(ev::QuestQuake{ d2d::rules::QuestQuake::duriel }); });
-            each_player([&](Player&) { tombs.duriel_died(quests(), level->id == d2d::rules::SevenTombsQuest::kLair); });
+            // The killer's bit 5, the record open, wherever they are; then each player in the Lair (FUN_0059cfb0). Each who
+            // gets it brings their party in Act 2 (LAB_0059cf20).
+            std::vector<int> credited;
+            const auto due = [&](bool by_him) {
+                const auto had = d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 5);
+                tombs.duriel_died(quests(), by_him);
+                if (!had && d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 5) && actor->party >= 0) credited.push_back(actor->party);
+            };
+            if (tombs.open) each_in_game([&](Player& player, int) { if (player.id == kill.killer) due(true); });
+            each_player([&](Player&) { due(level->id == d2d::rules::SevenTombsQuest::kLair); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act == 1 && std::ranges::contains(credited, player.party)) tombs.duriel_died(quests(), true);
+            });
             // FUN_0059d050 at 0x59d15c: the registered prison door starts opening now.
             if (level->id == d2d::rules::SevenTombsQuest::kLair) {
                 const auto door = std::ranges::find(level->npcs, d2d::rules::object_ids::kTyraelDoor, &Npc::object_id);
@@ -207,10 +252,13 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             d2d::log::info("The Seven Tombs: Duriel is dead");
         }
         // The Summoner (FUN_0059c150): each player by him (his room or one next to it) takes part
-        // (FUN_0059be70), their party in Act 2, the rest heard of it (LAB_0059c0f0).
+        // (FUN_0059be70), then each with bit 13, near him or not, brings their party in Act 2 (LAB_0059c0a0,
+        // LAB_0059c020), the rest heard of it (LAB_0059c0f0).
         if (kill.type == d2d::rules::monster_ids::kSummoner && summoner.open) {
             const auto by_kill = [&](const Player& player) { return level->id == d2d::rules::SummonerQuest::kSanctuary && near_room(kill.x, kill.y, player.player.x, player.player.y); };
-            kill_credit(d2d::rules::SummonerQuest::kQuest, 1, { 13, 1 }, by_kill, [&](Player&) { summoner.killed(quests(), true); }, [&](Player&) { summoner.killed(quests(), false); });
+            each_player([&](Player& player) { if (by_kill(player)) summoner.killed(quests(), true); });
+            party_bits_all(d2d::rules::SummonerQuest::kQuest, { 13, 1 });
+            each_in_game([&](Player&, int) { summoner.killed(quests(), false); });
             d2d::log::info("The Summoner: dead");
         }
     }
@@ -245,6 +293,33 @@ auto World::act2_update() -> void {
                 if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
             }
         }
+    }
+
+// FUN_0059a7e0 walks every player in the game (FUN_005537d0). With the
+// record open: the share to all on the altar's level (FUN_0059a680 compares
+// levels, not rooms; a closed one, bit 15, has none from it), then to the
+// Act 2 party of each with bit 13 (LAB_0059a0b0, 0x59a040), then the line
+// (LAB_0059a730) to everyone with bit 13 and bit 14 to whoever is neither
+// done nor due (LAB_00599fe0). Open or not, a Viper Amulet is counted for
+// each other player who wants one (LAB_0059a770).
+auto World::sun_altar_walks(std::uint32_t now_ms, bool& took_part) -> int {
+        using Sun = d2d::rules::TaintedSunQuest;
+        const int operator_id = actor->id;
+        int amulets = 0;
+        each_in_game([&](Player& player, int) {
+            if (player.id != operator_id) amulets += Sun::wants_amulet(quests(), carries("vip"), carries("hst")) ? 1 : 0;
+        });
+        if (!tainted.open) return amulets;
+        each_player([&](Player&) { static_cast<void>(Sun::credit(quests())); });   // the line: below
+        party_bits_all(Sun::kQuest, { 1, 13 });
+        each_in_game([&](Player&, int) {
+            if (d2d::rules::quest::bit(quests(), Sun::kQuest, 13)) {
+                class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
+                took_part = true;
+            }
+            Sun::missed(quests());
+        });
+        return amulets;
     }
 
 }  // namespace d2d::game

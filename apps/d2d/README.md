@@ -33,6 +33,7 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | A txt mod unpacked into the game folder (`data\global\excel\*.txt`), read before the MPQs as game.exe's `-direct -txt` | `--direct --txt` (or `-direct -txt`); without `--txt` each table is read from its `.bin`, as game.exe does |
 | Turn a d2d extra on or off | Esc, Options, D2D Options in game, or the launcher's **Game options...** (kept in `d2d.cfg`, `autoloot = 0`). For one run: `--toggle autoloot=off,trans_roof=off,autoparty=off` |
 | The look of the original's Glide and Direct3D: coloured light, smooth floors, struck monsters that flash, Perspective (with a graphics card renderer) and Glide's brighter nights. A Contrast or Perspective you've picked in Video Options stays yours | D2D Options, Display, 3D graphics card look (or `--toggle look_3d=on`; without one of them: `look_3d=on,hit_flash=off`) |
+| Don't allow the ladder's runewords (Spirit, Insight and the rest), as the original outside a ladder game | `ladder_runewords = 0` in `d2d.cfg`. It counts in games you host. In someone else's game their host decides: an original game.exe host uses up the runes and makes no runeword |
 | Don't light up magic items on the ground | `--toggle item_glow=off` |
 | Draw the hand into the frame, as game.exe (not the OS cursor) | `--toggle hwcursor=off` |
 | Walk with W, A, S, D (they stop firing Swap Weapons, Character and Skill Speed Bar) | D2D Options, Controls, Walk with W A S D (or `--toggle wasd_move=on`) |
@@ -43,7 +44,8 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Drive it from a script, no window | `--headless --devctl /tmp/d2d.sock` (verbs: [docs/control_channel.md](../../docs/control_channel.md)) |
 | Every switch | `d2d --help` |
 
-In game, Alt+Enter switches window / borderless fullscreen.
+In game, Alt+Enter switches window / borderless fullscreen. On the menus,
+Ctrl+M turns their music off or on, and d2d remembers it (`menu_music`).
 
 ## Gamepad
 
@@ -191,7 +193,8 @@ necessary before claiming device support.
 
 Settings live in `d2d.cfg`: `~/Library/Preferences/d2d` (macOS),
 `~/.config/d2d` (Linux), `Documents\My Games\d2d` (Windows). The log,
-`d2d.log`, is in the same folder.
+`d2d.log`, is in the same folder. So is `ignorelist`, the names you squelched in a game.exe
+host's game (`--join`): leave the game, delete a line and join again to hear that player. A d2d LAN game doesn't keep one.
 
 ## When it breaks
 

@@ -203,6 +203,7 @@ int main() try {
         world.players.front()->pets.push_back(pet0);
     }
     if (world.npc_states.empty()) world.npc_states.push_back(game::UnitState{});   // the cases poke at its first entry
+    world.fight.monsters[1].away = game::Monster::Away{};                          // and at the one put away
     const StateHash base = baseline();   // with the missile in
     check(base.fnv == baseline().fnv, "control: hashing twice gives the same hash");
     check(base.sections.size() == 11, "eleven sections");
@@ -338,6 +339,8 @@ int main() try {
     add("hero.self_struck", "players", [](auto& wld, auto&) { return push(wld.players.front()->self_struck, 3); });
     add("hero.gear_aura_events", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_aura_events, game::Fight::Hero::GearAuraEvent{}); });
     add("hero.gear_aura_sources", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_aura_sources, game::Fight::Hero::GearAuraSource{}); });
+    add("hero.gear_states", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_states, game::Fight::Hero::GearState{}); });
+    add("hero.gear_state_sources", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_state_sources, game::Fight::Hero::GearStateSource{}); });
     add("pet.shot_skill", "players", [](auto& wld, auto&) { return bump(wld.players.front()->pets.front().shot_skill); });
     add("pet.shot_level", "players", [](auto& wld, auto&) { return bump(wld.players.front()->pets.front().shot_level); });
     add("pet.shots", "players", [](auto& wld, auto&) { return bump(wld.players.front()->pets.front().shots); });
@@ -425,6 +428,8 @@ int main() try {
     add("monster.diab_run", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).diab_run); });
     add("monster.bound", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).bound); });
     add("monster.leap_target", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).leap_target); });
+    add("monster.away frame", "monsters", [](auto& wld, auto&) { return bump(wld.fight.monsters[1].away.value().frame); });
+    add("monster.away room", "monsters", [](auto& wld, auto&) { return bump(wld.fight.monsters[1].away.value().room); });
     add("monster.leap_hold_row", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).leap_hold_row); });
     add("monster.seq_shift_ms", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).seq_shift_ms); });
     add("monster.whirl_row", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).whirl_row); });

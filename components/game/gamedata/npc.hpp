@@ -65,11 +65,13 @@ struct Npc {
     std::vector<int> actions;            // each path point's DS1 action (town_npcs.hpp)
     float velocity = 3;                  // MonStats Velocity
     TownAi town_ai = TownAi::none;       // MonStats AI Npc / Towner / Vendor: thinks with rules::npc_think / vendor_think
+    bool shadow = true;                  // MonStats2 Shadow: it casts one (FUN_004aedd0)
     std::uint32_t modes = 0;             // MonStats2 mDT..mRN as bits 0..15 (+0xf0: mWL 2, mS1 8, mS2 9; FUN_0046c140, FUN_00645190)
     int operate_fn = 0;                  // objects.txt OperateFn (32: the town stash)
     std::optional<int> name_offset;      // objects.txt NameOffset: its hover name's height over its feet (FUN_00454f30)
     int automap = 0;                     // objects.txt AutoMap (+0x1bc) / MonStats2 automapCel (+0x118): its automap icon's cel, 0 none (FUN_00458dc0)
     bool interact = false;               // MonStats interact (flags bit 9): a white automap mark (FUN_00459bc0)
+    bool flying = false, in_town = false;   // MonStats flying / inTown (+0xc bits 14, 10): its shape (UnitShape::monster)
     // Its shape once a player's (+0xc4 bit 31): a pet's pattern, an interact row's own (FUN_00648580).
     [[nodiscard]] UnitShape owned_shape() const { return interact ? shape : shape.owned(); }
     UnitShape shape;                     // an NPC's collision (MonStats / MonStats2)

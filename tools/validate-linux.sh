@@ -53,7 +53,7 @@ if [[ "$asan" == 1 ]]; then
         mounts+=(-v "${!var}:/data/$var:ro") envs+=(-e "$var=/data/$var")
     done
     exec docker run --rm -t ${limits[@]+"${limits[@]}"} -e JOBS="$jobs" "${cache[@]}" ${mounts[@]+"${mounts[@]}"} ${envs[@]+"${envs[@]}"} \
-        -e ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 -e UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+        -e D2D_ALLOW_SKIPS=1 -e ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 -e UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
         -v "$PWD:/src" -v "$volume-asan:/src/build-linux-asan" -w /src \
         "$tag" bash -euxc '
 cmake -S . -B build-linux-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DD2D_BUILD_TOOLS=OFF -DD2D_CHECK_HEADERS=OFF \

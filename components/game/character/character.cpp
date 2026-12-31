@@ -196,8 +196,8 @@ std::vector<d2d::d2s::ItemProp> gear_props(const GameData& game_data, const std:
 // The low 16 bits order what one piece pushes: a set's rows 0.., then the item's own list, then a loaded item's gems.
 // A mercenary's go the same way, and its moves and revive relink them (docs/research/re/hireling.md "Its items' event
 // hooks").
-// ponytail: FUN_0055f500 walks type 4 units only, so game.exe's level-up relink leaves the owner's set list alone;
-// rules::relink_hooks takes it too.
+// FUN_0055f500 walks type 4 units only, so a level-up relink leaves the set list (item -1) alone: so does
+// rules::relink_hooks.
 std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items) {
     constexpr std::uint64_t kOwn = 0x8000;
     const auto place = [&](const d2d::d2s::Item& item) { return std::uint64_t(item.set_stamp) << 32 | std::uint64_t(&item - items.data()) << 16; };

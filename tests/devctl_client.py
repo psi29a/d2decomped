@@ -4,16 +4,24 @@
 connect(path, timeout): d2d's control socket, AF_UNIX on every OS. Python
 on Windows has no socket.AF_UNIX, though Winsock has had it since Windows 10
 1803 (what d2d listens on there), so on Windows the same calls go to ws2_32
-through ctypes.
+through ctypes. A refusal is tried again for a moment: d2d's socket file is
+there from its bind(), a little before its listen().
 
 isolated(home): the user dir under a throwaway home and the environment that
 makes d2d use it. On Windows d2d's dir is Documents\\My Games\\d2d whatever
-HOME says, so D2D_USER_DIR names it on every OS.
+HOME says, so D2D_USER_DIR names it on every OS. Call it before d2d starts: it
+also removes a socket file left under this script's process id.
 """
+import atexit
 import ctypes
+import glob
 import os
 import socket
 import sys
+import tempfile
+import time
+
+REFUSED_FOR = 2.0   # seconds a refused connect() is tried again
 
 
 def tag_sections(save):
@@ -23,8 +31,21 @@ def tag_sections(save):
     save[0x2C9:0x2CB] = b"\x01w"
 
 
+def drop_sockets():
+    """Remove the temp dir's d2d_<test>_<our process id>.sock files. A killed d2d leaves its own behind, and a
+    later script given the same process id would take that one for its d2d's and connect before d2d listens."""
+    for path in glob.glob(os.path.join(glob.escape(tempfile.gettempdir()), f"d2d_*_{os.getpid()}.sock")):
+        try:
+            os.unlink(path)
+        except OSError:   # still held: the next script with this process id removes it
+            pass
+
+
 def isolated(home):
     """(user dir, environment) for a d2d run kept apart from the real one."""
+    drop_sockets()
+    atexit.unregister(drop_sockets)
+    atexit.register(drop_sockets)   # runs after the script's own handler, registered later, has killed d2d
     if sys.platform == "darwin":
         user = os.path.join(home, "Library", "Preferences", "d2d")
     elif sys.platform == "win32":
@@ -34,14 +55,30 @@ def isolated(home):
     return user, dict(os.environ, HOME=home, D2D_USER_DIR=user)
 
 
-def connect(path, timeout):
-    """A connected stream socket on d2d's control socket at `path`."""
-    if hasattr(socket, "AF_UNIX"):
-        sock = socket.socket(socket.AF_UNIX)
+def connect(path, timeout, refused_for=REFUSED_FOR):
+    """A connected stream socket on d2d's control socket at `path`; still refused after `refused_for` seconds,
+    the refusal is raised."""
+    deadline = time.monotonic() + refused_for
+    while True:
+        try:
+            return _connect_once(path, timeout)
+        except ConnectionRefusedError:
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(0.01)
+
+
+def _connect_once(path, timeout):
+    if not hasattr(socket, "AF_UNIX"):
+        return _WinsockUnix(path, timeout)
+    sock = socket.socket(socket.AF_UNIX)
+    try:
         sock.settimeout(timeout)
         sock.connect(path)
-        return sock
-    return _WinsockUnix(path, timeout)
+    except OSError:
+        sock.close()
+        raise
+    return sock
 
 
 class _SockaddrUn(ctypes.Structure):
@@ -53,7 +90,7 @@ class _WinsockUnix:
     Python's socket module has already started Winsock (WSAStartup)."""
 
     _AF_UNIX, _SOCK_STREAM, _SOL_SOCKET, _SO_SNDTIMEO, _SO_RCVTIMEO = 1, 1, 0xFFFF, 0x1005, 0x1006
-    _WSAETIMEDOUT = 10060
+    _WSAETIMEDOUT, _WSAECONNREFUSED = 10060, 10061
 
     def __init__(self, path, timeout):
         ws2 = ctypes.WinDLL("ws2_32", use_last_error=True)
@@ -87,7 +124,8 @@ class _WinsockUnix:
         code = ctypes.get_last_error()
         if code == self._WSAETIMEDOUT:
             return TimeoutError(f"{what}: timed out")
-        return ConnectionError(f"{what}: winsock error {code}")
+        kind = ConnectionRefusedError if code == self._WSAECONNREFUSED else ConnectionError
+        return kind(f"{what}: winsock error {code}")
 
     def sendall(self, data):
         view = memoryview(data)
