@@ -29,6 +29,10 @@ namespace d2d::client {
 void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std::vector<d2d::d2s::Item>& offered,
                     std::unordered_map<std::uint32_t, d2d::d2s::Item>& theirs, std::uint32_t id, int action, d2d::d2s::Item&& item);
 
+// What one of `parent`'s sockets holds (0x9d action 0x13, the owner an item), heard after `parent` in `items`
+// (NetGame::own_items, another player's worn ones, a store's). False: no such item there.
+bool socketed_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& items, std::uint32_t parent, d2d::d2s::Item&& socketed);
+
 // Another player's 0x9d item update, including its equipment component byte.
 void worn_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& worn, std::uint32_t id,
                      int component, d2d::d2s::Item&& item);

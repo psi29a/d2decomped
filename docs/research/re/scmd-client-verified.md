@@ -68,6 +68,35 @@ dc90, the u32 at +2 to FUN_0047a9a0, then FUN_00456970. d2d keeps the
 difficulty and the flags (`s2c::game_flags`); it does not read +6 or +7
 (`tools/emu/scmd_client.py`, `tests/test_scmd_client.cpp`).
 
+## 0x6d, a monster's stop (FUN_0045d010): compared, d2d agrees
+
+The correction to +5, +7, one more on the unit's stat 0x148, then unit
+command 7 with {x, y, the life byte +9, 2, 0, 4, 0}. `s2c::unit_command`
+gives the same (`tools/emu/unit_commands.py`, `tests/test_unit_commands.cpp`);
+d2d doesn't keep stat 0x148 (what reads it wasn't traced).
+
+## Packets about units the client has: decoders compared
+
+`tools/emu/s2c_decoders.py` runs each handler and
+`tests/test_s2c_decoders.cpp` makes the same calls out of what
+`s2c_units.hpp` reads. The last column is what `NetGame::handle` does with
+the packet, read only.
+
+| Packet | Handler | What game.exe does | d2d's joined game |
+|---|---|---|---|
+| 0x95 / 0x96 | FUN_0045db20 / FUN_0045dc50 | stats 6, 8, 10 (0x96: 10) of our player, then the correction to x, y heading for x + dx, y + dy (`s2c::own_goal`); 0x95 with life raises a player in mode 0x11 | same stats and place; dx, dy unused, and he is raised by the 0x15 |
+| 0x16 | FUN_0045d2e0 | the correction for each unit of the list it has (`s2c::near_units`); an empty list is fatal | ignored |
+| 0x9e..0xa2 | FUN_0045d540 | a monster's stat set or added to (`s2c::monster_stat`); stat 12 shows the level up (FUN_0045d3b0) | ignored: it keeps no stats of a unit |
+| 0xab | FUN_0045f120 | nothing for a unit it hasn't, its own player, or one with flag +0xc4 bit 9; a monster's life (stat 6 = byte << 8); any other's roster life = byte * 100 / 128 (`s2c::unit_life`) | **differs**: makes a unit it hasn't, and never sets the roster's life |
+| 0x57 | FUN_0045e400 | a monster turned unique: name seed, first three mods, flags 8 and, when told, 4 (`s2c::monster_mods`) | ignored |
+| 0x3e | FUN_0045e130 | an item's stat (`s2c::item_stat`) to FUN_004c1f30, which sets it when told to; quantity above 0 clears item flags 4 and 0x4000 (read, not run) | ignored: a host's quantity or durability change isn't seen until the item is sent again |
+
+The correction FUN_004804e0 (run by `tools/emu/position_correction.py`) leaves
+a unit other than ours where it is while both axes are within its tolerance,
+unless something blocks the way between, and skips a dead one and a zero x or
+y. The tolerance is 15 subtiles, 5 for a monster in modes 3 to 5 and 7 in
+modes 6 to 11 (position-correction.md).
+
 ## The rest, run in game.exe only
 
 `tools/emu/scmd_client_forwarders.py` checks what each hands on. There is
@@ -87,6 +116,7 @@ nothing in d2d a test can call for these; "read" means d2d's case in
 | 0x5a | FUN_0045e070 | a copy of the 40 bytes to FUN_0049eb10 | read: same packet |
 | 0x5d | FUN_0045e540 | ECX 1, a copy of the 6 bytes to FUN_004a2cb0 | read: same packet |
 | 0x8a | FUN_0045ea40 | a copy of the 6 bytes to FUN_004b3380 | read: same packet |
+| 0x3f, 0x4e, 0x74, 0x76, 0x7c, 0x91 | FUN_0045e220, FUN_0045e3d0, FUN_0045e7b0, FUN_0045e050, FUN_0045e910, FUN_0045e580 | a copy of the 8, 7, 10, 6, 6 and 26 bytes to FUN_004c4620, FUN_004b3240, FUN_00462f60, FUN_0049f8c0, FUN_004c51b0 and FUN_004b3510 | no case: ignored in a joined game |
 
 **0x42 differs, not changed.** FUN_004c2050 (read, not run) drops the cursor's
 item only when the unit of type +1, id +2 is the client's own. d2d drops its
