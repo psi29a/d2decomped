@@ -126,6 +126,37 @@ void refused_cases() {
     std::printf("OK: the reader refuses short and long lines and cases out of range\n");
 }
 
+// The rim by whole subtiles: (3, 4) away is on the radius (25), (4, 4) past it, and the whirler's place inside its
+// subtile plays no part (FUN_0056b7e0 reads the path's high words, 0x56b957).
+void rim_cases(Arena& arena) {
+    constexpr std::uint32_t kCentre = 1000u << 16;
+    const auto check = [&](std::uint32_t whirler_fraction, int dx, int dy, bool expected) {
+        const std::uint32_t whirler = kCentre | whirler_fraction;
+        const auto unit_x = std::uint32_t(int(kCentre >> 16) + dx) << 16, unit_y = (std::uint32_t(int(kCentre >> 16) + dy) << 16) | 0xffffu;
+        if (arena.finds({ whirler, whirler, unit_x, unit_y }) != expected)
+            throw std::runtime_error("whirlwind reach at " + std::to_string(dx) + ", " + std::to_string(dy));
+    };
+    for (const std::uint32_t fraction : { 0x100u, 0xff00u }) {
+        check(fraction, 0, 0, true);
+        check(fraction, 3, 4, true);
+        check(fraction, -5, 0, true);
+        check(fraction, 4, 4, false);
+        check(fraction, 0, 6, false);
+    }
+    std::printf("OK: Whirlwind finds on its 5-subtile rim and not past it, wherever the whirler stands in its subtile\n");
+}
+
+#include "../whirlwind_reach_cases.inc"
+
+// The frozen replay (whirlwind_reach.py inc 1500 1): each case as game.exe's pick answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& row : kWhirlwindReachCases)
+        differ += int(arena.finds({ row.whirler_x, row.whirler_y, row.unit_x, row.unit_y }) != (row.found != 0));
+    if (differ != 0) throw std::runtime_error("whirlwind reach: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen Whirlwind reach cases match game.exe\n", std::size(kWhirlwindReachCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -137,6 +168,8 @@ int main(int argc, char** argv) try {
     Arena arena;
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
+    rim_cases(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
