@@ -187,10 +187,8 @@ auto Loot::take(std::size_t index, std::uint32_t now_ms) -> void {
         const auto taken = d2d::rules::pick_up(game_data->rules, character->items, ground_item.item, lay.cols ? lay.cols : 10, lay.rows ? lay.rows : 4, boxes,
                                                &worn_by, required_level(*game_data, ground_item.item, worn_by.cls));
         if (taken == d2d::rules::Pickup::kNoRoom) {
-            static constexpr std::array<const char*, 7> kCantCarry{ "amazon_cantcarry_1", "sorceress_cantcarry_1", "necromancer_cantcarry_1",
-                "paladin_cantcarry_1", "barbarian_cantcarry_1", "druid_cantcarry_1", "assassin_cant_carry" };
             d2d::log::info("no room for {}", ground_item.label);
-            if (class_voice) class_voice(kCantCarry[std::size_t(std::clamp(character->character_class, 0, 6))], now_ms);
+            cant_carry(now_ms);
         }
         if (taken != d2d::rules::Pickup::kGone) return;
         settle_requirements(*game_data, *character);   // FUN_00563560 -> FUN_0055dbc0
@@ -286,6 +284,13 @@ auto Loot::may_take(const d2d::d2s::Item& item) const -> bool {
     }
     if (carries_like(*game_data, item, carried_items)) return false;
     return std::ranges::none_of(corpses, [&](const std::vector<d2d::d2s::Item>* held) { return !held->empty() && carries_like(*game_data, item, *held); });
+}
+
+// Message 0x17: the class's cantcarry line, no room for an item or gold.
+auto Loot::cant_carry(std::uint32_t now_ms) const -> void {
+    static constexpr std::array<const char*, 7> kCantCarry{ "amazon_cantcarry_1", "sorceress_cantcarry_1", "necromancer_cantcarry_1",
+        "paladin_cantcarry_1", "barbarian_cantcarry_1", "druid_cantcarry_1", "assassin_cant_carry" };
+    if (class_voice) class_voice(kCantCarry[std::size_t(std::clamp(character->character_class, 0, 6))], now_ms);
 }
 
 // Message 0x13 (FUN_00553380): the class's impossible_1.

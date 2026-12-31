@@ -200,6 +200,7 @@ struct Loot {
     // item its quest flags allow and none like it carried, a carry1 unique
     // not had already. Both pick-ups ask it; a refusal says "impossible".
     [[nodiscard]] bool may_take(const d2d::d2s::Item& item) const;
+    void cant_carry(std::uint32_t now_ms) const;   // message 0x17: the class's cantcarry_1, no room
     void refuse(std::uint32_t now_ms) const;   // message 0x13: the class's impossible_1
 
 };

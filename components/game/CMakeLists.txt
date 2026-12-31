@@ -57,6 +57,7 @@ add_library(game STATIC
     world/commands.cpp
     world/objects.cpp
     world/party.cpp
+    world/player_trade.cpp
     world/quests/act1.cpp
     world/quests/act2.cpp
     world/quests/act3.cpp

@@ -18,7 +18,7 @@ struct TradeSide {
     int columns;
     int rows;
     int gold_offer;
-    // IDs from the player's backpack before the offer, in any order.
+    // The offered items' ids, in any order: in the backpack or on the trade page.
     std::span<const int> item_ids;
     // The recipient's read-only item pickup gate. It runs before either inventory
     // changes and must leave both inventories and gold balances intact.

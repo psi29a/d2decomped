@@ -647,7 +647,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             view.events.push_back(ev::Quake{ quake });
         } else if (kind_byte == 11) {
             const auto kind = byte();
-            if (kind > ev::Message::hostile_cooldown) return false;
+            if (kind > ev::Message::trade) return false;
             auto name = input.str();
             auto text = input.str();
             view.events.push_back(ev::Message{ ev::Message::Kind(kind), std::move(name), std::move(text), byte() });

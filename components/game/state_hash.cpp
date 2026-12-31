@@ -4,6 +4,7 @@
 // the fields below one by one; the list of what is not covered is in state_hash.hpp).
 #include "ai/units.hpp"
 #include "state_hash.hpp"
+#include "world_trade.hpp"
 
 #include <ai.hpp>
 #include <character.hpp>
@@ -146,6 +147,17 @@ void put_items(Stream& out, const std::vector<d2d::d2s::Item>& items) {
 }
 
 void put_players_list(Stream& out, const d2d::rules::quest::Players& list) { out.i(list.count); for (int at = 0; at < list.count; ++at) out.i(list.ids[std::size_t(at)]); }
+
+// A player's trade (world_trade.hpp), its backup's items and hands too.
+void put_trade(Stream& out, const PlayerTrade& trade) {
+    out.i(int(trade.state)); out.i(trade.with); out.i(trade.gold); out.u(trade.revision); out.i(trade.walk);
+    for (const auto& when : { trade.locked_until, trade.ended_at, trade.notice_at }) { out.b(when.has_value()); if (when) out.t(*when); }
+    out.b(trade.backup.has_value());
+    if (!trade.backup) return;
+    put_items(out, trade.backup->items);
+    out.b(trade.backup->held.has_value()); if (trade.backup->held) put_item(out, *trade.backup->held);
+    out.u(trade.backup->weapon_set); out.u(trade.backup->left_skill); out.u(trade.backup->right_skill); out.u(trade.backup->left_swap); out.u(trade.backup->right_swap);
+}
 
 void put_store(Stream& out, const d2d::rules::Store& store) {
     out.i(store.npc); out.i(store.vendor); out.i(store.tab); out.i(store.hc_idx); out.s(store.npc_id); out.i(store.mode);
@@ -453,6 +465,7 @@ void put_player(Stream& out, const game::World::Player& player) {
     out.count(player.greeted.size()); for (const int greeted_npc : player.greeted) out.i(greeted_npc);
     out.count(player.returning.size()); for (const int greeted_npc : player.returning) out.i(greeted_npc);
     out.i(int(player.portal_pair)); out.b(player.had_gidbinn); out.i(player.raising); out.u(player.right_before); out.u(player.kept_left); out.u(player.kept_right);
+    put_trade(out, player.trade);
     out.count(player.corpses.size());
     for (const auto& corpse : player.corpses) { out.level(corpse.level); out.f(corpse.x); out.f(corpse.y); out.i(corpse.dir); out.i(corpse.exp); put_items(out, corpse.items); }
     put_hero_more(out, player);
@@ -549,7 +562,7 @@ StateHash hash_state(const game::World& world, const game::GameData& data, std::
     for (const auto byte : world.game_bits) out.u(byte);
     out.count(world.parties.size());
     for (const auto& party : world.parties) { out.i(party.id); out.count(party.members.size()); for (const int member : party.members) out.i(member); }
-    out.u(world.party_counter); out.i(world.next_player_id);
+    out.u(world.party_counter); out.i(world.next_player_id); out.i(world.trades_done);
     const auto keyed = [&](const auto& map, auto&& each) {   // map keyed by (level pointer, int): sorted by (level id, int)
         std::vector<std::tuple<int, int, const typename std::decay_t<decltype(map)>::mapped_type*>> sorted;
         for (const auto& [key, value] : map) sorted.emplace_back(key.first ? key.first->id : -1, key.second, &value);

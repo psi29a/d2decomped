@@ -16,12 +16,12 @@ namespace d2d::game {
 // else the player data's +0x4c, the movie flag. d2d keeps the interactions it
 // has: the player a talker of an NPC of their level (FUN_00572c10 sets it,
 // FUN_00572f20 resets it), the stash (FUN_00564cd0 sets it), the waypoint's
-// panel (FUN_00584e30; FUN_00584f60 / FUN_0054c5d0 reset it at C->S 0x49) and
-// the Cube (FUN_005bf0c0; FUN_00566ae0 resets it). ponytail: a trade and the
-// other objects' panels (FUN_00582610, the orifice's FUN_0059dc70, two players'
-// FUN_00566e60): not kept.
+// panel (FUN_00584e30; FUN_00584f60 / FUN_0054c5d0 reset it at C->S 0x49),
+// the Cube (FUN_005bf0c0; FUN_00566ae0 resets it) and a trade with a player,
+// from the request on (FUN_00566e60). ponytail: the other objects' panels
+// (FUN_00582610, the orifice's FUN_0059dc70): not kept.
 auto World::player_busy(const Player& player) const -> bool {
-    if (player.held.has_value() || player.storage_open || player.waypoint_open || player.cube_open || player.cutscene) return true;
+    if (player.held.has_value() || player.storage_open || player.waypoint_open || player.cube_open || player.trade.on() || player.cutscene) return true;
     const Level* const here_level = level_of(player);
     // Listed as a talker of an NPC of its level (FUN_00572dc0 / FUN_00572de0).
     return std::ranges::any_of(npc_talkers, [&](const auto& entry) { return entry.first.first == here_level->id && entry.second.has(player.id); });

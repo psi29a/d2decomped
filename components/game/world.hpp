@@ -17,6 +17,7 @@
 #include "inventory.hpp"
 #include "loot.hpp"
 #include "protocol.hpp"
+#include "world_trade.hpp"
 
 #include <click_spot.hpp>
 #include <d2s.hpp>
@@ -123,8 +124,9 @@ struct StoneOrder { std::array<int, 5> order{}; };
 // player, a party line (S->C 0x5a event 7, FUN_005a5690: `sub` its type,
 // FUN_0049e8f0's table; `name` the player it names) or the hostility
 // cooldown notice (S->C 0x5a event 0x10, FUN_00566d90).
+// A line about a trade between players (S->C 0x5a events 8, 9 and 0xa: `sub` which, `name` who).
 // speaker: a chat line's player id on the host (World::hand_out_announced), not on the wire.
-struct Message { enum Kind : std::uint8_t { chat, joined, left, slain, party, hostile_cooldown } kind = chat; std::string name, text; int sub = 0, speaker = -1; };
+struct Message { enum Kind : std::uint8_t { chat, joined, left, slain, party, hostile_cooldown, trade } kind = chat; std::string name, text; int sub = 0, speaker = -1; };
 // A unique event (S->C 0x89 {event}, FUN_00545760 to every client): the
 // client's quest event table 0x7129d8 runs it; 3, the staff in the orifice
 // (FUN_0059dd80): its light show (0x46b100).
@@ -364,6 +366,7 @@ struct World {
         bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
         bool waypoint_open = false;            // the waypoint's panel (FUN_00584e30: kind 2), till C->S 0x49
         bool cube_open = false;                // the Cube's (FUN_005bf0c0: kind 4), till C->S 0x17
+        PlayerTrade trade;                     // with another player (kind 0, FUN_00566e60): world/player_trade.cpp
         bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
         int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie; client table 0x721d9c), -1 none
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
@@ -1211,6 +1214,33 @@ struct World {
 
     // A command from the player, checked and applied.
     void apply(const Command& command, std::uint32_t now_ms);
+    // apply's, once the player's trade lets it through.
+    void carry_out(const Command& command, std::uint32_t now_ms);
+
+    // Two players trading (world/player_trade.cpp).
+    int trades_done = 0;                              // completed in this game: both characters are due a save
+    // While it lives, `saved` has what they had before their trade, for a save.
+    struct SavedAsBefore {
+        explicit SavedAsBefore(Player& saved);
+        ~SavedAsBefore();
+        SavedAsBefore(const SavedAsBefore&) = delete;
+        SavedAsBefore& operator=(const SavedAsBefore&) = delete;
+        Player* player;
+    };
+    void trades_frame(std::uint32_t now_ms);
+    Player* trade_partner(const Player& player);
+    void trade_end(Player& player, std::uint32_t now_ms, bool rest);
+    bool trade_command(const Command& command, std::uint32_t now_ms);
+    bool trade_allows(const Command& command);
+    bool trade_lift(const d2d::d2s::Item* item);
+    void trade_offer_moved(const std::vector<std::pair<int, int>>& before, std::uint32_t now_ms);
+    void trade_ask(Player& other, std::uint32_t now_ms);
+    void trade_open(Player& other, std::uint32_t now_ms);
+    void trade_complete(Player& other, std::uint32_t now_ms);
+    void trade_gold(Player& other, std::uint32_t amount, std::uint32_t now_ms);
+    static void trade_reopen(Player& one, Player& other);
+    void trade_restore(Player& player, std::uint32_t now_ms);
+    static void trade_notice(Player& player, int event, const std::string& name);
 
     // One step of the game: the player's commands, then the world. The
     // player walks its path (type 7) to the target (and operates or talks on

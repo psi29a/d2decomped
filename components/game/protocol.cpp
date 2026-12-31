@@ -24,6 +24,8 @@ std::vector<std::uint8_t> encode(const Command& command) {
         if constexpr (std::is_same_v<T, cmd::Move>) out.u8(opcode::kMove).f32(message.x).f32(message.y).u8(message.fresh);
         else if constexpr (std::is_same_v<T, cmd::UseSkill>) out.u8(message.left ? opcode::kLeftSkill : opcode::kRightSkill).i32(message.skill).f32(message.x).f32(message.y).i32(message.unit).i32(message.item).u8(message.stand ? 1 : 0).u8(message.unit_type).u8(message.direct).u8(message.pad);
         else if constexpr (std::is_same_v<T, cmd::Interact>) out.u8(opcode::kInteract).i32(message.npc);
+        else if constexpr (std::is_same_v<T, cmd::TradeWith>) out.u8(opcode::kInteract).i32(message.player).u8(0);   // the unit type: a player
+        else if constexpr (std::is_same_v<T, cmd::TradeButton>) out.u8(opcode::kButton).u16(message.kind).u16(std::uint16_t(message.value >> 16)).u16(std::uint16_t(message.value));
         else if constexpr (std::is_same_v<T, cmd::Pickup>) out.u8(opcode::kPickup).i32(message.item).u8(message.to_cursor);
         else if constexpr (std::is_same_v<T, cmd::Resurrect>) out.u8(opcode::kResurrect);
         else if constexpr (std::is_same_v<T, cmd::SwapWeapons>) out.u8(opcode::kSwapWeapons);
@@ -93,7 +95,13 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
     switch (bytes[0]) {
         case opcode::kMove: { const float x = f32(), y = f32(); command = cmd::Move{ x, y, byte() != 0 }; break; }
         case opcode::kLeftSkill: case opcode::kRightSkill: { const int skill = i32(); const float x = f32(), y = f32(); const int unit = i32(); const int item = i32(); const bool stand = byte() != 0; const int unit_type = byte(), direct = byte(), pad = byte(); if (direct > 1 || pad > 1) return std::nullopt; command = cmd::UseSkill{ skill, x, y, unit, bytes[0] == opcode::kLeftSkill, item, stand, unit_type, direct != 0, pad != 0 }; break; }
-        case opcode::kInteract: command = cmd::Interact{ i32() }; break;
+        case opcode::kInteract: {   // a unit type after the id: 0, a player's
+            const int unit = i32();
+            if (input.offset == bytes.size()) command = cmd::Interact{ unit };
+            else if (byte() == 0) command = cmd::TradeWith{ unit };
+            else return std::nullopt;
+            break;
+        }
         case opcode::kPickup: { const int item = i32(); const int to_cursor = byte(); if (to_cursor > 1) return std::nullopt; command = cmd::Pickup{ item, to_cursor != 0 }; break; }
         case opcode::kResurrect: command = cmd::Resurrect{}; break;
         case opcode::kSwapWeapons: command = cmd::SwapWeapons{}; break;
@@ -103,6 +111,10 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
             if (button == 0x18) command = cmd::Transmute{};
             else if (button == 0x12 || button == 0x17) command = cmd::CloseStorage{ button == 0x17 };
             else if (button == 0x13 || button == 0x14) command = cmd::StashGold{ i32(), button == 0x14 };
+            else if ((button >= 2 && button <= 4) || button == 7 || button == 8) {
+                const std::uint32_t high = input.get<std::uint16_t>();
+                command = cmd::TradeButton{ cmd::TradeButton::Kind(button), high << 16 | input.get<std::uint16_t>() };
+            }
             else return std::nullopt;
             break;
         }
