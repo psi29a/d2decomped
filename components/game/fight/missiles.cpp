@@ -1524,6 +1524,9 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
             }
             const auto& type_info = game_data->monsters.types[std::size_t(monsters[monster_index].type)];
             if ((missile_info.hit_par2 == 1 && !type_info.undead) || (missile_info.hit_par2 == 2 && !type_info.demon)) return false;
+            // Only a ClientCol row's copy meets units on the client (FUN_004d30c0): Holy Bolt's does, the Fist's bolts' don't.
+            missile.holy_puff = missile_info.client_col
+                && d2d::rules::client_holy_touch(missile_info.clt_hit_pars[0], missile_info.clt_hit_pars[1], false, true, type_info.undead, type_info.demon).puffs;
         }
         // 18 (FUN_005ab0b0: Shout, Battle Orders, Battle Command) is for
         // allies; 21 (FUN_005ab500, Battle Cry) puts its auratargetstate on

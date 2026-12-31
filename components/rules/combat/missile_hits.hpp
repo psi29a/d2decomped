@@ -59,6 +59,15 @@ int inferno_return(bool player, int mana, int hit_par1);
 // way (stride under 1 as 1), in the order they're made.
 SubtileOffsets eight_ways(int stride);
 
+// The client's hit 9 (Holy Bolt, the Fist's bolts) on a unit: `hit` false, it passes on unheard; `heals`, the row's
+// ProgOverlay goes on the unit when it has one (over 0); `puffs`, teethexplode where the bolt is. `friendly`: a pet or an
+// ally the owner's skill heals. `monster` false: a player (true with no other type).
+struct HolyTouch {
+    bool hit = false, heals = false, puffs = false;
+    friend constexpr bool operator==(const HolyTouch&, const HolyTouch&) = default;
+};
+HolyTouch client_holy_touch(int hit_par1, int hit_par2, bool friendly, bool monster, bool undead, bool demon);
+
 // Hits 38 and 40 (the catapults' charged and spike balls): how many, (level - 1) x sHitPar2 +
 // sHitPar1, else the missile's skill's calc4 at least 1; none when that's needed and there's
 // no skill (`calc4` empty).
