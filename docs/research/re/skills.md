@@ -897,7 +897,8 @@ Skill delay. At the end of a skill's do (`FUN_0056f7f0`, from
 LAB_0056fa93) the skill's delay calc (+0x190, Skills.txt `delay`, in
 frames) above 0 puts a player in state skilldelay (0x79) until the game
 frame (+0xa8) plus the delay (`FUN_0056ef90`: the state made or kept,
-its end event 0xc through `FUN_005417d0`); an SQ skill (anim +0x10 0x12)
+its end event 0xc through `FUN_005417d0`; `tools/emu/skill_delay_state.py`
+against `Fight::start_delay`); an SQ skill (anim +0x10 0x12)
 only when unit +0x38 & 0xffffff00 is 0. +0x38 is the sequence position
 (units.md: `FUN_00621260` zeroes it, `FUN_00623e00` steps it), so that's
 an event on the sequence's row 0, and only Charge's sequences (4) have one;
