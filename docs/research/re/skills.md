@@ -1047,6 +1047,8 @@ stands (range none); d2d walked up and swung instead. Not ported: the mode
   (LAB_0057da4c: joins stat 119), the damage % (LAB_0057b591: joins
   stat 25) and FUN_0057b7d0, where the mastery crit rolls **first**, then
   critical strike (337), then deadly strike (141); any doubles.
+  The pick is run by `tools/emu/weapon_mastery.py` against
+  `Fight::player_fighter` (`tests/game/test_weapon_mastery.cpp`).
 - Weapon Block, **FUN_0057dca0**: the best stat 348 over the layers either
   hand's item is (layer 0 any); FUN_0057dd60 rolls it when the player
   stands (walking / running rolls evade, 340, instead) and the weapon class
