@@ -887,7 +887,7 @@ IDs and levels are hooked. It compares action outcomes, with choices 2 and
 ```sh
 mkdir -p build/ai-baal-hands
 uv run --no-sync --project tools/emu python tools/emu/ai_baal_hand_predicate.py --cpp > build/ai-baal-hands/cases.cpp
-c++ -std=c++23 -Icomponents -Icomponents/rules -Icomponents/d2s -Icomponents/txt build/ai-baal-hands/cases.cpp build/components/rules/librules.a -o build/ai-baal-hands/cases
+c++ -std=c++23 -Icomponents -Icomponents/rules -Icomponents/rules/ai -Icomponents/rules/monsters -Icomponents/d2s -Icomponents/txt build/ai-baal-hands/cases.cpp build/components/rules/librules.a -o build/ai-baal-hands/cases
 build/ai-baal-hands/cases > build/ai-baal-hands/cases.txt
 uv run --no-sync --project tools/emu python tools/emu/ai_baal_hand_predicate.py --cases build/ai-baal-hands/cases.txt --exe "$GAME_EXE"
 ```

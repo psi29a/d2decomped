@@ -27,10 +27,9 @@ import random
 import struct
 import sys
 
-from capstone import CS_ARCH_X86, CS_MODE_32, Cs
-from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
+import branch_mutants
 import emu
 from merc import Seed
 
@@ -783,25 +782,15 @@ MUTATED = ((0x5ed730, 681, "bear"), (0x5ecee0, 953, "spiritwolf"), (0x5ed2a0, 11
            (0x5ea980, 405, "deathsentry"), (0x5ea540, 595, "bladecreeper"))
 
 
-def branches(e, start, size):
-    """The conditional jumps of a function: (address of the opcode byte that holds the condition)."""
-    for insn in Cs(CS_ARCH_X86, CS_MODE_32).disasm(bytes(e.mu.mem_read(start, size)), start):
-        if 0x70 <= insn.bytes[0] <= 0x7f: yield insn.address
-        elif insn.bytes[0] == 0x0f and 0x80 <= insn.bytes[1] <= 0x8f: yield insn.address + 1
-
-
 def differs(e, ai, cases, seed):
-    """Whether the port and game.exe disagree on one of `cases` setups (a mutant that only crashes doesn't count)."""
+    """Whether the port and game.exe disagree on one of `cases` setups."""
     addr, port, cls = AIS[ai]
     rng, mark = random.Random(seed), e.brk
     for _ in range(cases):
         e.brk = mark
         s = setup(rng, cls)
         move_seed = rng.getrandbits(32)
-        try:
-            got = run_game(e, s, addr, random.Random(move_seed))
-        except (UcError, RuntimeError, IndexError, KeyError):
-            return False
+        got = run_game(e, s, addr, random.Random(move_seed))
         p = Port(s, random.Random(move_seed))
         port(p)
         if got != (p.out, [v & MASK for v in p.ctrl], (p.seed.lo, p.seed.hi)): return True
@@ -810,20 +799,10 @@ def differs(e, ai, cases, seed):
 
 def mutation_check(e):
     """One inverted branch (or constant) in each listed function's own body must change what the think does."""
-    missed = 0
-    for start, size, ai in MUTATED:
-        # FUN_005ecbc0 has no branch: its move mode (the push 2 at LAB_005ecbe0) instead.
-        for at in ((0x5ecbe1,) if start == 0x5ecbc0 else branches(e, start, size)):
-            old = bytes(e.mu.mem_read(at, 1))
-            e.mu.mem_write(at, bytes([old[0] ^ 1])); e.mu.ctl_remove_cache(at, at + 1)
-            caught = differs(e, ai, 400, 1)
-            e.mu.mem_write(at, old); e.mu.ctl_remove_cache(at, at + 1)
-            if caught:
-                print(f"mutant {start:08x} (bit 0 of {at:08x} flipped): caught by {ai}")
-                break
-        else:
-            print(f"mutant {start:08x}: none caught"); missed += 1
-    return missed
+    ais = {start: ai for start, _, ai in MUTATED}
+    # FUN_005ecbc0 has no branch: its move mode (the push 2 at LAB_005ecbe0) instead.
+    return branch_mutants.check(e, [(start, size) for start, size, _ in MUTATED],
+                                lambda start: differs(e, ais[start], 400, 1), {0x5ecbc0: 0x5ecbe1})
 
 
 def main():
