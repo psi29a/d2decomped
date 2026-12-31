@@ -33,6 +33,7 @@ FUN_00644140, FUN_00461070. Hooked: FUN_004d9fc0 (the status: the case's
 for the skill, 0 for Attack), FUN_006439f0 (Attack's entry), FUN_004cb9c0
 (the voice: recorded).
 """
+# gaps-runs: 00461070 004610c0 00463dd0 00644060 006440f0 00644140 00646ca0 00647540 00647640 00647840 006478f0 00647960
 import sys
 
 from unicorn.x86_const import UC_X86_REG_EDX
