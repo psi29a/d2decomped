@@ -1010,6 +1010,16 @@ int trail_loops_of(const GameData& game_data, const GameData::MissileInfo& info,
     return trail->loop_frames(lvl * 2 - 2);
 }
 
+// FUN_005cb0c0 adds the caster's TransLvl to srvmissilea's row number (FUN_006510c0, 0x5cb125), not to the
+// number in its name: unraveler5's (TransLvl 4) is the row after unholybolt4, sanctuarycenter.
+std::string missile_row_after(const GameData& game_data, const std::string& base, int steps) {
+    const auto first = game_data.missiles.find(base);
+    if (first == game_data.missiles.end()) return {};
+    for (const auto& [name, info] : game_data.missiles)
+        if (info.id == first->second.id + steps) return name;
+    return {};
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -2832,10 +2842,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                        fired_skill && fired_skill->srvdofunc == d2d::rules::ServerDoFunction::kTransMissile) {
                 // srvdofunc 85 (FUN_005cb0c0; ShamanFire, UnHolyBolt): its
                 // srvmissilea's row + TransLvl at the target, once (flag 0x40).
-                const auto& base = fired_skill->srvmissilea;
-                const auto stem = base.substr(0, base.find_last_not_of("0123456789") + 1);
-                const int first = base.size() > stem.size() ? std::atoi(base.c_str() + stem.size()) : 1;
-                andariel_missile(game_data, monster, stem + std::to_string(first + type_info.trans_lvl), dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
+                andariel_missile(game_data, monster, missile_row_after(game_data, fired_skill->srvmissilea, type_info.trans_lvl), dx, dy, now_ms, missiles,
+                                 skill_level(game_data, monster, monster.skill));
                 monster.seq_once = true;
             } else if (skill("DesertTurret")) {                               // srvdofunc 105 (FUN_005cd6a0; the client's own do 60, FUN_004e1ff0): calc1 desertfireballs fanned at its point
                 const int lvl = skill_level(game_data, monster, monster.skill);

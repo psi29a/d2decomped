@@ -27,3 +27,16 @@ d2d: `rules::energy_shield_blows` and `rules::EnergyShield::spent`, from
 `test_mon_skill_dos`. d2d agrees: `rules::andariel_spray_aim` over
 `rules::direction64`, and `rules::kMonsterCurses` /
 `rules::monster_curse_stats` on the caster's seed (bugs.md 43).
+
+## TransMissile's row, FUN_005cb0c0
+
+`tools/emu/trans_missile.py`, `test_trans_missile`. The do adds the caster's
+TransLvl (MonStats +0x4b, FUN_006510c0) to srvmissilea's Missiles row number
+(0x5cb125) and makes that row, whatever it is (bugs.md 173). d2d had built
+the name from the number in srvmissilea's, so unraveler5 (Baal's second wave)
+asked for `unholybolt5`, which isn't there, and fired nothing.
+
+d2d: `missile_row_after` (ai.cpp); the loader takes each caster's row.
+The client's own missile for these casts was not traced. FUN_005d2090 (do
+132, the imps) does the same sum; its five rows are consecutive, and d2d's
+name arithmetic there is unchanged.
