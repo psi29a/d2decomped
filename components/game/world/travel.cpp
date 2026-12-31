@@ -306,9 +306,11 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         const int from_act = act();
         level = destination;
         leave_town(from);
-        if (act() != from_act) {                      // a new act (the caravan, a waypoint): its vendors stock anew; each save starts there
+        const bool new_act = act() != from_act;
+        if (new_act) {                                // a new act (the caravan, a waypoint): its vendors stock anew; each save starts there
             stocks.clear();
-            each_player([&](Player& player) { set_act(act()); player.player.client_seeded = false; });   // the party crosses with the mover (bring_party below)
+            each_player([&](Player&) { set_act(act()); });   // the party crosses with the mover (bring_party below)
+            actor->player.client_seeded = false;
         }
         if (from != level) each_player([&](Player&) { owe_returns(*level); });
         actor->player.x = free_x; actor->player.y = free_y;
@@ -330,6 +332,10 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         // they stayed inside what the rooms then made, and no path led out.
         fight.pets_relocate(from, level, actor->player.x, actor->player.y, now);
         bring_party(from, level, actor->player.x, actor->player.y, true);
+        if (new_act) {                             // the others' client units are made where they land, not where they were
+            each_player([&, mover = actor](Player& player) { if (&player != mover) player.player.client_seeded = false; });
+            make_client_players();
+        }
         loot.enter(level);
         ground_rooms_up();                         // before the arrival can pick up a kept item past its time
         swap_npcs(from);
