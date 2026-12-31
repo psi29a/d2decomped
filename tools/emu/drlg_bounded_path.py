@@ -187,6 +187,8 @@ def main():
     caught = dict.fromkeys(planted, False)
     rig, bad, ran, found, empty = Rig(), 0, 0, 0, 0
     for case in cases(count, seed):
+        if ran and ran % 1000 == 0:
+            rig = Rig()             # with the mutants, Unicorn crashes on Windows past some 1,500 cases in one emulator
         start, end, box, other, near, limit, wall = case
         real = rig.run(case)
         given = (start, end, searched(box, other), 2 * near, limit, wall, rig.toward)
