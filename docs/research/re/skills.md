@@ -2126,8 +2126,11 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   (Fight::strike_bolts, test_game_missiles). **14**
   (FUN_005dbe50, Lightning Strike): from the unit struck at another within
   calc1 (FUN_0056bd10), calc2 hops. **73** (FUN_005d0040, Blessed Hammer):
-  path type 14 (FUN_00648cf0), +50 % magic damage (stats 52 / 53) against
-  the undead (FUN_006461d0). **80** (FUN_005d0670, Fist of the Heavens):
+  path type 14 (FUN_00648cf0); the missile's magic damage (stats 52 / 53)
+  by 100 + Concentration's share (FUN_006461d0: the caster's state 0x2a,
+  its damagepercent x Param1 / 8) through MulDiv (0x5d011a..0x5d0161). The
+  bonus against the undead is the missile's damage function 5
+  (FUN_005ad2f0, tools/emu/hammer_hit.py), not this do. **80** (FUN_005d0670, Fist of the Heavens):
   its delay missile on the target (FUN_0064a710 / FUN_0064a760 its type
   and id), and the skill's srvoverlay (+0x4e, handofgod) on the target as a
   one-shot when the row is in Overlay.txt (0x5d0734..0x5d0752,
