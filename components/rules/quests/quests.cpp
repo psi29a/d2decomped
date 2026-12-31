@@ -543,8 +543,7 @@ auto AndyQuest::talk_closed(int npc) -> void {
 
 // The player went from level `from` to `dest` (FUN_00596010). Into
 // Catacombs 4 (0x25) under log 2: log 2 (0x596058, flag 1); into another
-// Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0).
-// +0xac (FUN_00596010). The Catacombs count only with the record open (+9);
+// Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0). The Catacombs count only with the record open (+9);
 // out of town takes the player off rec+0x1c (FUN_00545310) either way. The
 // marks (LAB_00595bd0) run over every player, and only when the state or the
 // log moved.
@@ -1451,9 +1450,7 @@ auto TowerQuest::join(const QuestBits& quest_bits) -> void {
     else if (quest::bit(quest_bits, kQuest, 2)) { state = 2; log = 1; }
 }
 
-// The Moldy Tome read (OperateFn 6, FUN_00594e70), then its message
-// 127 heard.
-// The tome's operate (FUN_00594e70), then its message 127 (FUN_00594960),
+// The Moldy Tome read (OperateFn 6, FUN_00594e70), then its message 127 (FUN_00594960),
 // which runs the marks (LAB_00594890) over every player: here once the first
 // read moved the log, the state being 2 by then.
 auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> bool {
@@ -1593,9 +1590,7 @@ auto ToolsQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
     else if (returned) { log = 0xd; returned = false; news = true; }        // flag 1 (0x591421)
 }
 
-// The player left level `from` (LAB_00591810): out of town after
-// Charsi gave it.
-// +0xac (LAB_00591810): out of town with it given. The marks (0x591340) run over every player.
+// The player left level `from` (+0xac, LAB_00591810): out of town after Charsi gave it. The marks (0x591340) run over every player.
 auto ToolsQuest::enter(QuestBits& quest_bits, int from) -> bool {
     if (!active || from != 1 || state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
     if (log != 1) news = true;                            // flag 1 (0x591891), only for a change
