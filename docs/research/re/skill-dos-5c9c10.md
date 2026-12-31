@@ -57,3 +57,13 @@ alone. A start that refuses costs nothing.
 d2d had taken any corpseSel corpse for Grim Ward (skeletons and wraiths
 among them) and any corpse at all for Find Potion and Find Item: fixed in
 `Fight::corpse_takes`.
+
+## Blaze's step, FUN_005c9d90, and Fire Wall, FUN_005c9ea0
+
+`tools/emu/skill_fire_dos.py`, `test_skill_fire_dos`. Blaze's do makes its
+srvmissilea where the unit stands only when the path entered a new subtile and
+the unit's room isn't a town's (FUN_0061ab00, 0x5c9e35). d2d had left fire
+along a walk through town: fixed in `Fight::buff_tick` and `merc_blaze`.
+
+Fire Wall's makers start at the point and aim across the line from the caster,
+with one srvmissileb on the point: d2d agrees (`Fight::fire`).

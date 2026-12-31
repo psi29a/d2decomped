@@ -248,14 +248,14 @@ auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_
     }
 
 // FUN_005c9d90 on the merc: under state blaze, its srvmissilea at the merc's subtile on a frame its path entered a new
-// one, the merc's own (its level, no synergies).
+// one, the merc's own (its level, no synergies). None in a town (FUN_0061ab00, 0x5c9e35).
 auto Fight::merc_blaze(std::uint32_t now_ms) -> void {
         if (!actor->merc) return;
         const auto& unit = actor->merc->unit;
         const int at_x = int(std::floor(unit.x * 5)), at_y = int(std::floor(unit.y * 5));
         const bool new_subtile = std::pair{ at_x, at_y } != actor->merc_blaze_subtile;
         actor->merc_blaze_subtile = { at_x, at_y };
-        if (!new_subtile || !unit.walking || !actor->merc->alive()) return;
+        if (!new_subtile || !unit.walking || !actor->merc->alive() || in_town(level)) return;
         const auto blaze = std::ranges::find_if(actor->merc_self_states, [&](const SelfState& state) {
             const auto* row = game_data->skills.get(state.skill);
             return row && row->aurastate == "blaze" && now_ms < state.until;
@@ -626,11 +626,11 @@ auto Fight::frozen_armor_freeze(std::size_t monster_index, int length, int cold_
 
 auto Fight::buff_tick(std::uint32_t now_ms) -> void {
         // FUN_005c9d90: under state blaze, its srvmissilea at the player's subtile, only on a frame its
-        // path entered a new one (FUN_006505c0: path +0x34 & 8).
+        // path entered a new one (FUN_006505c0: path +0x34 & 8), and not in a town (FUN_0061ab00, 0x5c9e35).
         const int at_x = int(std::floor(actor->player.x * 5)), at_y = int(std::floor(actor->player.y * 5));
         const bool new_subtile = std::pair{ at_x, at_y } != actor->blaze_subtile;
         actor->blaze_subtile = { at_x, at_y };
-        if (const auto* blaze = state_of("blaze"); blaze && actor->player.walking && new_subtile) {
+        if (const auto* blaze = state_of("blaze"); blaze && actor->player.walking && new_subtile && !in_town(level)) {
             const auto* skill = game_data->skills.get(blaze->skill);
             if (const auto found = game_data->missiles.find(skill->srvmissilea); found != game_data->missiles.end())
                 launch(found->second, *skill, blaze->level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
