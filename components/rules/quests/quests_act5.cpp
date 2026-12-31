@@ -283,26 +283,42 @@ auto PrisonQuest::join(const QuestBits& quest_bits, bool carries_potion) -> void
 }
 
 // A level change (FUN_00589d80).
-auto PrisonQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
+auto PrisonQuest::enter(QuestBits& quest_bits, int from, int into) -> Entered {
+    Entered entered;
     if (into == act5_detail::kArreatPlateau) {
         if (open && state == 0) { state = 1; leave_town(); }
     } else if ((into == act5_detail::kCrystallinePassage || into == act5_detail::kFrozenRiver) && open) {
-        const bool moved = state <= 2;
+        const bool moved = state <= 2, first = log == 0;
         if (moved) quest::state_to(state, 3);
-        if (log == 0) { log = 1; news = true; act5_detail::mark(quest_bits, kQuest, state); }
-        else if (moved) act5_detail::mark(quest_bits, kQuest, state);
+        if (first) { log = 1; news = true; }
+        if (first || moved) entered.marks = state;
         leave_town();
     }
     if (from == act5_detail::kHarrogath && state == 2) {
-        if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return;   // 0x589e57, 0x589e6f: before Nihlathak's levels
+        if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return entered;   // 0x589e57, 0x589e6f: before Nihlathak's levels
         quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; }
-        act5_detail::mark(quest_bits, kQuest, state);
+        entered.marks = state;
     }
     if (into >= act5_detail::kNihlathaksTemple && into <= act5_detail::kHallsOfVaught && open && state < 5) {
-        if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 13)) quest::set(quest_bits, kQuest, 14);
+        entered.shut = true;
         state = 6; anya = 2; town_left = true;
     }
+    share(quest_bits, entered);
+    return entered;
+}
+
+// 0x5898d0..0x5898ff: normal's, but in Nightmare and Hell theirs in a single player game (game +0x6a 3) or past level 45 / 65.
+auto PrisonQuest::anya_item_table(int difficulty, int level, bool single_player) -> int {
+    if (difficulty == 1) return single_player || level > 45 ? 1 : 0;
+    if (difficulty == 2) return single_player || level > 65 ? 2 : 0;
+    return 0;
+}
+
+// FUN_005537d0's walks in FUN_00589d80: 0x588f10 marks a player with the state, 0x589aa0 gives bit 14.
+auto PrisonQuest::share(QuestBits& quest_bits, const Entered& entered) -> void {
+    act5_detail::mark(quest_bits, kQuest, entered.marks);
+    if (entered.shut && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 13)) quest::set(quest_bits, kQuest, 14);
 }
 
 // Fana used (OperateFn 67, FUN_0058abc0). Without the potion she says

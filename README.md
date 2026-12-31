@@ -38,7 +38,7 @@ keyboard.
 | Act II | ✅ 35 levels, 6 quests |
 | Act III | ✅ 28 levels, 6 quests |
 | Act IV | ✅ 6 levels, 3 quests |
-| Act V | ✅ 28 levels, 6 quests; uber levels' monster groups not yet exact |
+| Act V | ✅ 28 levels, 6 quests |
 | Nightmare and Hell | ✅ |
 | Single player, softcore and hardcore | ✅ |
 | Gamepad (Xbox, PlayStation, Switch, Steam Deck) | ✅ remappable ([apps/d2d](apps/d2d/README.md)) |
@@ -48,9 +48,8 @@ keyboard.
 | Dedicated server | Not started |
 
 Maps, placement, drops and monster AI have been checked against the original,
-but there are still gameplay and fidelity gaps, including skills and the
-uber levels. See the [open gaps](docs/research/re/todo.md) and
-[roadmap](docs/PLAN.md).
+but there are still gameplay and fidelity gaps, including skills. See the
+[open gaps](docs/research/re/todo.md) and [roadmap](docs/PLAN.md).
 
 The first badge is the [gap map](https://psi29a.github.io/d2decomped/gaps.html)'s
 estimate of the share of game.exe 1.14d function bytes marked ported or

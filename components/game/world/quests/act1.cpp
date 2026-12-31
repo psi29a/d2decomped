@@ -85,8 +85,10 @@ auto World::act1_enter(const Level& from, const Level& into) -> void {
         burial.enter(quests(), from.id, into.id, actor->id);
         if (tower.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });
         tools.enter(quests(), from.id);
+        const int cain_was = cain.state;
         const bool cain_open = cain.state != 7;
         if (cain.enter(quests(), from.id, into.id, actor->id)) place_camp_cain();   // FUN_00596de0: into the camp, at the start object
+        if (cain_was > 5 && cain.state == 5) each_in_game([&](Player&, int) { cain.mark(quests()); });   // into Tristram, not freed yet (0x596e6a)
         if (cain_open && cain.state == 7) cain_leaves_tristram();   // FUN_00596ca0(0, 1): FUN_005928c0 over the monsters
         if (cain_open && cain.state == 7) each_in_game([&](Player& player, int) { cain.missed_it(quests(), player.id); });   // FUN_00592b10 over the players
     }
@@ -171,7 +173,7 @@ auto World::act1_talk_closed(int hc_idx) -> void {
         andy.talk_closed(hc_idx);
         burial.talk_closed(quests(), hc_idx);
         tools.talk_closed(quests(), hc_idx);
-        cain.talk_closed(quests(), hc_idx);
+        if (cain.talk_closed(quests(), hc_idx)) each_in_game([&](Player&, int) { cain.mark(quests()); });
     }
 
 auto World::act1_said(int hc_idx, int message_string) -> void {
