@@ -8,25 +8,26 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
-#include <breath.hpp>
 #include <case_input.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <monsters.hpp>
 #include <montypes.hpp>
 #include <outdoor.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <spawning.hpp>
 #include <test_data.hpp>
 
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <istream>
 #include <sstream>
 #include <string>
 #include <utility>
