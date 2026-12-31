@@ -14,6 +14,7 @@
 #include <rules.hpp>
 #include <txt.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cctype>
 #include <cstddef>
@@ -24,6 +25,7 @@
 #include <format>
 #include <functional>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -60,6 +62,51 @@ inline d2d::txt::Table read_table(const d2d::mpq::Stack& mpqs, const std::string
     return bytes ? d2d::txt::Table(*bytes, false, name + ".txt") : d2d::txt::Table{};
 }
 
+inline std::vector<std::string> cells(std::string_view row, char between) {
+    std::vector<std::string> out;
+    for (const auto cell : std::views::split(row, between)) out.emplace_back(cell.begin(), cell.end());
+    return out;
+}
+
+// The rows of a .txt; its last line's CRLF ends it.
+inline std::vector<std::vector<std::string>> txt_rows(std::span<const std::byte> bytes) {
+    std::string text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    std::erase(text, '\r');
+    std::vector<std::vector<std::string>> rows;
+    for (const auto& line : cells(text, '\n'))
+        if (!line.empty()) rows.push_back(cells(line, '\t'));
+    return rows;
+}
+
+// `real` with the made-up cells in the rows of the made-up Ids, a column it lacks added (load_levels.py's merged).
+inline std::vector<std::byte> merged(std::span<const std::byte> real, std::span<const std::byte> made_bytes) {
+    auto rows = txt_rows(real);
+    const auto made = txt_rows(made_bytes);
+    if (rows.empty() || made.empty()) throw std::runtime_error("an empty table");
+    auto& header = rows.front();
+    const std::size_t had = header.size();
+    std::vector<std::size_t> where;
+    for (const auto& title : made.front()) {
+        const auto found = std::ranges::find(header, title);
+        where.push_back(std::size_t(found - header.begin()));
+        if (found == header.end()) header.push_back(title);
+    }
+    const std::size_t width = header.size();
+    const auto key = std::size_t(std::ranges::find(header, "Id") - header.begin());
+    if (key >= had) throw std::runtime_error("the table has no Id");
+    std::string text;
+    for (auto& row : rows) {
+        row.resize(width);
+        for (const auto& cells_of : made | std::views::drop(1))
+            if (cells_of.front() == row[key])
+                for (std::size_t at = 0; at < where.size() && at < cells_of.size(); ++at) row[where[at]] = cells_of[at];
+        for (std::size_t at = 0; at < width; ++at) text += (at ? "\t" : "") + row[at];
+        text += "\r\n";
+    }
+    const auto* bytes = reinterpret_cast<const std::byte*>(text.data());
+    return { bytes, bytes + text.size() };
+}
+
 // The lines of a stack holding `files` and nothing else.
 inline std::vector<std::string> made_lines(const Dump& dump, const Files& files) {
     d2d::mpq::Stack mpqs;
@@ -75,17 +122,17 @@ inline std::string lower_case(std::string_view text) {
     return lower;
 }
 
-// A mod's param as rules::apply_mod takes it: its number, else a skill's id, else 0.
+// A mod's param as rules::apply_mod takes it: its number, else a skill's id, else a monster type's or a state's row, else 0.
 inline int param_number(const d2d::rules::Tables& tables, const std::string& param) {
     if (param.empty()) return 0;
     if ((param[0] >= '0' && param[0] <= '9') || param[0] == '-') return std::atoi(param.c_str());
     for (const auto& [name, id] : tables.skill_id)
         if (lower_case(name) == lower_case(param)) return id;
-    return 0;
+    const auto row = tables.param_row.find(lower_case(param));
+    return row != tables.param_row.end() ? row->second : 0;
 }
 
-// `count` mods as "code/param/min/max", "-" for each place with none. A `state` mod's param is left out ("?"):
-// game.exe has the States row of that name, apply_mod 0.
+// `count` mods as "code/param/min/max", "-" for each place with none.
 inline std::string mod_text(const d2d::rules::Tables& tables, const std::vector<d2d::rules::Mod>& mods, std::size_t count) {
     std::string text;
     for (std::size_t at = 0; at < count; ++at) {
@@ -93,7 +140,7 @@ inline std::string mod_text(const d2d::rules::Tables& tables, const std::vector<
         if (at >= mods.size() || mods[at].code.empty()) text += '-';
         else {
             const std::string code = lower_case(mods[at].code);
-            text += std::format("{}/{}/{}/{}", code, code == "state" ? "?" : std::to_string(param_number(tables, mods[at].param)), mods[at].min, mods[at].max);
+            text += std::format("{}/{}/{}/{}", code, param_number(tables, mods[at].param), mods[at].min, mods[at].max);
         }
     }
     return text;

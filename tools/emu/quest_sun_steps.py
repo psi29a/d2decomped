@@ -19,6 +19,8 @@ A case line, all numbers; WORD is quest 11's 16 flags (bit n is bit n):
     enter FROM INTO STATE OPEN TIMER REWARDED LOW HIGH
                             -> STATE TICKS REWARDED LOW HIGH (TICKS 0: no timer started; the quest seed)
     sky DARK ACT            -> SENT PERIOD DARK (S->C 0x53 to a player in ACT, 0 the first)
+    told STATE OPEN WORD WORD WORD -> STATE WORD WORD WORD (the first player hears Drognan's 348)
+    dark STATE DARK WORD WORD WORD -> STATE LOG DARK WORD WORD WORD (the darkness's timer, 0x59ed80)
     altar MODE OPEN LOW HIGH then WORD STAFF_DONE AMULET STAFF LEVEL PARTY for each of 3 players (the first uses it)
                             -> USED REFUSED AMULETS GOLD LOW HIGH STATE GAME_FLAG WORD WORD WORD
 
@@ -28,7 +30,7 @@ FUN_0059a680 (its level), 0x59a040 (the party) and 0x599fe0 (the rest). Hooked
 and only checked for being asked: the drops, the chest, the packets.
 """
 # gaps-runs: 0x59a7e0 0x59a270 0x59eea0 0x59a1c0 0x59a5d0 0x59ee00 0x59a680 0x59a100 0x59a570 0x59a170
-# gaps-runs: 0x59a350 0x59edc0 0x4bc500 0x543790 0x545310 0x5537d0 0x540510
+# gaps-runs: 0x59ebe0 0x59ed80 0x59a4f0 0x59a350 0x59edc0 0x4bc500 0x543790 0x545310 0x5537d0 0x540510
 import random
 
 import _quest_world as rig
@@ -43,6 +45,9 @@ LEVELS = (40, 40, 41, 44, 45, 44, 45, 61, 1)
 PLACES = (TEMPLE, TEMPLE, TEMPLE, 60, 40, 1)
 MUTANTS = {
     "the refusal's staff quest": (0x59A835, b"\x6a\x00", b"\x6a\x02"),
+    "Drognan's mark": (0x59A549, b"\x6a\x03", b"\x6a\x04"),
+    "Drognan told once": (0x59ECD9, b"\x80\x7e\x0c\x01", b"\x80\x7e\x0c\x02"),
+    "the darkness once": (0x59ED87, b"\x80\x7f\x02\x00", b"\x80\x7f\x02\x01"),
     "the altar's level": (0x59A6BA, b"\x39\x87\x98\x00\x00\x00", b"\x39\x87\x94\x00\x00\x00"),
     "a closed quest's player": (0x59A6D1, b"\x6a\x0f", b"\x6a\x0c"),
     "a level player's bit 13": (0x59A6E0, b"\x6a\x0d", b"\x6a\x0c"),
@@ -74,7 +79,7 @@ def gen(count, seed):
     yield "init"
     yield from (f"block {index}" for index in range(5))
     yield from (f"sky {dark} {act}" for dark in (0, 1) for act in range(5))
-    kinds = ("join", "talk", "talk", "alert", "enter", "altar", "altar", "altar")
+    kinds = ("join", "talk", "talk", "alert", "enter", "altar", "altar", "altar", "told", "dark")
     flag = lambda chance: int(rng.random() < chance)
     for number in range(count):
         kind = kinds[number % len(kinds)]
@@ -84,6 +89,9 @@ def gen(count, seed):
             yield f"talk {rng.choice(NPCS)} {word(rng) & rng.choice((0xFFFD, 0xBFFD, 0xBFFC, 0xFFFF))} {rng.randrange(6)} {flag(.85)} {flag(.2)}"
         elif kind == "alert":
             yield f"alert {rng.choice(NPCS)} {word(rng)} {rng.randrange(6)}"
+        elif kind in ("told", "dark"):
+            words = " ".join(str(word(rng) & rng.choice((0xFFFC, 0xFFFF))) for _ in range(3))
+            yield f"{kind} {rng.choice((0, 1, 1, 1, 2, 3) if kind == 'told' else (0, 0, 0, 1, 3))} {flag(.85 if kind == 'told' else .2)} {words}"
         elif kind == "enter":
             yield (f"enter {rng.choice(LEVELS)} {rng.choice(LEVELS)} {rng.choice((0, 0, 0, 1, 2, 2, 3, 4))} {flag(.85)} {flag(.2)} {flag(.5)} "
                    f"{rng.getrandbits(32)} {rng.getrandbits(32)}")
@@ -196,6 +204,21 @@ def answer(world, case):
         if started and (started[0][1] != 0x59ED80 or world.byte(data + 1) != 1):
             raise rig.Unexpected(f"the darkness's timer {started}")
         return [world.byte(record + 0xC), started[0][2] if started else 0, int(world.listed(record + REWARDED, lead)), e.r32(world.quests + 0x18), e.r32(world.quests + 0x1C)]
+    if kind in ("told", "dark"):
+        for player, flags in zip(world.players, f[2:], strict=True):
+            world.word(player, FLAGS, flags)
+        words = lambda: [world.word(player, FLAGS) for player in world.players]
+        world.put(record + 0xC, f[0])
+        if kind == "told":
+            world.put(record + 9, f[1])
+            e.w32(event + 0x14, NPCS[0])
+            e.w32(event + 0x18, 348)
+            e.call(0x59EBE0, ecx=record, edx=event, require_return=True)
+            return [world.byte(record + 0xC)] + words()
+        world.put(data + 1, 1)
+        world.put(data + 2, f[1])
+        e.call(0x59ED80, ecx=world.game, edx=record, require_return=True)
+        return [world.byte(record + 0xC), world.byte(record + 0xB), world.byte(data + 2)] + words()
     if kind == "sky":
         world.act = f[1]
         e.call(0x59A100 if f[0] else 0x59A170, 0, ecx=world.game, edx=lead.unit, require_return=True)

@@ -2,6 +2,7 @@
 // test-links: game
 // A monster whose room is freed (FUN_0052d240, 132 frames with no player near) is put away (FUN_005431f0) and back as the
 // room is (FUN_005424f0): standing, its states gone, its life as it was, or all of it from 7500 frames on (0x542819).
+// Its think starts over: only a sand maggot keeps a word (rules::back_from_record).
 // An open town portal pins its room (FUN_0056d130), so there the monsters stay up.
 
 #include <ai.hpp>
@@ -70,13 +71,13 @@ int main() try {
     constexpr int kWounded = 4000, kWhole = 10000;
 
     // A wounded, poisoned Fallen mid-swing beside the hero, left for `ticks`: back on the level, before its first frame there.
-    const auto leave_for = [&](int ticks) -> Monster& {
+    const auto leave_for = [&](int ticks, int type) -> Monster& {
         world.arrive(moor, spot_x, spot_y, "a portal");
         run(1);
         world.fight.monsters.clear();
         auto& foe = world.fight.monsters.emplace_back();
         foe.id = 1000;
-        foe.type = fallen->second;
+        foe.type = type;
         foe.npc = data->mon_npc[std::size_t(foe.type)];
         foe.stats.hit_points = kWhole;
         foe.hit_points = kWounded;
@@ -85,7 +86,11 @@ int main() try {
         foe.poison_rate = 0.001;
         foe.poison_until = now + 1'000'000;
         foe.laid_until = now + 1'000'000;                   // Spider Lay's state, 0x16 (FUN_005c9c10)
+        foe.ai_state = 1; foe.ai_state2 = 2; foe.ai_state3 = 3;
+        foe.ai_command = 1;                                 // a shaman's or a kin's call to charge
+        foe.no_exp = foe.no_drop = true;
         set_mode(*data, foe, "A1", now);
+        foe.left_mode = "GH";
         world.arrive(town, town->start.first, town->start.second, "town");
         run(ticks);
         const auto& left = world.fight.kept.at(moor);
@@ -99,20 +104,28 @@ int main() try {
         return world.fight.monsters.front();
     };
 
-    auto* foe = &leave_for(500);
+    auto* foe = &leave_for(500, fallen->second);
     assert(!foe->away && foe->targetable());
+    assert(foe->ai_state == 0 && foe->ai_state2 == 0 && foe->ai_state3 == 0 && foe->ai_command == 0 && foe->left_mode == "NU");
+    assert(foe->no_exp && foe->no_drop);
     assert(foe->mode == "NU" && foe->hit_points == kWounded && foe->poison_until <= now && foe->laid_until <= now);
 
-    foe = &leave_for(7700);
+    foe = &leave_for(7700, fallen->second);
     assert(!foe->away && foe->mode == "NU" && foe->hit_points == kWhole);
 
-    foe = &leave_for(60);                                   // its room still up: its states too
+    foe = &leave_for(60, fallen->second);                    // its room still up: its states too
     assert(!foe->away && foe->hit_points == kWounded && foe->poison_until > now && foe->laid_until > now);
+    assert(foe->ai_state == 1 && foe->ai_state3 == 3 && foe->ai_command == 1 && foe->left_mode == "GH");
+
+    const auto maggot = data->monsters.by_id.find("sandmaggot1");
+    assert(maggot != data->monsters.by_id.end());
+    foe = &leave_for(500, maggot->second);                  // the eggs it has laid; its kill gives experience again
+    assert(!foe->away && foe->ai_state == 0 && foe->ai_state2 == 0 && foe->ai_state3 == 3 && !foe->no_exp && foe->no_drop);
 
     world.portal[0].level = moor;
     world.portal[0].x = spot_x;
     world.portal[0].y = spot_y;
-    foe = &leave_for(500);
+    foe = &leave_for(500, fallen->second);
     assert(!foe->away && foe->hit_points == kWounded && foe->poison_until > now);
     const auto returned = now;
     run(1);

@@ -2,7 +2,8 @@
 // test-links: game
 // The bosses' and quests' shows (components/game/client_shows.cpp) against game.exe's own functions
 // (client_shows_cases.inc: tools/emu/client_shows.py inc): each piece's row, spot, aim and motion, what a frame sets on the
-// missile itself, the quakes, and the client seed after. What d2d holds elsewhere is passed by (`kPassed`).
+// missile itself, the quakes, and the client seed after. What d2d holds elsewhere is passed by (`kPassed`). "radament_hand" is
+// FUN_004d1be4 (client hit 37's body, past FUN_004d1bd0's return for a struck unit).
 
 #include <ai.hpp>
 #include <ai/units.hpp>

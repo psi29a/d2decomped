@@ -13,6 +13,7 @@ reads the same here and in the d2d tests that share it (tests/table_dump.hpp).
 """
 # gaps-runs: 00619300
 import argparse
+import re
 import struct
 import sys
 from pathlib import Path
@@ -116,10 +117,9 @@ class Loaders:
         return {row: code.decode("latin-1").rstrip(" \0") for code, row in rows}
 
     def mods(self, record, count):
-        """The property mods at `record` ({code, param, min, max}, 0x10 bytes each) as text; a code of -1 is none. A `state`
-        mod's param (a States row) is left out as "?": d2d's apply_mod finds no state by name."""
+        """The property mods at `record` ({code, param, min, max}, 0x10 bytes each) as text; a code of -1 is none."""
         found = [struct.unpack("<4i", self.e.read(record + 0x10 * at, 0x10)) for at in range(count)]
-        return " ".join("-" if code < 0 else f"{self.properties[code]}/{'?' if self.properties[code] == 'state' else param}/{low}/{high}"
+        return " ".join("-" if code < 0 else f"{self.properties[code]}/{param}/{low}/{high}"
                         for code, param, low, high in found)
 
     def string_id(self, key):
@@ -142,7 +142,7 @@ def d2d_lines(path):
 
 def show_diff(ours, theirs, most=20):
     """Print the lines that differ; returns how many."""
-    differ = [(left, right) for left, right in zip(ours + [""] * (len(theirs) - len(ours)), theirs + [""] * (len(ours) - len(theirs))) if left != right]
+    differ = [(left, right) for left, right in zip(ours + [""] * (len(theirs) - len(ours)), theirs + [""] * (len(ours) - len(theirs)), strict=True) if left != right]
     for left, right in differ[:most]:
         print(f"  d2d      {left}\n  game.exe {right}")
     return len(differ)
@@ -185,10 +185,19 @@ def write_cases(path, script, tables, lines, real):
     print(f"{path}: {len(lines)} made-up rows, {len(real)} real ones digested")
 
 
-def main(doc, script, cases, made, dump, mutations, texts=None):
+def agree(from_bin, from_txt, stale):
+    """Whether a line from the .bin is the .txt's; a stale one (main's `stale`) differs, in its word's value alone."""
+    word = next((word for start, word in stale.items() if from_bin.startswith(start)), None)
+    if word is None:
+        return from_bin == from_txt
+    return from_bin != from_txt and len({re.sub(rf" {word} \S+", "", line) for line in (from_bin, from_txt)}) == 1
+
+
+def main(doc, script, cases, made, dump, mutations, texts=None, stale=None):
     """The oracle's command line. made: {table: text}; dump(loaders, tables or None): the lines after running
     the loader on them (None: your own table); mutations(loaders): yields (what, lines) that must differ from
-    the made-up table's lines; texts(loaders): more lines for --d2d, in your game's language."""
+    the made-up table's lines; texts(loaders): more lines for --d2d, in your game's language; stale: {start: word}
+    of the lines the shipped .bin has otherwise than its .txt, all of them, whose .bin's are kept: the value after `word` alone may differ."""
     parser = argparse.ArgumentParser(description=doc.splitlines()[0])
     parser.add_argument("what", nargs="?", choices=("check", "cases", "print"), default="check")
     parser.add_argument("--d2d", help="a file of what the d2d test prints with `real`: its lines for your own table against game.exe's")
@@ -197,9 +206,10 @@ def main(doc, script, cases, made, dump, mutations, texts=None):
     loaders = Loaders()
     real = dump(loaders, None)
     from_bin = dump(Loaders(compile_txt=False, names_from=loaders), None)
-    if from_bin != real:
+    if len(from_bin) != len(real) or not all(agree(one, other, stale or {}) for one, other in zip(from_bin, real, strict=True)):
         show_diff(from_bin, real)
         sys.exit("game.exe's lines from the .bin (above as d2d) and the .txt differ")
+    real = from_bin
     lines = dump(loaders, made)
     path = ROOT / "tests" / cases
     if args.what == "print":
