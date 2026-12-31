@@ -1105,6 +1105,7 @@ address	replacement	doc
 004bfa30	d2d draws the item panel's hover from the frame's mouse (session/use_item.cpp)	act1-end.md
 004bfdb0	d2d reads clicks from the frame's mouse state (Mouse), no message to mark as taken	d2win-messages.md
 004c0100	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c5494`
+004c0d20	d2d sums a character's worn items, their sockets and set lists afresh (components/game/character/character.cpp): nothing to apply when one item changes	items.md
 004c0ec0	d2d sums a wearer's stats from the items worn (item_text.cpp gear_props), no per-item stat lists to take off	items.md
 004c1160	d2d keeps the picked skills as ids in SkillBar (apps/d2d/skills/bar.hpp) through an item change; only a charged entry that's gone is dropped (drop_gone)	equipment-check.md
 004c1200	d2d keeps the picked skills as ids in SkillBar (apps/d2d/skills/bar.hpp) through an item change; only a charged entry that's gone is dropped (drop_gone)	equipment-check.md
@@ -1737,6 +1738,10 @@ address	replacement	doc
 0053ac70	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0053afb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0053afd0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0053cc10	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
+0053cc40	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
+0053cc90	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
+0053cd80	d2d's host sends each client its View, which carries every party member's and pet's life % and area each tick (components/game/world/view.cpp roster_row, components/game/replication.cpp): no last sent life and count per member, no test before a 0x7f	net-packets.md
 0053f4b0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0053f500	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0053f530	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -1776,9 +1781,30 @@ address	replacement	doc
 00546fb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
 00547b50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00547bb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
+00548090	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00548180	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005482a0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00548350	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00548400	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005484b0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005489f0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
 00548a80	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
+00549890	a click on a unit names it (cmd::Interact, cmd::Pickup, cmd::UseSkill), and d2d's World walks up to it and follows one that moves (tick.cpp): no walk-to-a-unit command	network.md
+00549920	a click on a unit names it (cmd::Interact, cmd::Pickup, cmd::UseSkill), and d2d's World walks up to it and follows one that moves (tick.cpp): no walk-to-a-unit command	network.md
+00549a60	game.exe's client shows nothing for the 0x5a event 0xe this sends (FUN_0049eb10's table at 0x49f37c, entry 0xe, is its return), so d2d sends none	net-packets.md
+00549e80	d2d asks for a held button's skill again as a new click (cmd::UseSkill; to a game.exe host 0x05..0x07 / 0x0c..0x0e), the handler this one passes its packet on to	network.md
+00549ee0	d2d asks for a held button's skill again as a new click (cmd::UseSkill; to a game.exe host 0x05..0x07 / 0x0c..0x0e), the handler this one passes its packet on to	network.md
+00549f40	d2d asks for a held button's skill again as a new click (cmd::UseSkill; to a game.exe host 0x05..0x07 / 0x0c..0x0e), the handler this one passes its packet on to	network.md
 00549fa0	d2d's client and host keep TCP open themselves (components/net): no keepalive command	net-packets.md
+0054a140	d2d asks for a held button's skill again as a new click (cmd::UseSkill; to a game.exe host 0x05..0x07 / 0x0c..0x0e), the handler this one passes its packet on to	network.md
+0054a1a0	d2d asks for a held button's skill again as a new click (cmd::UseSkill; to a game.exe host 0x05..0x07 / 0x0c..0x0e), the handler this one passes its packet on to	network.md
+0054a200	d2d asks for a held button's skill again as a new click (cmd::UseSkill; to a game.exe host 0x05..0x07 / 0x0c..0x0e), the handler this one passes its packet on to	network.md
+0054a260	no 1.14d client sends 0x12 (its one-byte packets, FUN_00478590's, are 0x41, 0x48 and 0x60); d2d's World ends the channel when its state's frames run out (Hero::burning)	player-frontier.md
+0054c6d0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
 0054c760	d2d leaves out Misc.txt's Transmogrify: only its 11 "Not used" body parts set it, none with a rarity or a treasure class	itemmode.md
+0054cb10	d2d's host takes no position from a client: its commands are clicks, and a client stands where the View says	network.md
+0054cc40	d2d's host takes no position from a client: its commands are clicks, and a client stands where the View says	network.md
+0054cd50	d2d's host takes no position from a client: its commands are clicks, and a client stands where the View says	network.md
 0054f520	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0054f580	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00550140	d2d's portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162	objects.md
