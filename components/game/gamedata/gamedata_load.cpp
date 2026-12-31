@@ -86,6 +86,7 @@ std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
     if (info.clt_do == 62) return { 607, 608, 609, 610, 611, 285, 618, 617 };
     if (info.clt_do == 64) return { 626, 631, 632, 633, 634, 635, 636, 637 };
     if (info.clt_do == 66) return { 635, 636, 637 };
+    if (info.clt_hit == 9) return { 204 };
     if (info.clt_hit == 37) return { 349 };
     if (info.clt_hit == 38) return { 352 };
     if (info.clt_hit == 42) return { 375 };

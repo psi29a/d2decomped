@@ -22,7 +22,6 @@
 #include <format>
 #include <iterator>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -80,51 +79,6 @@ std::string world_line(const GameData& data, int id) {
                               level->teleport, level->song, level->material, level->ambience, level->night_ambience, level->day_event, level->night_event, level->event_delay);
 }
 
-std::vector<std::string> cells(std::string_view row, char between) {
-    std::vector<std::string> out;
-    for (const auto cell : std::views::split(row, between)) out.emplace_back(cell.begin(), cell.end());
-    return out;
-}
-
-// The rows of a .txt; its last line's CRLF ends it.
-std::vector<std::vector<std::string>> txt_rows(std::span<const std::byte> bytes) {
-    std::string text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    std::erase(text, '\r');
-    std::vector<std::vector<std::string>> rows;
-    for (const auto& line : cells(text, '\n'))
-        if (!line.empty()) rows.push_back(cells(line, '\t'));
-    return rows;
-}
-
-// `real` with the made-up cells in the rows of the made-up Ids, a column it lacks added (load_levels.py's merged).
-std::vector<std::byte> merged(std::span<const std::byte> real, std::span<const std::byte> made_bytes) {
-    auto rows = txt_rows(real);
-    const auto made = txt_rows(made_bytes);
-    if (rows.empty() || made.empty()) throw std::runtime_error("an empty Levels.txt");
-    auto& header = rows.front();
-    const std::size_t had = header.size();
-    std::vector<std::size_t> where;
-    for (const auto& title : made.front()) {
-        const auto found = std::ranges::find(header, title);
-        where.push_back(std::size_t(found - header.begin()));
-        if (found == header.end()) header.push_back(title);
-    }
-    const std::size_t width = header.size();
-    const auto key = std::size_t(std::ranges::find(header, "Id") - header.begin());
-    if (key >= had) throw std::runtime_error("Levels.txt has no Id");
-    std::string text;
-    for (auto& row : rows) {
-        row.resize(width);
-        for (const auto& cells_of : made | std::views::drop(1))
-            if (cells_of.front() == row[key])
-                for (std::size_t at = 0; at < where.size() && at < cells_of.size(); ++at) row[where[at]] = cells_of[at];
-        for (std::size_t at = 0; at < width; ++at) text += (at ? "\t" : "") + row[at];
-        text += "\r\n";
-    }
-    const auto* bytes = reinterpret_cast<const std::byte*>(text.data());
-    return { bytes, bytes + text.size() };
-}
-
 // d2d's lines for the user's own tables (from their .bin or .txt), or with `made` for the levels it changes.
 struct Loaded { std::vector<std::string> names, world, texts; };
 
@@ -137,7 +91,7 @@ std::optional<Loaded> loaded(bool txt, const Files& made) {
         for (const char* name : { "Levels", "SoundEnviron" }) files[d2d::test::excel_path(name)] = made.at(d2d::test::excel_path(name));
         auto& levels = files.at(d2d::test::excel_path("Levels"));
         wanted = level_ids(d2d::txt::Table(levels, false, "Levels.txt"));
-        levels = merged(data->mpqs.read(d2d::test::excel_path("Levels")), levels);
+        levels = d2d::test::merged(data->mpqs.read(d2d::test::excel_path("Levels")), levels);
         data->mpqs.overlay(files);
     } else {
         wanted = level_ids(d2d::test::read_table(data->mpqs, "Levels"));
