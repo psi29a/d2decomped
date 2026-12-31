@@ -53,6 +53,24 @@ int main() try {
         check(tower.alert(bits, rules::monster_ids::kFlavie, 1), "Tower balloon over Flavie");
         check(!tower.alert(bits, rules::monster_ids::kWarriv, 1) && !tower.alert(bits, rules::monster_ids::kGheed, 1), "none over Warriv or Gheed");
     }
+    {   // Into the Catacombs (FUN_00596010): every player is marked; a closed record stays; out of town ends Warriv's payee.
+        QuestParty party(rules::AndyQuest::kQuest, { 34, 1, 1 });
+        auto& world = party.world;
+        Level from{};
+        from.id = 33;
+        world.andy.state = 2;
+        world.act1_enter(from, party.levels[0]);
+        check(world.andy.state == 3 && all_have(party, 3), "into the Catacombs: every player marked");
+        rules::AndyQuest closed;
+        closed.active = false;
+        rules::QuestBits bits{};
+        closed.enter(bits, 33, 34, 1);
+        check(closed.state == 0 && closed.log == 0, "a closed record doesn't move in the Catacombs");
+        rules::AndyQuest paid;
+        paid.rewarded.add(1);
+        paid.enter(bits, rules::level_ids::kRogueEncampment, 2, 1);
+        check(!paid.rewarded.has(1), "out of town: off the paid list");
+    }
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;
 } catch (const std::exception& error) {

@@ -81,7 +81,7 @@ auto World::cain_leaves_tristram() -> void {
 // The player went from level `from` to this one: each record's level-change hook (+0xac).
 auto World::act1_enter(const Level& from, const Level& into) -> void {
         if (from.id == d2d::rules::level_ids::kRogueEncampment && into.id != d2d::rules::DenQuest::kDen) den.left_town(quests());   // FUN_00590470
-        andy.enter(quests(), from.id, into.id);
+        if (andy.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { andy.mark(quests()); });   // FUN_00596010
         burial.enter(quests(), from.id, into.id, actor->id);
         if (tower.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });
         tools.enter(quests(), from.id);

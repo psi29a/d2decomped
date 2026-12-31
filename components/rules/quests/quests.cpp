@@ -544,16 +544,30 @@ auto AndyQuest::talk_closed(int npc) -> void {
 // The player went from level `from` to `dest` (FUN_00596010). Into
 // Catacombs 4 (0x25) under log 2: log 2 (0x596058, flag 1); into another
 // Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0).
-auto AndyQuest::enter(QuestBits& quest_bits, int from, int dest) -> void {
-    if (dest < 34 || dest > 37) {
-        if (state == 4 && dest == level_ids::kLutGholein) quest::state_to(state, 5);
-        else if (from == 1 && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) { quest::state_to(state, 3); mark(quest_bits); }
-        return;
+// +0xac (FUN_00596010). The Catacombs count only with the record open (+9);
+// out of town takes the player off rec+0x1c (FUN_00545310) either way. The
+// marks (LAB_00595bd0) run over every player, and only when the state or the
+// log moved.
+auto AndyQuest::enter(QuestBits& quest_bits, int from, int dest, int player) -> bool {
+    if (!active || dest < 34 || dest > 37) {
+        if (state == 4 && dest == level_ids::kLutGholein) { quest::state_to(state, 5); return false; }
+        if (from != 1) return false;
+        rewarded.remove(player);
+        if (state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
+        quest::state_to(state, 3);
+        mark(quest_bits);
+        return true;
     }
-    if (state <= 2) quest::state_to(state, 3);
-    if (dest == level_ids::kCatacombsLevel4) { if (log < 2) { log = 2; news = true; } }
-    else if (log == 0) log = 1;
-    mark(quest_bits);
+    bool moved = state <= 2;
+    if (moved) quest::state_to(state, 3);
+    if (dest == level_ids::kCatacombsLevel4) {
+        if (log < 2) { log = 2; news = true; moved = true; }
+    } else if (log == 0) {
+        log = 1;
+        moved = true;
+    }
+    if (moved) mark(quest_bits);
+    return moved;
 }
 
 // Andariel died (FUN_005965a0). True: the player's kill for the quest

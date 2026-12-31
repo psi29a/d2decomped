@@ -256,7 +256,8 @@ struct AndyQuest {
     // The talk with `npc` closed.
     void talk_closed(int npc);
     // The player went from level `from` to `dest`.
-    void enter(QuestBits& quest_bits, int from, int dest);
+    // True: every player in the game is marked. `player` leaves the paid list on the way out of town.
+    bool enter(QuestBits& quest_bits, int from, int dest, int player = 0);
     // Andariel died.
     bool killed(QuestBits& quest_bits);
     // A player in her level at her death: Cain, Akara and Kashya have news for them, unless they're done or
