@@ -265,8 +265,9 @@ auto ClientSession::hostile_to_us() const -> bool {
 
 auto ClientSession::mini_left() const -> bool { return left_panel_open() || scroll.open || message_log || skillbar.picking == 1 || skillbar.picking == 2; }
 
+// The Help button is on screen until it is used, but under a panel or a trade (FUN_00495180).
 auto ClientSession::help_button_shown() const -> bool {
-        const bool covered = tree_open || skillbar.picking != 0 || inv_open || store.npc >= 0 || stash_open || (net_game && net_game->trade.state != 0);   // FUN_00495180
+        const bool covered = tree_open || skillbar.picking != 0 || inv_open || store.npc >= 0 || stash_open || trade_state() != 0;   // FUN_00495180
         return !help_used && !covered && !coop_hud_hidden() && !touch_enabled && !pad_playing;
     }
 

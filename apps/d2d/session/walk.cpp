@@ -632,6 +632,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
                 if (auto line = party_text(sub, message->name); !line.empty()) add_chat(line, colour);
                 break;
             }
+            case ev::Message::trade: if (auto line = event_text({ .event = message->sub, .name = message->name }); !line.empty()) add_chat(line, 0); break;   // 0x5a events 8, 9, 0xa, colour 0 (FUN_00566d90)
             case ev::Message::hostile_cooldown: add_chat(text(0x2a38), 0); break;                                          // 0x5a event 0x10 (FUN_00566d90 colour 0, FUN_0049eb10)
             }
             return;

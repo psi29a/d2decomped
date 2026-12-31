@@ -305,6 +305,11 @@ auto ClientSession::send(const Command& command) -> void {
             send(cmd::Pickup{ pickup->item, inv_open });
             return;
         }
+        // Another player clicked in a d2d LAN game: C->S 0x13 on them asks for a trade (FUN_00548b00 case 0).
+        if (const auto* asked = std::get_if<cmd::Interact>(&command); asked && !net_game && lan_game() && asked->npc <= -4000) {
+            if (const std::size_t index = std::size_t(-4000 - asked->npc); index < view.others.size() && trade_state() == 0) send(cmd::TradeWith{ int(view.others[index].id) });
+            return;
+        }
         if (lan_client) { if (!lan_client->send_command(d2d::game::encode(command))) lan_lost = "the host stopped answering"; return; }
         if (!net_game || !level) { net.send(command); return; }
         // No D2GS form. Applying it here would equip on this machine while the host kept the old gear.

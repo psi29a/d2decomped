@@ -4,6 +4,7 @@
 
 #include "debug.hpp"
 
+#include <d2s_items.hpp>
 #include <join.hpp>
 
 #include <algorithm>
@@ -92,6 +93,15 @@ void DebugVerbs::add_net() {
             out += "\t" + roster.name + "\n";
         }
         return out + "ok\n";
+    });
+    add("trade", [this](const Args& /*args*/) -> Reply {   // the trade with another player as this screen has it (session/trade.cpp), and the item in hand
+        const auto& told = session.view.trade;
+        std::string ours, theirs;
+        for (const auto& item : session.character.items)
+            if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kTrade) ours += (ours.empty() ? "" : ",") + item.code;
+        for (const auto& item : told.theirs) theirs += (theirs.empty() ? "" : ",") + item.code;
+        return std::format("ok state={} with={} gold={}/{} ours={} theirs={} locked={} held={} purse={}\n", session.trade_state(), told.name.empty() ? "-" : told.name, told.our_gold, told.their_gold,
+                           ours.empty() ? "-" : ours, theirs.empty() ? "-" : theirs, told.locked ? 1 : 0, session.held ? session.held->code : "-", session.character.stats.get(d2d::d2s::kGold));
     });
     add("tradestate", [this](const Args& args) -> Reply {   // a joined game: the trade's state, set here (its window's look; the host isn't told)
         if (args.size() < 3 || !session.net_game) return std::nullopt;

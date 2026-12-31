@@ -144,7 +144,7 @@ auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
 // Which item screen is up, for the place the cursor comes back to.
 auto ClientSession::pad_screen() const -> int {
     if (gold_box || skillbar.picking || tree_open) return kPadNone;
-    if (net_game && net_game->trade.state != 0) return kPadTrade;
+    if (trade_state() != 0) return kPadTrade;
     if (store.npc >= 0) return npc_menu.npc >= 0 ? kPadNone : kPadStore;
     if (cube_open) return kPadCube;
     if (stash_open) return kPadStash;
@@ -246,7 +246,7 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
             if (held && !d2d::rules::can_wear(scene->rules, *held, slot, wearer, level_needed)) continue;
             add(rect[0], rect[1], rect[2], rect[3], Side::Body, worn == character.items.end() ? -1 : worn->id);
         }
-        const bool trading = net_game && net_game->trade.state != 0;
+        const bool trading = trade_state() != 0;
         if (!held && character.expansion)                           // the I / II tabs over the hands
             for (const int slot : { d2d::d2s::body_location::kRightArm, d2d::d2s::body_location::kLeftArm })
                 if (const auto& rect = inv.slots[std::size_t(slot)]; rect[2] > 0) add_button(rect[0], rect[1] - 0x18, rect[2], 0x15, Side::Body, "Swap weapons");
@@ -335,8 +335,8 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
     }
     if (party.open)
         for (const auto& spot : party.spots(party_rows(), party_own())) add_button(spot.box[0], spot.box[1], spot.box[2], spot.box[3], Side::Left, std::string(spot.name));
-    if (net_game && net_game->trade.state != 0)                     // a trade's buttons, gold and our offer's cells
-        for (const auto& box : trade_boxes(*scene, net_game->trade.state)) add(box[0], box[1], box[2] - box[0], box[3] - box[1], Side::Left);
+    if (trade_state() != 0)                                         // a trade's buttons, gold and our offer's cells
+        for (const auto& box : trade_boxes(*scene, trade_state())) add(box[0], box[1], box[2] - box[0], box[3] - box[1], Side::Left);
     if (belt_up.shown) add_belt(4);
     else if (inv_open && store.npc < 0 && !coop_hud_hidden()) add_belt(1);
     if (npc_menu.npc >= 0 && store.npc < 0) {                       // the lines you can choose

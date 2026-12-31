@@ -158,7 +158,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (ok) {
                 const std::int64_t gold = amount();
                 const int mode = gold_box->mode;
-                if (mode == 2) { if (net_game) net_game->trade_gold(std::uint32_t(gold)); }
+                if (mode == 2) trade_offer_gold(std::uint32_t(gold));
                 else if (gold > 0 && mode >= 3) {
                     if (net_game) net_game->send_items({ d2d::net::d2gs::c2s::button(mode == 3 ? 0x14 : 0x13, std::uint16_t(gold >> 16), std::uint16_t(gold)) });
                     else send(cmd::StashGold{ int(gold), mode == 3 });
@@ -415,7 +415,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 else if (touch_assign != skillpad::kUnset) { touch_assign = skillpad::kUnset; tree_open = touch_assignment_from_tree; touch_assignment_from_tree = false; touch_input.clear(); }
                 else if (identify_with >= 0) identify_with = -1;
                 else if (gold_box) gold_box.reset();                          // then the gold box
-                else if (net_game && net_game->trade.state != 0) { if (net_game->trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel(); }
+                else if (trade_state() != 0) trade_decline();
                 else if (waypoint.open) waypoint = {};
                 else if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; } // the store first
                 else if (speech.npc >= 0) continue;                   // then speech: cut below, as by any typed key
@@ -551,36 +551,20 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         // A trade with another player: its box or window takes its clicks;
         // the bags stay open beside it, the cursor's item goes into our
         // offer (0x18, buffer 2).
-        if (net_game && net_game->trade.state != 0 && !game_menu.open) {
-            auto& trade = net_game->trade;
-            if (trade.state >= 3) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; }
-            if (trade.state < 3 && gold_box && gold_box->mode == 2) gold_box.reset();
-            const auto click = trade_click(*scene, trade.state, mouse.x, mouse.y);
-            const bool over_window = trade.state >= 3 && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;
+        if (gold_box && gold_box->mode == 2 && trade_state() == 0) gold_box.reset();   // the trade ended under it
+        if (const int trading_state = trade_state(); trading_state != 0 && !game_menu.open) {
+            const bool window = trading_state >= 3;
+            if (window) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; }
+            if (!window && gold_box && gold_box->mode == 2) gold_box.reset();
+            const auto click = trade_click(*scene, trading_state, mouse.x, mouse.y);
+            const bool over_window = window && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;
             if (mouse.press_this_frame && (click != TradeClick::kNone || over_window)) {
-                if (click == TradeClick::kAccept) {
-                    if (trade.state == 2) net_game->trade_answer(true);
-                    else if (trade.state >= 3 && trade.state != 7) net_game->trade_accept();
-                } else if (click == TradeClick::kGold) {
+                if (click == TradeClick::kAccept) trade_accept();
+                else if (click == TradeClick::kGold) {
+                    if (!net_game && trading_state == 7) trade_accept();   // the box opening takes our accept back (FUN_00454150 -> FUN_004b90b0)
                     gold_box = GoldBox{ .mode = 2 };
-                } else if (click == TradeClick::kDecline) {
-                    if (trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel();
-                } else if (click == TradeClick::kOurGrid && hero.held) {
-                    const auto& grid = scene->layouts().trade_layout[1];
-                    const auto [column, row] = held_grid_cell(*scene, grid, *hero.held, mouse.x, mouse.y);
-                    if (const std::uint32_t held_id = net_cursor ? net_cursor : net_game->host_item(*hero.held)) {
-                        net_game->send_items({ d2d::net::d2gs::c2s::cursor_to_grid(held_id, std::uint32_t(column), std::uint32_t(row), 2) });
-                        auto offered = *hero.held;
-                        offered.location = d2d::d2s::item_location::kStored;
-                        offered.panel = 101;
-                        offered.column = column;
-                        offered.row = row;
-                        offered.id = int(held_id);
-                        trade.ours.push_back(std::move(offered));
-                        hero.held.reset();
-                        net_cursor = 0;
-                    }
-                }
+                } else if (click == TradeClick::kDecline) trade_decline();
+                else if (click == TradeClick::kOurGrid) trade_grid_click(mouse.x, mouse.y);
                 press_on_ui = true;
                 mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
             }
@@ -868,7 +852,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         }
         // The gold coins open the gold box (0x454150): the stash's to withdraw
         // (4), the inventory's to deposit (3) with the stash open, else to drop (1).
-        const bool trading = net_game && net_game->trade.state != 0;
+        const bool trading = trade_state() != 0;
         if (!gold_box && !trading && store.npc < 0 && mouse.press_this_frame
             && ((stash_open && stash_coin_at(mouse.x, mouse.y, character.expansion)) || (inv_open && inventory_coin_at(mouse.x, mouse.y)))) {
             gold_box = GoldBox{ .mode = stash_open ? (stash_coin_at(mouse.x, mouse.y, character.expansion) ? 4 : 3) : 1 };

@@ -660,20 +660,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                       d2d::rules::unique_label_made(view_state(), talk_open));
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
-        if (net_game && net_game->trade.state != 0) {
-            std::vector<d2d::d2s::Item> theirs;
-            for (const auto& [id, stocked] : net_game->store_items) {
-                theirs.push_back(stocked);
-                theirs.back().location = d2d::d2s::item_location::kStored;
-                theirs.back().panel = 100;
-            }
-            const auto& trade = net_game->trade;
-            std::string with = trade.with_name;
-            if (with.empty())
-                if (const auto partner = net_game->units.find(trade.with); partner != net_game->units.end()) with = partner->second.name;
-            draw_trade(framebuffer, *scene, trade.state, with.empty() ? std::string("Another player") : with, character.name, theirs, trade.ours, trade.their_gold,
-                       trade.our_gold, nullptr, held ? -1 : mouse.x, held ? -1 : mouse.y, nullptr, character.header.active_difficulty());
-        }
+        draw_player_trade(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y);
         draw_portraits(framebuffer, left_panel_open());
         use_item::draw(framebuffer, *scene, use_item, held ? &*held : nullptr, mouse.x, mouse.y, frame_ms);
         if (gold_box) draw_gold_box(framebuffer, *scene, *gold_box, frame_ms, mouse.x, mouse.y);
@@ -701,7 +688,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
             draw_level_buttons(framebuffer, *scene, level_buttons_now(), mouse.x, mouse.y);   // after the panels, as the frame's draw
             draw_quest_log_button(framebuffer, *scene, quest_log_button_now(), quest_log.button_down, mouse.x, mouse.y);
         }
-        if (hostile_to_us() && !stash_open && store.npc < 0 && !message_log && !inv_open && !tree_open && !(net_game && net_game->trade.state > 2)
+        if (hostile_to_us() && !stash_open && store.npc < 0 && !message_log && !inv_open && !tree_open && trade_state() <= 2
             && scene->hostile_pic.frames_per_direction() > 0) {
             const auto [left, bottom] = d2d::rules::hostile_icon(ui_width(), automap.open);
             blit_half_at_anchor(framebuffer, scene->hostile_pic.frame(0, 0), scene->act_pal.entries().empty() ? scene->pal : scene->act_pal, left, bottom);

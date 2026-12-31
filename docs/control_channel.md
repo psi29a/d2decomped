@@ -99,6 +99,7 @@ name order. A new sub-verb goes in its area's file where its name sorts.
 | `debug typing [text]`      | `ok` | Opens the chat edit box holding `text`, to look at it; nothing is sent. |
 | `debug netsend <hex…>`     | `ok` | A joined game: sends the bytes to the host as one C->S packet (live checks). |
 | `debug tomb`               | `ok <level>` | The true Tal Rasha's Tomb of this map seed (`roll_act2_tombs`). |
+| `debug trade`              | `ok state=… with=… gold=ours/theirs ours=codes theirs=codes locked=0\|1 held=… purse=…` | The trade with another player in a d2d LAN game, as this screen was last told it (states as `tradestate`). |
 | `debug tradestate <n>`      | `ok` | A joined game: sets the trade's state (0 none, 1 asked, 2 asked of us, 3 open, 5 they accepted, 7 we did) to look at its box or window; the host isn't told. |
 | `debug operate <i> [n]`     | `ok life=… mana=… boost=<row>` | Operate shrine / chest i (session.hpp operate) without walking to it; `n` plays that Shrines.txt row / chest trap type instead. |
 | `debug enter <i>`           | `ok` / `err no such warp` | Stand by warp i as if it was clicked; the next frame takes it (`debug level` shows where). |

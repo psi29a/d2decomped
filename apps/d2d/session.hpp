@@ -464,6 +464,13 @@ struct ClientSession {
     auto object_name(std::size_t npc_index) const -> std::string;   // as its state has it, "" its own Name
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
+    // The trade with another player, a game.exe host's or a d2d LAN game's (session/trade.cpp).
+    [[nodiscard]] auto trade_state() const -> int;
+    auto trade_accept() -> void;
+    auto trade_decline() -> void;
+    auto trade_offer_gold(std::uint32_t gold) -> void;
+    auto trade_grid_click(int mouse_x, int mouse_y) -> void;
+    auto draw_player_trade(const Canvas& framebuffer, int mouse_x, int mouse_y) -> void;
     auto draw_chat(const Canvas& framebuffer, bool left_open, bool right_open) const -> void;
     auto wrap_chat(const std::string& text, int width) const -> std::vector<std::string>;
     std::optional<std::string> chat_typing;                 // a chat message, being typed (Enter)
@@ -601,6 +608,7 @@ struct ClientSession {
     std::optional<d2d::net::lan::Host> lan_host;
     std::vector<LanPlayer> lan_players;
     void lan_poll();
+    int lan_trades_saved = 0;                              // World::trades_done when everyone was last saved for one
     void lan_publish();
     std::size_t lan_cue_from = 0;                          // split levels: this turn's sounds start here in cues.due
     // A joiner's character, built and sent to them (their machine keeps it). False if it couldn't be.

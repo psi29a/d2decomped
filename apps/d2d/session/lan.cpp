@@ -57,6 +57,12 @@ auto ClientSession::lan_poll() -> void {
         info[4] = std::uint8_t(scene->difficulty);
         info[5] = std::uint8_t(world.act());
         lan_host->welcome_info = std::move(info);
+        // A trade done: both files at once, so no older one still has what was given away.
+        if (std::exchange(lan_trades_saved, world.trades_done) != world.trades_done) {
+            for (auto& lan_player : lan_players) lan_send_save(lan_player);
+            world.act_as(world.lead());
+            if (const auto unsaved = world.save(); !unsaved.empty()) d2d::log::warn("{}: {}", world.lead().character.name, unsaved);
+        }
         for (auto& event : lan_host->poll()) {
             using Type = d2d::net::lan::Host::Event::Type;
             if (event.type == Type::Joined) {
