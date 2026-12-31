@@ -31,9 +31,7 @@ bit n), POTIONS data +0xd8, ANYA +0x84, LEFT +0x88 (Nihlathak out of town):
 
 FUN_0058a410 (the record's set-up) makes the record every case starts from.
 Hooked and only checked for being asked: the items, objects and monsters
-made, the packets. d2d marks only the player who heard or moved where game.exe
-marks everyone in the game, and gives Anya's item by difficulty alone, as a
-single player game (type 3) does. `inc` leaves those cases out.
+made, the packets.
 """
 # gaps-runs: 0x589580 0x589b00 0x589d80 0x5891d0 0x58a300 0x58a410 0x589f10 0x58a110 0x58a500 0x589160 0x58a6c0
 # gaps-runs: 0x5893e0 0x58a2a0 0x543790 0x544300 0x544350 0x5537d0 0x540510
@@ -56,6 +54,9 @@ MUTANTS = {
     "a potion out already": (0x589634, b"\x39\x87\xd8\x00\x00\x00", b"\x39\x87\xdc\x00\x00\x00"),
     "the scroll's bit": (0x5896EC, b"\x6a\x08", b"\x6a\x07"),
     "the reward's bit": (0x5899B5, b"\x6a\x09", b"\x6a\x0b"),
+    "Nightmare's level": (0x5898FA, b"\x83\xf8\x2d", b"\x83\xf8\x2e"),
+    "Hell's level": (0x5898E6, b"\x83\xf8\x41", b"\x83\xf8\x42"),
+    "a single player game": (0x5898E0, b"\x80\x7a\x6a\x03", b"\x80\x7a\x6a\x02"),
     "20131's state": (0x589A06, b"\x38\x5f\x0c", b"\x38\x5f\x0b"),
     "the talk's state 6": (0x589CDC, b"\x3c\x05", b"\x3c\x04"),
     "the Frozen River": (0x589DB0, b"\x83\xf8\x72", b"\x83\xf8\x73"),
@@ -101,7 +102,7 @@ def gen(count, seed):
             npc, string = rng.choice(SAID)
             yield f"said {npc} {string} {word(rng)} {rng.randrange(7)} {rng.randrange(7)} {flag(.85)} {rng.randrange(3)} {rng.choice((0, 0, 1))} {flag(.3)} {flag(.3)} {flag(.3)}"
         elif kind == "reward":
-            yield f"reward {rng.randrange(3)} {rng.randrange(7)} {rng.choice((3, 3, 1))} {rng.choice((20, 45, 46, 65, 66, 90))} {rng.getrandbits(32)} {rng.getrandbits(32)}"
+            yield f"reward {rng.choice((0, 1, 1, 2, 2))} {rng.randrange(7)} {rng.choice((3, 1, 1))} {rng.choice((20, 45, 46, 65, 66, 90))} {rng.getrandbits(32)} {rng.getrandbits(32)}"
         elif kind == "level":
             yield f"level {rng.choice((109, 109, 111, 118))} {rng.choice(LEVELS)} {word(rng) & rng.choice((0xFFFC, 0xFFFF))} {rng.randrange(7)} {rng.choice((0, 0, 1, 2, 3))} {flag(.85)} {rng.choice((0, 0, 1, 2))} {flag(.3)}"
         elif kind == "told":
@@ -331,17 +332,5 @@ def answers(cases, exe=None, mutant=None):
         yield " ".join(map(str, answer(world, case)))
 
 
-def differs(case, got):
-    """The cases d2d answers otherwise: the other players' marks, and an item below the difficulty's level."""
-    kind, *rest = case.split()
-    fields = [int(one) for one in rest]
-    if kind in ("told", "crowd"):
-        return [int(one) for one in got.split()][1:] != fields[-2:]
-    if kind == "reward":
-        difficulty, _, game_type, level = fields[:4]
-        return game_type != 3 and difficulty > 0 and level <= (45, 65)[difficulty - 1]
-    return False
-
-
 if __name__ == "__main__":
-    rig.run_cli(__doc__, "quest_anya_steps.py", gen, answers, MUTANTS, differs)
+    rig.run_cli(__doc__, "quest_anya_steps.py", gen, answers, MUTANTS)

@@ -418,7 +418,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 else if (net_game && net_game->trade.state != 0) { if (net_game->trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel(); }
                 else if (waypoint.open) waypoint = {};
                 else if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; } // the store first
-                else if (speech.npc >= 0) continue;                   // then speech: cut below, as by any typed key
+                else if (speech.npc >= 0 || quest_log.replaying()) continue;   // then speech: cut below, as by any typed key
                 else if (npc_menu.npc >= 0) npc_menu = {};          // then the menu
                 else if (game_menu.open) close_game_menu();
                 else if (help.open) toggle_help();                    // then the Help screen
@@ -435,6 +435,24 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 cursor_move = std::pair{ mouse.x, mouse.y };
             }
             sync_panel_cam();   // this frame's clicks see the new view
+        }
+        const auto speech_key_typed = [&] {
+            return !chat_typing && std::ranges::any_of(keys_this_frame, [&](SDL_Keycode key) {
+                return d2d::rules::speech_skip_key(key, keys::key_of(key_table, keys::kAutomap, 1));
+            });
+        };
+        // The quest log's replay ends (0x4a27b0) by itself or cut as any speech. Its handlers, registered after
+        // the log's, run first and end the message there (FUN_004a1770, FUN_00420290): the press that cuts it
+        // does nothing else, on the log's Close too.
+        if (quest_log.replaying()) {
+            const bool pressed = mouse.press_this_frame || mouse.rpress_this_frame;
+            if (quest_log.replay.done(frame_ms)
+                || ((pressed || speech_key_typed()) && d2d::rules::speech_skips(frame_ms - quest_log.replay.start_ms, false)))
+                quest_log.replay = {};
+            if (pressed) {
+                press_on_ui = true;
+                mouse.press_this_frame = mouse.rpress_this_frame = false;
+            }
         }
         if (audio_say >= 0) {                              // on the hero: one line at a time
             audio.play_sfx(*scene, audio_say, 1.f, int(rng.next() & 1), 0.f, 0, d2d::game::unit_key(d2d::game::kSoundOnPlayer, hero.id));
@@ -758,12 +776,11 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         // on the press; an icon with something to say, close and questlast
         // hold with a click (Sounds.txt 4); let go on the same icon picks it,
         // over close shuts the log, over questlast plays the picked quest's
-        // message again (FUN_004a27d0: none for 0xe8c / 0xe8d), which leaves
-        // the log deaf till it shuts (QuestLog::replayed, cleared by quest_log_close).
+        // message again (FUN_004a27d0: none for 0xe8c / 0xe8d).
         if (quest_log.open) {
             const int button = quest_button_at(mouse.x, mouse.y);
             const int slot = quest_slot_at(mouse.x, mouse.y);
-            if (mouse.press_this_frame && !quest_log.replayed) {
+            if (mouse.press_this_frame) {
                 if (const int act = quest_tab_at(mouse.x, mouse.y, character.expansion); act >= 0) quest_log_tab(quest_log, quest_bits(), quest_state(), act, character.expansion);
                 else if (slot >= 0) {
                     for (const auto& entry : kQuestLog)
@@ -783,10 +800,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 } else if (quest_log.last_down && button == 2 && quest_log.slot >= 0) {
                     for (const auto& entry : kQuestLog)
                         if (entry.act == quest_log.act && entry.slot == quest_log.slot)
-                            if (const auto text = quest_text(quest_bits(), entry.quest, quest_state()); text.speech && text.speech != 0xe8c && text.speech != 0xe8d) {
-                                replay_speech = text.speech;
-                                quest_log.replayed = true;
-                            }
+                            if (const auto text = quest_text(quest_bits(), entry.quest, quest_state()); text.speech && text.speech != 0xe8c && text.speech != 0xe8d)
+                                quest_log.replay = start_speech(*scene, 0, std::uint16_t(text.speech), frame_ms);
                 }
                 quest_log.pressed = -1;
                 quest_log.close_down = quest_log.last_down = false;
@@ -895,7 +910,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         }
         // The NPC's voice (FUN_004a10e0 plays FUN_004e0650's sound for
         // the speech string) follows the speech box.
-        if (speech.npc < 0 && audio.voice.src) audio.stop_voice();
+        if (speech.npc < 0 && !quest_log.replaying() && audio.voice.src) audio.stop_voice();
         // The level's SoundEnviron (Levels.txt SoundEnv -> Song, Day / Night
         // Ambience, Day / Night Event). Day is the day's phases 1..3
         // (FUN_004e42e0 via FUN_0061c220), 0° to 180°; else night.
@@ -987,15 +1002,11 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             }
         }
         if (questdone_sound) { questdone_sound = false; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorQuestDone, 1.f, 0); }
-        if (replay_speech) {
-            const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == replay_speech; });
-            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) audio.play_voice(*scene, found->second);   // FUN_004e0650
-            replay_speech = 0;
-        }
-        if (speech.npc >= 0 && speech.voice == 0) {
-            speech.voice = -1;
-            const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == speech.string; });
-            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) { speech.voice = found->second; audio.play_voice(*scene, found->second); }
+        for (Speech* const said : { &speech, &quest_log.replay }) {
+            if (said->npc < 0 || said->voice != 0) continue;
+            said->voice = -1;
+            const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == said->string; });
+            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) { said->voice = found->second; audio.play_voice(*scene, found->second); }   // FUN_004e0650
         }
         if (npc_menu.list && npc_menu.list->draws < 2) ++npc_menu.list->draws;   // FUN_004bee90 counts its draws: one a frame here
         // An arrow held (FUN_004bee90, each draw, 25 a second here): a step each
@@ -1057,9 +1068,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         // 0x4a0770: the speech over: its voice cut, then the menu.
         const bool speech_press = speech.npc >= 0 && (mouse.press_this_frame || mouse.rpress_this_frame);
         const bool on_talker = speech_press && !touch_enabled && !pad_playing && hovered_npc == speech.npc;
-        const bool speech_key = speech.npc >= 0 && !chat_typing && std::ranges::any_of(keys_this_frame, [&](SDL_Keycode key) {
-            return d2d::rules::speech_skip_key(key, keys::key_of(key_table, keys::kAutomap, 1));
-        });
+        const bool speech_key = speech.npc >= 0 && speech_key_typed();
         if (speech_press) menu_click = true;              // the box's, whether it cuts it or not
         if (speech.npc >= 0 && (speech.done(frame_ms) || ((speech_key || speech_press) && d2d::rules::speech_skips(frame_ms - speech.start_ms, on_talker && !speech_key)))) {
             speech = {};
