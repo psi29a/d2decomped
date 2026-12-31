@@ -37,6 +37,8 @@ it in mode 0 (DT, `FUN_005ddfc0(0, 0, 0)`), else stands 15. Its first
 think is 25 frames after it's made (`FUN_0056d940`, 0x56d9..:
 `FUN_005417d0(2, frame + 0x19)`), so it dies on the first think after
 600 frames: frame 25 + 15 x 39 = 610. Neither ever fights.
+`tools/emu/bone_wall_end.py` runs the init and the think;
+`test_bone_wall_end` holds d2d's end frame to theirs.
 
 ## NecroPet (FUN_005e4cf0)
 
