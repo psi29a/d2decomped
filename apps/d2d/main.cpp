@@ -1235,6 +1235,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 keys_this_frame.pop_back();
             if (keep_down) { mouse.down = attack_key_down = true; mouse.release_this_frame = false; }   // an Attack / Use key still holds it
         }
+        const bool pointer_events_wait = press_waits();
         // An Attack / Use key's hold ends with the key, or once it no longer clicks (click_keys off, wasd_move on):
         // the button goes up without clicking the menu row that switched it.
         if (attack_key_down && (!mouse.down || !attack_key_held())) {
@@ -2503,7 +2504,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const auto& hand_pal = seat_colour ? tinted(pal, lead[0], lead[1], lead[2]) : pal;
                 // The OS cursor carries the plain hand only; a held item or identify pick is
                 // drawn into the frame, as game.exe draws every cursor (deviations.md row 19).
-                os_cursor = g_hw_cursor && win.pointer_at(mouse.x, mouse.y) && win.show_cursor(frame, hand_pal, still ? 1 : 0);
+                os_cursor = g_hw_cursor && os_pointer_has_hand(pointer_events_wait, win.cursor_shown, win.pointer_at(mouse.x, mouse.y)) && win.show_cursor(frame, hand_pal, still ? 1 : 0);
                 if (!os_cursor)
                     blit_sprite(canvas, frame, hand_pal, spot.x + cursor_dx + frame.offset_x,
                                 spot.y + frame.offset_y - int(frame.height) + 1);
