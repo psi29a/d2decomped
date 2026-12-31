@@ -24,6 +24,7 @@ using d2d::test::QuestParty;
 
 namespace {
 int failures = 0;
+// Count and name a claim that does not hold.
 void check(bool held, const char* what) {
     if (held) return;
     std::fprintf(stderr, "FAIL: %s\n", what);
@@ -35,6 +36,7 @@ bool all_have(QuestParty& party, int bit) {
 }
 }  // namespace
 
+// Each closed-record and every-player claim, with three players.
 int main() try {
     {   // A closed Tower record (+9 clear): no level moves it or is told of (FUN_00595010), no talk (FUN_00594c50), and the chain goes past it (FUN_00595240).
         rules::TowerQuest tower;

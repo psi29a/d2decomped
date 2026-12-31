@@ -1463,6 +1463,7 @@ auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> bool {
     return log != log_before;
 }
 
+// +0xa0 (FUN_00594c50): nothing with the record closed (+9).
 auto TowerQuest::talk(const QuestBits& quest_bits, int npc, int player) const -> std::vector<QuestMsg> {
     const bool bit0 = quest::bit(quest_bits, kQuest, 0), b13 = quest::bit(quest_bits, kQuest, 13);
     if (!active || (bit0 && !b13)) return {};

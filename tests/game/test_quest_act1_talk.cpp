@@ -32,11 +32,14 @@ constexpr int kLead = 1;
 // A talk's or a balloon's case: state, open, NPC, flags, lists, items, clvl.
 struct Asked {
     int state, active, npc, word, lists, items, clvl;
+    // The case's fields after the quest word.
     explicit Asked(std::span<const int> fields)
         : state(fields[1]), active(fields[2]), npc(fields[3]), word(fields[4]), lists(fields[5]), items(fields[6]), clvl(fields[7]) {}
+    // Whether the first player is in list `bit`.
     [[nodiscard]] bool listed(int bit) const { return (lists >> bit & 1) != 0; }
 };
 
+// A talk as the oracle prints it: count, then string and greeting.
 Numbers lines(const std::vector<rules::QuestMsg>& said) {
     Numbers out{ static_cast<long long>(said.size()) };
     for (const auto& message : said) { out.push_back(message.string); out.push_back(message.greet); }
@@ -132,6 +135,7 @@ Numbers chain(std::span<const int> fields) {
     return { quest.state, passed };
 }
 
+// d2d's answer to one case line of quest_act1_talk.py.
 Numbers answer(const std::string& kind, std::span<const int> fields) {
     const auto want = [&](std::size_t count) { if (fields.size() != count) throw std::invalid_argument("a case of " + kind); };
     if (kind == "init") { want(1); return init(fields[0]); }
@@ -161,6 +165,7 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
 }
 }  // namespace
 
+// The frozen cases, or a case file's answers.
 int main(int argc, char** argv) try {
     return d2d::test::run_oracle_cases(kCases, answer, argc, argv);
 } catch (const std::exception& error) {

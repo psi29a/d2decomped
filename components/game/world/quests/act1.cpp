@@ -176,6 +176,7 @@ auto World::act1_talk_closed(int hc_idx) -> void {
         if (cain.talk_closed(quests(), hc_idx)) each_in_game([&](Player&, int) { cain.mark(quests()); });
     }
 
+// A quest message heard from `hc_idx`: each record's +0xcc hook.
 auto World::act1_said(int hc_idx, int message_string) -> void {
         if (tower.said(quests(), hc_idx, message_string, actor->id)) { d2d::log::info("The Forgotten Tower: done"); chain(5); }   // FUN_00594960
         if (andy.said(quests(), hc_idx, message_string, actor->id)) {

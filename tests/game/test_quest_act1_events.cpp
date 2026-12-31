@@ -37,16 +37,21 @@ constexpr d2d::test::OracleCase kCases[] = {
 #include "../quest_act1_events_cases.inc"
 };
 
+// The three players' quest words, onto the answer.
 void words(Numbers& out, QuestParty& party) {
     for (std::size_t index = 0; index < 3; ++index) out.push_back(party.word(index));
 }
+// Give the three players their quest words, in no party.
 void set_words(QuestParty& party, std::span<const int> values) {
     for (std::size_t index = 0; index < 3; ++index) party.set(index, values[index], -1);
 }
+// Whether the player carries an item `code`.
 bool holds(const World::Player& player, std::string_view code) {
     return std::ranges::contains(player.character.items, code, &d2d::d2s::Item::code);
 }
+// Put an item `code` in the player's pack.
 void give(World::Player& player, const char* code) { player.character.items.emplace_back().code = code; }
+// Set the player's level.
 void set_clvl(World::Player& player, int clvl) { player.character.stats.values[d2d::d2s::kLevel] = std::uint32_t(clvl); }
 
 // FUN_00591490: Charsi heard; the malus, the party's share and the chain.
@@ -182,6 +187,7 @@ Numbers tome(std::span<const int> fields) {
     return out;
 }
 
+// d2d's answer to one case line of quest_act1_events.py.
 Numbers answer(const std::string& kind, std::span<const int> fields) {
     const auto want = [&](std::size_t count) { if (fields.size() != count) throw std::invalid_argument("a case of " + kind); };
     if (kind == "said3") { want(15); return said3(fields); }
@@ -225,6 +231,7 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
 }
 }  // namespace
 
+// The frozen cases, or a case file's answers.
 int main(int argc, char** argv) try {
     return d2d::test::run_oracle_cases(kCases, answer, argc, argv);
 } catch (const std::exception& error) {
