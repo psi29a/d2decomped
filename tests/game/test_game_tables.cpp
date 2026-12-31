@@ -228,7 +228,7 @@ int main() try {
     }
     // A server's GameData keeps the tiles' walk flags, not their pixels.
     for (const auto& archive : data->town.dt1s)
-        for (const auto& tile : archive.tiles()) assert(tile.pixels.empty());
+        for (const auto& tile : archive->tiles()) assert(tile.pixels.empty());
 
     // Every level's monster region, as game.exe makes them at game start
     // (tools/emu regions.py 0x1234 prints the same lines): seed 0x1234, normal.
