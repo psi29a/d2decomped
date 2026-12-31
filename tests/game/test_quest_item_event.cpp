@@ -102,6 +102,14 @@ int main() try {
     World with_corpse(&*data, -1, -1);
     with_corpse.enter(returning);
     assert(with_corpse.hellforge.state == plain.hellforge.state);
+    // The first to enter, a figurine or the bird on the corpse (act3_join).
+    for (const char* code : { GoldenBirdQuest::kFigurine, GoldenBirdQuest::kBird }) {
+        auto first = character;
+        first.corpse = { d2d::d2s::Item{ .code = code, .location = d2d::d2s::item_location::kEquipped } };
+        World entered(&*data, -1, -1);
+        entered.enter(first);
+        assert(entered.golden_bird.state == 0);
+    }
     std::printf("OK: a save's corpse raises no event 4 as it loads\n");
     return 0;
 } catch (const std::exception& error) {
