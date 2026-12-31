@@ -232,7 +232,9 @@ the four buttons, toggled on or not: Buy, Sell, Repair, Repair all, and Close (f
      0xffff each term divides the price first; the buy side's price picks
      that branch for a sale and a repair too. `rules::item_price`,
      `stat_costs`, `staff_mod_costs`; `tools/emu/price_oracle.py` cases
-     carry magic stats (20000 cases: buy and sell exact, stacks aside).
+     carry magic stats and filled sockets; `test_price_wrap` replays them. The
+     npc.txt and quest mults are 32-bit products (`0062fb1d`): a price or repair
+     cost past 2^31 wraps, and a wrapped one can come back positive.
      A stackable (ItemsTxt +0x132, `FUN_006289f0`) that isn't a tome or a
      quiver is priced one: its quality extras, its stat costs and its
      staff mods are each divided by its most (`local_1c`: Items.txt

@@ -21,10 +21,16 @@ MagicSuffix rows (d2d's prefix_cost index p is game.exe's record
 prefixes + (p - 1) * 0x90: `map` and test_game --price-tables line them up).
 
 A case is `id code quality p0 s0 p1 s1 p2 s2 uid identified ethereal dur
-maxdur qty ac npc diff mods`, mods `stat:param:value,...` or `-` (values as
-the save keeps them: game.exe's are << ItemStatCost ValShift); `game` prints
-`id buy sell repair`.
+maxdur qty ac npc diff mods [sockets]`, mods `stat:param:value,...` or `-`
+(values as the save keeps them: game.exe's are << ItemStatCost ValShift),
+sockets the codes of the items in it (inventory +0x60, walked by
+FUN_006292f0; `gen` puts jewels, whose own stats are the mods'); `game` prints `id buy sell repair`.
+
+`emit` prints tests/game/price_wrap_cases.inc (replayed by test_price_wrap): sampled cases
+and ones whose 32-bit products wrap. `--mutation-check` patches the pricing and requires a
+different answer.
 """
+# gaps-runs: 0x62efb0 0x628e70 0x62edd0 0x628d30 0x6292f0 0x62c060 0x629a90 0x629bb0 0x629570 0x633ed0 0x6335f0
 import random
 import struct
 import sys
@@ -69,6 +75,12 @@ class Oracle:
         e.w32(self.item, 4)
         e.w32(self.item + 0x14, self.data)
         self.quests = e.alloc(0x100)
+        self.inventory = e.alloc(0x20)
+        e.w32(self.inventory, 0x1020304)
+        self.fillers = [(e.alloc(0x100), e.alloc(0x100)) for _ in range(6)]
+        for unit, data in self.fillers:
+            e.w32(unit, 4)
+            e.w32(unit + 0x14, data)
         self.pstats, self.istats = {}, {}
         self.mods = {}                                     # (stat, layer) -> value, game.exe's scale
         isc = e.r32(0x744304)
@@ -98,7 +110,7 @@ class Oracle:
 
     def price(self, case, mode):
         e = self.e
-        (_, code, quality, p0, s0, p1, s1, p2, s2, uid, ident, eth, dur, maxdur, qty, ac, npc, diff, mods) = case
+        (_, code, quality, p0, s0, p1, s1, p2, s2, uid, ident, eth, dur, maxdur, qty, ac, npc, diff, mods, sockets) = case
         mem = bytearray(0x100)
         struct.pack_into("<I", mem, 0, quality)
         struct.pack_into("<I", mem, 0x18, (0x10 if ident else 0) | (0x400000 if eth else 0))
@@ -108,6 +120,12 @@ class Oracle:
             struct.pack_into("<H", mem, 0x3e + 2 * i, self.suf0 + s if s else 0)
         e.mu.mem_write(self.data, bytes(mem))
         e.w32(self.item + 4, self.cls[code])
+        e.w32(self.item + 0x60, self.inventory if sockets else 0)
+        e.w32(self.inventory + 0xc, self.fillers[0][0] if sockets else 0)
+        for i, filler in enumerate(sockets):
+            unit, data = self.fillers[i]
+            e.w32(unit + 4, self.cls[filler])
+            e.w32(data + 0x64, self.fillers[i + 1][0] if i + 1 < len(sockets) else 0)
         self.istats = {STAT_DUR: dur, STAT_MAXDUR: maxdur, STAT_QTY: qty, STAT_AC: ac}
         self.pstats = {STAT_CLVL: 1, STAT_REDUCED: 0}
         self.mods = {}
@@ -130,6 +148,9 @@ class Oracle:
         pool = [(code, rec) for code, rec in self.items if code in self.cls and not body(code)]
         pool = [(code, rec) for code, rec in pool if self.e.s32(rec + 0xe0) > 0 and code in self.cls and code not in ("tbk", "ibk")]   # a tome's book row is its suffix word (PR #127)
         out = []
+        # Jewels in the sockets, from their own generator so the rest of a case doesn't change. A gem's
+        # or rune's stats would have to come back from the hooked stat getters too (not modelled).
+        socket_rnd = random.Random(seed + 1)
         for i in range(n):
             code, rec = rnd.choice(pool)
             c = self.cls[code]
@@ -158,22 +179,82 @@ class Oracle:
                 enc = e.read(self.isc + stat * 0x144 + 0x30, 1)[0]
                 skill = rnd.randrange(1, self.nskills)
                 if enc == 1: mods.append((stat, skill, rnd.randint(1, 20)))
-                elif enc in (2, 3): mods.append((stat, skill << 6 | rnd.randint(1, 40), rnd.randint(1, 100)))
+                elif enc in (2, 3):
+                    param, value = skill << 6 | rnd.randint(1, 40), rnd.randint(1, 100)
+                    if stat == 204: value = value // 3 | (value + value % 7) << 8   # charges left | most
+                    mods.append((stat, param, value))
                 else: mods.append((stat, 0, rnd.randint(-20, 300) if rnd.random() < 0.1 else rnd.randint(1, 300)))
             if rnd.random() < 0.2: mods.append((107, rnd.randrange(1, self.nskills), rnd.randint(1, 3)))
             mod_text = ",".join(f"{s}:{p}:{v}" for s, p, v in mods) or "-"
             out.append(f"{i} {code} {quality} {' '.join(map(str, aff))} {uid} {rnd.randrange(2) if rnd.random() < 0.3 else 1} "
                        f"{int(rnd.random() < 0.15)} {dur} {maxdur} {qty} {ac} {npc} {rnd.randrange(3)} {mod_text}")
+            if socket_rnd.random() < 0.15:
+                out[-1] += " " + ",".join(["jew"] * socket_rnd.randint(1, 3))
         return out
 
 
 def parse(line):
     f = line.split()
     mods = [tuple(int(x) for x in m.split(":")) for m in f[18].split(",")] if len(f) > 18 and f[18] != "-" else []
-    return [f[0], f[1]] + [int(x) for x in f[2:16]] + [f[16], int(f[17]), mods]
+    sockets = f[19].split(",") if len(f) > 19 else []
+    return [f[0], f[1]] + [int(x) for x in f[2:16]] + [f[16], int(f[17]), mods, sockets]
+
+
+def answers(oracle, lines):
+    """FUN_0062efb0 buy, sell and repair for each case line."""
+    out = []
+    for line in lines:
+        case = parse(line)
+        out.append((case[0],) + tuple(oracle.price(case, mode) for mode in (0, 1, 3)))
+    return out
+
+
+# Cases of `gen 20000 11` whose repair product passes 2^31.
+WRAPPING = (307, 2873, 10216, 10785, 11178)
+
+
+def emit():
+    """Print the C++ case table the test replays."""
+    oracle = Oracle()
+    lines = oracle.gen(20000, 11)
+    picked = lines[:1500] + [lines[i] for i in WRAPPING]
+    print("// Generated by tools/emu/price_oracle.py emit (stock game.exe 1.14d). Do not edit.")
+    print("// A price_oracle.py case and FUN_0062efb0's buy, sell and repair prices for it.")
+    print("struct PriceCase { const char* line; int buy, sell, repair; };")
+    print("inline constexpr PriceCase kPriceCases[] = {")
+    for line, (_, buy, sell, repair) in zip(picked, answers(oracle, picked)):
+        print(f"    {{ \"{line}\", {buy}, {sell}, {repair} }},")
+    print("};")
+
+
+# name, address, expected bytes, patched bytes.
+MUTANTS = (
+    ("a filler adds its whole cost", 0x629343, b"\xd1\xf8", b"\x90\x90"),
+    ("a class item sells whole", 0x62c097, b"\x80\x78\x21\x07", b"\x80\x78\x21\x00"),
+    ("a charge's level counts by /3", 0x628dea, b"\x8d\x54\x47\x02", b"\x8d\x54\x87\x02"),
+    ("staff mods are worth 2 x level", 0x62eea8, b"\x8d\x4c\x00\xff", b"\x8d\x4c\x00\x00"),
+)
+
+
+def mutation_check():
+    """Patch game.exe one way at a time and require a different answer."""
+    oracle = Oracle()
+    lines = oracle.gen(1500, 11)
+    base = answers(oracle, lines)
+    for name, address, old, new in MUTANTS:
+        if oracle.e.read(address, len(old)) != old: raise SystemExit(f"{name}: unexpected bytes at {address:x}")
+        oracle.e.mu.mem_write(address, new)
+        oracle.e.mu.ctl_remove_cache(address - 16, address + 16)
+        caught = answers(oracle, lines) != base
+        oracle.e.mu.mem_write(address, old)
+        oracle.e.mu.ctl_remove_cache(address - 16, address + 16)
+        if not caught: raise SystemExit(f"mutant survived: {name}")
+        print(f"caught: {name}")
 
 
 def main():
+    if "--mutation-check" in sys.argv: return mutation_check()
+    if sys.argv[1] == "emit": return emit()
     if sys.argv[1] == "gen":
         print("\n".join(Oracle().gen(int(sys.argv[2]), int(sys.argv[3]))))
     elif sys.argv[1] == "game":
