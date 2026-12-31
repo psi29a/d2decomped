@@ -16,6 +16,12 @@ Hooked, not the claim: the unit finders, position, age, frames and data getters,
 step FUN_004d30c0 and the maker, whose request block is what's compared. The seed draws, the tables and every sum are
 game.exe's; the Missiles and Skills rows are the 1.14d .bin files'.
 """
+# gaps-runs: 004c5470, 004c7480, 004cc950, 004cd2d0, 004cdb40, 004cdc30, 004ce530, 004ce650, 004ce850, 004cea00
+# gaps-runs: 004cecc0, 004d16c0, 004d1820, 004d1890, 004d19d0, 004d1bd0, 004d1d70, 004d1fa0, 004d2190, 004d2520
+# gaps-runs: 004d2610, 004d2990, 004d5310, 004d6590, 004d65e0, 004d6680, 004d6d40, 004d6fa0, 004d7690, 004d7710
+# gaps-runs: 004d7930, 004d7e00, 004d8000, 004e0a40, 004e1400, 004e14d0, 004e1620, 004e1a20, 004e2530, 004e27c0
+# gaps-runs: 004e3ab0, 004e3eb0, 004f0350, 004f04f0, 004f0590, 004f0650, 004f0710, 004f0830, 004f0e30, 004f0f30
+# gaps-runs: 004f2260, 004f25a0
 import struct
 import sys
 

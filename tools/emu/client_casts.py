@@ -15,6 +15,7 @@ against Game.exe 1.14d:
     uv run python client_casts.py --dump   # emit tests/client_casts_cases.inc
     uv run python client_casts.py --break  # prove mutant fails (exits non-zero)
 """
+# gaps-runs: 004f2790, 004f3530, 004f3810, 004f3870, 004f38d0, 004f3c80, 004f3ce0, 004f3e50, 004f4000
 import sys
 from ctypes import c_int32
 from dataclasses import dataclass
