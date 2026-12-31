@@ -8,6 +8,7 @@
 #include "frontend/create_rules.hpp"
 #include "frontend/credits_rules.hpp"
 #include "frontend/edit_field.hpp"
+#include "frontend/menu_dim.hpp"
 #include "frontend/title_rules.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
@@ -37,6 +38,12 @@
 #include <vector>
 
 namespace d2d::client {
+
+// Behind every box but the join box and PLEASE WAIT.
+static void dim_menu(const Canvas& framebuffer) {
+    const auto dim = menu_dim(int(kScreenWidth), int(kScreenHeight));
+    framebuffer.darken(dim.left, dim.top, dim.right, dim.bottom, 1, 2);
+}
 
 // FUN_004fd060 adds colour-4 text through FUN_004fc9b0; FUN_004fbf30
 // draws the resulting rows. See frontend-text-box.md for the Latin path.
@@ -252,24 +259,6 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         }
         if (save_index >= int(scene.saves.size())) continue;
         const auto& header = scene.saves[std::size_t(save_index)];
-        // Portrait: the character's own composite (FUN_00438ad0 builds it
-        // from the save's appearance bytes; FUN_004380f0 parks it at slot
-        // x + 30, slot bottom - 13). Town-neutral, or NU for a living
-        // LoD hardcore character. COF row 0 (FUN_005051a0(anim, 0)): facing 0 of 64, south, whose DCC direction is 4
-        // (tools/emu/select_figure.py). It starts over as its last frame would come (FUN_00503ba0).
-        // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
-        // both token RH in 0x72e050, and past class 6 the root is monsters:
-        // monsters\RH, TN, one TR layer, half seen through.
-        // 0x438030: the dead hardcore figure's class.
-        constexpr int kSouth = 4;
-        if (header.hardcore() && header.died()) {
-            static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
-            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, draw_mode(1), false);
-        } else {
-            const bool is_ghost = header.hardcore() && (header.expansion() || header.cls < 5);
-            draw_composite(framebuffer, scene.composite(header.cls, is_ghost ? kModeNU : kModeTN, header.look()),
-                           pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, -1, false);
-        }
         // One row each (FUN_004fcff0 / FUN_004fc9b0 append): the title alone
         // (0x4382b2; FUN_00505640 gives "" untitled, so the row is there,
         // empty), the name (0x438352), both colour 1 hardcore / 4; the level
@@ -363,6 +352,33 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         if (button->label)
             draw_button_label(framebuffer, scene, pal, *button, button->label, button->hovered && button->pressed);
     }
+    // The figures come after the panel's texts and buttons, before a box (tools/emu/menu_dim.py): a wide weapon
+    // covers the text beside it.
+    for (int i = 0; i < kSlots; ++i) {
+        const int x = kSlotX[i % 2], y = kSlotY[i / 2];
+        const int save_index = select_ui.scroll + i;
+        if (save_index >= int(scene.saves.size())) break;
+        const auto& header = scene.saves[std::size_t(save_index)];
+        // Portrait: the character's own composite (FUN_00438ad0 builds it
+        // from the save's appearance bytes; FUN_004380f0 parks it at slot
+        // x + 30, slot bottom - 13). Town-neutral, or NU for a living
+        // LoD hardcore character. COF row 0 (FUN_005051a0(anim, 0)): facing 0 of 64, south, whose DCC direction is 4
+        // (tools/emu/select_figure.py). It starts over as its last frame would come (FUN_00503ba0).
+        // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
+        // both token RH in 0x72e050, and past class 6 the root is monsters:
+        // monsters\RH, TN, one TR layer, half seen through.
+        // 0x438030: the dead hardcore figure's class.
+        constexpr int kSouth = 4;
+        if (header.hardcore() && header.died()) {
+            static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
+            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, draw_mode(1), false);
+        } else {
+            const bool is_ghost = header.hardcore() && (header.expansion() || header.cls < 5);
+            draw_composite(framebuffer, scene.composite(header.cls, is_ghost ? kModeNU : kModeTN, header.look()),
+                           pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, -1, false);
+        }
+    }
+    if (asks) dim_menu(framebuffer);
     if (select_ui.confirm_delete) {
         // DELETE's question: PopUpOKCancel2 (record 0xd6), the text (0xd9), NO / YES.
         blit_dc6_grid(framebuffer, scene.popup_ok_cancel, pal, 268, rec_top(350, 176), 2);
@@ -686,6 +702,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
 
     // OK's boxes: a refusal (FUN_00433460: records 0xf7, 0xf9, 0xfa) or hardcore's warning (FUN_00430520: 0xcd..0xd0).
     if (create_ui.ask == CreateAnswer::made) return;
+    dim_menu(framebuffer);
     const bool warning = create_ui.ask == CreateAnswer::warn_hardcore;
     blit_dc6_grid(framebuffer, warning ? scene.popup_warning : scene.popup_refusal, pal, 268, rec_top(350, 176), 2);
     // A line at each newline (FUN_004330a0).
@@ -926,6 +943,7 @@ void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
 
 void render_tcpip_popup(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const TcpIpUI& tcpip) {
     if (tcpip.popup.empty()) return;
+    dim_menu(framebuffer);
     // FUN_00433380 on a Sky screen: PopUpOK (0xde), the message (0xe0, Font24), OK (0xe1).
     blit_dc6_grid(framebuffer, scene.popup_ok, scene.pal, 268, rec_top(350, 176), 2);
     draw_text_box(framebuffer, scene, scene.font24, tcpip.popup, 268, 300, 264, 100, 255, 10, 8);

@@ -26,6 +26,8 @@
 #include "frontend/edit_input.hpp"
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
+#include "frontend/menu_hand.hpp"
+#include "frontend/menu_music.hpp"
 #include "frontend/roster.hpp"
 #include "frontend/title_rules.hpp"
 #include "frontend/video.hpp"
@@ -90,6 +92,7 @@
 #include <switches.hpp>
 #include <tcp.hpp>
 #include <userdir.hpp>
+#include <wear.hpp>
 
 #include <algorithm>
 #include <array>
@@ -506,6 +509,7 @@ static void give_extras(ClientSession& session) {
     }
 }
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
+static bool        g_menu_music = true;       // d2d.cfg menu_music: Ctrl+M on the menus (game.exe's Options Music)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
 static int         g_start_class = -1;   // none: char-create opens with no class picked
@@ -969,12 +973,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     session.set_pad_config(g_pad_config);
     session.touch_enabled = g_touch_controls;
     if (g_touch_controls) session.last_device = touch::LastDevice::Touch;
-    if (g_lan_host_port > 0) {
+    const auto open_lan_host = [&] {              // --host, or TCP/IP's HOST GAME as its game starts
+        if (g_lan_host_port <= 0 || session.lan_host) return;
         if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
             session.lan_host.emplace(std::move(*listening));
             d2d::log::info("lan: hosting on port {} ({})", g_lan_host_port, d2d::net::own_address());
         } else d2d::log::warn("lan: can't host on port {}: {}", g_lan_host_port, listening.error());
-    }
+    };
+    open_lan_host();
     // The left button is down while a source holds it: the physical button or an Attack / Use key.
     // A click key held: not W, A, S or D while they walk (wasd_move, key_walk.hpp).
     const auto click_key_held = [&](std::uint16_t key) { return !key_walk::takes(session.wasd_move, key) && key_held(key); };
@@ -1035,7 +1041,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         session.enter();
     }
     std::array<bool, 8> frontend_played{};   // title-screen ambience picks
+    bool made_joins = false;                  // a character just made for a joined game: character select plays it
     bool frontend_restart = true;             // the playlist starts at track 0 (frontend_track)
+    bool menu_music_fades = false;            // Ctrl+M turned it off: the song stops as its fade ends
     std::uint32_t last_ms = 0;
 
     // Watchdog — writes to stderr the second the main thread stops
@@ -1696,7 +1704,24 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // by path at full volume (frontend_track picks it). Entering a game
         // stops it (FUN_00514930); back on the menus it starts over.
         if (screen == Screen::InGame) frontend_restart = true;
-        if (scene && screen != Screen::InGame && screen != Screen::Video && audio.ok && audio.music.sound == 0) {
+        if (game_screen) menu_music_fades = false;               // the channel is the game's
+        if (!game_screen && screen != Screen::Endgame)
+            for (const auto key : keys_this_frame) {
+                if (key != SDLK_M) continue;
+                const auto pressed = music_key((SDL_GetModState() & SDL_KMOD_CTRL) != 0, audio.ok, g_menu_music, audio.music.src != 0);
+                if (!pressed.taken) continue;
+                g_menu_music = pressed.music_on;
+                if (pressed.fade) audio.fade(audio.music, 0.f, kMenuMusicFadeMs);
+                menu_music_fades = menu_music_fades || !pressed.music_on;
+                frontend_restart = frontend_restart || pressed.restart;
+                if (!d2d::userdir::save_cfg(g_user_dir / "d2d.cfg", { { "menu_music", g_menu_music ? "1" : "0" } }))
+                    d2d::log::warn("d2d.cfg: menu_music not saved");
+            }
+        if (menu_music_fades && audio.music.fade_t1 == 0) {
+            audio.stop(audio.music);
+            menu_music_fades = false;
+        }
+        if (scene && g_menu_music && !game_screen && audio.ok && audio.music.sound == 0) {
             static constexpr const char* kFrontendMusic[8] = {
                 R"(data\global\music\introedit.wav)", R"(data\global\music\act5\icecaves.wav)",
                 R"(data\global\music\act5\xtemple.wav)", R"(data\global\music\act2\desert.wav)",
@@ -1975,7 +2000,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const int count = int(scene->saves.size());
                 const int max_scroll = charselect_max_scroll(count);
                 int rows = -mouse.wheel;   // wheel up = scroll toward the top
-                bool play = false;
+                bool play = std::exchange(made_joins, false);
                 if (mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) {   // a pick's click stays in the box, off the slots under it
                     const int slot = charselect_slot_at(mouse.x, mouse.y);
                     if (slot >= 0 && csu.scroll + slot < count) {
@@ -2134,12 +2159,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     } else if (g_join_host.empty()) {
                         const int difficulty = chosen_difficulty >= 0 ? chosen_difficulty : header.active_difficulty();
                         set_map_seed(*scene, g_map_seeds.start(header, difficulty, g_lan_host_port == 0), difficulty);   // the save's own bytes, not the pick's
-                        if (g_lan_host_port > 0 && !session.lan_host) {   // TCP/IP's HOST GAME
-                            if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
-                                session.lan_host.emplace(std::move(*listening));
-                                d2d::log::info("lan: hosting on port {} ({})", g_lan_host_port, d2d::net::own_address());
-                            } else d2d::log::warn("lan: can't host on port {}: {}", g_lan_host_port, listening.error());
-                        }
+                        open_lan_host();
                         session.enter();                            // the World takes the character
                     } else {
                         // --join: the host's game, at its map seed. d2d's World saves
@@ -2323,12 +2343,27 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     update_button(button, mouse, stay, quit);
                     return button.clicked;
                 };
-                // A new character (CharStats.txt's start), saved at once so it's on the roster.
+                // A new character (CharStats.txt's start), saved at once so it's on the roster. TCP/IP's
+                // join takes it from there as character select's OK does.
                 const auto make = [&] {
+                    const int cls = kUiToSaveClass[std::size_t(std::max(character.selected, 0))];
+                    auto made = made_character(*scene, cls, character.name, character.hardcore, created_expansion(cls, character.expansion), session.rng);
+                    const auto game = created_game(CreateAnswer::made, g_lan_host_port > 0, !g_join_host.empty() || !g_lan_connect.empty());
+                    if (game == CreatedGame::join && !g_no_save) {
+                        const auto why = characters.save(made.header, made.stats, d2d::rules::save_order(scene->rules, std::move(made.items)));
+                        if (!why.empty()) d2d::log::warn("save {}: {}", made.name, why);
+                        load_saves(*scene, save_dir);
+                        const auto saved = std::ranges::find(scene->saves, made.name, &d2d::d2s::Header::name);
+                        made_joins = saved != scene->saves.end();
+                        if (made_joins) csu.selected = int(saved - scene->saves.begin());
+                        csu.scroll = 0;
+                        screen = Screen::CharSelect;
+                        return;
+                    }
                     screen = Screen::InGame;
-                    static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
-                                                                        character.name, character.hardcore, character.expansion, session.rng);
+                    static_cast<Character&>(character) = std::move(made);
                     set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
+                    if (game == CreatedGame::host) open_lan_host();
                     session.enter();
                     session.save();
                     load_saves(*scene, save_dir);
@@ -2428,7 +2463,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // game (the OS pointer is hidden). DC6 frames anchor bottom-
             // left, which puts the fingertip on the hotspot. Palette of
             // the screen underneath.
-            // The hand plays CursorAnim's row and frame (FUN_004683c0 draws
+            // On the menus it's menu_hand's, still. In a game and on the endgame screen
+            // it plays CursorAnim's row and frame (FUN_004683c0 draws
             // row 0x7a6adc at frame 0x7a6ae0 >> 8, then FUN_00468310 steps it).
             // The mouse's press, release and moves reach the hand whether it's drawn or not (a held
             // item, an identify pick, a pad's field mode), so a release then can't leave it pressed.
@@ -2455,20 +2491,22 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const auto& pal = screen == Screen::InGame
                                       ? (scene->act_pal.entries().empty() ? scene->pal : scene->act_pal)
                                   : screen == Screen::CharCreate ? scene->charselect_pal : scene->pal;
+                const bool still = screen != Screen::InGame && screen != Screen::Endgame;
+                const auto spot = still ? menu_hand(true, mouse.x, mouse.y) : MenuHand{ true, mouse.x, mouse.y };
                 const auto& row_sprite = scene->cursor_rows[std::size_t(std::clamp(cursor_anim.row, 0, 5))];
-                const auto& sheet = row_sprite.frames_per_direction() > std::uint32_t(cursor_anim.frame()) ? row_sprite : scene->cursor;
+                const auto& sheet = !still && row_sprite.frames_per_direction() > std::uint32_t(cursor_anim.frame()) ? row_sprite : scene->cursor;
                 const auto& frame = sheet.frame(0, std::uint32_t(&sheet == &row_sprite ? cursor_anim.frame() : 0));
-                cursor_anim.tick(now_ms);
+                if (!still) cursor_anim.tick(now_ms);
                 // Co-op with two pads or more: the first player's cursor in their seat's colour.
                 const bool seat_colour = coop_game && std::ranges::count_if(gamepads.pads(), [](const Gamepads::Pad& pad) { return !pad.built_in; }) >= 2;
                 const auto& lead = kSeatColours[std::size_t(std::clamp(session.focus_colour(), 0, 3))];
                 const auto& hand_pal = seat_colour ? tinted(pal, lead[0], lead[1], lead[2]) : pal;
                 // The OS cursor carries the plain hand only; a held item or identify pick is
                 // drawn into the frame, as game.exe draws every cursor (deviations.md row 19).
-                os_cursor = g_hw_cursor && win.pointer_at(mouse.x, mouse.y) && win.show_cursor(frame, hand_pal);
+                os_cursor = g_hw_cursor && win.pointer_at(mouse.x, mouse.y) && win.show_cursor(frame, hand_pal, still ? 1 : 0);
                 if (!os_cursor)
-                    blit_sprite(canvas, frame, hand_pal, mouse.x + cursor_dx + frame.offset_x,
-                                mouse.y + frame.offset_y - int(frame.height) + 1);
+                    blit_sprite(canvas, frame, hand_pal, spot.x + cursor_dx + frame.offset_x,
+                                spot.y + frame.offset_y - int(frame.height) + 1);
             }
             if (!os_cursor) win.hide_cursor();
         } else {
@@ -2909,6 +2947,7 @@ int main(int argc, char** argv) try {
             if (cfg.contains(kAutomapKeys[option].first)) g_automap_options[option] = std::clamp(std::atoi(cfg[kAutomapKeys[option].first].c_str()), 0, kAutomapKeys[option].second);
     }
     if (cfg.contains("music_volume")) g_music_volume = std::clamp(std::atoi(cfg["music_volume"].c_str()), 0, 100);
+    g_menu_music = cfg["menu_music"] != "0";
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
     d2d::client::g_perspective = options.perspective || (cfg.contains("perspective") ? std::atoi(cfg["perspective"].c_str()) != 0 : g_look_3d);

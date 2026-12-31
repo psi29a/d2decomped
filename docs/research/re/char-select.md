@@ -320,4 +320,6 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_00438560`, `FUN_00439210`, `FUN_0043a0d0` | the classic list, one column: its draw, the redraw as the pick changes, its keys. Each asks `FUN_00408f20` first and, with d2exp.mpq there, does nothing but call the two-column one (`FUN_004380f0`, `FUN_004390a0`, `FUN_00439e90`) | won't start without d2exp.mpq (components/install/install.cpp), and has the two-column ones (apps/d2d/frontend/frontend.cpp, main.cpp) |
+| `FUN_0043a460`, `FUN_0043a5d0` | a line of text added to the list as if it were a character; and the notice that is one, added only without d2exp.mpq (`0x43ae0d`). The builder's other callers are `FUN_0043a610`, which nothing calls, and `FUN_0043aab0`, Battle.net's | its list holds only saves (Scene::saves) |
 | `FUN_0042fdd0` | the busy sound stopped, the old screen dropped, character select built (0043b080) | its front end is one Screen value set in main.cpp's loop (apps/d2d/main.cpp) |

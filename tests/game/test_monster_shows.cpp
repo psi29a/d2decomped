@@ -47,10 +47,13 @@ const std::map<std::string, Kind, std::less<>> kKinds{
     { "vine_attack", { 49, 0, { "vine beast attack", "vines", "" } } }, { "stomp", { 0, 75, {} } }, { "death_maul", { 0, 76, { "death mauler", "death mauler trail", "" } } },
     { "fenris_rage", { 0, 79, { "corpseexplosion", "", "" } } }, { "maggot_up", { 32, 0, { "dirt pile", "sand pile", "" } } },
     { "breath", { 0, 54, { "fetishinferno1", "fetishinferno2", "" } } }, { "diablight", { 0, 56, { "diablight", "", "" } } },
+    { "imp_breath", { 0, 71, { "impinfernoflame1", "impinfernoflame2", "" } } },
 };
 
 GameData tables() {
     GameData made;
+    made.skills.rows.resize(1);                                                     // row 0, whose calcs Imp Inferno's are here
+    made.skills.rows[0].id = 0;
     const auto row = [&](const char* name, int id, int range, int vel = 0) {
         auto& info = made.missiles[name];
         info.name = name; info.id = id; info.range = range; info.vel = vel;
@@ -62,7 +65,9 @@ GameData tables() {
     row("fetishinferno1", 144, 30, 12); row("fetishinferno2", 145, 30, 12); row("diablight", 172, 30, 20);
     for (const char* flame : { "fetishinferno1", "fetishinferno2" }) made.missiles[flame].param2 = 7;
     made.missiles["diablight"].param2 = 30;
-    for (const char* flame : { "fetishinferno1", "fetishinferno2", "diablight" }) made.missiles[flame].anim_len = 15;
+    row("impinfernoflame1", 398, 80, 20); row("impinfernoflame2", 399, 80, 20);
+    for (const char* flame : { "impinfernoflame1", "impinfernoflame2" }) made.missiles[flame].param2 = 16;
+    for (const char* flame : { "fetishinferno1", "fetishinferno2", "diablight", "impinfernoflame1", "impinfernoflame2" }) made.missiles[flame].anim_len = 15;
     made.missiles["death mauler trail"].param1 = 6; made.missiles["death mauler trail"].param2 = 4;
     return made;
 }
@@ -97,17 +102,22 @@ bool same(const std::string& given, const std::string& answer, const GameData& g
     std::istringstream input(given);
     std::string number, name;
     std::uint32_t low = 0, high = 0;
-    int time = 0, first = 0, second = 0, to_x = 0, to_y = 0, lvl = 0;
-    if (!(input >> number >> name >> low >> high >> time >> first >> second >> to_x >> to_y >> lvl)) throw std::invalid_argument("no case in: " + given);
+    int time = 0, first = 0, second = 0, to_x = 0, to_y = 0, lvl = 0, walls = 0, told = 0;
+    if (!(input >> number >> name >> low >> high >> time >> first >> second >> to_x >> to_y >> lvl >> walls >> told)) throw std::invalid_argument("no case in: " + given);
     const auto& kind = kKinds.at(name);
     d2d::rules::Skill skill;
     skill.clt_st_func = kind.start; skill.clt_do_func = kind.land; skill.clt_missile_abc = kind.rows;
+    skill.id = 0;
+    if (kind.land == 71) {                                                        // the oracle's cltcalc1 and 2
+        skill.clt_calc[0] = d2d::rules::compile_calc("8", game_data.skills.names);
+        skill.clt_calc[1] = d2d::rules::compile_calc("4", game_data.skills.names);
+    }
     d2d::rules::Rng seed;
     seed.low = low; seed.high = high;
     std::vector<Missile> laid;
     std::vector<d2d::rules::Quake> quakes;
     const SightLayer sights{ game_data, level, laid, kNow };
-    const MonsterCast cast{ centre(kAt), centre(kAt), kAt + to_x, kAt + to_y, lvl, 24 };
+    const MonsterCast cast{ centre(kAt), centre(kAt), kAt + to_x, kAt + to_y, lvl, 24, kind.land == 71 ? told : 0 };
     monster_start_shows(sights, skill, cast);
     monster_do_shows(sights, skill, cast, client_breathes(skill) ? 0 : 96, seed, quakes);
 
@@ -143,6 +153,7 @@ bool same(const std::string& given, const std::string& answer, const GameData& g
             if (key == "pos") kept = text_of(made.motion.position);
             else if (key == "vel") kept = text_of(made.motion.velocity);
             else if (key == "rate") kept = std::to_string(made.anim_rate);
+            else if (key == "stepped") kept = value;                                     // a step of a motion not set yet
             else if (key == "points") kept = value;                                      // its path's length, over before its frames
             else if (key == "unlit") kept = value;                                       // below, lit ones too
             else if (key == "pace") {

@@ -9,7 +9,7 @@ with its seed (missile +0x20, FUN_0045c390 real). Hooked: the age (FUN_0064a3b0)
 (FUN_0045adf0 / FUN_0045ae20), the unit (FUN_004639d0), the skill and level (FUN_0064a280 /
 FUN_0064a210), the maker (FUN_004cd540: its record recorded: flags, row, x, y), the sound
 (FUN_004b9a00: recorded), the ordinary step (FUN_004d30c0). The claim (rules d2d ports in
-missile_flight.hpp's do 51): at age CltParam1 a 0x2001 of CltSubMissile1 at the spot, then
+client_missiles.cpp's do 51): at age CltParam1 a 0x2001 of CltSubMissile1 at the spot, then
 CltParam3 more at spot - CltParam4 + rand(2 CltParam4 + 1), x then y; at age CltParam2, with a
 unit, its +0xc8 |= 0x40000 and a 0x2000 of CltSubMissile2, then ProgSound when that is over 0.
 
