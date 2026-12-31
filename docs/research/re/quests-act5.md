@@ -98,6 +98,7 @@ dead, +0xac freed, +0xb0 prisoner ids (3 × 5), +0x108 cage emptied,
   door +2, prisoners only); still caged → log 5 (`FUN_00588dd0`) and
   rand(1000) < 100 S->C 0x8a (its client plays wussie_help_me, 0x11ff).
   Stands 25.
+  Checked: `tools/emu/wussie_think.py`, `tests/game/test_wussie_think.cpp`.
 - The portal's spot (`FUN_005888d0`): the dead door's subtile + 2 on x
   (`FUN_00620870`, then `+2`), in the room near the player's that holds it
   (`FUN_00463740`, 0x5889ef), made there by `FUN_00555230` (0x588a13)
