@@ -171,6 +171,9 @@ Its only caller `FUN_004365b0`, called by the character creation OK
   - In those three, `+0x209` = 4 (0x804 with flags bit 4, and 0x100000
     added with bit 0x20), then the screen run ends (`FUN_004f9190`).
   - **1:** `FUN_00435e10`.
+- d2d: `create_answer`, `created_expansion` and `created_game`
+  (apps/d2d/frontend/create_rules.hpp); `tools/emu/create_ok.py` runs the
+  modes 0, 2 and 3, tests/test_create_ok.cpp.
 
 ## Battle.net accounts
 

@@ -75,17 +75,17 @@ inline std::string lower_case(std::string_view text) {
     return lower;
 }
 
-// A mod's param as rules::apply_mod takes it: its number, else a skill's id, else 0.
+// A mod's param as rules::apply_mod takes it: its number, else a skill's id, else a monster type's or a state's row, else 0.
 inline int param_number(const d2d::rules::Tables& tables, const std::string& param) {
     if (param.empty()) return 0;
     if ((param[0] >= '0' && param[0] <= '9') || param[0] == '-') return std::atoi(param.c_str());
     for (const auto& [name, id] : tables.skill_id)
         if (lower_case(name) == lower_case(param)) return id;
-    return 0;
+    const auto row = tables.param_row.find(lower_case(param));
+    return row != tables.param_row.end() ? row->second : 0;
 }
 
-// `count` mods as "code/param/min/max", "-" for each place with none. A `state` mod's param is left out ("?"):
-// game.exe has the States row of that name, apply_mod 0.
+// `count` mods as "code/param/min/max", "-" for each place with none.
 inline std::string mod_text(const d2d::rules::Tables& tables, const std::vector<d2d::rules::Mod>& mods, std::size_t count) {
     std::string text;
     for (std::size_t at = 0; at < count; ++at) {
@@ -93,7 +93,7 @@ inline std::string mod_text(const d2d::rules::Tables& tables, const std::vector<
         if (at >= mods.size() || mods[at].code.empty()) text += '-';
         else {
             const std::string code = lower_case(mods[at].code);
-            text += std::format("{}/{}/{}/{}", code, code == "state" ? "?" : std::to_string(param_number(tables, mods[at].param)), mods[at].min, mods[at].max);
+            text += std::format("{}/{}/{}/{}", code, param_number(tables, mods[at].param), mods[at].min, mods[at].max);
         }
     }
     return text;

@@ -190,6 +190,13 @@ int main() try {
     auto struck = breathes("fetishshaman1", "FetishInferno", "A1");
     set_mode(*data, struck, "GH", now);                     // hit in the tick its breath began
     assert(flames(struck) == 0);
+    auto imp = breathes("imp1", "Imp Inferno", "SC");       // one a frame, of either picture, where the server's come every third
+    std::ptrdiff_t second = 0;
+    for (int frame = 0; frame < 20; ++frame) {
+        assert(flames(imp) == 1);
+        second += count(fight.pending, "impinfernoflame2");
+    }
+    assert(second > 0 && second < 20);
     auto diablo = breathes("diablo", "DiabLight", "SC");
     assert(flames(diablo) == 0);
     diablo.landed.skill = diablo.skill;
