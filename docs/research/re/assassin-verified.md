@@ -302,6 +302,30 @@ not over 0, which row 277's (500 + 125 a level) can't give, so it stays.
 Not covered: the gate, the group and state code, the aurastats' values; the
 Shadow's cast (`shadow_cast`, the same length formula, read only).
 
+## A Mind Blast cast (FUN_005d76e0, FUN_005d7680, FUN_005d7430, FUN_005d72b0)
+
+The point (FUN_0056d2c0), the radius prgcalc (FUN_005d3da0) else
+aurarangecalc, then one record on the caster's seed: the physical
+(FUN_0056e170) and the element (FUN_0056e0c0: EType stun has no damage, so no
+draw), ResultFlags and HitFlags ORed in. The walk (FUN_0056b7e0) runs
+FUN_005d7680 per unit: FUN_005d7430 takes it when FUN_005d72b0 does (a
+monster, no hireling, evil, swaps its AI, rand(100) on the caster's seed at
+most dm(Param5, Param6)), its state 0x35 ending Param3 + rand(Param4) frames on,
+a state already there included; else a copy of the record lands
+(FUN_0057c6c0, FUN_0057cee0).
+
+Differences found and fixed: d2d rolled the damage once per unit, after its
+conversion draw, not once before the walk, so the caster's seed and the damage
+differed; and it dropped ResultFlags 9's knockback.
+
+Checked: `tools/emu/mind_blast_cast.py` against
+`tests/game/test_mind_blast_cast.cpp` (`Fight::spot`, which serves the player
+and a Shadow).
+
+Not covered: the walk's filter and order, the level and life a turned monster
+comes down to (turn_good), the blow's own resolve. game.exe holds that life to
+1/256 of a point at the least, d2d to a whole point (turn_good's note).
+
 ## The end of Mind Blast's conversion (FUN_005d7310)
 
 FUN_005d7430 files this callback on state 0x35; Conversion's own is

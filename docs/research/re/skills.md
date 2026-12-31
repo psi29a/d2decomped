@@ -2135,7 +2135,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   at calc1 % (calc2 a champion or a plain unique, calc3 a MonStats boss,
   calc4 a player or a hireling: as Talon's last kick), its rand(100) on
   the caster's seed after the damage record, only for a chance above 0. **51**
-  (FUN_005d76e0, Mind Blast): physical and stun within aurarange (or
+  (FUN_005d76e0, Mind Blast): physical and stun, rolled once for all, knocked
+  back (ResultFlags 9), within aurarange (or
   prgcalc), conversion through FUN_005d7680: FUN_005d7430 first, and a
   unit it turns takes no blow. FUN_005d72b0 lets a monster (type 1) that
   isn't a hireling (FUN_0063ee90), is evil (FUN_006259b0) and swaps its AI
