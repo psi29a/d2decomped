@@ -3,6 +3,7 @@
 // The Countess's treasure classes (quests-act1.md "Countess drop"): her item class, then her rune
 // class, 3 picks at 15 in 20 each. So 1 kill in 64 rolls no rune from it.
 
+#include <drops.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <rules.hpp>
