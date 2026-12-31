@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 005c4430 005c4300 005c43d0 005c4180
 """A raised skeleton's or skeletal mage's look and the owner's seed, by game.exe 1.14d's own FUN_005c4430.
 
     uv run python raised_look.py gen [N] [SEED] > cases.txt     # synthetic cases (default 4000)
