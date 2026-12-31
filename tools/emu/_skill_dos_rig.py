@@ -5,6 +5,8 @@ import contextlib
 import io
 import sys
 
+from unicorn import UcError
+
 RECORD_SIZE, SKILL_COUNT, TABLE_SIZE = 0x23C, 0x200, 0xC00
 DATA_TABLE = 0x744304
 
@@ -66,19 +68,18 @@ def mutated(oracle, address, old, new):
 
 
 def check_mutants(make, cases, mutants):
-    """Each mutant patches game.exe's code; a run that matches the plain one anyway fails the check."""
+    """Each mutant patches game.exe's code; some case that runs to its end must answer differently.
+    One the emulator stops doesn't count."""
     baseline = make()
     plain = [baseline.run(case) for case in cases]
     for name, address, old, new in mutants:
         oracle = make()
         mutated(oracle, address, old, new)
-        answers = []
-        for case in cases:
-            try:
-                answers.append(oracle.run(case))
-            except Exception as error:     # a patched body may fault: that's a difference too
-                answers.append(f"fault {type(error).__name__}")
-        if answers == plain:
+        caught = 0
+        for case, expected in zip(cases, plain, strict=True):
+            with contextlib.suppress(RuntimeError, UcError):     # a patched body may fault: no answer to compare
+                caught += oracle.run(case) != expected
+        if not caught:
             raise SystemExit(f"mutant not caught: {name}")
         print(f"caught: {name}")
 
