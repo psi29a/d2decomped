@@ -64,22 +64,50 @@ std::uint32_t host_match(const d2d::d2s::Item& local, const std::unordered_map<s
     return 0;
 }
 
-// Out of a grid (action 5, FUN_004c2c80): with header flag 0x20 (FUN_006287a0, a mask test) the client frees the item. That is a
-// trade's hand-over: FUN_005670e0 sends each of the giver's offered items so (FUN_0053d010 -> FUN_0053cef0
-// action 5, the flag set by FUN_006287b0(&flags, 0x20, 1)) and the taker gets a new one, 0x9c action 4
-// into its bags (FUN_00560200). Without the flag it goes onto the cursor (d2d_inv_set_cursor_item).
-// The partner's offer is copies the host keeps on our page 2, so one taken back
-// out (FUN_00567400 -> FUN_00560420, flag 0x20) is heard as ours too.
+// Where game.exe's client has it after the message (tools/emu/item_client_places.py runs its handlers):
+// - out of a grid (0x9d action 5, FUN_004c2c80), off the body (8, FUN_004c3380) or out of the belt (0x9c action
+//   0xf, FUN_004c42a0): onto the cursor, or with header flag 0x20 (FUN_006287a0, a mask test) freed. A trade's
+//   hand-over is sent so: FUN_005670e0 sends each of the giver's offered items (FUN_0053d010 -> FUN_0053cef0
+//   action 5, the flag set by FUN_006287b0(&flags, 0x20, 1)) and the taker gets a new one, 0x9c action 4 into
+//   its bags (FUN_00560200). So is a potion drunk from the belt (FUN_00561e70). The partner's offer is copies
+//   the host keeps on our page 2, so one taken back out (FUN_00567400 -> FUN_00560420) is heard as ours too.
+// - onto the body over the other hand (7, FUN_004c3070): the host (FUN_00563d20) sends only the item put on; the
+//   other hand's goes to the cursor untold. The table 0x4c3358 names that hand.
+// - as sent: onto the body (6, FUN_004c2e90; 0x14, FUN_004c4aa0); an exchange with the hand, both items sent (9,
+//   FUN_004c3920: 0x80 FUN_004c3760, 0x40 FUN_004c35f0; 0x9c's 0xd, FUN_004c40d0, FUN_004c3f60 the grid's; 0x10,
+//   FUN_004c45c0, FUN_004c44d0 the belt's); a new one in the hand (0x16, FUN_004c2340; 0x9c's 0x12, FUN_004c20b0);
+//   the weapon switch (0x17, FUN_004c3b00); one told again where it lies (0x9c's 0xa, FUN_004c3b30).
+// ponytail: NetGame stores 0x9c's items as sent without asking here, so one used up in the belt stays till its place is taken.
 void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std::vector<d2d::d2s::Item>& offered,
                     std::unordered_map<std::uint32_t, d2d::d2s::Item>& theirs, std::uint32_t id, int action, d2d::d2s::Item&& item) {
-    if (action == 5 && (item.flags & 0x20) != 0) {
+    constexpr int kOutOfGrid = 5, kOverOtherHand = 7, kOffBody = 8, kOutOfBelt = 0xf;
+    if ((action == kOutOfGrid || action == kOffBody || action == kOutOfBelt) && (item.flags & 0x20) != 0) {
         host.erase(id);
         theirs.erase(id);
         std::erase_if(offered, [&](const d2d::d2s::Item& gave) { return std::uint32_t(gave.id) == id; });
         return;
     }
-    if (action == 5) item.location = d2d::d2s::item_location::kCursor;
+    using namespace d2d::d2s::item_location;
+    if (action == kOutOfGrid) item.location = kCursor;
+    if (action == kOverOtherHand) {
+        using namespace d2d::d2s::body_location;
+        const int emptied = item.slot == kRightArm || item.slot == kRightArmSwitch ? kLeftArm
+                          : item.slot == kLeftArm || item.slot == kLeftArmSwitch ? kRightArm : 0;
+        for (auto& entry : host)
+            if (emptied != 0 && entry.second.location == kEquipped && entry.second.slot == emptied)
+                entry.second.location = kCursor;
+    }
     host[id] = std::move(item);
+}
+
+// The host sends each filled socket's item after the item, first to last, whenever it sends the item again too
+// (item-units-verified.md), and the client puts it at the end of the item's own list (FUN_004c4990).
+// ponytail: NetGame skips a 0x9d whose owner is an item, so nothing asks here yet and an item it hears has empty sockets.
+bool socketed_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& items, std::uint32_t parent, d2d::d2s::Item&& socketed) {
+    const auto found = items.find(parent);
+    if (found == items.end()) return false;
+    found->second.socketed_items.push_back(std::move(socketed));
+    return true;
 }
 
 // A swap (7, 9) or weapon-set switch (0x17, FUN_004c3980) replaces the
