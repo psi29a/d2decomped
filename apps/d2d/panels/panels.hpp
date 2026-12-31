@@ -8,6 +8,7 @@
 #include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
+#include "ui.hpp"
 
 #include <ai/units.hpp>
 #include <ammo_alert.hpp>
@@ -410,10 +411,9 @@ struct QuestLog {
     std::vector<int> watched;                // seen since they were last sent (cmd::QuestWatched)
     void watch(int quest) { seen[std::size_t(quest)] = true; watched.push_back(quest); }
     bool close_down = false, last_down = false;   // 0x7bf2b2, 0x7bf2b4
-    // 0x7bf2b3: questlast replayed the picked quest's message (FUN_004a27d0);
-    // till the log shuts (FUN_00455ae0 case 0xf) its presses do nothing and
-    // the description isn't drawn.
-    bool replayed = false;
+    // questlast's replay of the picked quest's message, in the description's place; the log's buttons wait for its end.
+    Speech replay;
+    [[nodiscard]] bool replaying() const { return replay.npc >= 0; }
     bool asked = false;                      // opened, its C->S 0x40 not answered yet
     // The Quest Log button (UI 0x11) that a quest's news brings up while the
     // log is shut (FUN_004a2cb0): on, held (0x7bf2b0), and its quest waiting

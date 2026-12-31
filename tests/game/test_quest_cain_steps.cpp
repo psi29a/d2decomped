@@ -5,8 +5,6 @@
 // balloons, the stones' order, and with three players in a World the Gibbet's
 // credit and the rescue missed at Act 2's door. No game data.
 //   test_quest_cain_steps CASES   d2d's answers, to diff with the oracle's
-// What d2d does otherwise is left out of the frozen cases
-// (docs/research/re/quest-oracles-verified.md).
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
@@ -72,6 +70,34 @@ Numbers rogues(std::span<const int> fields) {
     return out;
 }
 
+// What everyone gets as the talk with Akara closes, or one goes into Tristram.
+Numbers marks(const std::string& kind, std::span<const int> fields) {
+    using namespace d2d::rules::level_ids;
+    const bool closed = kind == "closed";
+    const int first = closed ? kRogueEncampment : Cain::kTristram;
+    d2d::test::QuestParty party(Cain::kQuest, { first, kRogueEncampment, kRogueEncampment });
+    auto& world = party.world;
+    for (std::size_t index = 0; index < 3; ++index) party.set(index, fields[3 + index], -1);
+    Numbers out;
+    if (closed) {
+        world.cain.akara_log = fields[0] != 0;
+        world.cain.decipher_log = fields[1] != 0;
+        world.cain.state = fields[2];
+        world.act1_talk_closed(Cain::kAkara);
+    } else {
+        world.cain.state = fields[0];
+        world.cain.resolved = fields[1] != 0;
+        world.cain.camp_cain = fields[2] != 0;
+        Level from{};
+        from.id = kStonyField;
+        world.act1_enter(from, party.levels[0]);
+        out.push_back(world.cain.state);
+    }
+    out.push_back(world.cain.log);
+    for (std::size_t index = 0; index < 3; ++index) out.push_back(party.word(index));
+    return out;
+}
+
 Numbers answer(const std::string& kind, std::span<const int> fields) {
     Cain cain;
     d2d::rules::QuestBits bits{};
@@ -96,6 +122,7 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
     }
     if (kind == "block") { want(1); return d2d::test::block_row(Cain::kBlocks, fields[0]); }
     if (kind == "gibbet" || kind == "voice") { want(13); return gibbet(fields, kind == "voice"); }
+    if (kind == "closed" || kind == "tristram") { want(6); return marks(kind, fields); }
     if (kind == "rogues") { want(9); return rogues(fields); }
     if (kind == "order") {
         want(2);

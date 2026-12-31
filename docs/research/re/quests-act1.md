@@ -598,7 +598,7 @@ Mapping by state: 1 -> blk 0, 2 -> blk 1, 3 -> blk 2, 4 -> blk 3 (with scroll) o
   - state 1, bits 0 and 1 clear;
   - state 6, bit 13 set, bit 0 clear;
   - bit 1 set.
-- **Cain (0x109):** true if the guid is in list B, or if it isn't and bit 13 is set.
+- **Cain (0x109):** true if the guid is in list A (+0xb4, those who missed the rescue; 0x593064), read first; else true if it isn't in list B (+0x138, those who thanked him; 0x593080) and bit 13 is set.
 
 ### Cow King (bit 10)
 
