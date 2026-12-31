@@ -241,6 +241,22 @@ void rules_checks() {
         rules::energy_shield_blows(std::span(&loose, 1), shield);
         assert(loose.damage == 10 && shield.absorbed == 10 * 256);
     }
+    {   // a field that is only what a missile moved in, under a point (128/256): Foe::take keeps it, and the shield takes its
+        // half once, not again as damage no field accounts for
+        rules::Taken taken;
+        taken.hit = true;
+        taken.raw = 0;
+        taken.frac = 128;
+        taken.element_moved[0] = taken.element_fine[0] = 128;
+        Foe foe;
+        foe.fighter = {};
+        foe.take(taken);
+        assert(foe.blows.size() == 1);
+        rules::EnergyShield shield{ 50, 16, 1'000'000 };
+        rules::energy_shield_blows(std::span(foe.blows), shield);
+        assert(shield.absorbed == 64);
+        assert(foe.blows[0].damage == 0 && foe.blows[0].frac == 64);
+    }
     std::puts("OK: Energy Shield on the raw field, then the resistance (rules)");
 }
 
