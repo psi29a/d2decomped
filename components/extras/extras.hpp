@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// d2d's own on/off options (docs/research/re/deviations.md): --toggle's names,
-// d2d.cfg's keys (`name = 1` or `0`), the game menu's D2D Options and the
-// launcher's Game options all read this list.
+// d2d's own options (docs/research/re/deviations.md): the on/off ones (kExtras), which are --toggle's names and
+// d2d.cfg's keys (`name = 1` or `0`), and those with a value each (kChoices, `name = value`). The game menu's
+// D2D Options and the launcher's Game options read these lists.
 #pragma once
 
 #include <cstddef>
 #include <iterator>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 
 namespace d2d::extras {
 
-enum class Group { Play, Display, Effects, Controls };
-inline constexpr std::string_view kGroupNames[] = { "Gameplay", "Display", "Effects", "Controls" };
+enum class Group { Play, Display, Effects, Controls, Window, Picture };
+inline constexpr std::string_view kGroupNames[] = { "Gameplay", "Display", "Effects", "Controls", "Window", "Picture" };
 
 // When a change made in a game counts.
-enum class When { Now, NextGame };
+enum class When { Now, NextGame, NextStart };
 
 struct Extra {
     std::string_view name;    // --toggle's and d2d.cfg's
@@ -51,6 +52,67 @@ inline constexpr Extra kExtras[] = {
 };
 inline constexpr std::size_t kCount = std::size(kExtras);
 
+// One value of a Choice: what d2d.cfg keeps and what a player reads.
+struct Value {
+    std::string_view saved, label;
+};
+inline constexpr Value kOffOn[] = { { "0", "Off" }, { "1", "On" } };
+inline constexpr Value kScales[] = { { "1", "1x" }, { "2", "2x" }, { "3", "3x" }, { "4", "4x" }, { "5", "5x" }, { "6", "6x" }, { "7", "7x" }, { "8", "8x" } };
+inline constexpr Value kViewWidths[] = { { "0", "Fit window" }, { "960", "960" }, { "1066", "1066" }, { "1200", "1200" }, { "1400", "1400" } };
+inline constexpr Value kScaleModes[] = { { "pixelart", "Pixel art" }, { "nearest", "Nearest" }, { "linear", "Smooth" } };
+inline constexpr Value kFrameCaps[] = { { "0", "Display" }, { "30", "30" }, { "60", "60" }, { "90", "90" }, { "120", "120" }, { "144", "144" }, { "165", "165" }, { "240", "240" } };
+inline constexpr Value kRenderers[] = { { "software", "Software" }, { "vulkan", "Vulkan" }, { "direct3d12", "Direct3D 12" }, { "metal", "Metal" } };
+
+// An option with more to it than on or off, or whose switch isn't --toggle's: d2d.cfg's `name = value`.
+struct Choice {
+    std::string_view name;    // d2d.cfg's
+    Group group;
+    std::string_view label;   // a menu row: at most kMaxLabel characters
+    std::string_view tip;
+    std::span<const Value> values;   // the first is what counts with nothing in d2d.cfg, unless `fallback` says another
+    std::size_t fallback = 0;
+    When when = When::Now;
+};
+inline constexpr Choice kChoices[] = {
+    { "touch_controls", Group::Controls, "Touch controls", "Sticks and buttons on a touch screen.", kOffOn, 0, When::NextStart },
+    { "fullscreen", Group::Window, "Fullscreen", "Fills the screen. Alt and Enter switch it too.", kOffOn },
+    { "scale", Group::Window, "Window size", "How many times 800x600 the window is, up to what your screen holds. Not used in fullscreen.", kScales },
+    { "widescreen", Group::Window, "Widescreen", "Shows more of the world on both sides, to fill a wide window or screen. The menus and panels stay as they are.", kOffOn },
+    { "view_width", Group::Window, "Widescreen width", "How many pixels wide the widescreen world is. Fit window follows the window's shape.", kViewWidths },
+    { "scalemode", Group::Picture, "Scaling", "How the picture is enlarged. Pixel art is sharp and even, Nearest is hard blocks, Smooth is blurred.", kScaleModes },
+    { "fps_cap", Group::Picture, "Frames a second", "The most frames drawn a second. Display follows your screen's refresh rate.", kFrameCaps },
+    { "renderer", Group::Picture, "Renderer", "What paints the game: the processor (Software) or the graphics card.", kRenderers, 0, When::NextStart },
+    { "video", Group::Picture, "Intro movies", "Plays the movies when D2D starts.", kOffOn, 1, When::NextStart },
+};
+inline constexpr std::size_t kChoiceCount = std::size(kChoices);
+
+// kChoices' index of `name`, kChoiceCount for none.
+constexpr std::size_t choice_index(std::string_view name) {
+    std::size_t index = 0;
+    while (index < kChoiceCount && kChoices[index].name != name) ++index;
+    return index;
+}
+
+// Where `saved` is among a choice's values, their count for one that isn't listed (`fps_cap = 75`).
+constexpr std::size_t value_index(const Choice& choice, std::string_view saved) {
+    std::size_t index = 0;
+    while (index < choice.values.size() && choice.values[index].saved != saved) ++index;
+    return index;
+}
+
+// The value a step of `way` (1 or -1) past `saved` among those `offered` has a bit for, round the ends; from one that isn't
+// listed or offered, the first that way. `saved` itself when no other is offered.
+constexpr std::string_view step(const Choice& choice, std::string_view saved, int way, unsigned offered) {
+    const std::size_t count = choice.values.size();
+    std::size_t index = value_index(choice, saved);
+    if (index == count) index = way > 0 ? count - 1 : 0;
+    for (std::size_t tried = 0; tried < count; ++tried) {
+        index = way > 0 ? (index + 1) % count : (index + count - 1) % count;
+        if ((offered >> index & 1U) != 0) return choice.values[index].saved;
+    }
+    return saved;
+}
+
 // The list's index of `name`, kCount for none.
 constexpr std::size_t index_of(std::string_view name) {
     std::size_t index = 0;
@@ -69,6 +131,12 @@ inline bool value(const std::unordered_map<std::string, std::string>& cfg, const
     if (found == cfg.end() || (found->second != "1" && found->second != "0"))
         return in_look(extra.name) ? value(cfg, kExtras[index_of(kLook)]) : extra.fallback;
     return found->second == "1";
+}
+
+// What d2d.cfg says of a choice; nothing there: its fallback.
+inline std::string value(const std::unordered_map<std::string, std::string>& cfg, const Choice& choice) {
+    const auto found = cfg.find(std::string(choice.name));
+    return found == cfg.end() || found->second.empty() ? std::string(choice.values[choice.fallback].saved) : found->second;
 }
 
 // Every name, for --toggle's warning.

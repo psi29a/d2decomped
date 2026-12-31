@@ -49,6 +49,7 @@
 #include <QThreadPool>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <QWizard>
 #include <QWizardPage>
 #ifdef Q_OS_ANDROID
@@ -659,7 +660,7 @@ public:
                 QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
         });
         gameOptions_ = new QPushButton(tr("Game options..."), this);
-        gameOptions_->setToolTip(tr("What D2D adds to the game, each on or off: walking with W A S D, picking up gold by walking, smooth movement and more."));
+        gameOptions_->setToolTip(tr("What D2D adds to the game: the window's size, walking with W A S D, picking up gold by walking, smooth movement and more."));
         connect(gameOptions_, &QPushButton::clicked, this, &MainWindow::showGameOptions);
         // `video = 0` is d2d's --no-video, so the box is the inverse.
         skipVideo_ = cfgCheckBox(tr("Skip intro movies"), "video", "0", "1");
@@ -880,6 +881,28 @@ private:
         return box;
     }
 
+    // A list that writes `choice.name = value` to d2d.cfg as one's picked; a value d2d.cfg has that isn't listed is added to it.
+    QComboBox* cfgChoiceBox(const d2d::extras::Choice& choice, const std::string& now, QWidget* parent) {
+        // The wheel scrolls the page it's on, never the list.
+        struct StillBox : QComboBox {
+            using QComboBox::QComboBox;
+            void wheelEvent(QWheelEvent* event) override { event->ignore(); }
+        };
+        auto* box = new StillBox(parent);
+        for (const auto& value : choice.values)
+            box->addItem(QString::fromUtf8(value.label.data(), qsizetype(value.label.size())), QString::fromUtf8(value.saved.data(), qsizetype(value.saved.size())));
+        const QString saved = QString::fromStdString(now);
+        if (box->findData(saved) < 0) box->addItem(saved, saved);
+        box->setCurrentIndex(box->findData(saved));
+        connect(box, &QComboBox::currentIndexChanged, this, [this, box, key = std::string(choice.name)] {
+            const auto file = d2d::userdir::user_dir("d2d") / "d2d.cfg";
+            if (!d2d::userdir::save_cfg(file, { { key, box->currentData().toString().toStdString() } }))
+                QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(file)));
+        });
+        return box;
+    }
+
+    // Greys out the renderers this computer can't use; Software always stays.
     void allowRenderers(const QStringList& usable) {
         auto* rows = qobject_cast<QStandardItemModel*>(renderer_->model());
         for (int row = 0; rows && row < renderer_->count(); ++row) {
@@ -915,7 +938,7 @@ private:
         return cfg;
     }
 
-    // d2d's on/off options (extras.hpp), those the game's Options > D2D Options has, and the frame cap.
+    // d2d's options (extras.hpp), those the game's Options > D2D Options has, less those the main window has, and the frame cap.
     // Read again at each opening: the game writes them too. Each box is kept as it's ticked.
     void showGameOptions() {
         const auto cfg = gameConfig();
@@ -949,6 +972,24 @@ private:
             if (is_look) look = box;
             if (d2d::extras::in_look(extra.name)) look_parts.emplace_back(box, std::string(extra.name));
         }
+        // Those with a value each that the main window hasn't already; the frame cap has its own box below.
+        for (const auto& choice : d2d::extras::kChoices) {
+            if (choice.name != "scale" && choice.name != "view_width" && choice.name != "touch_controls") continue;
+#ifdef Q_OS_ANDROID
+            if (choice.name != "view_width") continue;   // no window there, and touch is how it's played
+#endif
+            auto* row = new QHBoxLayout;
+            row->addWidget(new QLabel(QString::fromUtf8(choice.label.data(), qsizetype(choice.label.size())), page));
+            row->addWidget(cfgChoiceBox(choice, d2d::extras::value(cfg, choice), page));
+            row->addStretch();
+            auto* tip = new QLabel(QString::fromUtf8(choice.tip.data(), qsizetype(choice.tip.size())), page);
+            tip->setWordWrap(true);
+            tip->setIndent(24);
+            tip->setStyleSheet("color: gray;");
+            groups[std::size_t(choice.group)]->addLayout(row);
+            groups[std::size_t(choice.group)]->addWidget(tip);
+        }
+        for (auto* group : groups) group->parentWidget()->setVisible(group->count() > 0);   // Picture's are all on the main window
         // look_3d and its parts are one write: all kept, or none and every box stays as it was.
         if (look) connect(look, &QCheckBox::toggled, &dialog, [this, look, look_parts = std::move(look_parts)](bool checked) {
             const std::string setting = checked ? "1" : "0";

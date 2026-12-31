@@ -539,7 +539,41 @@ static bool        g_touch_controls = false;
 #endif
 static bool        g_fullscreen = false; // d2d.cfg fullscreen = 1 (Alt+Enter flips and saves it)
 static bool        g_widescreen = false; // d2d.cfg widescreen = 1 / --widescreen: the game view widens to the window
-static int         g_forced_view_w = 0;  // --view-width: the widescreen width, else the window's aspect
+static int         g_forced_view_w = 0;  // --view-width / d2d.cfg view_width: the widescreen width, else the window's aspect
+constexpr int kWideWindow = 1066;        // a widescreen window's width at scale 1: 16:9
+
+// The window at `scale`, before the display's own scaling.
+static int window_width(int scale) { return (g_widescreen ? kWideWindow : int(kScreenWidth)) * scale; }
+
+// The window as Window size and Widescreen have it now; one that fills the screen takes it when it's a window again.
+static void resize_window(SDL_Window* window) {
+    SDL_SetWindowResizable(window, g_widescreen);
+    if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) != 0) SDL_RestoreWindow(window);
+    const int wide = window_width(g_scale), high = int(kScreenHeight) * g_scale;
+    if (!SDL_SetWindowSize(window, wide, high)) d2d::log::warn("window size: {}", SDL_GetError());
+    // It grows from its top left: centred if that takes it off the display (Wayland places its windows itself).
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    SDL_Rect room{};
+    int left = 0, top = 0;
+    if ((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0 || !SDL_GetDisplayUsableBounds(display, &room) || !SDL_GetWindowPosition(window, &left, &top)) return;
+    if (left + wide > room.x + room.w || top + high > room.y + room.h)
+        SDL_SetWindowPosition(window, int(SDL_WINDOWPOS_CENTERED_DISPLAY(display)), int(SDL_WINDOWPOS_CENTERED_DISPLAY(display)));
+}
+
+// The Window sizes the window's display has room for, a bit each by extras::kScales; 1x always.
+static unsigned scales_that_fit(SDL_Window* window) {
+    SDL_Rect room{};
+    unsigned fit = 1;
+    if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room)) return fit;
+    for (int scale = 2; scale <= int(std::size(d2d::extras::kScales)); ++scale)
+        if (window_width(scale) <= room.w && int(kScreenHeight) * scale <= room.h) fit |= 1U << unsigned(scale - 1);
+    return fit;
+}
+
+// The scaling's d2d.cfg name (scale_mode_named's way back).
+static const char* scale_mode_name(SDL_ScaleMode mode) {
+    return mode == SDL_SCALEMODE_LINEAR ? "linear" : mode == SDL_SCALEMODE_PIXELART ? "pixelart" : "nearest";
+}
 
 // What a failed join shows (tcpip-menu.md, "Join errors"): game.exe's
 // "Cannot Connect to Server" (0x145b) when the host doesn't answer, its
@@ -671,7 +705,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     win.scale_mode = g_scale_mode;
     win.renderer_name = g_renderer;
     win.vsync = g_fps_cap <= 0;   // a set cap is the sleep's alone: a present held to the next refresh after it would miss the rate
-    if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? 1066 : 0)) { win.close(); SDL_Quit(); return 1; }
+    if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? kWideWindow : 0)) { win.close(); SDL_Quit(); return 1; }
     apply_safe_inset(win);
     SentryFrameAttachment crash_frame;
 #ifdef D2D_WITH_SENTRY
@@ -1015,6 +1049,72 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), enabled ? d2d::palette::kContrastMin : d2d::palette::kContrastMax);
         }
         if (scene && kExtraFlags[index].second == &g_coop_lobby) title = title_ui(*scene, g_coop_lobby);   // its button's words
+    };
+    // D2D Options' values (extras::kChoices): as they run now, then each as the menu changes it. Those that count from the
+    // next start are only kept.
+    auto& choice_now = session.game_menu.choice_now;
+    auto& choice_offered = session.game_menu.choice_offered;
+    const auto offer = [&](std::string_view name, std::string now) {
+        const std::size_t index = d2d::extras::choice_index(name);
+        choice_now[index] = std::move(now);
+        choice_offered[index] = (1U << d2d::extras::kChoices[index].values.size()) - 1;
+    };
+    const auto off_on = [](bool enabled) { return std::string(enabled ? "1" : "0"); };
+    offer("touch_controls", off_on(g_touch_controls));
+    offer("fullscreen", off_on(g_fullscreen));
+    offer("scale", std::to_string(g_scale));
+    offer("widescreen", off_on(g_widescreen));
+    offer("view_width", std::to_string(g_forced_view_w));
+    offer("scalemode", scale_mode_name(g_scale_mode));
+    offer("fps_cap", std::to_string(g_fps_cap));
+    offer("renderer", g_renderer);
+    offer("video", off_on(g_video));
+    constexpr std::size_t kFullscreen = d2d::extras::choice_index("fullscreen"), kScale = d2d::extras::choice_index("scale");
+    constexpr std::size_t kRenderer = d2d::extras::choice_index("renderer");
+    choice_offered[kRenderer] = 0;                              // until the menu's page asks which work here
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+    // A phone or tablet has no window, and no other way back into the menu than touch.
+    choice_offered[kFullscreen] = choice_offered[d2d::extras::choice_index("touch_controls")] = 0;
+#endif
+    bool was_fullscreen = (SDL_GetWindowFlags(win.window) & SDL_WINDOW_FULLSCREEN) != 0;
+    session.on_choice = [&](std::size_t index, const std::string& picked) {
+        const auto name = d2d::extras::kChoices[index].name;
+        if (name == "fullscreen") {
+            if (!SDL_SetWindowFullscreen(win.window, picked == "1")) d2d::log::warn("fullscreen: {}", SDL_GetError());
+        } else if (name == "scale") {
+            g_scale = std::clamp(std::atoi(picked.c_str()), 1, 8);
+            resize_window(win.window);
+        } else if (name == "widescreen") {
+            g_widescreen = picked == "1";
+            resize_window(win.window);
+        } else if (name == "view_width") {
+            g_forced_view_w = std::clamp(std::atoi(picked.c_str()), 0, kMaxViewWidth);
+        } else if (name == "scalemode") {
+            if (const auto mode = scale_mode_named(picked)) win.scale_mode = g_scale_mode = *mode;
+            if (win.texture) SDL_SetTextureScaleMode(win.texture, win.scale_mode);
+        } else if (name == "fps_cap") {
+            g_fps_cap = std::clamp(std::atoi(picked.c_str()), 0, 1000);
+            win.vsync = g_fps_cap <= 0;
+            SDL_SetRenderVSync(win.renderer, win.vsync ? 1 : 0);
+        }
+    };
+    // Each frame the menu's up: a fullscreen switched elsewhere (Alt+Enter), the sizes this display holds, and once the
+    // renderers that work here (it opens each, so not before D2D Options is).
+    bool renderers_asked = false;
+    const auto refresh_choices = [&] {
+        const bool fullscreen = (SDL_GetWindowFlags(win.window) & SDL_WINDOW_FULLSCREEN) != 0;
+        if (fullscreen != was_fullscreen) choice_now[kFullscreen] = off_on(fullscreen);
+        was_fullscreen = fullscreen;
+        if (!session.game_menu.open) return;
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
+        choice_offered[kScale] = fullscreen ? 0 : scales_that_fit(win.window);
+#else
+        choice_offered[kScale] = 0;
+#endif
+        if (session.game_menu.in_extras() && !std::exchange(renderers_asked, true))
+            for (const auto& name : usable_renderers())
+                if (const std::size_t listed = d2d::extras::value_index(d2d::extras::kChoices[kRenderer], name); listed < std::size(d2d::extras::kRenderers))
+                    choice_offered[kRenderer] |= 1U << listed;
     };
     if (!g_no_save) session.key_dir = save_dir;                 // <name>.key and default.key beside the saves, as game.exe keeps them
     session.shot_dir = g_user_dir / "screenshots";
@@ -1637,6 +1737,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             std::memory_order_relaxed);
         if (channel.active()) channel.pump();
 
+        refresh_choices();
         // The game is the in-game screen's size (screen.hpp), which widens to
         // the window's aspect (--widescreen); the menus, cinematics and endgame
         // stay 800x600.
@@ -2930,7 +3031,7 @@ int main(int argc, char** argv) try {
     // controls at its edges, unless d2d.cfg says `widescreen = 0`.
     if (cfg["widescreen"] != "0") g_widescreen = true;
 #endif
-    g_forced_view_w  = std::clamp(view_width, 0, kMaxViewWidth);
+    g_forced_view_w  = std::clamp(view_width > 0 || !cfg.contains("view_width") ? view_width : std::atoi(cfg["view_width"].c_str()), 0, kMaxViewWidth);
     g_ladder_runewords = cfg["ladder_runewords"] != "0";
     if (cfg.contains("npc_speech")) g_npc_speech = std::clamp(std::atoi(cfg["npc_speech"].c_str()), 0, 2);
     if (cfg.contains("resolution")) g_resolution_setting = std::atoi(cfg["resolution"].c_str());

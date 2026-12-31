@@ -25,10 +25,10 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
     app.add_option("--seed", options.map_seed, "Map seed (act 1 layout and the Blood Moor)");
     app.add_option("--devctl", options.devctl_path,
                    "Unix-socket dev-control channel path");
-    app.add_option("--scale", options.scale, "Window scale (game renders at 800x600)")
+    app.add_option("--scale", options.scale, "Window scale (game renders at 800x600; also `scale =` in d2d.cfg)")
         ->check(CLI::Range(1, 8));
     app.add_option("--view-width", options.view_width,
-                   "Widescreen game view's width, 800.." + std::to_string(kMaxViewWidth) + " (else it follows the window's aspect; also `widescreen = 1` in d2d.cfg)")
+                   "Widescreen game view's width, 800.." + std::to_string(kMaxViewWidth) + " (else it follows the window's aspect; also `widescreen = 1` and `view_width =` in d2d.cfg)")
         ->check(CLI::Range(int(kScreenWidth), kMaxViewWidth));
     app.add_flag  ("--widescreen", options.widescreen,
                    "Widen the in-game view to the window's aspect (menus stay 800x600)");

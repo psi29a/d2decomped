@@ -24,7 +24,8 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 |---|---|
 | Join an original game.exe host (your network only) | `d2d --join 192.168.50.68` |
 | Skip the intro movies | `--no-video` |
-| Bigger window | `--scale 2` |
+| Bigger window | Esc, Options, D2D Options, Window, Window size, or the launcher's **Game options...** (`scale = 2` in `d2d.cfg`). For one run: `--scale 2` |
+| See more of the world on a wide screen | D2D Options, Window, Widescreen, and Widescreen width to fix how wide (`widescreen = 1`, `view_width = 1066`). For one run: `--widescreen`, `--view-width 1066` |
 | game.exe's 640x480 game screen: a bigger HUD and panels, as on a phone | Video Options' Resolution in game, the launcher's Resolution, or `resolution = 0` in `d2d.cfg` |
 | Upscale filter (default `pixelart`; also in the launcher) | `--toggle scalemode=nearest` (or `linear`) |
 | Let the graphics card draw the game (default `software`; also in the launcher). Direct3D 12 and Metal are untested: tell us how they do | `--renderer vulkan`, `direct3d12` or `metal` (or `renderer =` in `d2d.cfg`); `--list-renderers` prints what your computer can use |
@@ -39,7 +40,7 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Walk with W, A, S, D (they stop firing Swap Weapons, Character and Skill Speed Bar) | D2D Options, Controls, Walk with W A S D (or `--toggle wasd_move=on`) |
 | Attack or cast from a mouse's extra buttons | Configure Controls' first two rows, Attack / Use and Right-hand Skill (`--toggle click_keys=off` hides them) |
 | Step the game one 40 ms tick a frame, not by the wall (headless) | `--headless --devctl /tmp/d2d.sock --frame-clock stepping` (channel: [docs/control_channel.md](../../docs/control_channel.md); the script must enter a game for World ticks to advance) |
-| Cap the frame rate (default: the display's refresh; 60 where no refresh is known) | `--fps-cap 60` (or `fps_cap = 60` in `d2d.cfg`) |
+| Cap the frame rate (default: the display's refresh; 60 where no refresh is known) | D2D Options, Picture, Frames a second, or the launcher's **Game options...** (`fps_cap = 60` in `d2d.cfg`). For one run: `--fps-cap 60` |
 | More log detail | `--log-level debug` |
 | Drive it from a script, no window | `--headless --devctl /tmp/d2d.sock` (verbs: [docs/control_channel.md](../../docs/control_channel.md)) |
 | Every switch | `d2d --help` |
