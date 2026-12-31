@@ -1453,9 +1453,14 @@ auto TowerQuest::join(const QuestBits& quest_bits) -> void {
 
 // The Moldy Tome read (OperateFn 6, FUN_00594e70), then its message
 // 127 heard.
-auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> void {
+// The tome's operate (FUN_00594e70), then its message 127 (FUN_00594960),
+// which runs the marks (LAB_00594890) over every player: here once the first
+// read moved the log, the state being 2 by then.
+auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> bool {
     if (state < 2) { quest::state_to(state, 2); if (log == 0) tome_early = true; }
+    const int log_before = log;
     said(quest_bits, -1, kTome, player);
+    return log != log_before;
 }
 
 auto TowerQuest::talk(const QuestBits& quest_bits, int npc, int player) const -> std::vector<QuestMsg> {

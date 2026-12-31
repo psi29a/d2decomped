@@ -699,7 +699,10 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 return true;
             }
             if (level->npcs[std::size_t(message->npc)].operate_fn == d2d::rules::operate_fn::kMoldyTome) {   // the tome's 127 (FUN_00594960: no NPC check)
-                if (message->string == d2d::rules::TowerQuest::kTome && !closed_at_join[std::size_t(d2d::rules::TowerQuest::kQuest)]) { tower.read_tome(quests(), actor->id); d2d::log::info("The Forgotten Tower: read the Moldy Tome"); }
+                if (message->string == d2d::rules::TowerQuest::kTome && !closed_at_join[std::size_t(d2d::rules::TowerQuest::kQuest)]) {
+                    if (tower.read_tome(quests(), actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });   // FUN_00594960
+                    d2d::log::info("The Forgotten Tower: read the Moldy Tome");
+                }
                 return true;
             }
             const int hc_idx = level->npcs[std::size_t(message->npc)].hc_idx;

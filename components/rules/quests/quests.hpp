@@ -922,7 +922,8 @@ struct TowerQuest {
         return !quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 13) || quest::bit(quest_bits, kQuest, 14);
     }
     // The Moldy Tome read, then its message 127 heard.
-    void read_tome(QuestBits& quest_bits, int player);
+    // True: the log moved, so every player in the game is marked.
+    bool read_tome(QuestBits& quest_bits, int player);
     // What `npc` says about it (FUN_00594c50): blocks at 0x737ed8 by the
     // state (0x7382ac: -1, -1, 0, 1, 2, 3, -1).
     struct E { int npc, string; bool greet; };

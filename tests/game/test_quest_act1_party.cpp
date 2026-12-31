@@ -77,6 +77,13 @@ int main() try {
         party.world.act1_said(rules::monster_ids::kCampCain, 166);
         check(party.world.andy.state == 2 && all_have(party, 2), "Cain's 166: every player marked");
     }
+    {   // The Moldy Tome read (FUN_00594e70, FUN_00594960): every player is marked.
+        QuestParty party(rules::TowerQuest::kQuest, { 4, 4, 4 });
+        auto& world = party.world;
+        party.levels[0].npcs.emplace_back().operate_fn = rules::operate_fn::kMoldyTome;
+        world.apply(cmd::QuestMessage{ .npc = 0, .string = rules::TowerQuest::kTome }, 1000);
+        check(world.tower.log == 1 && all_have(party, 2), "the Moldy Tome: every player marked");
+    }
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;
 } catch (const std::exception& error) {
