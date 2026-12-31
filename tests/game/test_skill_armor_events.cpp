@@ -3,9 +3,9 @@
 // Chilling Armor's bolt (FUN_005cab40) through Fight::return_fire against game.exe's answers
 // (tools/emu/skill_armor_events.py): its missile, level and target, from where the wearer stands. Made-up rows, no
 // game data. --cases FILE: the answers to the oracle's case file.
+#include <ai/units.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
-#include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
 
@@ -15,7 +15,6 @@
 
 #include <cassert>
 #include <cmath>
-#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -36,6 +35,7 @@ constexpr OracleCase kOracleCases[] = {
 #include "skill_armor_events_cases.inc"
 };
 
+// The subtile a cell position is in.
 int subtile(float cells) { return int(std::floor(cells * 5)); }
 
 // d2d's line for a case line, as the oracle's `game` prints one.

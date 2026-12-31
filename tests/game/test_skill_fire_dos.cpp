@@ -9,6 +9,7 @@
 
 #include "case_input.hpp"
 #include "skill_scene.hpp"
+#include "test_data.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -33,6 +34,7 @@ constexpr OracleCase kOracleCases[] = {
 #include "skill_fire_dos_cases.inc"
 };
 
+// The made-up skill and missile rows the two fire dos are cast on.
 d2d::test::TestData rows() {
     d2d::test::TestData test;
     auto& blaze = test.skill(kBlaze, "Blaze");

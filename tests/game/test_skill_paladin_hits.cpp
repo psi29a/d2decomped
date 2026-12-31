@@ -9,6 +9,7 @@
 
 #include "case_input.hpp"
 #include "skill_scene.hpp"
+#include "test_data.hpp"
 
 #include <cassert>
 #include <cstdio>
@@ -30,6 +31,7 @@ constexpr OracleCase kOracleCases[] = {
 #include "skill_paladin_hits_cases.inc"
 };
 
+// The made-up Smite, Sacrifice and Holy Shield rows.
 d2d::test::TestData rows() {
     using d2d::rules::ServerDoFunction;
     using d2d::rules::ServerStartFunction;

@@ -9,6 +9,7 @@
 
 #include "case_input.hpp"
 #include "skill_scene.hpp"
+#include "test_data.hpp"
 
 #include <array>
 #include <cassert>
@@ -33,6 +34,7 @@ constexpr OracleCase kOracleCases[] = {
 #include "skill_state_dos_cases.inc"
 };
 
+// The made-up rows for the self state, Enchant and Chain Lightning.
 d2d::test::TestData rows() {
     d2d::test::TestData test;
     auto& skill = test.skill(kSkill, "Skill");

@@ -624,6 +624,7 @@ auto Fight::frozen_armor_freeze(std::size_t monster_index, int length, int cold_
         stand(monster_index, frozen, now_ms);
     }
 
+// A frame of the player's timed self states: the states that act by themselves, Blaze (FUN_005c9d90) first.
 auto Fight::buff_tick(std::uint32_t now_ms) -> void {
         // FUN_005c9d90: under state blaze, its srvmissilea at the player's subtile, only on a frame its
         // path entered a new one (FUN_006505c0: path +0x34 & 8), and not in a town (FUN_0061ab00, 0x5c9e35).

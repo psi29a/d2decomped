@@ -44,9 +44,12 @@ constexpr OracleCase kOracleCases[] = {
 #include "skill_mon_lays_cases.inc"
 };
 
+// A subtile's middle in cells, and the subtile a cell position is in.
 float centre(int subtile) { return (float(subtile) + 0.5f) / 5; }
+// Its inverse.
 int subtile(float cells) { return int(std::floor(cells * 5)); }
 
+// Give `monster` a life and a maximum in 256ths.
 void set_life(Monster& monster, int life_fine, int max_fine) {
     monster.stats.hit_points = int((std::int64_t(max_fine) + 255) >> 8);
     monster.max_life_frac = monster.stats.hit_points * 256 - max_fine;
