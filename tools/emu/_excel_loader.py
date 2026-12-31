@@ -116,10 +116,9 @@ class Loaders:
         return {row: code.decode("latin-1").rstrip(" \0") for code, row in rows}
 
     def mods(self, record, count):
-        """The property mods at `record` ({code, param, min, max}, 0x10 bytes each) as text; a code of -1 is none. A `state`
-        mod's param (a States row) is left out as "?": d2d's apply_mod finds no state by name."""
+        """The property mods at `record` ({code, param, min, max}, 0x10 bytes each) as text; a code of -1 is none."""
         found = [struct.unpack("<4i", self.e.read(record + 0x10 * at, 0x10)) for at in range(count)]
-        return " ".join("-" if code < 0 else f"{self.properties[code]}/{'?' if self.properties[code] == 'state' else param}/{low}/{high}"
+        return " ".join("-" if code < 0 else f"{self.properties[code]}/{param}/{low}/{high}"
                         for code, param, low, high in found)
 
     def string_id(self, key):

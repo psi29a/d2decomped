@@ -578,6 +578,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             each_player([&](Player& player) {
                 std::vector<std::string_view> active_states;
                 for (const auto& state : player.self_states) if (const auto* skill = game_data->skills.get(state.skill)) active_states.push_back(skill->aurastate);
+                for (const auto name : fight.gear_states(player, false)) active_states.push_back(name);
                 player.character.appearance = game_data->look_of(player.character.items, active_states, d2d::compcode::LookTarget::sprite,
                                                                         int(player.character.header.cls), player.pmode);
             });
@@ -1108,7 +1109,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         // Fight::hurt_side): the leash again after it.
         std::vector<std::pair<float, float>> before_fight;
         for (const auto& player : players) before_fight.emplace_back(player->player.x, player->player.y);
-        fight.world(monsters_about(), now_ms, elapsed, crowd);
+        const bool fought = monsters_about();
+        fight.world(fought, now_ms, elapsed, crowd);
+        if (!fought && !fight.remote_monsters) each_player([&](Player&) { fight.gear_aura_frame(now_ms); });   // a town's; out of one Fight::aura_pulse runs it
         leash(before_fight);
         fissure_frame(*level, npc_states, true, now_ms);         // the objects' timers after the commands and the fight
         for (const auto& neighbour : level->nearby)
