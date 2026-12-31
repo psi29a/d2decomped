@@ -241,6 +241,7 @@ struct MercAttack {
 // x, y)`: 0 about, 1 away (spots in subtiles), 2 run at the foe; true when
 // it sets off. `x`, `y`, `foe_x`, `foe_y`: subtiles.
 template <class TryMove>
+// FUN_005e5050 and FUN_005e4d30 as above; `foe_x`, `foe_y` the foe's subtile.
 MercAttack merc_attack(const MercFightView& view, int& chance_growth, int x, int y, int foe_x, int foe_y, Rng& seed, TryMove&& move) {
     using Kind = MercAttack::Kind;
     const bool melee_class = view.cls == 0x152 || view.cls == 0x230 || view.cls == 0x231;

@@ -133,7 +133,7 @@ The merc's hireling.txt row at its level (`FUN_006562f0`, row +0x1c Level).
 A table: DefaultChance, then per Skill1..6 it has (`FUN_006442a0` > 0) that
 isn't an aura already on (+0x230 1 and its state set) the running sum of
 Chance + ChancePerLvl × (level − Level) / 4 (skill 0x29 only within its
-level / 2 + 4 of the foe). A rand(sum + 1) on its seed: at DefaultChance or
+level / 2 + 4 of the foe, FUN_006416d0: each axis less both half sizes). A rand(sum + 1) on its seed: at DefaultChance or
 over, the first skill whose sum covers it — an aura (Skills.txt +4 & flag)
 starts (`FUN_005701b0`), else `FUN_005dead0(Mode, skill, foe)`. Under:
 roguehire fires MonStats Skill1 in Sk1mode; act2hire (and act3hire, the

@@ -17,6 +17,7 @@
 #include <exception>
 #include <vector>
 
+// Each dumped case of FUN_005e5050 through rules::merc_attack.
 int main() try {
     using Kind = d2d::rules::MercAttack::Kind;
     struct Tried { int x, y, found; };

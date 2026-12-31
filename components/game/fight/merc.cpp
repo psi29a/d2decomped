@@ -576,6 +576,8 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         // The attack think's two tests on a foe: its gap (merc_gap) and in melee (FUN_00622c40). FUN_005e5050 runs at
         // the foe while the gap is over 2 or it isn't in melee, so the run ends by the same two: a looser one (the
         // cells between their centres) stopped a run the next think set off again, and the merc stood there.
+        // `range` is Inferno's reach (FUN_006416d0).
+        struct FoeReach { int gap = 0, range = 0; bool melee = false; };
         const auto foe_reach = [&](const Monster& target) {
             const int at_x = sub(unit.x), at_y = sub(unit.y), foe_x = sub(target.unit.x), foe_y = sub(target.unit.y);
             const auto* target_type = target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size()
@@ -587,13 +589,13 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             const bool melee = type_info && d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - at_x, foe_y - at_y, type_info->size, target_size),
                                                                     type_info->melee_rng, tentacle, 0,
                                                                     [&] { return d2d::rules::sight_blocked(at_x, at_y, type_info->size, foe_x, foe_y, target_size, wall804); });
-            return std::pair{ d2d::rules::merc_gap(at_x, at_y, size, foe_x, foe_y), melee };
+            return FoeReach{ .gap = d2d::rules::merc_gap(at_x, at_y, size, foe_x, foe_y), .range = d2d::rules::unit_range(foe_x - at_x, foe_y - at_y, type_info->size, target_size), .melee = melee };
         };
         if ((actor->merc->mode == "WL" || actor->merc->mode == "RN") && actor->merc_chase) {       // at a foe: in reach (or it's gone), think again
             bool done = !valid_target() || !mode_live(monsters[std::size_t(actor->merc_target)]);
             if (!done) {
-                const auto [gap, melee] = foe_reach(monsters[std::size_t(actor->merc_target)]);
-                done = gap <= 2 && melee;
+                const FoeReach reach = foe_reach(monsters[std::size_t(actor->merc_target)]);
+                done = reach.gap <= 2 && reach.melee;
             }
             if (done) {
                 set("NU");
@@ -674,10 +676,10 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             const auto& target = monsters[std::size_t(actor->merc_target)];
             const int foe_x = sub(target.unit.x), foe_y = sub(target.unit.y), difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
             const auto* skill1 = skill_named(type_info->skill[0]);
-            const auto [gap, melee] = foe_reach(target);
+            const FoeReach reach = foe_reach(target);
             d2d::rules::MercFightView fight_view{ .cls = actor->merc_npc->hc_idx, .level = actor->merc_st.level, .aip1 = type_info->diff[std::size_t(difficulty)].aip[0],
-                .gap = gap, .distance = target_gap + 1,
-                .melee = melee,
+                .gap = reach.gap, .distance = reach.range,
+                .melee = reach.melee,
                 .row = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), actor->character.header.merc_type, actor->merc_st.level), .ids = actor->merc_ids, .levels = actor->merc_levels,
                 .skill1 = skill1 ? skill1->id : -1, .sk1mode = monster_mode(type_info->sk_mode[0], 4),
                 .owner_x = sub(actor->player.x), .owner_y = sub(actor->player.y) };

@@ -82,6 +82,7 @@ def merc_attack(s, seed, sk, move, mutant=None):
     if chance <= roll: s["ai14"] += 10; use = False
     else: s["ai14"] = 0; use = True
     def pick():
+        """FUN_005e4d30: the running sum of the skills it may use, then one roll."""
         row = row_for(s["rows"], s["hid"], s["level"])
         if row is None: return
         d = max(s["level"] - row["level"], 0)
@@ -130,6 +131,7 @@ def merc_attack(s, seed, sk, move, mutant=None):
 
 
 def main():
+    """Runs the cases through game.exe and the port; --dump and --mutation-check as above."""
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
     cases = int(args[0]) if args else 2000
     rng = random.Random(int(args[1]) if len(args) > 1 else 1)
@@ -164,6 +166,7 @@ def main():
     e.hook(0x5de080, lambda e: out(("stand", e.arg(0))), 1)
     e.hook(0x540e60, lambda e: 0, 2)
     def setoff(e):
+        """FUN_005a7c20: records the spot and whether the move found a path."""
         ok = cur["moves"].random() >= cur["s"]["fails"]
         cur["spots"].append((e.r32(e.arg(1) + 0xc) & 0xffff, e.r32(e.arg(1) + 0x10) & 0xffff))
         out(("move", int(ok)))
@@ -218,12 +221,14 @@ def main():
         cur.update(s=s, out=[], moves=random.Random(case), sizes={merc_u: size, tgt: foe_size, owner: 2}, spots=[])
         e.call(0x5e5050, cls, owner, tgt, merc_u + 0x20, params, ecx=game, edx=merc_u)
         got = (cur["out"], e.r32(ai + 0x14), (e.r32(merc_u + 0x20), e.r32(merc_u + 0x24)))
-        def port(mutant):                                               # the port, on the same case
+        def port(mutant, case=case, s=s):
+            """The port on this case, with one rule broken when `mutant` names it."""
             moves, seed, s2, port_out = random.Random(case), think.Seed(*s["seed"]), dict(s), []
-            def move(kind):
+            def move(what, moves=moves, seed=seed, port_out=port_out):
+                """A move of the port: the same path answers game.exe got."""
                 ok = moves.random() >= s["fails"]
                 port_out.append(("move", int(ok)))
-                if kind == "about":                                        # FUN_005df530's three steps
+                if what == "about":                                        # FUN_005df530's three steps
                     seed.step(); seed.rand(4); seed.step(); seed.step()
                 return ok
             res = merc_attack(s2, seed, sk, move, mutant)
