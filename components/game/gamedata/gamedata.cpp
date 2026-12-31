@@ -10,6 +10,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 #include "spawning.hpp"
+#include "tile_files.hpp"   // IWYU pragma: keep
 
 #include <compcode.hpp>
 #include <disguise.hpp>
@@ -1266,7 +1267,7 @@ void finish_level(Level& level) {
     // Each DT1 once: a level laid again keeps its lookup.
     if (level.lookup_dt1s > level.dt1s.size()) level.lookup_dt1s = 0;
     for (std::size_t file = level.lookup_dt1s; file < level.dt1s.size(); ++file)
-        for (const auto& tile : level.dt1s[file].tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
+        for (const auto& tile : level.dt1s[file]->tiles()) level.tile_lookup.try_emplace(tile_key(tile.style, tile.sequence, tile.type), &tile);
     level.lookup_dt1s = level.dt1s.size();
     // Collision grid from the same tiles the renderer draws: floors
     // (type 0) and walls/objects, but not shadows (13) or roofs (15).
@@ -1309,21 +1310,24 @@ void finish_level(Level& level) {
     level.tile_walk = level.walk;
 }
 
-LevelDt1s load_level_dt1s(Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, int type, d2d::dt1::Pixels pixels) {
+LevelDt1s load_level_dt1s(const GameData& game_data, Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets) {
     LevelDt1s dt1s;
-    dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, type);
+    dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, level.type);
     std::vector<std::pair<const d2d::drlg::Dt1File*, std::string>> files;
     for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)   // File 1..32: the row's 60-byte names (FUN_0061eb40)
-        if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == type)
+        if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == level.type)
             for (int i = 0; i < 32; ++i)
                 if (dt1s.heads.by_bit[std::size_t(i)]) files.emplace_back(dt1s.heads.by_bit[std::size_t(i)], std::string(assets.lvl_types.get(row, "File " + std::to_string(i + 1))));
     for (std::size_t k = 0; k < 3; ++k)
         if (dt1s.heads.always[k]) files.emplace_back(dt1s.heads.always[k], std::array{ "Act1/Outdoors/Blank.dt1", "Act1/Barracks/InvisWal.dt1", "Act1/Barracks/Warp.dt1" }[k]);
-    level.dt1s.reserve(files.size());                      // archive points into it
+    level.dt1s.reserve(files.size());
     for (const auto& [file_key, file] : files) {
-        auto bytes = mpqs.try_read(R"(data\global\tiles\)" + ds1_path_to_mpq(file));
-        if (!bytes) continue;
-        try { dt1s.archive[file_key] = &level.dt1s.emplace_back(*bytes, pixels); } catch (const std::exception& error) { d2d::log::warn("level {}: {}: {}", level.id, file, error.what()); }
+        try {
+            auto archive = game_data.tile_files->get(mpqs, R"(data\global\tiles\)" + ds1_path_to_mpq(file));
+            if (!archive) continue;
+            dt1s.archive[file_key] = archive.get();
+            level.dt1s.push_back(std::move(archive));
+        } catch (const std::exception& error) { d2d::log::warn("level {}: {}: {}", level.id, file, error.what()); }
     }
     return dt1s;
 }
@@ -2365,7 +2369,7 @@ bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::
     const auto outdoor_level = d2d::rules::level_ids::act_of(level.id) == 2 ? d2d::drlg::act3_outdoor_level(assets.levels, game_data.layouts.act3_layout, level.id)
                                                                             : d2d::drlg::outdoor_level(assets.levels, game_data.layouts.layout_of(level.id), level.id);
     if (outdoor_level.rect.width == 0) { d2d::log::warn("{}: the layout didn't place it", level.name); return false; }
-    const auto dt1s = load_level_dt1s(level, mpqs, assets, level.type, game_data.tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
+    const auto dt1s = load_level_dt1s(game_data, level, mpqs, assets);
     assets.data.dt1s = &dt1s.heads;                          // stamps pick their shadows as they go (game.exe's rolls)
     auto outdoor = d2d::drlg::generate_outdoor(assets.data, outdoor_level, d2d::drlg::level_seed(game_data.map_seed, level.id));
     assets.data.dt1s = nullptr;
@@ -2439,7 +2443,7 @@ bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::Out
     level.ds1 = d2d::ds1::Map(width, height, 4, 2);
     level.world_x = rect[0];
     level.world_y = rect[1];
-    const auto dt1s = load_level_dt1s(level, mpqs, assets, level.type, game_data.tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
+    const auto dt1s = load_level_dt1s(game_data, level, mpqs, assets);
     const auto placed = set_level_tiles(level, assets, dt1s, made, {}, notes);
     const auto walks = walk_slot_flags(assets, game_data, level.id);     // every room is a preset's (FUN_00667970)
     for (auto& flags : level.room_flags) flags |= walks;
@@ -2501,7 +2505,7 @@ void lay_camp_picks(GameData& game_data, const d2d::drlg::OutdoorAssets& assets,
     const auto list = d2d::drlg::room_dt1_list(preset->second.dt1_mask, heads->second);
     if (list.size() != town.dt1s.size()) return;
     LevelDt1s dt1s{ heads->second, {} };
-    for (std::size_t index = 0; index < list.size(); ++index) dt1s.archive[list[index]] = &town.dt1s[index];
+    for (std::size_t index = 0; index < list.size(); ++index) dt1s.archive[list[index]] = town.dt1s[index].get();
     town.assets = &assets;                                // lay_tiles reads these three, relevel again later
     town.tile_dt1s = std::move(dt1s);
     town.preset_split = std::move(made);

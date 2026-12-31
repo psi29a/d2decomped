@@ -2,6 +2,7 @@
 """The Shadows' inits (docs/research/re/pet-ai.md) against ports.
 
     uv run python shadow_init.py [cases] [seed] [--dump out.inc]
+    uv run python shadow_init.py --mutation-check
 
 FUN_005eb490 (ShadowMaster's init, MonAI 106) runs natively in game.exe on random setups,
 its eligibility (FUN_005eab20) and levels (FUN_005eb420) too, the skill
@@ -15,12 +16,14 @@ logged. FUN_005eaf50 (ShadowWarrior's init, 105) and FUN_005ecb70 (the
 Raven's, 107) too: the MonAI rows' second word at 0x73ca18. The ports must
 give the same log and AI control. Prints `ok`.
 """
+# gaps-runs: FUN_005eab20 FUN_005eabf0 FUN_005eaf50 FUN_005eb420 FUN_005eb490 FUN_005ecb70
 import random
 import struct
 import sys
 
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
+import branch_mutants
 import emu
 from merc import Seed
 
@@ -213,7 +216,31 @@ def dump_ai(s):
                               int(a["target"] and st2 > 0 and st2 in a["target_states"]), int(bool(row.get("flags", 0) & 4)), -1 if a["aura"] is None else a["aura"], ai_ok(s, a)]))
 
 
+# The mutation check's targets (entry, size).
+MUTATED = ((0x5eb490, 298), (0x5eaf50, 71), (0x5ecb70, 76), (0x5eabf0, 324), (0x5eab20, 196), (0x5eb420, 99))
+
+
+def differs(e, cases, seed):
+    """Whether the ports and game.exe disagree on one of `cases` setups."""
+    rng, mark = random.Random(seed), e.brk
+    for _ in range(cases):
+        e.brk = mark
+        s = setup(rng)
+        log, ctrl, _ = run_game(e, s, 0x5eb490)
+        want = master_init(s)
+        if (log, ctrl) != (want[0], [v & MASK for v in want[1]]): return True
+        e.brk = mark
+        if run_game(e, s, 0x5eaf50)[1] != warrior_init(s): return True
+        e.brk = mark
+        s["ai"] = ai_setup(rng, s)
+        if run_game(e, s, 0x5eabf0) != ai_ok(s, s["ai"]): return True
+        e.brk = mark
+        if run_game(e, s, 0x5ecb70) != raven_init(s): return True
+    return False
+
+
 def main():
+    """Check, dump or mutation-check."""
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
     cases = int(args[0]) if args else 2000
     rng = random.Random(int(args[1]) if len(args) > 1 else 1)
@@ -221,6 +248,9 @@ def main():
     ais = []
     e = emu.Emu()
     install(e)
+    if "--mutation-check" in sys.argv:
+        # FUN_005ecb70 has no branch: the 1 it adds to aip3 (LAB_005ecb90) instead.
+        return 1 if branch_mutants.check(e, MUTATED, lambda _: differs(e, 300, 1), {0x5ecb70: 0x5ecb92}) else 0
     mark, bad, gave, usable = e.brk, 0, 0, 0
     for case in range(cases):
         e.brk = mark
