@@ -3708,7 +3708,9 @@ address	name	evidence
 005e5730	minion_formation_offset	computes (dx, dy) offset from minion to leader; AI/?
 005e5870	minion_formation_walk	minion escort formation movement; AI/?
 005e5b70	suicide_minion_think	suicide minion approach and explosion; AI/?
+005e6020	generic_spawner_pick_class	the region population type at a unit-seed step if MonStats genericSpawn, else the first that has it, else 0x1f0; always returns 1; tools/emu/spawner_class.py
 005e6190	generic_spawner_init	runs nest init FUN_005f6630 and sets spawn class +0x3c = -1
+005e61b0	generic_spawner_think	picks the class once (FUN_005e6020, control +0x3c); within 21 lets a young out every aip1 frames until aip3, then leaves
 005e6300	blood_raven_init	Blood Raven init; AI/?
 005e6860	town_npc_turn	NPC facing turn; AI/?
 005e6ae0	town_npc_path_patrol	NPC DS1 path following; AI/?

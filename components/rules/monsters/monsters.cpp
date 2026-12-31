@@ -87,6 +87,21 @@ Region monster_region(const Monsters& monsters, const LevelMon& level_mon, int d
     return region;
 }
 
+// FUN_005e6020: of the region's population types (the first `spawns`, its count +0x10), the one at a draw on the
+// unit seed if its MonStats has genericSpawn, else the first that does, else class 0x1f0. It always answers one,
+// so FUN_005e61b0's leave for none (its `al` 0) never runs. With no population type it draws nothing and looks
+// at the first slot, a joined type's if there is one.
+int spawner_class(const Monsters& monsters, const Region& region, Rng& unit_seed) {
+    const std::size_t count = std::min(region.spawns, region.types.size());
+    const auto takes = [&](int row) { return row >= 0 && std::size_t(row) < monsters.types.size() && monsters.types[std::size_t(row)].generic_spawn; };
+    if (region.types.empty()) return -1;
+    const auto drawn = std::size_t(unit_seed(int(count)));     // no step for 0
+    if (const int row = region.types[drawn].first; takes(row)) return row;
+    for (std::size_t index = 0; index < count; ++index)
+        if (takes(region.types[index].first)) return region.types[index].first;
+    return -1;
+}
+
 // FUN_00547bc0 (ECX the game's regions by level, EDX the unit's room, the
 // unit): rows 0xc3, 0xc4, 0x126, 0x128 take none; else the level region's
 // entry for the row (+0x14, 0x34 bytes each, the count at +0x12). A row it

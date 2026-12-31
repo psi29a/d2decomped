@@ -1220,6 +1220,14 @@ a fetish walks at that unit while it's about.
 `tools/emu/mon_ais_act1.py` gives Fetish scenes a command (QuillRat's
 stay without).
 
+### GenericSpawner's class (AI 129, the evil hut)
+
+`FUN_005e6190` (init) sets AI control `+0x3c` to -1. The think `FUN_005e61b0`, with a target and `+0x3c` still -1, calls `FUN_005e6020`: of its level's region's population types (`FUN_00547bb0`, count `+0x10`), the one at a step of the hut's unit seed if its MonStats has `genericSpawn` (`+0xc` bit 21), else the first that does, else 0x1f0. It always returns 1, so the think's leave when it returns 0 never runs. With no types it takes no step.
+
+The class doesn't decide the young: `FUN_0056e620` reads it (`FUN_0058f710`) only for a row with no MonStats `spawn`, and evilhut's is `imp1`. `FUN_00571f90` (`0x572101`) sends it to the client for class 0x210 (S->C `0x98`; `FUN_004b1240` writes it to the client unit's data `+0x40`; what reads that is not traced).
+
+d2d: `rules::spawner_class`, from the hut's think prep (`ai/act5.cpp`), kept in `ai_state3`; the `0x98` message isn't ported. `tools/emu/spawner_class.py` (500 cases), `test_spawner_class_cases`, `test_spawner_class`. What a player sees: nothing by itself; the hut's later unit-seed rolls fall where game.exe's do.
+
 ## AI control lifecycle and minion group management (AiGeneral.cpp)
 
 A monster's AI state is held in a 0x40-byte block allocated by `FUN_0058ebc0` (`ai_control_alloc`, `.\Ai\AiGeneral.cpp` line 0x1b). It initialises:
