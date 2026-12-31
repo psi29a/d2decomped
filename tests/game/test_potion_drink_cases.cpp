@@ -44,12 +44,12 @@ std::pair<std::string, std::string> split(const std::string& line) {
 }
 
 // An H case: the state's stat per frame, its frames and the drinker's seed after.
-std::string heal(World& world, d2d::test::TestData& test, std::istringstream& in) {
+std::string heal(World& world, d2d::test::TestData& test, std::istringstream& words) {
     using namespace d2d::d2s;
     std::string unit, kind;
     int cls = 0, vit = 0, ene = 0, calc = 0, len = 0, old = 0, left = 0;
     std::uint32_t low = 0, high = 0;
-    in >> unit >> cls >> vit >> ene >> kind >> calc >> len >> old >> left >> low >> high;
+    words >> unit >> cls >> vit >> ene >> kind >> calc >> len >> old >> left >> low >> high;
     const bool life = kind == "l";
     test.data.rules.potions.insert_or_assign("hxx", d2d::rules::Tables::Potion{ life ? calc : 0, life ? 0 : calc, len });
     auto& hero = *world.actor;
@@ -83,11 +83,11 @@ std::string heal(World& world, d2d::test::TestData& test, std::istringstream& in
 }
 
 // An R case: life and mana after, in 256ths.
-std::string rejuv(World& world, d2d::test::TestData& test, std::istringstream& in) {
+std::string rejuv(World& world, d2d::test::TestData& test, std::istringstream& words) {
     using namespace d2d::d2s;
     std::string unit;
     int cls = 0, life = 0, max_life = 0, mana = 0, max_mana = 0, pct_life = 0, pct_mana = 0;
-    in >> unit >> cls >> life >> max_life >> mana >> max_mana >> pct_life >> pct_mana;
+    words >> unit >> cls >> life >> max_life >> mana >> max_mana >> pct_life >> pct_mana;
     test.data.rules.potions.insert_or_assign("rxx", d2d::rules::Tables::Potion{ pct_life, pct_mana, 0, true });
     auto& hero = *world.actor;
     if (unit == "m") {
@@ -109,11 +109,11 @@ std::string rejuv(World& world, d2d::test::TestData& test, std::istringstream& i
 }
 
 // An S case: each state on (its frames and stats) and the stamina after.
-std::string state_drink(World& world, d2d::test::TestData& test, std::istringstream& in) {
+std::string state_drink(World& world, d2d::test::TestData& test, std::istringstream& words) {
     using namespace d2d::d2s;
     int mine = 0, other = 0, ends = 0, len = 0, stamina = 0, max_stamina = 0;
     int calcs[3] = {};
-    in >> mine >> other >> ends >> len >> calcs[0] >> calcs[1] >> calcs[2] >> stamina >> max_stamina;
+    words >> mine >> other >> ends >> len >> calcs[0] >> calcs[1] >> calcs[2] >> stamina >> max_stamina;
     const auto compile = [](int value) { return d2d::rules::compile_calc(std::to_string(value), d2d::rules::CalcNames{}); };
     test.data.rules.potions.insert_or_assign("sxx", d2d::rules::Tables::Potion{ 0, 0, 0 });
     auto& spell = test.data.state_spells["sxx"];
@@ -129,10 +129,10 @@ std::string state_drink(World& world, d2d::test::TestData& test, std::istringstr
     hero.character.stats.values[kStamina] = stamina;
     hero.character.stats.values[kMaxStamina] = max_stamina;
     world.fight.potion("sxx", kNow);
-    std::map<std::string, const Fight::Hero::PotionState*> on;
-    for (const auto& state : hero.potion_states) on.emplace(state.state.substr(2), &state);
+    std::map<std::string, const Fight::Hero::PotionState*> states_on;
+    for (const auto& state : hero.potion_states) states_on.emplace(state.state.substr(2), &state);
     std::string out;
-    for (const auto& [name, state] : on) {
+    for (const auto& [name, state] : states_on) {
         auto stats = state->stats;
         std::ranges::sort(stats);
         std::string values;
@@ -144,6 +144,7 @@ std::string state_drink(World& world, d2d::test::TestData& test, std::istringstr
 
 }  // namespace
 
+// Replays every case and counts the answers that differ from game.exe's.
 int main() try {
     d2d::test::TestData test;
     for (const auto& name : { "st100", "st101" }) test.state(name);
@@ -159,10 +160,10 @@ int main() try {
     int differ = 0;
     for (const std::string line : kCases) {
         const auto [input, want] = split(line);
-        std::istringstream in(input);
+        std::istringstream words(input);
         std::string kind;
-        in >> kind;
-        const std::string got = kind == "H" ? heal(world, test, in) : kind == "R" ? rejuv(world, test, in) : state_drink(world, test, in);
+        words >> kind;
+        const std::string got = kind == "H" ? heal(world, test, words) : kind == "R" ? rejuv(world, test, words) : state_drink(world, test, words);
         if (got != want && ++differ <= 12) std::printf("%s\n  d2d %s\n", line.c_str(), got.c_str());
     }
     std::printf("%zu cases of the potion handlers, %d differ\n", std::size(kCases), differ);

@@ -31,6 +31,7 @@ class Machine:
     """game.exe with a made game, player and skill node."""
 
     def __init__(self):
+        """Hooks around FUN_005d9320."""
         e = self.e = emu.Emu()
         self.game = e.alloc(0x200)
         self.unit = e.alloc(0x100)
@@ -38,6 +39,7 @@ class Machine:
         e.hook(0x644530, lambda em: self.next, 1)
 
         def write(em):
+            """FUN_00644620: the skill's next time."""
             self.next = em.arg(1)
             return 0
 
@@ -47,6 +49,7 @@ class Machine:
         e.hook(0x5D92D0, lambda em: self.dual, 0)
 
     def run(self, case):
+        """FUN_005d9320 on one case: strikes and next time."""
         expansion, self.next, frame, self.weapon, self.frames, self.dual = case
         self.e.w32(self.game + 0x70, expansion)
         self.e.w32(self.game + 0xA8, frame)
@@ -55,6 +58,7 @@ class Machine:
 
 
 def model(case, mutant):
+    """The reading of FUN_005d9320, with a mutant."""
     expansion, due, frame, weapon, frames, dual = case
     if not expansion and mutant != "classic_timed":
         return 1, due
@@ -77,6 +81,7 @@ def model(case, mutant):
 
 
 def build_cases(seed=20261231):
+    """Band edges, classic and expansion passes."""
     rng = random.Random(seed)
     cases = []
     # Every band's edges, with a weapon and without.
@@ -96,6 +101,7 @@ def build_cases(seed=20261231):
 
 
 def main():
+    """Check, mutation-check or dump the cases."""
     m = Machine()
     cases = build_cases()
     got = [m.run(case) for case in cases]

@@ -31,6 +31,7 @@ MUTANTS = ("no_pull_back", "floor_division", "no_side_clamp", "sides_swapped", "
 
 
 def signed32(value):
+    """A 32-bit word as signed."""
     return value - (1 << 32) if value & 0x80000000 else value
 
 
@@ -38,6 +39,7 @@ class Machine:
     """game.exe with a made player, a skill row and the map's answers per try."""
 
     def __init__(self):
+        """Hooks around FUN_005d9a10."""
         e = self.e = emu.Emu()
         tables = e.alloc(0x1000)
         e.w32(tables + 0xB98, e.alloc(0x23C))
@@ -48,6 +50,7 @@ class Machine:
         self.point = e.alloc(8)
 
         def free_spot(em):
+            """FUN_0064e7b0: the case's spot for this try."""
             spot = em.arg(1)
             x, y = signed32(em.r32(spot)), signed32(em.r32(spot + 4))
             self.asked.append((x, y))
@@ -71,6 +74,7 @@ class Machine:
         e.hook(0x645910, lambda em: int(self.outcome != 3), 6)
 
     def run(self, case):
+        """FUN_005d9a10 on one case: the points asked and the landing."""
         caster_x, caster_y, point_x, point_y, self.range, self.tries = case
         e = self.e
         self.caster, self.asked = (caster_x, caster_y), []
@@ -82,6 +86,7 @@ class Machine:
 
 
 def cdiv(a, b):
+    """C's division, toward zero."""
     quotient = abs(a) // abs(b)
     return quotient if (a < 0) == (b < 0) else -quotient
 
@@ -93,6 +98,7 @@ def distance(dx, dy):
 
 
 def model(case, mutant):
+    """The reading of FUN_005d9a10, with a mutant."""
     caster_x, caster_y, x, y, reach, tries = case
     span = max(distance(x - caster_x, y - caster_y), 1)
     if reach < span and mutant != "no_pull_back":
@@ -101,6 +107,7 @@ def model(case, mutant):
         y = divide((y - caster_y) * reach, span) + caster_y
 
     def held(step):
+        """A side step held to -2..2."""
         return step if mutant == "no_side_clamp" else -2 if step < -1 else 2 if step > 1 else step
 
     side_x, side_y = held(y - caster_y), held(caster_x - x)
@@ -119,6 +126,7 @@ def model(case, mutant):
 
 
 def build_cases(seed=20261231):
+    """Fixed pulls, then random maps."""
     rng = random.Random(seed)
     clear = ((1, 0, 0),) * 3
     cases = []
@@ -134,6 +142,7 @@ def build_cases(seed=20261231):
 
 
 def text(case, answer):
+    """A case and its answer as a line."""
     caster_x, caster_y, x, y, reach, tries = case
     asked, spot = answer
     flat = " ".join(f"{o} {dx} {dy}" for o, dx, dy in tries)
@@ -142,6 +151,7 @@ def text(case, answer):
 
 
 def main():
+    """Check, mutation-check or dump the cases."""
     m = Machine()
     cases = build_cases()
     got = [m.run(case) for case in cases]

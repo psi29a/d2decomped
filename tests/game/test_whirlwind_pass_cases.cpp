@@ -30,6 +30,7 @@ constexpr const char* kCases[] = {
 
 }  // namespace
 
+// Replays every case and counts the answers that differ from game.exe's.
 int main() try {
     d2d::test::TestData test;
     auto& whirlwind = test.skill(151, "Whirlwind");
@@ -47,11 +48,11 @@ int main() try {
 
     int differ = 0, gaps = 0, passes = 0;
     for (const std::string line : kCases) {
-        std::istringstream in(line);
+        std::istringstream words(line);
         int expansion = 0, due = 0, frame = 0, weapon = 0, frames = 0, dual = 0, strikes = 0, next = 0;
         std::string bar;
-        in >> expansion >> due >> frame >> weapon >> frames >> dual >> bar >> strikes >> next;
-        assert(bar == "|" && !in.fail());
+        words >> expansion >> due >> frame >> weapon >> frames >> dual >> bar >> strikes >> next;
+        assert(bar == "|" && !words.fail());
         if (weapon) {                                          // the gap alone: a timed pass at its time, or past it
             if (!expansion || due == 0 || strikes == 0) continue;
             const int gap = d2d::rules::whirlwind_gap(frames);

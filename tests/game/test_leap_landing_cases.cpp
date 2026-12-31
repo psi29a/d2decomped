@@ -21,19 +21,21 @@ constexpr const char* kCases[] = {
 #include "../leap_landing_cases.inc"
 };
 
+// A point as the case lines write it.
 std::string point(int x, int y) { return std::to_string(x) + ',' + std::to_string(y); }
 
 }  // namespace
 
+// Replays every case and counts the answers that differ from game.exe's.
 int main() try {
     int differ = 0;
     for (const std::string line : kCases) {
-        std::istringstream in(line);
+        std::istringstream words(line);
         int caster_x = 0, caster_y = 0, point_x = 0, point_y = 0, range = 0;
-        in >> caster_x >> caster_y >> point_x >> point_y >> range;
+        words >> caster_x >> caster_y >> point_x >> point_y >> range;
         std::array<std::array<int, 3>, 3> tries{};                       // outcome, dx, dy
-        for (auto& [outcome, dx, dy] : tries) in >> outcome >> dx >> dy;
-        assert(!in.fail());
+        for (auto& [outcome, dx, dy] : tries) words >> outcome >> dx >> dy;
+        assert(!words.fail());
         std::size_t asked = 0;
         int outcome = 0;
         std::string calls;

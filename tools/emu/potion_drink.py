@@ -53,6 +53,7 @@ class Machine:
     """game.exe with a made unit, item row and stat lists."""
 
     def __init__(self):
+        """Map the tables, game and unit the handlers read (FUN_005be3f0 and the rest)."""
         e = self.e = emu.Emu()
         tables = e.alloc(0x1000)
         rows = e.alloc(N_STATS * 0x144)
@@ -73,45 +74,55 @@ class Machine:
         self.hooks()
 
     def hooks(self):
+        """Stand in for the stats, stat lists and state bits around the handlers."""
         e = self.e
 
         def new_list(em):
+            """FUN_006251f0: a new stat list."""
             handle = self.next_handle
             self.next_handle += 1
             self.handles[handle] = {"expire": em.arg(2), "stats": {}}
             return handle
 
         def set_state(em):
+            """FUN_006252d0: the list goes on as its state's."""
             self.lists[em.arg(1)] = self.handles[em.arg(0)]
             return 0
 
         def find(em):
+            """FUN_006256b0: the state's list, 0 for none."""
             state = em.arg(1)
             if state not in self.lists:
                 return 0
             return next(h for h, v in self.handles.items() if v is self.lists[state])
 
         def off(em):
+            """FUN_006277e0: the list comes off."""
             gone = self.handles[em.arg(1)]
             self.lists = {k: v for k, v in self.lists.items() if v is not gone}
             return 0
 
         def expire_set(em):
+            """FUN_006260b0: the list's expiry."""
             self.handles[em.arg(0)]["expire"] = em.arg(1)
             return 0
 
         def list_set(em):
+            """FUN_00627150: a stat of the list."""
             self.handles[em.arg(0)]["stats"][em.arg(1)] = signed32(em.arg(2))
             return 0
 
         def unit_read(em):
+            """FUN_00625480: the unit's stat."""
             return self.stats.get(em.arg(1), 0) & 0xFFFFFFFF
 
         def unit_set(em):
+            """FUN_00627260: the stat set."""
             self.stats[em.arg(1)] = signed32(em.arg(2))
             return 0
 
         def unit_add(em):
+            """FUN_006272b0: the stat added to."""
             self.stats[em.arg(1)] = self.stats.get(em.arg(1), 0) + signed32(em.arg(2))
             return 0
 
@@ -138,6 +149,7 @@ class Machine:
         e.hook(0x5805D0, lambda em: 0x80, 0)
 
     def reset(self, unit, cls, stats, seed=(1, 666), lists=None):
+        """A fresh unit with these stats, seed and state lists."""
         e = self.e
         e.mu.mem_write(self.unit, bytes(0x100))
         e.w32(self.unit, 0 if unit == "p" else 1)
@@ -152,6 +164,7 @@ class Machine:
             self.handles[handle] = self.lists[state] = {"expire": expire, "stats": dict(values)}
 
     def item_row(self, state, ends, stats, calcs, length):
+        """The Misc.txt record FUN_006335f0 answers."""
         e = self.e
         e.mu.mem_write(self.row, bytes(0x200))
         e.mu.mem_write(self.row + 0x98, struct.pack("<3h", state, *ends))
@@ -161,13 +174,16 @@ class Machine:
         self.calcs = {1: calcs[0], 2: calcs[1], 3: calcs[2], 4: length}
 
     def call(self, address):
+        """One handler on the unit and item."""
         return self.e.call(address, self.item, 0, 0, 0, 0, ecx=self.game, edx=self.unit)
 
     def seed(self):
+        """The drinker's seed after."""
         return self.e.r32(self.unit + 0x20), self.e.r32(self.unit + 0x24)
 
 
 def heal(m, case):
+    """FUN_005be3f0 on one case: the rate, frames and seed."""
     unit, cls, vit, ene, kind, calc, length, old, left, lo, hi = case
     stat = 74 if kind == "l" else 26
     m.reset(unit, cls, {3: vit, 1: ene}, (lo, hi), {OWN_STATE: (FRAME + left, {stat: old})} if left else None)
@@ -178,6 +194,7 @@ def heal(m, case):
 
 
 def rejuv(m, case):
+    """FUN_005beac0 on one case: life and mana after."""
     unit, cls, life, max_life, mana, max_mana, pct_life, pct_mana = case
     m.reset(unit, cls, {6: life, 7: max_life, 8: mana, 9: max_mana})
     m.item_row(-1, (-1, -1), (6, 8, -1), (pct_life, pct_mana, 0), 0)
@@ -196,6 +213,7 @@ def state_text(lists):
 
 
 def state_drink(m, case):
+    """FUN_005bef90 on one case: the states and stamina after."""
     mine, other, ends, length, v1, v2, v3, stamina, max_stamina = case
     lists = {}
     if mine:
@@ -210,6 +228,7 @@ def state_drink(m, case):
 
 
 def signed32(value):
+    """A 32-bit word as signed."""
     value &= 0xFFFFFFFF
     return value - (1 << 32) if value & 0x80000000 else value
 
@@ -233,6 +252,7 @@ def mul_div(value, times, over):
 
 
 def roll(lo, hi, bound):
+    """FUN_0045c3e0: a seed step and its remainder."""
     if bound <= 0:
         return 0, lo, hi
     product = lo * 0x6AC690C5 + hi
@@ -241,6 +261,7 @@ def roll(lo, hi, bound):
 
 
 def model_heal(case, mutant):
+    """The reading of FUN_005be3f0, with a mutant."""
     unit, cls, vit, ene, kind, calc, length, old, left, lo, hi = case
     amount = calc << 8
     half = amount + (amount >> 1)
@@ -269,6 +290,7 @@ def model_heal(case, mutant):
 
 
 def model_rejuv(case, mutant):
+    """The reading of FUN_005beac0, with a mutant."""
     _, _, life, max_life, mana, max_mana, pct_life, pct_mana = case
     out = []
     for value, most, pct in ((life, max_life, pct_life), (mana, max_mana, pct_mana)):
@@ -281,6 +303,7 @@ def model_rejuv(case, mutant):
 
 
 def model_state(case, mutant):
+    """The reading of FUN_005bef90 / FUN_005beda0, with a mutant."""
     mine, other, ends, length, v1, v2, v3, stamina, max_stamina = case
     lists = {}
     if mine and not (ends & 1 and mutant != "cstate_kept"):
@@ -303,6 +326,7 @@ def model_state(case, mutant):
 
 
 def build_cases(seed=20261231):
+    """The heal, rejuvenation and state cases."""
     rng = random.Random(seed)
     heals, rejuvs, states = [], [], []
     # Misc.txt's calc1 and len, hp1..hp5 and mp1..mp5.
@@ -366,6 +390,7 @@ def check(m, mutant, heals, rejuvs, states):
 
 
 def main():
+    """Check, mutation-check or dump the cases."""
     m = Machine()
     cases = build_cases()
     total = sum(map(len, cases))

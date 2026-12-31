@@ -373,6 +373,7 @@ auto Fight::feed_merc_item(const d2d::d2s::Item& item, std::uint32_t now_ms) -> 
         return true;
     }
 
+// The hireling drinks `code`: its pSpell 6 state, or its heal (FUN_005be3f0) or share (FUN_005beac0).
 auto Fight::merc_drinks(const std::string& code, std::uint32_t now_ms) -> void {
         if (code.empty() || !actor->merc) return;
         const auto& potion = game_data->rules.potions.at(code);
@@ -417,6 +418,7 @@ auto Fight::golem_share(std::int64_t healing) -> std::int64_t {
         return healing - taken;
     }
 
+// The player drinks `code`: FUN_005bef90 (a state), FUN_005beac0 (a share) or FUN_005be3f0 (a heal).
 auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         if (code.empty()) return;
