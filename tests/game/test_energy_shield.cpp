@@ -102,13 +102,13 @@ void run_cases(const char* path) {
     std::string line;
     while (std::getline(input, line)) {
         if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
-        std::istringstream in(line);
+        std::istringstream fields(line);
         using d2d::test::read_in;
         int index = 0;
         Record record;
-        bool good = bool(in >> index) && read_in(in, record.pct, -100, 200) && read_in(in, record.per16, 1, 1000)
-                    && read_in(in, record.mana, std::int64_t{ 0 }, std::int64_t{ 0x7fffffff }) && read_in(in, record.attacker, 0, 3);
-        for (int& field : record.fields) good = good && read_in(in, field, 0, 0x1000000);
+        bool good = bool(fields >> index) && read_in(fields, record.pct, -100, 200) && read_in(fields, record.per16, 1, 1000)
+                    && read_in(fields, record.mana, std::int64_t{ 0 }, std::int64_t{ 0x7fffffff }) && read_in(fields, record.attacker, 0, 3);
+        for (int& field : record.fields) good = good && read_in(fields, field, 0, 0x1000000);
         if (!good) throw std::invalid_argument("a malformed case line: " + line);
         std::printf("%d %s\n", index, answer(record).c_str());
     }

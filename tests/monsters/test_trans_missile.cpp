@@ -8,15 +8,21 @@
 // skeletal mage's Fight::pet_missile) add the caster's variant to that row.
 // --cases FILE: every caster in the oracle's output against d2d's pick.
 #include <ai.hpp>
+#include <ai/units.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <monsters.hpp>
+#include <level_ids.hpp>
+#include <outdoor.hpp>
+#include <rules.hpp>
+#include <skills.hpp>
 #include <world.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>

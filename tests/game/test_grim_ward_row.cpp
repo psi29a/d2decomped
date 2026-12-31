@@ -6,13 +6,16 @@
 // tools/emu/grim_ward_row.py's output.
 // --cases FILE: the oracle's output. Without it: skip (the rows are the game's;
 // test_grim_ward_start checks one of each size).
-#include <ai.hpp>
+#include <character.hpp>
 #include <character_store.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
+#include <outdoor.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
 #include <world.hpp>
 
 #include <cstddef>
