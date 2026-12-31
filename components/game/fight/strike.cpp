@@ -2446,9 +2446,9 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             }
             // Telekinesis (do 21, FUN_005c98f0): the knockback first, seed % 100 < Param2 (FUN_004efc20),
             // then the record, on the monster. A corpse cast at (dead as the action frame comes) still takes
-            // both rolls on the caster's seed: the do asks only that it's hostile (0x5c998b).
+            // both rolls on the caster's seed: the do asks only that it's hostile (0x5c998b), which a converted one isn't.
             case ServerDoFunction::kTelekinesis:
-                if (actor->attack_mon >= 0 && !monsters[std::size_t(actor->attack_mon)].gone) {
+                if (actor->attack_mon >= 0 && !monsters[std::size_t(actor->attack_mon)].gone && monsters[std::size_t(actor->attack_mon)].align != 2) {
                     const auto monster_index = std::size_t(actor->attack_mon);
                     const bool knockback = int(seed(100)) < skill.par[1];
                     auto blow = d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed);

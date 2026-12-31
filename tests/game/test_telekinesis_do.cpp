@@ -86,6 +86,7 @@ int main() try {
         target.mode = want.dead ? "DD" : "NU";
         target.unit.x = actor.player.x + 2;
         target.unit.y = actor.player.y;
+        const float stood_x = target.unit.x, stood_y = target.unit.y;
         actor.attack_mon = 0;
         actor.seed = d2d::rules::Rng(want.seed);
         now += kTickMs;
@@ -94,15 +95,31 @@ int main() try {
         const bool seed_ok = actor.seed.low == want.low && actor.seed.high == want.high;
         // The record's damage is in 256ths; life loses its whole points and at most one carried from the fraction.
         const bool life_ok = want.dead ? fight.monsters[0].hit_points == 0 : lost >= (want.damage >> 8) && lost <= ((want.damage + 255) >> 8);
-        const bool knocked = !want.dead && fight.monsters[0].mode == "KB";
-        const bool knock_ok = want.dead || knocked == (want.knockback != 0);
+        // A corpse is rolled for but stays as it lies.
+        const bool knocked = fight.monsters[0].mode == "KB";
+        const bool knock_ok = want.dead ? fight.monsters[0].mode == "DD" && fight.monsters[0].unit.x == stood_x && fight.monsters[0].unit.y == stood_y
+                                        : knocked == (want.knockback != 0);
         if (!seed_ok || !life_ok || !knock_ok) {
             if (failed++ < 8)
                 std::printf("level %d seed %u dead %d: seed %u/%u, game.exe %u/%u; lost %d, record %d/256; knockback %d, game.exe %d\n", want.level,
                             want.seed, want.dead, actor.seed.low, actor.seed.high, want.low, want.high, lost, want.damage, int(knocked), want.knockback);
         }
     }
-    if (failed) { std::printf("%d of %zu differ\n", failed, std::size(kCases)); return 1; }
+    // A converted monster isn't hostile: no roll, no blow, alive or dead (the oracle's `hostile` gate).
+    for (const bool dead : { false, true }) {
+        auto& target = fight.monsters[0];
+        target.align = 2;
+        target.hit_points = dead ? 0 : kLife;
+        target.mode = dead ? "DD" : "NU";
+        actor.attack_mon = 0;
+        actor.seed = d2d::rules::Rng(1234);
+        now += kTickMs;
+        fight.spot(*skill, now, fight.player_caster(kTelekinesis));
+        if (actor.seed.low == 1234 && fight.monsters[0].hit_points == (dead ? 0 : kLife) && fight.monsters[0].mode == (dead ? "DD" : "NU")) continue;
+        ++failed;
+        std::printf("a converted monster (dead %d) is rolled for: seed %u\n", int(dead), actor.seed.low);
+    }
+    if (failed) { std::printf("%d of %zu differ\n", failed, std::size(kCases) + 2); return 1; }
     std::printf("OK: %zu Telekinesis dos as game.exe\n", std::size(kCases));
     return 0;
 } catch (const std::exception& error) {
