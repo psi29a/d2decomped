@@ -600,6 +600,9 @@ flag 0x2000, set by what isn't traced.
   dm56) at that counter; FUN_005d8b10: toht, ResultFlags, ED calc1, the
   element. **Double Swing** do 70 (FUN_005d8470): the odd frame retargets,
   then Bash's build (FUN_005d7ea0).
+  FUN_005d8c70 is run by `tools/emu/frenzy_state.py` against
+  `Fight::frenzy` and MonFrenzy's strike (`tests/game/test_frenzy_state.cpp`):
+  one more charge up to the level, the aurastats read at that count.
   FUN_005d8b10 and Leap Attack's strike FUN_005da660 are run by
   `tools/emu/frenzy_record.py` against `Fight::skill_swing`
   (`tests/game/test_frenzy_record.cpp`): the strike takes no ResultFlags,
