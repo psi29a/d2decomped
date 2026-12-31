@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// The Druid's state dos through Fight, on the cases tools/emu/druid_state_dos.py ran in game.exe (no game data):
+// Werewolf / Werebear (FUN_005c6ec0: shift_back, start_state) and Feral Rage / Maul's charges (FUN_005c77c0:
+// frenzy).
+
+#include <ai/units.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <skill_scene.hpp>
+#include <skills.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <string>
+#include <utility>
+
+#include "druid_state_dos_cases.inc"
+
+using namespace d2d::game;
+using d2d::rules::ServerDoFunction;
+
+namespace {
+
+constexpr int kSkill = 5, kOther = 20;
+
+// Print a case that differs; true when it matched.
+bool expect(const char* kind, std::size_t index, const char* what, long long got, long long want) {
+    if (got != want) std::printf("%s case %zu: %s %lld, game.exe %lld\n", kind, index, what, got, want);
+    return got == want;
+}
+
+// A state's frame from its end in ms, -1 when there is none.
+long long frame_of(const Fight::SelfState* state) { return state ? static_cast<long long>(state->until / 40) : -1; }
+
+// The held state of skill `skill`, null when there is none.
+const Fight::SelfState* held_of(const d2d::test::SkillScene& scene, int skill) {
+    const auto& states = scene.world.actor->self_states;
+    const auto found = std::ranges::find(states, skill, &Fight::SelfState::skill);
+    return found == states.end() ? nullptr : &*found;
+}
+
+// The skill the cases cast, its calcs typed in as numbers.
+d2d::rules::Skill& typed_skill(d2d::test::SkillScene& scene, ServerDoFunction srvdofunc, const char* state,
+                               long long length, long long most) {
+    auto& skill = scene.test.data.skills.rows[kSkill];
+    skill.srvdofunc = srvdofunc;
+    skill.aurastate = skill.auratarget = state;
+    skill.auralen = d2d::rules::compile_calc(std::to_string(length), scene.test.data.skills.names);
+    skill.calc[1] = d2d::rules::compile_calc(std::to_string(most), scene.test.data.skills.names);
+    return skill;
+}
+
+// Do 116: {frame, level, length, six states' groups, held bits, took, removed bits, end frame, delayed, level}.
+int shape_checks(d2d::test::SkillScene& scene) {
+    int failed = 0;
+    for (std::size_t index = 0; const auto& row : kShapeShift) {
+        const auto now = std::uint32_t(row[0]) * 40;
+        const auto& skill = typed_skill(scene, ServerDoFunction::kShapeShift, "s10", row[2], 0);
+        auto& states = scene.world.actor->self_states;
+        states.clear();
+        for (int bit = 0; bit < 6; ++bit) {
+            scene.test.state("s" + std::to_string(10 + bit)).group = int(row[std::size_t(3 + bit)]);
+            if (row[9] >> bit & 1) states.push_back({ bit ? kOther + bit : kSkill, 1, now + 999999, 1 });
+        }
+        const bool shifted = scene.world.fight.shift_back(skill);
+        if (!shifted) static_cast<void>(scene.world.fight.start_state(skill, int(row[1]), now));
+        long long removed = 0;
+        for (int bit = 0; bit < 6; ++bit)
+            if (row[9] >> bit & 1 && !held_of(scene, bit ? kOther + bit : kSkill)) removed |= 1LL << bit;
+        const auto* added = shifted ? nullptr : held_of(scene, kSkill);
+        bool same = expect("shape", index, "took", !shifted, row[10]);
+        same = expect("shape", index, "delayed", shifted, row[13]) && same;
+        same = expect("shape", index, "removed", removed, row[11]) && same;
+        same = expect("shape", index, "end", frame_of(added), row[12]) && same;
+        same = expect("shape", index, "level", added ? added->level : -1, row[14]) && same;
+        failed += int(!same);
+        ++index;
+    }
+    return failed;
+}
+
+// Do 120: {frame, level, length, calc2, charges, hit, charges after, end frame, aurastats' level}. frenzy is a hit's
+// (strike.cpp calls it for a blow that lands), so only the cases that hit are replayed.
+int charge_checks(d2d::test::SkillScene& scene) {
+    int failed = 0;
+    for (std::size_t index = 0; const auto& row : kCharge) {
+        if (row[5]) {
+            const auto now = std::uint32_t(row[0]) * 40;
+            const auto& skill = typed_skill(scene, ServerDoFunction::kStackingStrike, "feralrage", row[2], row[3]);
+            auto& states = scene.world.actor->self_states;
+            states.clear();
+            if (row[4]) states.push_back({ kSkill, int(row[4]), now + 4, 1 });
+            scene.world.fight.skill_level = [level = int(row[1])](int) { return level; };
+            scene.world.fight.frenzy(skill, now);
+            const auto* state = held_of(scene, kSkill);
+            bool same = expect("charge", index, "charges", state ? state->level : 0, row[6]);
+            same = expect("charge", index, "end", frame_of(state), row[7]) && same;
+            same = expect("charge", index, "level", state ? state->level : -1, row[8]) && same;
+            failed += int(!same);
+        }
+        ++index;
+    }
+    return failed;
+}
+
+}  // namespace
+
+// Replay every kind of case over one scene of made-up rows.
+int main() try {
+    d2d::test::TestData rows;
+    rows.skill(kSkill, "Cast");
+    for (int bit = 1; bit < 6; ++bit)
+        rows.skill(kOther + bit, "Other " + std::to_string(bit)).aurastate = "s" + std::to_string(10 + bit);
+    d2d::test::SkillScene scene(std::move(rows));
+    const int failed = shape_checks(scene) + charge_checks(scene);
+    std::printf("test_druid_state_dos: %d cases differ\n", failed);
+    return failed ? 1 : 0;
+} catch (const std::exception& error) {
+    std::printf("test_druid_state_dos: %s\n", error.what());
+    return 1;
+}
