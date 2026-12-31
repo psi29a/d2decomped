@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0043a5d0` | `char_select_classic_notice_add` | 62 bytes (`0x0043a5d0..0x0043a60d`), no arguments, plain `RET`, two callees (`FUN_00524a30` string lookup, `char_select_line_add` at `0x0043a460`). Looks up string `0x1419` and string `0x141b` (if `DAT_007795ec == 1`) or `0x141a` (otherwise), copies `DAT_00779dc4` into `DAT_0070cc04`, and calls `char_select_line_add(s1, s2, 1, 0xc)`. Verified by `tools/emu/char_select_classic_notice_add.py --mutation-check` | not ported |
+| `FUN_0043a5d0` | `char_select_classic_notice_add` | 62 bytes (`0x0043a5d0..0x0043a60d`), no arguments, plain `RET`, two callees (`FUN_00524a30` string lookup, `char_select_line_add` at `0x0043a460`). Looks up string `0x1419` and string `0x141b` (if `DAT_007795ec == 1`) or `0x141a` (otherwise), copies `DAT_00779dc4` into `DAT_0070cc04`, and calls `char_select_line_add(s1, s2, 1, 0xc)`. Verified by `tools/emu/char_select_classic_notice_add.py --mutation-check` | no need: only a classic install shows it (char-select.md) |
 
 ## `FUN_0043a5d0` (`char_select_classic_notice_add`)
 

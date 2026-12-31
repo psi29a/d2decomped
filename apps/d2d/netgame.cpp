@@ -11,6 +11,7 @@
 #include <d2gs/c2s.hpp>
 #include <d2gs/c2s_names.hpp>
 #include <d2gs/exe_tables.hpp>
+#include <d2gs/near_positions.hpp>
 #include <d2gs/s2c.hpp>
 #include <d2gs/s2c_names.hpp>
 #include <d2gs/wire.hpp>
@@ -414,6 +415,25 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto target = units.find(key(int(move->record[0]), move->record[1])); target != units.end() && &target->second != &unit)
                 walk(unit, target->second.x, target->second.y);   // once, to where it is: a player's path doesn't follow (FUN_00480780)
             unit.running = move->command == 0x18;
+        }
+        break;
+    case 0x16:   // the near players' places, ours among them (45d2e0)
+        // ponytail: one within the drift but walled off from its spot is moved there too (4806ad); no map here.
+        for (const auto& spot : d2d::net::d2gs::near_positions(packet)) {
+            if (spot.type != 0 || spot.x == 0 || spot.y == 0) continue;
+            if (spot.id == self_id) {
+                host_x = float(spot.x);
+                host_y = float(spot.y);
+                spot_heard_ms = steady_ms();
+                continue;
+            }
+            const auto known = units.find(key(0, spot.id));
+            if (known == units.end() || known->second.mode == 8 || known->second.mode == 9) continue;   // unknown, dying or dead (0x464820)
+            auto& unit = known->second;
+            if (!d2d::net::d2gs::drifted(int(unit.x), int(unit.y), spot)) continue;
+            unit.x = float(spot.x);
+            unit.y = float(spot.y);
+            if (!unit.moving) { unit.goal_x = unit.x; unit.goal_y = unit.y; }   // a walk goes on to its goal from there (463180)
         }
         break;
     case 0x18:   // our life, mana, stamina, regeneration and place (FUN_0045d900); stats 6 / 8 / 10 as 0x95's

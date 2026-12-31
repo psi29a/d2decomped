@@ -69,6 +69,7 @@ int main(int argc, char** argv) try {
     auto& imp = fixture.skill(kImpSkill, "imp inferno");
     imp.srvdofunc = d2d::rules::ServerDoFunction::kImpInferno;
     imp.srvmissilea = "flame";
+    imp.clt_do_func = 71;                                        // its client lays its own (test_state_shows)
     imp.calc[1].code = { { d2d::rules::Calc::Const, 10 } };
     auto& breath = fixture.skill(kBreathSkill, "mon inferno sentry");
     breath.srvdofunc = d2d::rules::ServerDoFunction::kMonsterBreath;
@@ -145,6 +146,7 @@ int main(int argc, char** argv) try {
             monster_update(data, here, monster, foes, rng, now, 0.04f, crowd, flames, pack);
             if (order.when == 1 && frame == 0) monster.next_act = due;
         }
+        for (const auto& sent : flames) assert(sent.unseen == (order.skill_do == 126));
         return std::pair{ int(flames.size()), int(monster.breath >= 0) };
     };
     if (argc == 3 && std::string_view(argv[1]) == "--breath-order") {

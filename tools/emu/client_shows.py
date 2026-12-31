@@ -512,6 +512,17 @@ def diablight(show):
     flame(show, row, min(max(show.col(row, 0x3C, "<i") - 1 + show.level, 1), 255), (-1, -3, -2, -1, 0))
 
 
+@cast(0x4EFDF0, 282, {0x114: 8, 0x118: 4})
+def imp_breath(show):
+    """Cltdo 71 (cltcalc1 8, cltcalc2 4 here): a flame falling from that high to as far under the ground over its Param2 + 4 frames."""
+    show.own(aim=(show.x, show.y))
+    row = show.mis["impinfernoflame2"] if show.seed.next() & 1 else show.mis["impinfernoflame1"]
+    speed = show.col(row, 0x9A, "B") + (-2, -1, 0, 1, 2)[show.seed.next() % 5]
+    frames, height = 4 + show.col(row, 0x3C, "<i"), 8 + show.told
+    show.make(row, to=(show.x, show.y), pace=speed << 8, points=frames, rate=cut(show.col(row, 0x178, "B") << 8, frames), frames=frames,
+              pos=(0, 0, height), stepped=1, vel=(0, 0, cut(-2 * height, frames)))
+
+
 @cast(0x4E1770, 192, {0x138: 4, 0x13C: 2})
 def poison_nova(show):
     """Cltdo 55 (calc1 4, calc2 2 here): eight ways at Param1, then every calc2'th of the others at Param2."""
@@ -1061,6 +1072,8 @@ MUTANTS = {
     "poison_nova": (("0x38", "0x3C", None), ("range(1, 16, 2)", "range(1, 16, 4)", None), ("loops=4", "loops=1", None)),
     "breath": (("range(2)", "range(1)", None), ("- 1 + show.level", "+ show.level", None), ("(-2, -1, 0, 1, 2)", "(-1, -3, -2, -1, 0)", None),
                ("show.seed.next() & 3", "show.seed.next() & 1", flame), ("speed << 8", "speed << 7", flame), ("points=frames", "points=1", flame)),
+    "imp_breath": (("4 + show.col", "5 + show.col", None), ("8 + show.told", "8", None), ("-2 * height", "-height", None), ("(-2, -1, 0, 1, 2)", "(-1, -3, -2, -1, 0)", None),
+                   ('mis["impinfernoflame2"] if', 'mis["impinfernoflame1"] if', None)),
     "diablight": (("(-1, -3, -2, -1, 0)", "(-2, -1, 0, 1, 2)", None), ("node18=0", "node18=1", None), ("- 1 + show.level", "+ show.level", None)),
 }
 
