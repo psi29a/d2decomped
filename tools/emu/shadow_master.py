@@ -20,6 +20,7 @@ skills set are logged. The port must give the same log, AI control and
 seed. Prints `ok`.
 """
 # gaps-runs: FUN_005eb6d0 FUN_005eb7f0 FUN_005eb8b0 FUN_005eb970
+# gaps-runs: FUN_005b0bd0 FUN_005df140
 import random
 import struct
 import sys

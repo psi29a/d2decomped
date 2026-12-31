@@ -22,6 +22,7 @@ near-unit list driver invoking stock FUN_005ef5e0, cast/taunt/morph/walk/enter
 sinks, and unit coordinate accessors).
 """
 # gaps-runs: FUN_005ef210 FUN_005ef320 FUN_005ef5e0 FUN_005ef620
+# gaps-runs: FUN_0045c390 FUN_0045c4b0 FUN_005416b0 FUN_005417d0 FUN_00586b30 FUN_005de080 FUN_00620510 FUN_006416d0 FUN_006556e0 FUN_00659b80 FUN_00451fe0
 import struct
 import sys
 from dataclasses import dataclass

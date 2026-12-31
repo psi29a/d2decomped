@@ -22,6 +22,7 @@ class, spot, unit seed and path (action:x,y), then the thinks' effects in
 turn, level subtiles; lines sorted (drlg-dump ... npcs prints the same).
 """
 # gaps-runs: FUN_0052d0f0 FUN_005e7130 FUN_005e7540 FUN_005e9e00 FUN_0061a180 FUN_0061b730
+# gaps-runs: FUN_005557d0 FUN_00555910
 import sys
 
 from unicorn import UC_HOOK_CODE
