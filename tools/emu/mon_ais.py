@@ -22,7 +22,8 @@ made here as they make them.
 Each run comes to one act in d2d's terms (rules::Think: act, n, x, y, the
 unit it's at, wait, event), the pace, the effects, the AI control and seed
 after. --dump writes them as tests/mon_ais_cases.inc lines for
-tests/monsters/test_monster_ai.cpp, which runs rules::mon_think on each. Prints `ok`.
+tests/monsters/test_mon_ais.cpp, which runs rules::mon_think on each (`--all <file>`
+writes every case for its `--cases`). Prints `ok`.
 """
 import os
 import random
@@ -114,6 +115,8 @@ def setup(rng, ai):
     ids = rng.sample(range(400), 5)                                        # distinct: the act names its slot
     s["skills"] = [rng.choice((-1, ids[k])) for k in range(5)]
     if ai == "Vampire": s["skills"][:4] = ids[:4]                         # every vampire row has Skill1..4; its think tests none
+    if ai.startswith("Baal"):                                             # none of FUN_005fcb60's raw ids, or a cast of one reads as the other
+        s["skills"] = [k + 100 if k in BAAL_SKILLS else k for k in s["skills"]]
     s["modes"] = [rng.randint(0, 15) for _ in range(5)]
     s["velocity"], s["run"] = rng.choice((0, 3, 5, 6, 8)), rng.choice((0, 5, 6, 9, 12))
     s["aidel"] = rng.randint(0, 20)
@@ -261,6 +264,9 @@ def setup(rng, ai):
         if ai == "Ancient":                                                # no target: a pick (FUN_005e8f20) as Diablo's
             s["target"] = rng.random() < 0.7
             s["d_target"], s["score"], s["count"] = rng.random() < 0.8, rng.randint(0, 60), rng.randint(0, 4)
+            # FUN_006416d0 (hooked to answer "dist") is what d2d works out from the spots, both units of size 2.
+            dx, dy = (max(abs(f - m) - 2, 0) for f, m in zip(s["spots"]["foe"], s["spots"]["mon"]))
+            s["dist"] = (dx + dy * 2 if dx <= dy else dy + dx * 2) // 2
         s["imp_aip"] = [[rng.choice((0, 1, 2, rng.randint(0, 100), rng.randint(0, 20), 100)) for _ in range(8)] for _ in range(4)]
     if ai == "ImpRide":                                                    # its pick (+0x18: 0 none, 2 / 4) and +0x1c (never set), state 0x8f
         s["ctrl"][1], s["ctrl"][2] = rng.choice((0, 2, 2, 4, 4)), 0
@@ -800,7 +806,7 @@ def dump_case(s, act, pace, effects, asks, ctrl, seed):
     return " ".join(map(str, nums)) + " | " + " ; ".join(f"{n} {ok}" for n, ok in asks) + " | " + " ; ".join(eff) + " | " + " ".join(map(str, tail))
 
 
-def check(e, ai, cases, rng, dumped):
+def check(e, ai, cases, rng, dumped, every=None):
     mark, kinds = e.brk, {}
     for _ in range(cases):
         e.brk = mark
@@ -808,6 +814,7 @@ def check(e, ai, cases, rng, dumped):
         out, ctrl, seed = run_game(e, s, AIS[ai], random.Random(rng.getrandbits(32)))
         act, pace, effects, asks = outcome(s, out)
         kinds[act[0]] = kinds.get(act[0], 0) + 1
+        if every is not None: every.write(dump_case(s, act, pace, effects, asks, ctrl, seed) + "\n")
         if dumped is not None:
             key = (act[0], act[1] if act[0] == "skill" else 0, act[4], int(act[2] != 0 and act[3] == 2), tuple(x[0] for x in out), len(asks))   # each skill slot, unit, and portal target its own
             rows = dumped.setdefault(ai, {})
@@ -816,14 +823,17 @@ def check(e, ai, cases, rng, dumped):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
+    args = [a for i, a in enumerate(sys.argv[1:], 1)
+            if not a.startswith("--") and not a.endswith(".inc") and sys.argv[i - 1] != "--all"]
     which = args[0] if args else "all"
     cases = int(args[1]) if len(args) > 1 else 2000
     rng = random.Random(int(args[2]) if len(args) > 2 else 1)
     e = emu.Emu()
     install(e)
     dumped = {} if "--dump" in sys.argv else None
-    for ai in (AIS if which == "all" else which.split(",")): check(e, ai, cases, rng, dumped)
+    every = open(sys.argv[sys.argv.index("--all") + 1], "w") if "--all" in sys.argv else None
+    for ai in (AIS if which == "all" else which.split(",")): check(e, ai, cases, rng, dumped, every)
+    if every is not None: every.close()
     if dumped is not None:
         with open(sys.argv[sys.argv.index("--dump") + 1], "w") as f:
             f.write("// tools/emu/mon_ais.py --dump: game.exe's own monster thinks (see the script), a line each.\n")
