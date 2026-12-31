@@ -64,7 +64,7 @@ class Game:
         self.rows = e.r32(tables + 0xB98)
         need(e.r32(tables + 0xBA0) > max(SKILLS), "tables not loaded")
         self.game, self.caster, self.list, self.skill_list = (e.alloc(0x400) for _ in range(4))
-        self.puts, self.stats, self.events = [], {}, []
+        self.puts, self.stats, self.events, self.strays = [], {}, [], []
 
         def put(e):
             """FUN_0056e970(ECX request): keep it, answer the state's list."""
@@ -72,8 +72,10 @@ class Game:
             return self.list
 
         def write(e):
-            """FUN_006270b0(list, stat, value, layer)."""
-            check(e.arg(0) == self.list and e.arg(3) == 0, "stat write")
+            """FUN_006270b0(list, stat, value, layer): one to another list or layer is kept for do() to refuse."""
+            if e.arg(0) != self.list or e.arg(3) != 0:
+                self.strays.append((e.arg(0), e.arg(1), e.arg(3)))
+                return 0
             self.stats[e.arg(1)] = e.arg(2)
             return 0
 
@@ -97,12 +99,13 @@ class Game:
     def do(self, skill, level):
         """One cast: (frames, {stat: value})."""
         e = self.e
-        self.puts, self.stats, self.events = [], {}, []
+        self.puts, self.stats, self.events, self.strays = [], {}, [], []
         e.mu.mem_write(self.caster, bytes(0x400))
         e.mu.mem_write(self.skill_list, bytes(0x400))
         e.w32(self.caster + 4, 1)
         e.w32(self.caster + 0xA8, self.skill_list)       # no skills: every synergy reads 0
         done = e.call(DO, skill, level, ecx=self.game, edx=self.caster, limit=20_000_000, require_return=True)
+        check(not self.strays, f"skill {skill}: stat writes {self.strays}")
         check(done == self.list and len(self.puts) == 1, f"skill {skill} level {level}: do 18 refused")
         request = self.puts[0]
         state = self.word(skill, 0x80)
