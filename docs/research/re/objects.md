@@ -525,8 +525,11 @@ Every one of them is the operator's (the maker's params +4, `param_1[2]`:
 `FUN_0059fa30` takes only a player or monster there; +8, the shrine, is
 where it starts), so it strikes what that player's missiles strike.
 Both potion rows AlwaysExplode: their hit function runs on a monster or
-where the Range runs out. 3 (explosivepotion): the row's damage over
-sHitPar1 subtiles; 2 (chokinggaspoition, `FUN_005a9d80`): a ring of
+where the Range runs out. 3 (explosivepotion): the row's damage on each
+unit whose whole subtile is within sHitPar1 of the potion's
+(`FUN_005a9e10` -> `FUN_0056bad0` at 0x5a9f74, its walk `FUN_0056b7e0`
+from the missile's path subtile: dx² + dy² <= r², nobody at a radius
+under 0; `tools/emu/potion_burst_reach.py`); 2 (chokinggaspoition, `FUN_005a9d80`): a ring of
 chokinggascloud, 16 a potion, each poisoning a monster it reaches once.
 
 d2d: `World::operate`, `Fight::shrine_missiles`, `Fight::shrine_potion_burst`
