@@ -24,6 +24,7 @@
 
 using d2d::client::Button;
 using d2d::client::Mouse;
+using d2d::client::os_pointer_has_hand;
 using d2d::client::Screen;
 using d2d::client::waits_for_next_frame;
 
@@ -57,6 +58,21 @@ Run run(Button button, const std::vector<Pointer>& queue) {
     return result;
 }
 
+// Frames that draw the hand themselves though the OS pointer, at the queue's last event, moves it.
+int frames_off_the_pointer(const std::vector<Pointer>& queue) {
+    Mouse mouse;
+    bool shown = true;
+    int off = 0;
+    for (std::size_t next = 0; next < queue.size();) {
+        mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = mouse.rrelease_this_frame = false;
+        while (next < queue.size() && !waits_for_next_frame(mouse, queue[next].type)) apply(mouse, queue[next++]);
+        const bool events_wait = next < queue.size() && waits_for_next_frame(mouse, queue[next].type);
+        shown = os_pointer_has_hand(events_wait, shown, mouse.x == queue.back().x && mouse.y == queue.back().y);
+        off += shown ? 0 : 1;
+    }
+    return off;
+}
+
 }  // namespace
 
 int main() try {
@@ -77,6 +93,12 @@ int main() try {
     const auto moved_on = run(nightmare, { { SDL_EVENT_MOUSE_BUTTON_DOWN, 300, 320 }, { SDL_EVENT_MOUSE_BUTTON_UP, 300, 320 },
                                            { SDL_EVENT_MOUSE_MOTION, 100, 100 } });
     assert(moved_on.clicked && moved_on.frames == 3);
+
+    // Clicking on the move: the hand stays the OS pointer's, and doesn't jump back to where the click was.
+    assert(frames_off_the_pointer({ { SDL_EVENT_MOUSE_BUTTON_DOWN, 300, 320 }, { SDL_EVENT_MOUSE_MOTION, 310, 320 },
+                                    { SDL_EVENT_MOUSE_BUTTON_UP, 310, 320 }, { SDL_EVENT_MOUSE_MOTION, 400, 320 } }) == 0);
+    // A hand the pad moved is still drawn where it is, a click's frame too.
+    assert(!os_pointer_has_hand(false, true, false) && !os_pointer_has_hand(true, false, false));
 
     // The predicate itself: only pointer events wait, and only after a press or a release.
     Mouse idle;
