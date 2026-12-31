@@ -40,7 +40,7 @@ class Game:
         skill_table, skills = e.r32(table + 0xB98), e.r32(table + 0xBA0)
         self.monsters = e.r32(table + 0xA80)
         self.skill = next(skill for skill in range(skills)
-                          if int.from_bytes(e.read(skill_table + skill * RECORD_SIZE + 0x2E, 2), "little") == DO_GRIM_WARD)
+                          if e.view("skill", skill_table + skill * RECORD_SIZE).srvdo == DO_GRIM_WARD)
         self.unit, self.corpse = e.alloc(0x200), e.alloc(0x200)
         self.fired, self.states = -1, []
 
@@ -66,9 +66,8 @@ class Game:
     def fire(self, monster):
         """The do and both starts on a corpse of `monster`."""
         e = self.e
-        e.w32(self.corpse, 1)
-        e.w32(self.corpse + 4, monster)
-        e.w32(self.corpse + 0x10, 0xC)
+        corpse = e.view("unit", self.corpse)
+        corpse.type, corpse["class"], corpse.mode = 1, monster, 0xC
         self.fired, self.states = -1, []
         e.call(GRIM_WARD, self.skill, 1, ecx=0x1000, edx=self.unit)
         do = f"{monster} {self.fired} {','.join(map(str, self.states)) or '-'}"

@@ -52,11 +52,11 @@ class Game(rig.Rig):
         """Plant the row and the hooks."""
         super().__init__()
         e = self.e
-        self.word(self.row(SKILL) + 0x48, 7)
-        e.w32(self.row(SKILL) + 0x138, CALC1)
+        row = e.view("skill", self.row(SKILL))
+        row.srvmissilea, row.calc1 = 7, CALC1
         self.unit, self.target, self.young = e.alloc(0x200), e.alloc(0x200), e.alloc(0x200)
         for unit in (self.unit, self.target):
-            e.w32(unit + 0x2C, e.alloc(0x40))
+            e.view("unit", unit).path = e.alloc(0x40)
         self.made, self.places, self.aims, self.dies = [], [], [], False
         self.at, self.to, self.count, self.open, self.lives, self.has = (0, 0), (0, 0), 0, 1, {}, 1
         e.hook(0x553540, lambda h: self.target if self.has else 0, 2)
@@ -120,9 +120,9 @@ class Game(rig.Rig):
         """Run one case and return its line."""
         kind, e = words[0], self.e
         self.made, self.places, self.aims, self.dies, self.has = [], [], [], False, 1
-        e.w32(self.unit, 1)
-        e.w32(self.target, 1)
-        e.w32(self.target + 0x10, 0)
+        target = e.view("unit", self.target)
+        e.view("unit", self.unit).type = 1
+        target.type, target.mode = 1, 0
         do = {"l": LAY, "h": HATCH, "e": EAT, "n": NOVA}[kind]
         if kind == "l":
             x, y, tx, ty, _, _ = map(int, words[1:])
@@ -133,7 +133,7 @@ class Game(rig.Rig):
             what = words[1]
             pct, corpse, life, top = map(int, words[2:])
             self.count, self.has = pct, int(what != "n")
-            e.w32(self.target + 0x10, 0xC if what == "m" else 1)
+            target.mode = 0xC if what == "m" else 1
             self.lives = {self.unit: [life, top], self.target: [0, corpse]}
         else:
             self.has = int(words[1] != "n")

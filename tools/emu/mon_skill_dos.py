@@ -48,15 +48,14 @@ class Game:
         tables = e.alloc(0xC00)
         self.skills = e.alloc(RECORD_SIZE * SKILLS)
         e.w32(0x744304, tables)
-        e.w32(tables + 0xB98, self.skills)
-        e.w32(tables + 0xBA0, SKILLS)
-        e.w32(tables + 0xC4, 0x100)
-        e.w32(tables + 0xB6C, 0x400)
+        counts = e.view("data_tables", tables)
+        counts.skills, counts.skill_count = self.skills, SKILLS
+        counts.state_count, counts.missile_count = 0x100, 0x400
         for skill in (20,) + CURSES:
-            e.mu.mem_write(self.skills + skill * RECORD_SIZE + 0x48, (7).to_bytes(2, "little"))
-            e.mu.mem_write(self.skills + skill * RECORD_SIZE + 0x82, (30).to_bytes(2, "little"))
+            row = self.row(skill)
+            row.srvmissilea, row.auratargetstate = 7, 30
         self.unit, self.used = e.alloc(0x200), e.alloc(0x40)
-        e.w32(self.unit + 0x2C, e.alloc(0x40))
+        e.view("unit", self.unit).path = e.alloc(0x40)
         self.x = self.y = 0
         self.made = self.cursed = None
         e.hook(0x620250, lambda h: self.used, 1)
@@ -68,6 +67,10 @@ class Game:
         e.hook(0x646CA0, lambda h: 5, 4)
         e.hook(0x645C10, lambda h: 30, 2)
         e.hook(0x56E780, self.walk, 4)
+
+    def row(self, skill):
+        """Skills row `skill`, its fields by name."""
+        return self.e.view("skill", self.skills + skill * RECORD_SIZE)
 
     def missile(self, h):
         """The missile make: read the aim."""
@@ -88,24 +91,22 @@ class Game:
 
     def run(self, case):
         """Run one case and return its line."""
-        e = self.e
+        e, unit = self.e, self.e.view("unit", self.unit)
         if case[0] == "s":
             self.x, self.y, target_x, target_y, frame = map(int, case[1:])
-            e.w32(self.unit, 1)
-            e.w32(self.unit + 0x44, frame << 8)
+            unit.type, unit.anim_pos = 1, frame << 8
             e.w32(self.used + 0x18, target_x)
             e.w32(self.used + 0x1C, target_y)
             self.made = None
             e.call(SPRAY, 20, 1, ecx=0x1000, edx=self.unit)
             return f"{self.made[0] - self.x} {self.made[1] - self.y}"
         low, high, param7 = map(int, case[1:])
-        e.w32(self.unit + 0x20, low)
-        e.w32(self.unit + 0x24, high)
+        unit.seed_low, unit.seed_high = low, high
         for skill in CURSES:
-            e.w32(self.skills + skill * RECORD_SIZE + 0x160, param7 & 0xFFFFFFFF)
+            self.row(skill).param7 = param7
         self.cursed = None
         e.call(CURSE, 0, 1, ecx=0x1000, edx=self.unit)
-        return " ".join(map(str, [e.r32(self.unit + 0x20), e.r32(self.unit + 0x24)] + self.cursed))
+        return " ".join(map(str, [unit.seed_low, unit.seed_high] + self.cursed))
 
 
 def read(path):

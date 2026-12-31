@@ -26,8 +26,8 @@ import drlg
 # gaps-runs: 005cb0c0 005cdfb0 005ce0b0 006510c0 0046ace0
 
 DATA_TABLE, TRANS_MISSILE, DO_TRANS = 0x744304, 0x5CB0C0, 85
-# srvdofunc: (the function, the monster data byte it adds)
-VARIANT_DOS = {148: (0x5CDFB0, 0xE), 149: (0x5CE0B0, 0xF)}
+# srvdofunc: (the function, the monster_data byte it adds: +0xe, +0xf)
+VARIANT_DOS = {148: (0x5CDFB0, "look_s3"), 149: (0x5CE0B0, "look_s4")}
 RECORD_SIZE = 0x23C
 
 
@@ -54,13 +54,13 @@ class Game:
     def rows_of(self, do_func):
         """The loaded Skills rows with this srvdofunc (+0x2e, a word)."""
         return [skill for skill in range(self.skills)
-                if int.from_bytes(self.e.read(self.skill_table + skill * RECORD_SIZE + 0x2E, 2), "little") == do_func]
+                if self.e.view("skill", self.skill_table + skill * RECORD_SIZE).srvdo == do_func]
 
     def fire(self, monster, skill):
         """FUN_005cb0c0 for a MonStats row casting `skill`."""
         e = self.e
-        e.w32(self.unit, 1)
-        e.w32(self.unit + 4, monster)
+        unit = e.view("unit", self.unit)
+        unit.type, unit["class"] = 1, monster
         self.fired = -1
         e.call(TRANS_MISSILE, skill, 1, ecx=0x1000, edx=self.unit)
         return self.fired
@@ -68,10 +68,10 @@ class Game:
     def fire_variant(self, do_func, variant, skill):
         """A variant do on a monster of that variant."""
         e = self.e
-        function, byte = VARIANT_DOS[do_func]
-        e.w32(self.unit, 1)
-        e.w32(self.unit + 0x14, self.data)
-        e.mu.mem_write(self.data + byte, bytes([variant]))
+        function, look = VARIANT_DOS[do_func]
+        unit = e.view("unit", self.unit)
+        unit.type, unit.data = 1, self.data
+        e.view("monster_data", self.data)[look] = variant
         self.fired = -1
         e.call(function, skill, 1, ecx=0x1000, edx=self.unit)
         return self.fired
@@ -93,7 +93,7 @@ def mutation_check():
     e = game.e
     plain = list(game.lines())
     swapped = dict(VARIANT_DOS)
-    VARIANT_DOS.update({148: (swapped[148][0], 0xF), 149: (swapped[149][0], 0xE)})
+    VARIANT_DOS.update({148: (swapped[148][0], "look_s4"), 149: (swapped[149][0], "look_s3")})
     if list(game.lines()) == plain:
         raise SystemExit("mutant not caught: the variant in the other byte")
     print("caught: the variant in the other byte")
@@ -112,8 +112,7 @@ def mutation_check():
     if list(game.lines()) != plain:
         raise SystemExit("trans_missile: TransLvl not put back")
     for skill in game.rows_of(DO_TRANS):
-        at = game.skill_table + skill * RECORD_SIZE + 0x48
-        e.mu.mem_write(at, ((int.from_bytes(e.read(at, 2), "little") + 1) & 0xFFFF).to_bytes(2, "little"))
+        e.view("skill", game.skill_table + skill * RECORD_SIZE).srvmissilea += 1
     moved = list(game.lines())
     if moved == plain:
         raise SystemExit("mutant not caught: srvmissilea one row on")
