@@ -155,4 +155,14 @@ SubtileOffsets scatter_targets(Rng& seed, std::pair<int, int> start, std::pair<i
     return sent;
 }
 
+// FUN_004cf3c0. CltHitPar1 (+0x6c) set, a unit of FUN_00464ec0's (TargetPet) or FUN_00464f70's (TargetAlly) takes the
+// overlay (+0x36, FUN_00470390) and nothing more. Else a monster must be undead (FUN_0063e990), a demon (FUN_0063e940) with
+// CltHitPar2 (+0x70) 2, and a player is hit only with CltHitPar2 0. The puff is row 204 whatever CltHitSubMissile1 (+0x2c)
+// says, so long as it names one. tools/emu/holy_bolt_hit.py.
+HolyTouch client_holy_touch(int hit_par1, int hit_par2, bool friendly, bool monster, bool undead, bool demon) {
+    if (hit_par1 != 0 && friendly) return { .hit = true, .heals = true };
+    const bool takes = !monster ? hit_par2 == 0 : hit_par2 == 2 ? demon : undead;
+    return { .hit = takes, .puffs = takes };
+}
+
 }  // namespace d2d::rules
