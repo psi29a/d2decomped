@@ -1380,9 +1380,9 @@ Not traced here: Fade's stat 109 (`curse_resistance`) and stat 162
   (`test_fan_owner_events`). Do 17 (**FUN_005c9300**,
   Charged Bolt): calc1 missiles at the target, each with FUN_005c9290
   steering it. Do 22 (**FUN_005c9b50** → FUN_0056d400, the novas): 64
-  missiles toward the offsets in 0x6e1288 / 0x6e1388, lasting
-  FUN_00663270 (Vel + VelLev x level / 8, a velocity: see the note below) +
-  calc1. A row with no Skill (Multiple
+  missiles toward the offsets in 0x6e1288 / 0x6e1388, at velocity
+  FUN_00663270 (Vel + VelLev x level / 8) + calc1 (Howl's "velocity adder"),
+  lasting their row's Range + LevRange x level. A row with no Skill (Multiple
   Shot's) carries the weapon's damage at its SrcDamage (96).
   Built as `skill_missile` / `fire` (fight.hpp); a nova's missiles share
   their struck list, so a monster takes one hit from it. Not yet: calc2's
@@ -1626,8 +1626,8 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
 - **38** (FUN_005d3e80): the skill's physical (FUN_0056e170) and element
   (FUN_0056e0c0) on everything within prgcalc n subtiles of the target
   (FUN_0056b7e0, aurafilter). **36** (FUN_005d4db0): a nova of the
-  count's missile round the target (FUN_0056d400), FUN_00663270 (Vel +
-  VelLev x level / 8, a velocity) + calc1. **39** (FUN_005d3f90): prgcalc n² tries at random points within
+  count's missile round the target (FUN_0056d400), at velocity
+  FUN_00663270 (Vel + VelLev x level / 8) + calc1. **39** (FUN_005d3f90): prgcalc n² tries at random points within
   prgcalc n subtiles of the target, a missile at each that lands on the
   map; each try is r - rand(2r) on x then y (0x5d4080..0x5d409c), on a
   stepped copy of the caster's seed (`rules::release_scatter_offset`). **37** and **143** launch the ring below. **40** (FUN_005d5010)

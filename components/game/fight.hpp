@@ -871,7 +871,7 @@ struct Fight {
     //   38 (FUN_005d3e80): the skill's physical and element (FUN_0056e170,
     //      FUN_0056e0c0) on every monster within prgcalc n subtiles of it;
     //   36 (FUN_005d4db0): a nova of the count's missile round it
-    //      (FUN_0056d400), its range + calc1;
+    //      (FUN_0056d400), calc1 added to its velocity;
     //   39 (FUN_005d3f90): prgcalc n squared tries at points within that
     //      many subtiles (rules::release_scatter_offset), each a missile of
     //      the count's (fire, ice cubes), drawn on {a step of the caster's

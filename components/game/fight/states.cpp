@@ -1028,8 +1028,11 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             };
             if (func == ServerDoFunction::kReleaseNova) {
                 const auto shared = std::make_shared<std::vector<int>>();
-                const float speed = missile_speed(*missile_info, lvl);
-                const int range = missile_info->range + missile_info->lev_range * lvl + d2d::rules::eval_calc(game_data->skills, skill.calc[0], env, skill.id, lvl);
+                // FUN_005d4db0: calc1 is added to the velocity (FUN_00663270 + calc1 into FUN_0056d400), the
+                // missiles live their row's frames (tools/emu/release_missiles.py).
+                const int faster = d2d::rules::eval_calc(game_data->skills, skill.calc[0], env, skill.id, lvl);
+                const float speed = missile_speed(d2d::rules::missile_velocity(missile_info->vel + faster, missile_info->vel_lev, lvl));
+                const int range = missile_info->range + missile_info->lev_range * lvl;
                 for (int k = 0; k < 64; ++k) {
                     const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                     const float length = std::hypot(float(aim_x), float(aim_y));

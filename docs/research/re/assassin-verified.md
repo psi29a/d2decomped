@@ -104,8 +104,8 @@ arguments) and `tests/game/test_release_ring_seed.cpp`
 (`Fight::release`). The same `Fight::prg` serves the lead player, a co-op
 partner and a Shadow.
 
-Not covered: the ring loops and path callbacks (FUN_005d4150, FUN_005d4870,
-FUN_005d40f0), what FUN_0056ede0 makes. d2d falls back to `prgcalc1` before
+Not covered: what FUN_0056ede0 makes; the ring loops and path callbacks have
+their own sections below. d2d falls back to `prgcalc1` before
 `aurarangecalc` when the count's calc is 0; no 1.14d charge-up row has a
 `prgcalc1`, so nothing differs.
 
@@ -188,6 +188,30 @@ not progressive: a). It runs for real in `tools/emu/release_ring.py`; d2d's
 `Fight::prg` picks the same by the release's count (read, and the ring test
 for Fists of Fire's missing first missile). Not covered: a non-progressive
 row.
+
+## The releases' missiles (FUN_005d4db0, FUN_005d4150, FUN_005d4870, FUN_005d3f90, FUN_005d5080)
+
+`tools/emu/release_missiles.py` runs do 36, 37, 39, 41, 143 and, for the
+velocity it shares with 36, do 22 (FUN_005c9b50) on 1.14d's rows, with the
+missile's make (FUN_0059fa30) hooked and its params noted; the answers are
+replayed against `Fight::prg` and `Fight::fire`
+(`tests/game/test_release_missiles.cpp`).
+
+- 37 and 143 walk the same 64 offsets, a circle of 30 (`rules::kReleaseRing`),
+  by the step, from the target's spot; 37 writes skill 280's Param2 + 1 to
+  every missile's data +0x28, 143 only when its missile is row 568.
+- 39 makes radius squared tries and keeps those within the radius; 41 makes
+  the count's prgcalc missiles at the spot, each aimed -20..19 an axis.
+- **Difference found and fixed:** the argument do 36 and do 22 hand
+  FUN_0056d400 is a velocity, FUN_00663270 (Vel + VelLev x level / 8) + calc1,
+  not a life. d2d added calc1 to the missiles' frames. Of 1.14d's nova rows
+  only Howl has a calc1 (its "velocity adder"), so Howl's ring went out at its
+  row's speed for longer instead of faster; the distance covered was the same.
+  No charge-up's do 36 row has a calc1.
+
+Not covered: what FUN_0059fa30 makes of its params, points off the map (39's
+room find, FUN_00463740, is hooked; d2d drops a missile on a subtile with
+collision bit 0x04), and the path callbacks (above).
 
 ## Release 37's path callback (FUN_005d40f0)
 
