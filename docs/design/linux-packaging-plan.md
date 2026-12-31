@@ -1,9 +1,10 @@
-# Linux packaging — Flatpak first, AppImage optional
+# Linux packaging — Flatpak and AppImage
 
-Status: Flatpak CMake packaging mode implemented; a local ARM64 Flatpak bundle
-builds in Docker on macOS. GitHub Actions is configured to build x86_64 and
-aarch64 bundles on native runners. Install/run testing and an x86_64 package
-build remain pending. AppImage remains a proposal.
+Status (2026-12-31): v0.20.0 carries Flatpak bundles for x86_64 and
+aarch64 and an x86_64 AppImage, all built by GitHub Actions
+(`.github/workflows/ci.yml`; the AppImage by `tools/appimage.sh` on Ubuntu
+22.04, glibc 2.35, no FUSE 2 needed). There is no Flathub listing yet. The
+rest is the plan as first written, before the AppImage was built.
 
 ## Recommendation
 
