@@ -14,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -189,12 +190,32 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
           for (std::size_t at = 1; at + 1 < arg.size(); at += 2) skills.push_back({ u16(arg[at]), u8(arg[at + 1]) });
           return said(scmd::skill_list(arg[0], skills), 0x53c5ee);
       } },
+    { 0x53b400, [](const Words& arg) { return to_hex(scmd::id_dword(u8(arg[0]), arg[1])); } },
+    { 0x53b470,
+      [](const Words& arg) { return to_hex(scmd::object_state(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u8(arg[4]), arg[5])); } },
+    { 0x53c1d0, [](const Words& arg) { return said(scmd::player_stat(u8(arg[0]), arg[1], u16(arg[2]), arg[3]), 0x53c1ea); } },
+    { 0x53d850, [](const Words& arg) { return to_hex(scmd::unit_overlay(u8(arg[0]), arg[1], u16(arg[2]))); } },
+    { 0x53d880,
+      [](const Words& arg) {
+          return to_hex(scmd::monster_enchants(arg[0], u8(arg[1]), { u16(arg[2]), u16(arg[3]), u16(arg[4]), u16(arg[5]) }));
+      } },
+    { 0x53e0a0, [](const Words& arg) { return to_hex(scmd::hut_spawn(arg[0], u16(arg[1]))); } },
+    { 0x53e0e0, [](const Words& arg) { return to_hex(scmd::merc_revive_cost(u16(arg[0]), arg[1])); } },
+    { 0x53e110, [](const Words&) { return to_hex(scmd::weapon_switch()); } },
+    { 0x53d220, [](const Words& arg) { return to_hex(scmd::stackable_used(u8(arg[0]), arg[1] != 0, arg[4], u16(arg[3]))); } },
+    { 0x53d370, [](const Words& arg) { return to_hex(scmd::check_equipment(u8(arg[0]), arg[1])); } },
+    { 0x53d3c0, [](const Words& arg) { return to_hex(scmd::check_equipment_48(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53da40, [](const Words& arg) { return to_hex(scmd::assign_corpse(u8(arg[2]), arg[0], arg[1])); } },
+    { 0x53d900, [](const Words& arg) { return to_hex(scmd::portal_state(u8(arg[0]), u8(arg[1]), arg[2])); } },
+    { 0x53db20, [](const Words& arg) { return to_hex(scmd::skill_hotkey(u8(arg[0]), arg[1], arg[2] != 0, arg[3])); } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.
 const std::map<unsigned, std::size_t> kRecords = {
     { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
     { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a }, { 0x53cad0, 0x15 }, { 0x53d830, 0x26 }, { 0x53d840, 0x2a },
+    { 0x53d7b0, 7 }, { 0x53da10, 0x20 }, { 0x53dff0, 6 },
+    { 0x53e8d0, 0x200 },   // as many as it is told: the fixture's record is that long
 };
 
 auto text_of(const std::string& hex) -> std::string {
@@ -202,6 +223,21 @@ auto text_of(const std::string& hex) -> std::string {
     if (hex == "-") return text;
     for (const std::uint8_t byte : from_hex(hex)) text += static_cast<char>(byte);
     return text;
+}
+
+// What each player's client queued, in their order: args from 3 on are 1 for a player with a client.
+auto to_everyone(const std::vector<std::string>& args, const Bytes& packet) -> std::string {
+    std::vector<scmd::PacketQueue> queues(args.size() - 3);
+    std::vector<scmd::PacketQueue*> clients;
+    for (std::size_t player = 0; player < queues.size(); ++player) clients.push_back(args[player + 3] == "1" ? &queues[player] : nullptr);
+    scmd::send_to_all(clients, packet);
+    std::string text;
+    for (std::size_t player = 0; player < queues.size(); ++player) {
+        if (queues[player].blocks().empty()) continue;
+        if (clients[player] == nullptr || queues[player].blocks().size() != 1) return "a wrong queue";
+        text += (text.empty() ? "" : " ") + to_hex(queues[player].blocks().front());
+    }
+    return text.empty() ? "-" : text;
 }
 
 // The builders with byte strings among their arguments (`-` an empty one).
@@ -224,7 +260,131 @@ const std::map<unsigned, std::function<std::string(const std::vector<std::string
                       0x53c78f);
       } },
     { 0x53c850, [](const std::vector<std::string>& args) { return said(scmd::event_message(from_hex(args.at(0))), 0x53c88a); } },
+    { 0x53de20,
+      [](const std::vector<std::string>& args) {
+          return to_everyone(args, scmd::player_relation(word_of(args.at(0)), word_of(args.at(1)), u16(word_of(args.at(2)))));
+      } },
+    { 0x53dec0,
+      [](const std::vector<std::string>& args) {
+          return to_everyone(args, scmd::assign_party(word_of(args.at(0)), u16(word_of(args.at(1)))));
+      } },
+    { 0x53df80,
+      [](const std::vector<std::string>& args) {
+          return to_everyone(args, scmd::corpse(u8(word_of(args.at(2))), word_of(args.at(0)), word_of(args.at(1))));
+      } },
+    { 0x53e130,
+      [](const std::vector<std::string>& args) {
+          const Bytes records = args.at(0) == "-" ? Bytes{} : from_hex(args.at(0));
+          std::vector<scmd::UnitPlace> units;
+          for (std::size_t at = 0; at + 9 <= records.size(); at += 9)
+              units.push_back({ records[at], d2d::net::d2gs::read_u32(records, at + 1),
+                                { d2d::net::d2gs::read_u16(records, at + 5), d2d::net::d2gs::read_u16(records, at + 7) } });
+          const Bytes packet = scmd::unit_places(units);
+          return packet.empty() ? std::string("-") : to_hex(packet);
+      } },
 };
+
+// The senders of 0x9c and 0x9d and what each says became of the item; FUN_0053ef30's two are by their code.
+using scmd::ItemEvent;
+const std::map<unsigned, ItemEvent> kInWorld = {
+    { 0x53ec00, ItemEvent::New }, { 0x53ec20, ItemEvent::PickedUp }, { 0x53ec90, ItemEvent::Dropped },
+    { 0x53ecf0, ItemEvent::InView }, { 0x53ed50, ItemEvent::IntoGrid }, { 0x53edb0, ItemEvent::Updated },
+    { 0x53ee10, ItemEvent::GridSwapped }, { 0x53ee70, ItemEvent::IntoBelt }, { 0x53eed0, ItemEvent::OutOfBelt },
+    { 0x53eef0, ItemEvent::BeltSwapped }, { 0x53ef10, ItemEvent::OntoCursor }, { 0x53ef30, ItemEvent::IntoStore },
+};
+const std::map<unsigned, ItemEvent> kOwned = {
+    { 0x53d090, ItemEvent::Equipped }, { 0x53d0b0, ItemEvent::HandsSwapped }, { 0x53d0d0, ItemEvent::Unequipped },
+    { 0x53d0f0, ItemEvent::BodySwapped }, { 0x53d110, ItemEvent::WeaponsSwitched }, { 0x53d2c0, ItemEvent::UnequippedIntoGrid },
+    { 0x53d350, ItemEvent::Placed14 }, { 0x53d420, ItemEvent::Placed15 }, { 0x53d4b0, ItemEvent::OneOntoCursor },
+};
+
+// A sender's whole answer: the item's packet, then one for each thing in it. The arguments: 53ef30's code (another
+// than its two sends nothing), the owner's type and id, whether the flags keep the contents back, then the item and
+// what it holds, category:id:bits each.
+auto item_answer(unsigned address, const std::vector<std::string>& args) -> std::string {
+    const std::uint32_t code = word_of(args.at(0));
+    if (address == 0x53ef30 && code != 0x38 && code != 0x39) return "-";
+    std::vector<Bytes> bits;
+    std::vector<scmd::ItemPiece> pieces;
+    bits.reserve(args.size());
+    for (std::size_t at = 4; at < args.size(); ++at) {
+        std::stringstream fields(args[at]);
+        std::string category, item_id, hex;
+        std::getline(fields, category, ':');
+        std::getline(fields, item_id, ':');
+        std::getline(fields, hex);
+        const Bytes& written = bits.emplace_back(from_hex(hex));
+        pieces.push_back({ u8(word_of(category)), word_of(item_id), written });
+    }
+    const scmd::ItemPiece& item = pieces.at(0);
+    const auto owned = kOwned.find(address);
+    const bool is_owned = owned != kOwned.end();
+    const ItemEvent in_world = is_owned ? ItemEvent::New : code == 0x39 ? ItemEvent::OutOfStore : kInWorld.at(address);
+    const auto packet = is_owned ? scmd::item_owned(owned->second, item, u8(word_of(args.at(1))), word_of(args.at(2)))
+                                 : scmd::item_in_world(in_world, item);
+    if (!packet) return said(packet, is_owned ? 0x53cfa8 : 0x53eb10);
+    std::string text = to_hex(*packet);
+    const auto contents = scmd::item_contents(item.item_id, word_of(args.at(3)) != 0, std::span(pieces).subspan(1));
+    if (!contents) return said(std::nullopt, 0x53cfa8);
+    for (const Bytes& held : *contents) text += " " + to_hex(held);
+    return text;
+}
+
+auto split_on(const std::string& text, char mark) -> std::vector<std::string> {
+    std::vector<std::string> parts;
+    std::stringstream stream(text);
+    for (std::string part; std::getline(stream, part, mark);) parts.push_back(part);
+    return parts;
+}
+
+// FUN_0053e2e0's packet from its fixture line: the id, class, x, y, life, mode, then each block of its bits, - for one
+// it leaves out.
+auto monster_answer(const std::vector<std::string>& args) -> std::string {
+    scmd::MonsterAssign monster;
+    monster.unit_id = word_of(args.at(0));
+    monster.monster_class = u16(word_of(args.at(1)));
+    monster.place = { u16(word_of(args.at(2))), u16(word_of(args.at(3))) };
+    monster.life = u8(word_of(args.at(4)));
+    monster.mode = word_of(args.at(5));
+
+    std::vector<scmd::MonsterAssign::Component> components;
+    if (args.at(6) != "-")
+        for (const auto& part : split_on(args[6], ',')) {
+            const auto pair = split_on(part, ':');
+            components.push_back({ u8(word_of(pair.at(0))), int(word_of(pair.at(1))) });
+        }
+    monster.components = components;
+
+    Bytes mods;
+    if (args.at(7) != "-") {
+        const auto parts = split_on(args[7], ':');
+        const std::uint32_t flags = word_of(parts.at(0));
+        if (parts.at(2) != "-") mods = from_hex(parts[2]);
+        auto& boss = monster.boss.emplace(scmd::MonsterAssign::Boss{});
+        boss.champion = (flags & 4) != 0;
+        boss.unique = (flags & 8) != 0;
+        boss.superunique = (flags & 2) != 0;
+        boss.minion = (flags & 0x10) != 0;
+        boss.ghostly = (flags & 0x40) != 0;
+        boss.super_row = u16(word_of(parts.at(1)));
+        boss.mods = mods;
+        boss.name_seed = u16(word_of(parts.at(3)));
+        if (parts.at(4) != "-") boss.hirer = word_of(parts[4]);
+    }
+    if (args.at(8) != "-") monster.owner = word_of(args[8]);
+
+    std::vector<scmd::MonsterAssign::Stat> stats;
+    if (args.at(9) != "-") {
+        if (args[9] != "none")
+            for (const auto& part : split_on(args[9], ',')) {
+                const auto fields = split_on(part, ':');
+                stats.push_back({ u16(word_of(fields.at(0))), u16(word_of(fields.at(1))), std::int32_t(word_of(fields.at(2))),
+                                  int(word_of(fields.at(3))), int(word_of(fields.at(4))) });
+            }
+        monster.stats = stats;
+    }
+    return to_hex(scmd::assign_monster(monster));
+}
 
 // The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
 // `first`, `count` of them: they must be the fill, and read as zeros the rest must match.
@@ -276,6 +436,10 @@ auto check_line(const std::string& line) -> bool {
         const Bytes name = args.at(4) == "-" ? Bytes{} : from_hex(args.at(4));
         const auto word = [&](std::size_t index) { return std::uint32_t(std::stoul(args.at(index), nullptr, 16)); };
         got = to_hex(scmd::assign_player(word(0), u8(word(1)), name, u16(word(2)), u16(word(3))));
+    } else if (kInWorld.contains(address) || kOwned.contains(address)) {
+        got = item_answer(address, args);
+    } else if (address == 0x53e2e0) {
+        got = monster_answer(args);
     } else if (const auto texts = kTextBuilders.find(address); texts != kTextBuilders.end()) {
         got = texts->second(args);
     } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {
@@ -295,6 +459,7 @@ auto check_line(const std::string& line) -> bool {
         const std::size_t kept = std::min<std::size_t>(text_of(args.at(3)).size(), 15);
         want = with_unwritten_zero(want, 5 + kept + 1, 15 - kept);
     }
+    if (address == 0x53e130 && want != "-") want = with_unwritten_zero(want, want.size() / 2 - 9, 9);
     if (got == want) return true;
     std::fprintf(stderr, "mismatch: %s\n  d2d: %s\n", line.c_str(), got.c_str());
     return false;
