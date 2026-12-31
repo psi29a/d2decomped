@@ -949,12 +949,17 @@ uv run --no-sync --project tools/emu python tools/emu/ai_baal_clear_choice.py --
   down NextInClass from baaltentacle1 (0x232, FUN_0054da60), then two
   rand(24) for a spot (x, y − 12) this caller doesn't use. Normal 1-2,
   Nightmare 2-3, Hell 3-4. A class out-param already 0x23a (baalclone)
-  skips the pick; FUN_005d2c20's is an unset local. Re-check:
+  skips the pick; FUN_005d2c20's is an unset local. An attempt with no
+  room at its spot makes none; else FUN_005b2f20 makes it exactly there
+  (radius −1) or not at all. Each made gets unit flags 0x4020000 (no
+  experience, no drop) and its think 15 frames on (FUN_005de0f0), as
+  `tools/emu/monster_skill_dos.py` runs it. Re-check:
   `tools/emu/disasm.py 0x63efa0 700`, the lines at 0x63f473..0x63f4c7.
 
 d2d: ai.cpp's Diablo blocks take Baal; the clone, the tentacles, the cold
 maker (ai.hpp do 31). ponytail: the tentacle class is rand(5) on his seed;
-FUN_0054dc40's spot test is the nearest free spot.
+FUN_0054dc40's spot test is the nearest free spot; one tentacle of a cast
+doesn't block the next one's spot.
 
 ## AncientStatue and the ubers' MonAIs
 

@@ -3513,18 +3513,26 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kBaalTentacle) {
                     // FUN_005d2c20: 2 + rand(3) + the difficulty of them, each at the
-                    // target +- 9 (two draws of his seed), made in A1, bound to him. All
+                    // target +- 9 (two draws of his seed), made exactly there or not at
+                    // all (no room, or FUN_005b2f20 radius -1 finds it taken), in A1,
+                    // flags 0x4020000 (no experience, no drop), its think 15 frames on
+                    // (FUN_005de0f0), bound to him. All
                     // one class (FUN_0063efa0, his base 0x220, once): rand(2) + the
                     // difficulty steps down the chain from baaltentacle1 (0x232,
                     // FUN_0054da60), then two rand(24) for a spot this caller drops.
+                    // ponytail: one of this cast doesn't block the next one's spot.
                     const int count = int(monster.seed.next() % 3) + 2 + monster.difficulty;
                     const auto kind = game_data.monsters.by_id.find("baaltentacle" + std::to_string(1 + monster.seed(2) + monster.difficulty));
                     monster.seed(24); monster.seed(24);
                     for (int made = 0; born && kind != game_data.monsters.by_id.end() && made < count; ++made) {
                         const int at_x = subtile(foe.x) + int(monster.seed.next() % 18) - 9, at_y = subtile(foe.y) + int(monster.seed.next() % 18) - 9;
-                        auto tentacle = make_monster(game_data, kind->second, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
-                        std::tie(tentacle.unit.x, tentacle.unit.y) = level.nearest_free(tentacle.unit.x, tentacle.unit.y);
+                        const int room = room_of(level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5);
+                        int spot_x = 0, spot_y = 0;
+                        if (!spawn_spot(game_data, level, crowd, rooms_in_play, int(kind->second), at_x, at_y, -1, room, spot_x, spot_y)) continue;
+                        auto tentacle = make_monster(game_data, kind->second, (float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
                         tentacle.aware = true;
+                        tentacle.no_exp = tentacle.no_drop = true;
+                        tentacle.next_act = now_ms + 15 * 40;
                         set_mode(game_data, tentacle, "A1", now_ms);
                         born->push_back(std::move(tentacle));
                     }

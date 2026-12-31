@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The monster skills' starts and dos against game.exe 1.14d: each case of tests/monster_skill_dos_cases.inc
-// (tools/emu/monster_skill_dos.py, game.exe's own code) run through monster_update. The kinds: missile (FUN_005d2090), maul (FUN_005d25b0), warcry (FUN_005d83e0 / FUN_005d8290),
-// cold (FUN_005d2940), cry (FUN_005d1800), impreg (FUN_005d2250), lust (FUN_005d1d70), spawn (FUN_005d2490), stomp (FUN_005d2320) and corpse (FUN_005d2e80).
+// (tools/emu/monster_skill_dos.py, game.exe's own code) run through monster_update. The kinds: missile
+// (FUN_005d2090), maul (FUN_005d25b0), warcry (FUN_005d83e0 / FUN_005d8290), cold (FUN_005d2940), cry (FUN_005d1800),
+// impreg (FUN_005d2250), lust (FUN_005d1d70), spawn (FUN_005d2490), tentacle (FUN_005d2c20), stomp (FUN_005d2320) and
+// corpse (FUN_005d2e80).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -44,7 +46,7 @@ constexpr std::uint32_t kStart = kFrame * 40;
 constexpr int kSkill = 300;
 constexpr int kTiles = 40, kSubtiles = kTiles * 5;
 constexpr int kAt = 100;                      // the caster's subtile, both ways
-constexpr int kCaster = 1, kChild = 2, kMinion = 3, kBarred1 = 4, kBarred2 = 5, kOther = 6;
+constexpr int kCaster = 1, kChild = 2, kTentacle = 10, kMinion = 3, kBarred1 = 4, kBarred2 = 5, kOther = 6;
 
 float centre(int sub) { return (float(sub) + 0.5f) / 5.f; }
 int subtile_of(float cells) { return int(std::floor(cells * 5)); }
@@ -79,6 +81,7 @@ struct Scene {
         const std::array<std::pair<int, const char*>, 6> types{ std::pair{ kCaster, "caster" }, std::pair{ kChild, "child" },
             std::pair{ kMinion, "minion" }, std::pair{ kBarred1, "barred1" }, std::pair{ kBarred2, "barred2" }, std::pair{ kOther, "other" } };
         for (const auto& [row, name] : types) define(row, name);
+        for (int step = 0; step < 8; ++step) define(kTentacle + step, "baaltentacle" + std::to_string(step + 1));
         data.mon_bin.assign(0x228, std::size_t(kOther));
         data.mon_bin[0x1c5] = kMinion;
         data.mon_bin[0x222] = kBarred1;
@@ -292,6 +295,53 @@ std::string spawn(std::istream& args) {
     return std::string(there ? "1" : "2") + (young.no_exp && young.no_drop ? " 1" : " 0");
 }
 
+std::string tentacle(std::istream& args) {
+    std::uint32_t seed = 0;
+    int difficulty = 0, dx = 0, dy = 0, salt = 0;
+    const bool parsed = bool(args >> seed) && d2d::test::read_in(args, difficulty, 0, 2) && d2d::test::read_in(args, dx, -20, 20)
+                     && d2d::test::read_in(args, dy, -20, 20) && d2d::test::read_in(args, salt, -1, 10);
+    assert(parsed);
+    Scene scene(ServerDoFunction::kBaalTentacle);
+    scene.foes[0].x = centre(kAt + dx);
+    scene.foes[0].y = centre(kAt + dy);
+    auto& caster = scene.caster();
+    caster.difficulty = difficulty;
+    caster.seed.low = seed;
+    caster.seed.high = 666;
+    // The oracle's taken subtiles: (x * 7 + y * 13 + salt) % 3 == 0.
+    if (salt >= 0)
+        for (int y = 0; y < kSubtiles; ++y)
+            for (int x = 0; x < kSubtiles; ++x)
+                if ((x * 7 + y * 13 + salt) % 3 == 0) scene.block(x, y);
+    scene.update(kStart);
+    std::ostringstream out;
+    for (const auto& made : scene.born) {
+        if (made.mode != "A1" || !made.no_exp || !made.no_drop) out << " no-flags";
+        out << ' ' << made.unit.x.subtile() - kAt << ' ' << made.unit.y.subtile() - kAt << ' ' << made.type - kTentacle;
+    }
+    out << ' ' << int(!scene.born.empty()) << ' ' << (scene.born.empty() ? 0 : int((scene.born[0].next_act - kStart) / 40))
+        << ' ' << scene.pack[0].seed.low << ' ' << scene.pack[0].seed.high;
+    return out.str();
+}
+
+// The oracle's line lists every try, made or not: d2d's born list is compared with the made ones.
+std::string made_only(const std::string& want) {
+    std::istringstream fields{ want };
+    int tries = 0;
+    const bool parsed = d2d::test::read_in(fields, tries, 0, 8);
+    assert(parsed);
+    std::ostringstream out;
+    for (int k = 0; k < tries; ++k) {
+        int x = 0, y = 0, cls = 0, made = 0;
+        const bool try_parsed = bool(fields >> x >> y >> cls >> made);
+        assert(try_parsed);
+        if (made != 0) out << ' ' << x << ' ' << y << ' ' << cls;
+    }
+    std::string rest;
+    std::getline(fields, rest);
+    return out.str() + rest;
+}
+
 std::string stomp(std::istream& args) {
     int row = 0;
     const bool parsed = d2d::test::read_in(args, row, -1, 0);
@@ -337,6 +387,7 @@ int main() try {
         else if (kind == "impreg") got = impreg(args);
         else if (kind == "lust") got = lust(args);
         else if (kind == "spawn") got = spawn(args);
+        else if (kind == "tentacle") { got = tentacle(args); want = made_only(want); }
         else if (kind == "stomp") got = stomp(args);
         else if (kind == "corpse") got = corpse(args);
         else assert(false && "unknown kind");
