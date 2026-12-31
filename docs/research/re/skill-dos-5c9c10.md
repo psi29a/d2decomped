@@ -67,3 +67,12 @@ along a walk through town: fixed in `Fight::buff_tick` and `merc_blaze`.
 
 Fire Wall's makers start at the point and aim across the line from the caster,
 with one srvmissileb on the point: d2d agrees (`Fight::fire`).
+
+## Smite, FUN_005ce9f0, and Sacrifice's start, FUN_005ce790
+
+`tools/emu/skill_paladin_hits.py`, `test_skill_paladin_hits`. A player's Smite
+adds to the shield's damage only Holy Shield's: it asks for state 0x65
+(0x5ceabc) and reads that state's skill and level. d2d had let each self state
+overwrite it, so Battle Orders, cast after Holy Shield or before it, left Smite
+with the shield's damage or with the other skill's: fixed in
+`Fight::skill_swing`. Sacrifice's to-hit, calc1, SrcDam and knockback agree.
