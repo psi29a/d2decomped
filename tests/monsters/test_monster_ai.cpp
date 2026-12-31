@@ -341,15 +341,18 @@ int main() try {
             }
             // Generic spawner init (FUN_005e6190).
             assert(d2d::rules::generic_spawner_init() == -1);
-            // Ancient AI scratch flag update (FUN_005ef1f0).
+            // Ancient AI scratch flag update (FUN_005ef1f0; tools/emu/ancient_flag.py
+            // --dump: flags, mask, set, game.exe's flags after).
             {
-                std::uint32_t flags = 0;
-                d2d::rules::ancient_flag_apply(flags, 0x10, true);
-                assert(flags == 0x10);
-                d2d::rules::ancient_flag_apply(flags, 0x04, true);
-                assert(flags == 0x14);
-                d2d::rules::ancient_flag_apply(flags, 0x10, false);
-                assert(flags == 0x04);
+                struct FlagCase { std::uint32_t flags, mask; int on; std::uint32_t after; };
+                static constexpr FlagCase kCases[] = {
+#include "ancient_flag_cases.inc"
+                };
+                for (const auto& [before, mask, on, after] : kCases) {
+                    std::uint32_t flags = before;
+                    d2d::rules::ancient_flag_apply(flags, mask, on != 0);
+                    assert(flags == after);
+                }
             }
             // HighPriest other think (FUN_005e0400).
             {
