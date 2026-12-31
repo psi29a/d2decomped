@@ -428,7 +428,12 @@ address	replacement	doc
 00434500	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
 00434560	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
 00434a00	d2d starts the picked character from CharSelectUI (apps/d2d/main.cpp): no launch record	frontend-char-enter.md
+00438560	d2d needs the expansion's d2exp.mpq (components/install/install.cpp), so it has only the two-column character list (apps/d2d/frontend/frontend.cpp render_charselect, main.cpp)	char-select.md
 00438ea0	d2d keeps its saves in vectors (Scene::saves): no list to free	charsel-list-clear.md
+00439210	d2d needs the expansion's d2exp.mpq (components/install/install.cpp), so it has only the two-column character list (apps/d2d/frontend/frontend.cpp render_charselect, main.cpp)	char-select.md
+0043a0d0	d2d needs the expansion's d2exp.mpq (components/install/install.cpp), so it has only the two-column character list (apps/d2d/frontend/frontend.cpp render_charselect, main.cpp)	char-select.md
+0043a460	d2d's character list holds only saves (Scene::saves): no line without a character	char-select.md
+0043a5d0	d2d's character list holds only saves (Scene::saves): no line without a character	char-select.md
 0043c540	d2d builds a new character itself (made_character, apps/d2d/load.cpp) and writes its whole save (components/d2s/d2s_write.hpp)	frontend-mainmenus.md
 0043c6b0	d2d builds a new character itself (made_character, apps/d2d/load.cpp) and writes its whole save (components/d2s/d2s_write.hpp)	frontend-mainmenus.md
 0044b400	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	frontier-ring.md
@@ -1214,6 +1219,7 @@ address	replacement	doc
 004f9710	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004f9740	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004f9870	d2d's front end draws each screen's figures in its own render function (apps/d2d/frontend/frontend.cpp)	d2win-messages.md
+004f98e0	d2d's front end draws each screen in its own render function (apps/d2d/frontend/frontend.cpp), in the same order: controls, figures, the dimmed screen, the box, the cursor	d2win-messages.md
 004f9a80	d2d's front end reads SDL events itself in one loop (apps/d2d/main.cpp)	d2win-messages.md
 004f9b60	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
@@ -1221,7 +1227,9 @@ address	replacement	doc
 004f9ca0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9cc0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9f20	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa200	d2d has one list with a scrollbar on a menu, character select's: the wheel moves that (apps/d2d/main.cpp)	d2win-messages.md
 004fa340	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa410	d2d keeps whether the menu cursor shows as cursor_waits (apps/d2d/main.cpp)	d2win-messages.md
 004fa420	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa460	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa470	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
