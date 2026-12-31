@@ -13,6 +13,7 @@ reads the same here and in the d2d tests that share it (tests/table_dump.hpp).
 """
 # gaps-runs: 00619300
 import argparse
+import re
 import struct
 import sys
 from pathlib import Path
@@ -185,11 +186,19 @@ def write_cases(path, script, tables, lines, real):
     print(f"{path}: {len(lines)} made-up rows, {len(real)} real ones digested")
 
 
-def main(doc, script, cases, made, dump, mutations, texts=None, stale=()):
+def agree(from_bin, from_txt, stale):
+    """Whether a line from the .bin is the .txt's; a stale one (main's `stale`) differs, in its word's value alone."""
+    word = next((word for start, word in stale.items() if from_bin.startswith(start)), None)
+    if word is None:
+        return from_bin == from_txt
+    return from_bin != from_txt and len({re.sub(rf" {word} \S+", "", line) for line in (from_bin, from_txt)}) == 1
+
+
+def main(doc, script, cases, made, dump, mutations, texts=None, stale=None):
     """The oracle's command line. made: {table: text}; dump(loaders, tables or None): the lines after running
     the loader on them (None: your own table); mutations(loaders): yields (what, lines) that must differ from
-    the made-up table's lines; texts(loaders): more lines for --d2d, in your game's language; stale: the starts
-    of the lines the shipped .bin has otherwise than its .txt, all of them, whose .bin's are kept."""
+    the made-up table's lines; texts(loaders): more lines for --d2d, in your game's language; stale: {start: word}
+    of the lines the shipped .bin has otherwise than its .txt, all of them, whose .bin's are kept: the value after `word` alone may differ."""
     parser = argparse.ArgumentParser(description=doc.splitlines()[0])
     parser.add_argument("what", nargs="?", choices=("check", "cases", "print"), default="check")
     parser.add_argument("--d2d", help="a file of what the d2d test prints with `real`: its lines for your own table against game.exe's")
@@ -198,7 +207,7 @@ def main(doc, script, cases, made, dump, mutations, texts=None, stale=()):
     loaders = Loaders()
     real = dump(loaders, None)
     from_bin = dump(Loaders(compile_txt=False, names_from=loaders), None)
-    if len(from_bin) != len(real) or any((one != other) != one.startswith(tuple(stale)) for one, other in zip(from_bin, real, strict=True)):
+    if len(from_bin) != len(real) or not all(agree(one, other, stale or {}) for one, other in zip(from_bin, real, strict=True)):
         show_diff(from_bin, real)
         sys.exit("game.exe's lines from the .bin (above as d2d) and the .txt differ")
     real = from_bin

@@ -29,9 +29,9 @@ TABLES, MONPROPS, MONPROP_SIZE = 0x744304, 0xC30, 0x138
 NAME_LINKS = {"sound": 0x96C6B8, "type": 0x96C868, "prop": 0x96C85C, "ai": 0x96BCBC, "missile": 0x96C798, "treasure": 0x96C5E8, "sequence": 0x96C7AC}
 CODE_LINKS = {"mode": 0x96BC5C, "element": 0x96BC4C}
 DIFFICULTIES = ("", "(N)", "(H)")
-FLAGS = {"isSpawn": 1, "isMelee": 2, "noRatio": 4, "opendoors": 8, "boss": 0x40, "primeevil": 0x80, "npc": 0x100, "interact": 0x200, "lUndead": 0x800,
+FLAGS = {"isSpawn": 1, "isMelee": 2, "noRatio": 4, "opendoors": 8, "boss": 0x40, "primeevil": 0x80, "npc": 0x100, "interact": 0x200, "inTown": 0x400, "lUndead": 0x800,
          "hUndead": 0x1800,                  # either kind: d2d keeps lUndead and the two together
-         "demon": 0x2000, "killable": 0x8000, "switchai": 1 << 16, "nomultishot": 1 << 17, "neverCount": 1 << 18, "deathDmg": 1 << 20, "zoo": 1 << 22,
+         "demon": 0x2000, "flying": 0x4000, "killable": 0x8000, "switchai": 1 << 16, "nomultishot": 1 << 17, "neverCount": 1 << 18, "deathDmg": 1 << 20, "zoo": 1 << 22,
          "NoShldBlock": 1 << 26, "noAura": 1 << 27, "rangedtype": 1 << 28}
 NUMBERS = {"PartyMin": ("B", 0x2C), "PartyMax": ("B", 0x2D), "Rarity": ("B", 0x2E), "MinGrp": ("B", 0x2F), "MaxGrp": ("B", 0x30), "sparsePopulate": ("B", 0x31),
            "Velocity": ("h", 0x32), "Run": ("h", 0x34), "Align": ("B", 0x4C), "TransLvl": ("B", 0x4D), "threat": ("B", 0x4E), "TCQuestId": ("B", 0x9E),
@@ -161,4 +161,4 @@ def mutations(loaders):
 
 if __name__ == "__main__":
     _excel_loader.main(__doc__, "load_monstats.py", "load_monstats_cases.inc", MADE, dump, mutations,
-                       stale=("names 707 ",))     # Lilith's NameStr: 0x1506 in the .bin
+                       stale={"names 707 ": "string"})     # Lilith's NameStr: 0x1506 in the .bin

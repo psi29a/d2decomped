@@ -65,7 +65,7 @@ std::string names_line(const GameData& data, std::size_t row, const MonType& typ
 std::string flags_line(const GameData& data, std::size_t row, const MonType& type) {
     std::string line = std::format("flags {} ", row);
     for (const bool flag : { type.spawnable, type.melee, type.no_ratio, type.open_doors, type.boss_column, type.prime_evil, bool(data.mon_is_npc.at(row)),
-                             type.interact, type.low_undead, type.undead, type.demon, type.killable, type.switch_ai, type.no_multishot, type.never_count,
+                             type.interact, data.mon_npc.at(row).in_town, type.low_undead, type.undead, type.demon, data.mon_npc.at(row).flying, type.killable, type.switch_ai, type.no_multishot, type.never_count,
                              type.death_dmg, type.zoo, type.no_shield_block, type.no_aura, type.ranged })
         line += flag ? '1' : '0';
     return line;
@@ -144,6 +144,13 @@ std::optional<std::vector<std::string>> loaded(bool txt, const Files& made) {
     return lines;
 }
 
+// A names line but for its NameStr's id.
+std::string without_name(std::string line) {
+    const auto from = line.find(" string "), until = line.find(" label ");
+    assert(from != std::string::npos && until > from);
+    return line.erase(from, until - from);
+}
+
 int run(int argc, char** argv) {
     if (argc == 2 && std::strcmp(argv[1], "real") == 0) {
         const auto lines = loaded(false, {});
@@ -166,7 +173,7 @@ int run(int argc, char** argv) {
     assert(d2d::test::digest(*real) == kRealDigest);
     // The .txt's are the same but for one NameStr (table-loaders.md, row 707).
     assert(from_txt->size() == real->size());
-    for (std::size_t row = 0; row < real->size(); ++row) assert((*real)[row] == (*from_txt)[row] || (*real)[row].starts_with("names 707 "));
+    for (std::size_t row = 0; row < real->size(); ++row) assert((*real)[row] == (*from_txt)[row] || ((*real)[row].starts_with("names 707 ") && without_name((*real)[row]) == without_name((*from_txt)[row])));
     std::printf("OK: %zu made-up lines and %zu real ones as game.exe loads them\n", std::size(kLines), real->size());
     return 0;
 }
