@@ -66,8 +66,17 @@ int main() try {
     fight.update_fighters(1000);
     const int bare_player = actor.player_combat.defense;
 
-    // Its Defiance on itself and the player beside it; past its aurarange, the player has none.
+    // Its Defiance in a town: on itself (FUN_0056b740), not on the player beside it (aurafilter 0x12003 has
+    // kSkipTownRooms 0x2000, FUN_0056b7e0).
+    const Level* const town = world.level;
+    const Level* const moor = data->level(d2d::rules::level_ids::kBloodMoor);
+    assert(moor);
     actor.merc_aura = defiance;
+    assert(fight.friendly_auras(actor.player.x, actor.player.y).empty() && fight.merc_fighter().defense > bare_merc);
+    fight.update_fighters(1000);
+    assert(actor.player_combat.defense == bare_player);
+    // Out of it on itself and the player beside it; past its aurarange, the player has none.
+    world.level = moor;
     const auto covering = fight.friendly_auras(actor.player.x, actor.player.y);
     assert(covering.size() == 1 && covering[0].skill->id == defiance && covering[0].level == 4);
     assert(fight.merc_fighter().defense > bare_merc);
@@ -86,6 +95,7 @@ int main() try {
     fight.skill_level = [&](int id) { return id == defiance ? 1 : 0; };
     assert(fight.merc_fighter().defense > bare_merc);
     std::printf("OK: the player's Defiance on the merc\n");
+    world.level = town;
 
     // The merc's Prayer heals itself on its pulse; the player beside it in a town it doesn't (aurafilter 0x12003 has
     // kSkipTownRooms 0x2000, FUN_0056b7e0), outside one it does (test_prayer_heal).
@@ -107,9 +117,6 @@ int main() try {
     // Out of town (its aurafilter 0x4a283 passes over a town room, 0x2000), on the Blood Moor
     // where eleven subtiles in a row are clear of mask 4: the line (0x200) from the merc to the
     // monster a cell past it.
-    const Level* town = world.level;
-    const Level* moor = data->level(d2d::rules::level_ids::kBloodMoor);
-    assert(moor);
     int row_x = -1, row_y = -1;
     for (int at_y = 0; at_y < moor->ds1.height() * 5 && row_x < 0; ++at_y)
         for (int at_x = 0; at_x + 10 < moor->ds1.width() * 5 && row_x < 0; ++at_x) {

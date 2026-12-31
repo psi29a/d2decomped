@@ -63,7 +63,7 @@ void show_laid(Fight& fight, const Level& level, std::uint32_t now_ms) {
     std::ranges::move(fires, std::back_inserter(fight.pending));
 }
 
-// FUN_004af4c0: a breath's cltdofunc each frame of its mode, whatever the server's own pace; DiabLight's (srvdofunc 152) at its
+// FUN_004af4c0: a breath's cltdofunc each frame of its mode (Imp Inferno's too), whatever the server's own pace; DiabLight's (srvdofunc 152) at its
 // action, then while state 0xc holds. The server's go unseen and unheard.
 void breath_flames(Fight& fight, Monster& monster, bool landed, std::uint32_t now_ms) {
     const auto* skill = fight.game_data->skills.get(monster.skill);

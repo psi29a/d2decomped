@@ -949,8 +949,7 @@ others alike.
   Six sets' full bonuses have a `state` mod naming a States row
   (`fullsetgeneric` 175, `monsterset` 176: Trang-Oul's), which `FUN_006336a0`
   looks up; the stat (0x62) puts that state on its owner (`FUN_0055b800`, case
-  0x62). d2d's `apply_mod` finds no state by name and puts 0, and nothing in
-  d2d reads that stat, so the oracle leaves that param out.
+  0x62: gear-states.md). d2d: `Tables::param_row`.
 * **FUN_00669130** (`load_cube.py`): every CubeMain.txt column but
   `description` (d2d keeps it; the oracle doesn't compare it), inputs and
   outputs compiled. cube.md has the record.
