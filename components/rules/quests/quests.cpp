@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -704,12 +705,34 @@ auto RadamentQuest::read_book(QuestBits& quest_bits) -> bool {
     return true;
 }
 
-// A later player's +0xd8 (FUN_0059e970) counts the parts they carry
-// (data +0x18..+0x24, not kept here) and, with data +0x2b set (not
-// traced), resets the Tombs' data +0x10 when its +0xe isn't 1.
+// A later player's +0xd8 (FUN_0059e970) counts the parts they carry and,
+// with data +0x2b set (not traced), resets the Tombs' data +0x10 when its
+// +0xe isn't 1. It counts the staff too (+0x1c), which no log reads.
+auto HoradricStaffQuest::count(const Items& items) -> void {
+    shafts += int(items.shaft);
+    amulets += int(items.amulet);
+    cubes += int(items.cube);
+}
+
+// The chests count what they drop (FUN_00599cf0, FUN_00599df0), the altar
+// its amulets (FUN_0059a7e0); the scroll isn't counted (FUN_00599c10).
+auto HoradricStaffQuest::dropped(std::string_view code) -> void {
+    shafts += int(code == "msf");
+    amulets += int(code == "vip");
+    cubes += int(code == "box");
+}
+
+// The staff made (FUN_0059e5c0): one shaft and one amulet fewer.
+auto HoradricStaffQuest::made() -> void {
+    staff_made = true;
+    --shafts;
+    --amulets;
+}
+
 // The player joins (FUN_0059e850): parts no longer carried are no
 // longer shown, unless all three are, the staff's made or placed.
 auto HoradricStaffQuest::join(QuestBits& quest_bits, const Items& items, bool staff_placed) -> void {
+    count(items);
     if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) open = false;
     if (quest::bit(quest_bits, kQuest, 0) || staff_placed || items.staff || (items.shaft && items.cube && items.amulet)) return;
     if (!items.shaft) quest::set(quest_bits, kQuest, 5, false);
@@ -757,9 +780,9 @@ auto HoradricStaffQuest::said(QuestBits& quest_bits, int npc, int string, int pl
 }
 
 // The log (+0xe8, FUN_0059e630): nothing till Act 1's over; the parts
-// as carried and shown; 9 when one's been lost (the Cube or shaft after
-// its chest, the amulet after the altar); once done 5 / 6 till the
-// Seven Tombs, then 11 / 13.
+// as carried and shown; 9 when the record's count of one is zero (the Cube
+// or shaft once its chest dropped, the amulet once the altar's used); once
+// done 5 / 6 till the Seven Tombs, then 11 / 13.
 auto HoradricStaffQuest::log_state(const QuestBits& quest_bits, const Items& items, bool altar_used) const -> int {
     auto bit = [&](int index) { return quest::bit(quest_bits, kQuest, index); };
     if (!quest::bit(quest_bits, 7, 0)) return 0;
@@ -767,7 +790,7 @@ auto HoradricStaffQuest::log_state(const QuestBits& quest_bits, const Items& ite
     if (items.shaft && items.cube && items.amulet) return bit(6) ? 3 : bit(3) ? 2 : 4;
     if (items.staff) return bit(10) ? 5 : 6;
     if (items.scroll && !bit(3)) return 1;
-    const bool lost = (cube_dropped && !items.cube) || (!items.amulet && altar_used) || (shaft_dropped && !items.shaft);
+    const bool lost = (cube_dropped && cubes == 0) || (amulets == 0 && altar_used) || (shaft_dropped && shafts == 0);
     if (bit(3)) return 2;
     if (items.amulet || items.shaft || items.cube) return 4;
     return lost ? 9 : 0;

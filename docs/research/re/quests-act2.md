@@ -259,7 +259,12 @@ read (or any part shown), 4 / 5 / 6 the amulet / shaft / Cube shown,
   shaft + Cube + amulet → 3 (bit 6) / 2 (bit 3) / 4; the staff → 6 / 5;
   an unread scroll → 1; bit 3 → 2; any part → 4; a part lost (the Cube or
   shaft after its chest gave one, data+0x29 / +0x28; the amulet after the
-  altar, record 10 data+4) → 9.
+  altar, record 10 data+4) → 9. "Lost" reads the record's counts, not the
+  player's pack: 9 only while data +0x20 (Cubes), +0x24 (amulets) or +0x18
+  (shafts) is 0. A join, a chest's or the altar's drop adds to them
+  (`FUN_0059e850`, `FUN_0059e970`, `FUN_00599cf0`, `FUN_00599df0`,
+  `FUN_0059a7e0`); the staff made takes one shaft and one amulet away
+  (`FUN_0059e5c0`). `tools/emu/quest_staff_steps.py` checks it.
 - **+0xd4** (`FUN_0059e850`): counts the parts carried; without bit 0,
   record 13 open and its data+0xb clear (the staff not placed) and no
   staff: unless all three parts are carried, the missing ones' shown bits
@@ -297,7 +302,8 @@ read (or any part shown), 4 / 5 / 6 the amulet / shaft / Cube shown,
   on the quest seed.
 
 d2d: `rules::HoradricStaffQuest`, the chests in `World::operate`, the
-scroll's removal in the said path. Checked live (devctl, 2026-10-11): the
+scroll's removal in the said path, the counts in
+`rules::HoradricStaffQuest`. Checked live (devctl, 2026-10-11): the
 three chests give their parts; Cain takes the Cube, then the shaft (bits
 3, 5, 6); the Cube makes the staff (cube.md; bit 11, `FUN_0059e5c0`); the
 orifice is a2q6's. The rewarded list is a player list, and the parts are counted from each

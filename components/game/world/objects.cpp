@@ -341,7 +341,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (hosted_quests) return;
             each_player([&](Player&) {                         // a part for each player who wants one (LAB_00599700 ..)
                 if (const auto part = staff.chest(operate_id, quests(), staff_items()); !part.empty()) {
-                    if (loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms) && part == "msf") loot.ground.back().item.identified = true;
+                    if (!loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms)) return;
+                    staff.dropped(part);
+                    if (part == "msf") loot.ground.back().item.identified = true;
                 }
             });
             const auto [low, high] = d2d::rules::kChestLevels[1];
@@ -371,7 +373,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             const int amulets = use.amulets + sun_altar_walks(now_ms, took_part);
             if (took_part) music_cue("music_quest_tainted");
             for (int amulet = 0; amulet < amulets; ++amulet) {
-                if (loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms)) loot.ground.back().item.identified = true;
+                if (!loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms)) continue;
+                staff.dropped("vip");
+                loot.ground.back().item.identified = true;
             }
             const auto [low, high] = d2d::rules::kChestLevels[1];
             std::vector<d2d::rules::Drop> drops;

@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::rules {
@@ -382,9 +383,9 @@ struct RadamentQuest {
 // 3 Cain's read the scroll (or seen any part), 4 / 5 / 6 the amulet /
 // shaft / Cube shown, 10 the staff shown, 13 / 14 done here / by others,
 // 15 closed. Its log is its own (+0xe8, FUN_0059e630).
-// The record counts the parts it made (data+0x18..0x24) but nothing decides
-// on them (their one reader, by the Cube's count, zeroes it). Its chests give
-// a part to each player who wants one (World::operate).
+// The record counts the amulets, shafts and Cubes it has seen (data+0x24,
+// +0x18, +0x20); the log's "lost" state reads the counts, not the player's
+// pack. Its chests give a part to each player who wants one (World::operate).
 struct HoradricStaffQuest {
     static constexpr int kQuest = 10, kCain = monster_ids::kCainAct2;
     static constexpr int kScrollChest = 40, kShaftChest = 41, kCubeChest = 39;   // OperateFns (objects.txt 355, 356, 354)
@@ -394,6 +395,14 @@ struct HoradricStaffQuest {
     bool shaft_dropped = false;    // data+0x28: the shaft chest gave one
     bool cube_dropped = false;     // data+0x29: the Cube chest gave one
     bool staff_made = false;       // data+0x2a: transmuted (FUN_0059e5c0; the player's bit 11)
+    int amulets = 0, shafts = 0, cubes = 0;   // data+0x24, +0x18, +0x20
+
+    // A player joins with these parts (FUN_0059e850, FUN_0059e970).
+    void count(const Items& items);
+    // A part the altar or a chest dropped (FUN_0059a7e0, FUN_00599cf0, FUN_00599df0).
+    void dropped(std::string_view code);
+    // The staff transmuted (FUN_0059e5c0).
+    void made();
 
     void join(QuestBits& quest_bits, const Items& items, bool staff_placed);
     // What Cain has to say of what's carried (FUN_00599590): a part not
