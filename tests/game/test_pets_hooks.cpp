@@ -189,6 +189,8 @@ int main() try {
     auto& cycler = test.skill(12, "CorpseCycler");
     cycler.srvstfunc = ServerStartFunction::kCorpseCycler;
     cycler.srvmissilea = "cyclerdelay";
+    auto& delay = test.data.missiles["cyclerdelay"];
+    delay.clt_do = 51; delay.clt_params[1] = 23; delay.clt_sub2_info = &delay;
     vine_summon.sumskill[1] = "CorpseCycler";
     vine_summon.sumsk_calc[1] = make_const(4);
 
@@ -210,6 +212,7 @@ int main() try {
         fight.pet_cast(pet, kNowMs, empty_crowd);
         assert(int(fight.pending.size()) == row.spawns);
         assert(fight.monsters[0].corpse_used);
+        if (row.spawns > 0) assert(fight.monsters[0].corpse_hide_at == kNowMs + (23 + 1) * 40);   // as its explosion comes (client do 51, FUN_004d5dd0)
         ++replayed;
     }
 
