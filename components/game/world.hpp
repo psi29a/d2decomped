@@ -791,6 +791,7 @@ struct World {
     // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
     void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);
     bool act4_operate(int npc_index, std::uint32_t now_ms);   // the forge, the seals, Tyrael's portal
+    void forge_share();                                       // the last blow's, for the others (FUN_005b5b00)
     void cloak_dips();                     // Fight::cloaks: each player's ev::AmbientDip (FUN_004d87e0)
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due
     void seal_boss(const Level& where, int superunique, int x, int y);   // a seal's flash's event 7
