@@ -137,10 +137,14 @@ int main(int argc, char** argv) try {
         run_cases(*data, argv[2]);
         return 0;
     }
-    assert(fired(*data, "unraveler4", "UnHolyBolt") == "unholybolt4");
-    assert(fired(*data, "unraveler5", "UnHolyBolt") == "sanctuarycenter");
-    assert(fired(*data, "fallenshaman5", "ShamanFire") == "shafire5");
-    assert(fired(*data, "doomknight3", "DoomKnightMissile", 3) == "undeadmissile4");
+    const auto unraveler4 = fired(*data, "unraveler4", "UnHolyBolt");
+    assert(unraveler4 == "unholybolt4");
+    const auto unraveler5 = fired(*data, "unraveler5", "UnHolyBolt");
+    assert(unraveler5 == "sanctuarycenter");
+    const auto shaman5 = fired(*data, "fallenshaman5", "ShamanFire");
+    assert(shaman5 == "shafire5");
+    const auto knight3 = fired(*data, "doomknight3", "DoomKnightMissile", 3);
+    assert(knight3 == "undeadmissile4");
     std::puts("OK: a TransMissile cast's missile by its row (FUN_005cb0c0)");
     return 0;
 } catch (const std::exception& error) {
