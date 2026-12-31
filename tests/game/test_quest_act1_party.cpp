@@ -84,6 +84,15 @@ int main() try {
         world.apply(cmd::QuestMessage{ .npc = 0, .string = rules::TowerQuest::kTome }, 1000);
         check(world.tower.log == 1 && all_have(party, 2), "the Moldy Tome: every player marked");
     }
+    {   // The malus stand with the state at 4 already (FUN_00591ac0): the others aren't marked again.
+        QuestParty party(rules::ToolsQuest::kQuest, { 28, 28, 28 });
+        auto& world = party.world;
+        party.levels[0].npcs.emplace_back().operate_fn = rules::ToolsQuest::kStand;
+        party.players[0]->character.stats.values[d2d::d2s::kLevel] = 8;
+        world.tools.state = 4;
+        world.malus_stand(0, 1000);
+        check(world.tools.dropped && party.word(1) == 0 && party.word(2) == 0, "the stand at state 4: no one else marked");
+    }
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;
 } catch (const std::exception& error) {

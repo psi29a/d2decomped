@@ -115,11 +115,12 @@ auto World::malus_party() const -> bool {
 // mode 2 (InitFn 15, FUN_00544950: World::act1_enter).
 auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
         const auto& object = level->npcs[std::size_t(npc_index)];
+        const bool unmoved = tools.state != 4;
         const auto stand = tools.operate(quests(), int(actor->character.stats.get(d2d::d2s::kLevel)));
         if (stand == d2d::rules::ToolsQuest::Stand::refuse) class_cue("impossible_1", now_ms);
         if (stand == d2d::rules::ToolsQuest::Stand::drop || !tools.active) operated.try_emplace({ level, npc_index }, now_ms);
         if (stand != d2d::rules::ToolsQuest::Stand::drop) return;
-        each_in_game([&](Player&, int) { tools.mark(quests()); });   // every player's flags for state 4 (FUN_005537d0 -> 0x591340)
+        if (unmoved) each_in_game([&](Player&, int) { tools.mark(quests()); });   // FUN_00591ac0: only as the state goes to 4 (0x591340)
         const auto& area_levels = game_data->area_level;
         const int alvl = std::size_t(level->id) < area_levels.size() ? area_levels[std::size_t(level->id)][std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))] : 1;
         loot.put({ .code = "hdm" }, object.x, object.y, alvl, fight.spawning.game, now_ms);
