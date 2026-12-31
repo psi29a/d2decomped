@@ -615,7 +615,7 @@ Mapping by state: 1 -> blk 0, 2 -> blk 1, 3 -> blk 2, 4 -> blk 3 (with scroll) o
   - requires Diablo/Baal done and the player in level 1;
   - `FUN_0056d130(room, x, y, 0x27, 0, 0x3c, 0)`, then game flag (4, 11);
   - on failure: voice.
-- **Wirt's body** (obj 0x10c), FUN_00594630: the first time, the drop count is rand(seed, 0x14) (FUN_004bc500, +0x8c / +0x90), and obj+0xb8 = 'gld '. Each operate drops gold (FUN_00559a30 mode 2) until the count runs out.
+- **Wirt's body** (obj 0x10c), FUN_00594630: the first time, the drop count is rand(seed, 0x14) (FUN_004bc500, +0x8c / +0x90), and obj+0xb8 = 'gld '. Each run of the event drops a pile (FUN_00559a30 mode 2) and queues the next 10 frames on while the count lasts; a pile with no floor queues none (`tools/emu/quest_wirt_gold.py`).
 
 ### Helpers
 

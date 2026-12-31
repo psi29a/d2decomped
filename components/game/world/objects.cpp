@@ -117,7 +117,8 @@ auto World::drop_wirt_gold(std::uint32_t now_ms) -> void {
         const auto& [where, npc_index] = key;
         const auto& corpse = where->npcs[std::size_t(npc_index)];
         if (drop.left == 0) drop.left = 10 + fight.spawning.quests(10);
-        loot.put({ .code = "gld" }, corpse.x, corpse.y, drop.item_level, fight.spawning.game, now_ms, false, 0, where);
+        // With no floor for a pile (FUN_00559a30 answers 0) no next one is queued.
+        if (!loot.put({ .code = "gld" }, corpse.x, corpse.y, drop.item_level, fight.spawning.game, now_ms, false, 0, where)) { entry = wirt_gold.erase(entry); continue; }
         drop.next_ms = now_ms + 10 * kTickMs;
         entry = --drop.left == 0 ? wirt_gold.erase(entry) : std::next(entry);
     }
