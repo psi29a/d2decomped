@@ -2130,7 +2130,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   by 100 + Concentration's share (FUN_006461d0: the caster's state 0x2a,
   its damagepercent x Param1 / 8) through MulDiv (0x5d011a..0x5d0161). The
   bonus against the undead is the missile's damage function 5
-  (FUN_005ad2f0, tools/emu/hammer_hit.py), not this do. **80** (FUN_005d0670, Fist of the Heavens):
+  (FUN_005ad2f0, tools/emu/hammer_hit.py), not this do. The do is run by
+  tools/emu/hammer_do.py against rules::influenced
+  (tests/test_hammer_do.cpp). **80** (FUN_005d0670, Fist of the Heavens):
   its delay missile on the target (FUN_0064a710 / FUN_0064a760 its type
   and id), and the skill's srvoverlay (+0x4e, handofgod) on the target as a
   one-shot when the row is in Overlay.txt (0x5d0734..0x5d0752,
