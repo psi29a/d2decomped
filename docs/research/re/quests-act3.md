@@ -231,7 +231,8 @@ figurine due (both 1 at init), +4 its carrier, +0x10 items carried.
 
 d2d: `rules::GoldenBirdQuest`; the carrier is the first boss the World sees
 on an act 3 level; its items' event 4 is `World::item_event` (pickup, corpse
-taken, death, a save's corpse; not a gift). `tests/quests_d2d.py` plays it.
+taken, death; not a gift, nor a save's corpse as it loads: d2s-save-write.md
+"Loading the corpse list"). `tests/quests_d2d.py` plays it.
 
 ### The carrier-release gate — `FUN_00544f20` (`quest_bound_carrier_release`)
 

@@ -283,7 +283,7 @@ read (or any part shown), 4 / 5 / 6 the amulet / shaft / Cube shown,
   when the owner is done. Both corpse makers attach the owner's client to it:
   the death path `FUN_0057f700` calls `FUN_005531c0(owner)` at `0x57f7b5`
   then `FUN_00553180(corpse, client)` at `0x57f7c7`; saved-corpse
-  `FUN_00533850` does the same at `0x5338ae..0x5338bc`. Thus
+  `FUN_00533850` (saves before 1.09) does the same at `0x5338ae..0x5338bc`. Thus
   `FUN_00544190` resolves the corpse's player-data `+0x9c` and sends 0x5d
   to its owner's client. d2d raises the same event on the acting owner;
   `tools/emu/staff_corpse_news.py`, `tests/game/test_staff_pickup_news.cpp`.
