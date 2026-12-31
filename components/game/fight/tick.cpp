@@ -1962,7 +1962,10 @@ auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t 
 
 // The potions' hit functions (both rows AlwaysExplode: on a monster or where
 // the Range runs out, once): 3 (explosivepotion) the row's damage on every
-// monster within sHitPar1 subtiles; 2 (chokinggaspoition, FUN_005a9d80 ->
+// monster whose whole subtile is within sHitPar1 of the potion's (FUN_005a9e10's
+// walk FUN_0056bad0 -> FUN_0056b7e0 from the missile's path subtile, 0x5a9f74:
+// rules::area_reach; a negative sHitPar1 strikes nobody, 0x56b80d;
+// tools/emu/potion_burst_reach.py); 2 (chokinggaspoition, FUN_005a9d80 ->
 // FUN_005a9370) a ring of HitSubMissile1, chokinggascloud, as burst's case
 // 2 makes them: every sHitPar2'th of the 16 ways at its Param1 << 7, every
 // sHitPar1'th of the odd ones at its Param2 << 7 (x 75 / 100), each its
@@ -1975,11 +1978,15 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
         missile.frame = int(now_ms / 40);
         const auto& potion = *missile.info;
         if (potion.hit_func != 2) {
+            // sHitPar1 0 takes the missile's skill calc in game.exe (at least 1), not traced for a shrine's potion: 1 here.
+            const int radius = missile.burst != 0 ? missile.burst : 1;
+            if (radius <= 0) return;
+            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
             for (std::size_t j = 0; j < monsters.size(); ++j)
-                if (monsters[j].targetable() && std::hypot(monsters[j].unit.x - missile.x, monsters[j].unit.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
+                if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - at_x, monsters[j].unit.y.subtile() - at_y, radius))
                     land(j, d2d::rules::missile_blow(*missile.row, target_of(j), {}, missile_seed(missile, spawning.game)), true, now_ms, -1);   // a shrine's: no unit of the foes
             for (Hero* struck : heroes)                                   // the operator's foes among the players too
-                if (may_strike(*struck) && std::hypot(struck->player.x - missile.x, struck->player.y - missile.y) * 5 <= float(std::max(missile.burst, 1)))
+                if (may_strike(*struck) && d2d::rules::area_reach(struck->player.x.subtile() - at_x, struck->player.y.subtile() - at_y, radius))
                     land_on_player(*struck, d2d::rules::missile_blow(*missile.row, player_struck(*struck), {}, missile_seed(missile, spawning.game)));
             return;
         }

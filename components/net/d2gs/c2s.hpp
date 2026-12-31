@@ -89,13 +89,13 @@ inline auto swap_weapons() -> Bytes { return { 0x60 }; }
 // 0x28 type 6, then 0x29).
 inline auto update_quests() -> Bytes { return { 0x40 }; }
 
-// 0x15: chat (54a5d0): +1 type (1: to all), +2 language (0x7bb5dc, which
+// 0x15: chat (FUN_0054a5d0): +1 type (1: to all), +2 language (0x7bb5dc, which
 // FUN_0047b090 sets from FUN_00525150 as the game starts), the message,
 // NUL, a whisper's target, NUL, then a count byte and that many more
 // (FUN_0052bc20 sizes it so; without the count the host takes the next
 // packet's first byte for it, seen live 2026-10-17). The host sends it on
 // as 0x26 type 1 (2 when a target is named), the sender's name and level
-// filled in.
+// filled in (test_c2s_handlers runs these bytes through it).
 // A whisper (`target` named, "@name message" typed: FUN_0047bad0's
 // table at 0x712f7c) goes as type 2.
 // The message is the box's text narrowed to the ANSI code page, at most
@@ -137,7 +137,8 @@ inline auto select_skill(int skill, bool left, std::uint32_t item_id = 0xfffffff
     return out;
 }
 
-// 0x05 / 0x0c: the left / right skill at act subtile (x, y).
+// 0x05 / 0x0c: the left / right skill at act subtile (x, y); the host's
+// check FUN_005496f0 refuses a spot more than 50 off on either axis.
 inline auto skill_at(bool left, std::uint16_t x, std::uint16_t y) -> Bytes {
     Bytes out;
     put_u8(out, left ? 0x05 : 0x0c);
@@ -146,12 +147,15 @@ inline auto skill_at(bool left, std::uint16_t x, std::uint16_t y) -> Bytes {
     return out;
 }
 
-// 0x06 / 0x0d: the left / right skill on a unit (type, id), walking up to it.
+// The left / right skill on a unit (type, id): 0x06 / 0x0d walk up to it
+// first (FUN_00549d80 / FUN_0054a040), 0x07 / 0x0e (`stand`, shift held:
+// the click flag 0x20) from where we are (FUN_00549e00 / FUN_0054a0c0);
+// FUN_00549830 checks the type and the reach of 50 for all four.
 // FUN_00461700 -> FUN_00481030 -> FUN_00480b40 -> FUN_004786a0 sends the
 // target unit's type (its +0) at +1, its id (+0xc) at +5: a player 0, a monster 1.
-inline auto skill_on(bool left, std::uint32_t type, std::uint32_t id) -> Bytes {
+inline auto skill_on(bool left, std::uint32_t type, std::uint32_t id, bool stand = false) -> Bytes {
     Bytes out;
-    put_u8(out, left ? 0x06 : 0x0d);
+    put_u8(out, std::uint8_t((left ? 0x06 : 0x0d) + (stand ? 1 : 0)));
     put_u32(out, type);
     put_u32(out, id);
     return out;
@@ -255,16 +259,17 @@ inline auto pick_up(std::uint32_t id, bool to_cursor = false) -> Bytes {
 }
 
 // Our items, by the host's ids (net-packets.md "Client -> server: Items").
-// 0x20: use (drink, read) an item in a grid, from where we stand.
+// 0x20: use (drink, read) an item in a grid, from where we stand (FUN_0054b1e0).
 inline auto use_item(std::uint32_t id, std::uint16_t x, std::uint16_t y) -> Bytes {
     Bytes out;
     put_u8(out, 0x20); put_u32(out, id); put_u32(out, x); put_u32(out, y);
     return out;
 }
-// 0x26: use an item in the belt.
-inline auto use_belt(std::uint32_t id) -> Bytes {
+// 0x26: use an item in the belt (FUN_0054b560); `merc` (shift held,
+// FUN_00498a90 at 0x498b4d): the merc drinks it. The last dword isn't read.
+inline auto use_belt(std::uint32_t id, bool merc = false) -> Bytes {
     Bytes out;
-    put_u8(out, 0x26); put_u32(out, id); put_u32(out, 0); put_u32(out, 0);
+    put_u8(out, 0x26); put_u32(out, id); put_u32(out, merc ? 1 : 0); put_u32(out, 0);
     return out;
 }
 // One u32 id after the packet id: 0x17 drop the cursor's, 0x19 grid ->
@@ -275,7 +280,7 @@ inline auto item_id_packet(std::uint8_t packet_id, std::uint32_t id) -> Bytes {
     return out;
 }
 // 0x18: the cursor's item into a grid at (x, y); buffer 0 inventory, 3
-// cube, 4 stash.
+// cube, 4 stash (FUN_0054abb0: the stash only in town, 2 only in a trade).
 inline auto cursor_to_grid(std::uint32_t id, std::uint32_t x, std::uint32_t y, std::uint32_t buffer) -> Bytes {
     Bytes out;
     put_u8(out, 0x18); put_u32(out, id); put_u32(out, x); put_u32(out, y); put_u32(out, buffer);
@@ -376,7 +381,7 @@ inline auto button(std::uint16_t which, std::uint16_t first = 0, std::uint16_t s
     return out;
 }
 // 0x38: an NPC action with NPC `id`: 1 trade (a real client's, recorded
-// 2026-10-05 through d2proxy), 2 gamble (unverified).
+// 2026-10-05 through d2proxy), 2 gamble (unverified); FUN_0054bca0.
 inline auto npc_action(std::uint32_t action, std::uint32_t id, std::uint32_t extra = 0) -> Bytes {
     Bytes out;
     put_u8(out, 0x38); put_u32(out, action); put_u32(out, id); put_u32(out, extra);
@@ -399,14 +404,16 @@ inline auto door_hover(std::uint32_t id) -> Bytes {
 // 0x44: an object's item panel (FUN_00478700, 17 bytes, from the panel's
 // first button FUN_004bfaf0 and its cancel 0x4c02f0 / FUN_004c0150): our
 // unit, the object's, the item (0 to cancel), the action: 3 place, 2 shut.
-// The host's FUN_005852e0 places the Horadric Staff in the orifice.
+// The host's FUN_0054c380 checks the object and item (FUN_00549520), then
+// FUN_005852e0 places the Horadric Staff in the orifice.
 inline auto object_item(std::uint32_t player, std::uint32_t object, std::uint32_t item, std::uint32_t action) -> Bytes {
     Bytes out;
     put_u8(out, 0x44); put_u32(out, player); put_u32(out, object); put_u32(out, item); put_u32(out, action);
     return out;
 }
 // 0x59: where we see unit (type, id), sent before an 0x13 on an NPC (a
-// real client's, recorded 2026-10-05).
+// real client's, recorded 2026-10-05); the host walks that NPC to (x, y)
+// when it's within 50 of us (FUN_0054ca10).
 inline auto unit_position(std::uint32_t type, std::uint32_t id, std::uint32_t x, std::uint32_t y) -> Bytes {
     Bytes out;
     put_u8(out, 0x59); put_u32(out, type); put_u32(out, id); put_u32(out, x); put_u32(out, y);
