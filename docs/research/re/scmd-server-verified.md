@@ -12,7 +12,7 @@ Each takes the game, the player, the packet and its size, and answers 0 done,
 
 | Function | C->S | What it checks, in order | d2d |
 |---|---|---|---|
-| `FUN_0054a420` | (chat) | 1 when the player's interaction is a player's (kind 0) that exists and isn't the one asked | nothing to call: no trade between players (`World::hand_out_announced`) |
+| `FUN_0054a420` | (chat) | 1 when the player's interaction is a player's (kind 0) that exists and isn't the one asked | `World::hand_out_announced`: a chat line skips one in a trade unless it's their partner's |
 | `FUN_0054b930` | 0x2f, size 9 | the monster with that id (1); an NPC control (3); the same act (2); within 10 subtiles on each axis (1); then the chat `FUN_00572e60` | differs: `cmd::Chat` checks neither act nor reach |
 | `FUN_0054bac0` | 0x32, size 17 | none: npc, item, the third word's bits 16..30, its low 31 bits, the cost and its bit 31 go to `FUN_00577f30` | its own command, `cmd::Buy` {item, fill} |
 | `FUN_0054bd10` | 0x3a, size 3 | stat below 16, points (byte + 1) at most 100; one `FUN_00570d60` a point, 2 at the first that fails (no stat 4 left, or a stat past 3) | agrees: `rules::spend_stat_points` |

@@ -468,9 +468,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
 
 // Each frame, before the levels' turns: a player walking up to another asks
 // once in reach (FUN_00548a50's retry), and a trade whose two can't go on
-// ends. game.exe ends one as a player dies or leaves (FUN_00568640); its
-// server has no test of where they stand, so the rest is d2d's own
-// (deviations.md): both alive, on one town's level, under the reach asked in.
+// ends. game.exe ends one as a player dies or leaves (FUN_00568640), and its
+// client asks for the end once its player is out of town (FUN_004b8730). The
+// same level and the reach asked in are d2d's own (deviations.md 39).
 auto World::trades_frame(std::uint32_t now_ms) -> void {
     Player& was = *actor;
     for (const auto& player : players) {

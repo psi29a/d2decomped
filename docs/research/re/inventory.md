@@ -117,8 +117,8 @@ updates until the trade succeeds, so refusal needs no inventory repair.
 `tests/test_player_trade.cpp` checks the fixture and both inventories on
 refusal. The pickup gates' order is `tools/emu/trade_takeable.py`, an ear's
 or personalized item's name `tools/emu/item_copy_ear_fields.py`; the same
-test runs both fixtures. Nothing in d2d calls the routine yet: a game d2d
-hosts has no trade between players.
+test runs both fixtures. d2d's World calls it when both have accepted
+(`World::trade_complete`, player-trade.md).
 
 ### A trade that ends early
 
