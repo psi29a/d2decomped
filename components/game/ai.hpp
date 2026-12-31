@@ -330,7 +330,7 @@ bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState 
 // A unit an Attract, Conversion, Mind Blast or Revive takes leaves its party (Monster::party_owner): a party's
 // owner frees every member, a member just loses its owner (fight/).
 void leave_party(std::span<Monster> monsters, Monster& unit);
-// A party's owner as it dies (FUN_0058f6c0): its list passes to the list's head (`boss_xfer`, a MonStats party) or
+// A party's owner as it dies (FUN_0058f6c0): its list passes to the list's head (`boss_xfer`, its row's, or Monster::hands_on) or
 // every member loses its owner (fight/).
 void leader_died(std::span<Monster> monsters, Monster& dead, bool boss_xfer);
 // A monster's war cry nova (do 68) this frame: its state on each ally of its owner it reaches (hit 18).

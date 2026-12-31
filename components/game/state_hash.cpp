@@ -232,7 +232,7 @@ void put_monster(Stream& out, const Monster& monster) {
     out.i(monster.hit_points); out.i(monster.life_frac); out.i(monster.max_life_frac); out.i(monster.life_fine());
     out.i(monster.align); out.i(monster.row_align); out.i(monster.difficulty); out.i(monster.players); out.i(monster.level_id);
     out.i(monster.chase); out.i(monster.searched); out.i(monster.leader); out.b(monster.leader_lost);
-    out.i(monster.party_owner); out.i(monster.party_rank); out.i(monster.owner_born); out.i(monster.set_kind); out.i(monster.set_id); out.t(monster.set_until);
+    out.i(monster.party_owner); out.i(monster.party_rank); out.b(monster.hands_on); out.b(monster.list_seq == monster.death_seq); out.i(monster.owner_born); out.i(monster.set_kind); out.i(monster.set_id); out.t(monster.set_until);
     out.b(monster.aware); out.b(monster.struck); out.b(monster.lifeless); out.b(monster.fleeing); out.b(monster.rising);
     out.b(monster.afraid); out.b(monster.wandering); out.b(monster.at_point); out.b(monster.listed);
     out.b(monster.gone); out.b(monster.buried); out.b(monster.aloft); out.b(monster.riding); out.b(monster.killable);

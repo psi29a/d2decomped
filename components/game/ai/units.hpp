@@ -237,6 +237,8 @@ struct Monster {
     // Prison's later bones the first's (FUN_005b31b0); -1 none. `owner_born`: that owner's index in the
     // frame's born list, made the same frame (World ids come as they're added).
     int party_owner = -1, owner_born = -1;
+    bool hands_on = false;                    // given its dead owner's list (FUN_0058f530): hands it on in turn, whatever its row
+    std::uint64_t list_seq = 0;               // the death_seq its own list was last dealt with for (Fight::pack_deaths)
     int party_rank = 0;                       // its place in its owner's list, highest first (0: its id, FUN_0058f100 prepends)
     int difficulty = 0;
     float home_x = 0, home_y = 0;             // where it spawned: wandering stays near

@@ -156,6 +156,21 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
         }
     }
 
+// Each leader's list as it dies (DT's start, FUN_005a6520 -> FUN_0058f6c0: leader_died), handed on or given up. In the
+// order they died (Monster::death_seq), not the vector's: a member dead before its leader may be given the list, one
+// that dies after it may have been given it first.
+auto Fight::pack_deaths() -> void {
+        std::vector<Monster*> died;
+        for (auto& monster : monsters)
+            if (monster.death_seq != monster.list_seq) died.push_back(&monster);
+        std::ranges::sort(died, {}, &Monster::death_seq);
+        for (auto* const monster : died) {
+            monster->list_seq = monster->death_seq;
+            const auto* type_info = mon_type_at(*game_data, monster->type);
+            leader_died(monsters, *monster, type_info && type_info->boss_xfer);
+        }
+    }
+
 // A unique's mods in the fight (uniques.hpp, monsters.md "Boss mods in
 // the fight"), each tick: Lightning Enchanted answers a drop in its life
 // with 8 charged bolts (FUN_005a29a0: 4 ways, 2 each, level mlvl / 2,
@@ -171,6 +186,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
 auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
         using d2d::rules::Boss;
         radament_redeems(now_ms);
+        pack_deaths();
         for (auto& monster : monsters) {
             const bool boss = monster.boss == Boss::unique || monster.boss == Boss::superunique;
             // 0x5a0120, 0x5a0380: the nine mods, and whether it has any.
@@ -182,8 +198,6 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // minion by its sumumod): hook 1 (FUN_005a3e70) puts it from GH
             // straight into death (FUN_005a7e60 mode 0: no credit); dead, its
             // event 7 four frames on is the blast (FUN_005a3ef0).
-            // A dead leader's list (DT's start, FUN_005a6520 -> FUN_0058f6c0): handed on or given up.
-            if (monster.mode != monster.fx_mode && monster.mode == "DT") leader_died(monsters, monster, type_info && type_info->boss_xfer);
             const bool suicide = std::ranges::contains(family, d2d::rules::umod::suicideminion) || std::ranges::contains(monster.mods, d2d::rules::umod::suicideminion);
             if (suicide && !monster.gone && monster.mode == "GH") { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); }
             const int mlvl = std::max(monster.stats.level, 1);
@@ -359,6 +373,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             }
             monster.struck_event = false;
         }
+        pack_deaths();                                      // those the mods above killed (killself, suicideminion)
     }
 
 auto Fight::start_show(std::string_view name, float x, float y, std::uint32_t now_ms) -> Missile* {

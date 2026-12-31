@@ -517,6 +517,8 @@ int main() try {
     add("monster.wussie.cried", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).wussie.cried; return set(flag, !flag); });
     add("monster.wussie.open_portal", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).wussie.open_portal; return set(flag, !flag); });
     add("monster.wussie.left", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).wussie.left; return set(flag, !flag); });
+    add("monster.hands_on", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).hands_on; return set(flag, !flag); });
+    add("monster.list_seq", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).list_seq); });
     add("monster.death_seq", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).death_seq); });
     add("monster.element_on", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).element_on[1]; return set(flag, !flag); });
     add("monster.rand_kind", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).rand_kind[2]); });

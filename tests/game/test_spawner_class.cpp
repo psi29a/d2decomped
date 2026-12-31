@@ -1,79 +1,101 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// In play: an evil hut's first think with a target picks its class from the level's region on its unit seed
-// (FUN_005e6020 from FUN_005e61b0), once. Needs the game data.
-
+// An evil hut's first think with a target picks its class from the level's region on its unit seed (FUN_005e6020 from
+// FUN_005e61b0), once: a think with none draws nothing, and the next with one keeps the class. The REAL
+// monster_update on made-up rows: runs without the MPQs.
 #include <ai.hpp>
 #include <ai/units.hpp>
-#include <character.hpp>
-#include <character_store.hpp>
-#include <d2s.hpp>
-#include <gamedata_load.hpp>
+#include <ds1.hpp>
+#include <gamedata.hpp>
 #include <level.hpp>
 #include <monsters.hpp>
+#include <montypes.hpp>
+#include <outdoor.hpp>
 #include <rules.hpp>
-#include <world.hpp>
+#include <spawning.hpp>
+#include <test_data.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
+#include <string>
 #include <utility>
+#include <vector>
 
-namespace filesystem = std::filesystem;
 using namespace d2d::game;
 
-// An evil hut's class after its first think with a target.
+namespace {
+
+constexpr int kLevelId = 2, kTiles = 40;
+constexpr int kHutRow = 1, kFirstClass = 2, kClasses = 5;
+constexpr int kHutX = 100, kHutY = 100;
+constexpr int kFoeAway = 25;                             // past the 0x15 subtiles it lays within: it only stands
+
+// The centre of a subtile, in cells.
+float centre(int subtile) { return (float(subtile) + 0.5f) / 5.f; }
+
+}  // namespace
+
+// A think without a target, the first with one, then another.
 int main() try {
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    const char* home = std::getenv("HOME");
-    const filesystem::path data_dir = mpq_dir ? filesystem::path(mpq_dir) : filesystem::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!filesystem::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    auto data = load_game_data(data_dir, patch ? filesystem::path(patch) : filesystem::path{}, 0x1234);
-    assert(data);
-    if (!data->patched) { std::printf("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return D2D_TEST_SKIPPED; }
-    d2d::rules::Rng rng{ 7 };
-    auto made = new_character(*data, d2d::d2s::kSorceress, "Headless", false, true, rng);
-    Character character;
-    character.character_class = d2d::d2s::kSorceress;
-    character.name = "Headless";
-    character.header = std::move(made.header);
-    character.stats = std::move(made.stats);
-    character.items = std::move(made.items);
-    character.panel = panel_stats(*data, character.header, character.items, character.stats);
-    World world(&*data, -1, -1);
-    world.enter(character);
-    constexpr int kFrigidHighlands = 111;
-    Level open = *data->level(kFrigidHighlands);
-    world.level = &open;
-    auto& fight = world.fight;
-    fight.enter(&open);
-    std::uint32_t now = 1000 * kTickMs;
-    world.tick({}, now, now - kTickMs);
-    fight.monsters.clear();
-
-    const int row = data->monsters.row("evilhut");
-    d2d::rules::Rng seeds{ 3 };
-    auto hut = make_monster(*data, row, world.actor->player.x + 6, world.actor->player.y, seeds, 0, true);
-    hut.fx_mode = hut.mode;
-    fight.add_monster(std::move(hut));
-    assert(fight.monsters.size() == 1 && fight.monsters[0].ai_state3 == 0);
-    const auto& spawning = fight.spawning;
-    assert(std::size_t(open.id) < spawning.regions.size());
-    auto region = spawning.regions[std::size_t(open.id)];
-    assert(region.spawns > 0);
-    auto expected_seed = fight.monsters[0].seed;
-    const int expected = d2d::rules::spawner_class(data->monsters, region, expected_seed);
-
-    for (int frame = 0; frame < 100 && fight.monsters[0].ai_state3 == 0; ++frame) {
-        now += kTickMs;
-        world.tick({}, now, now - kTickMs);
+    d2d::test::TestData fixture;
+    fixture.mon_level(1, 100, 10, 10, 10);
+    auto& hut_type = fixture.monster(kHutRow, "evilhut");
+    hut_type.ai_name = "GenericSpawner";
+    hut_type.size = 3;
+    Level level;
+    level.id = kLevelId;
+    level.ds1 = d2d::ds1::Map(kTiles, kTiles, 1, 1);
+    level.walk.assign(std::size_t(kTiles * 5 * kTiles * 5), 0);
+    level.rooms.push_back(d2d::drlg::Outdoor::RoomSeed{ .x = 0, .y = 0, .width = kTiles, .height = kTiles });
+    Spawning spawning;
+    spawning.regions.resize(std::size_t(kLevelId) + 1);
+    auto& region = spawning.regions[std::size_t(kLevelId)];
+    for (int row = kFirstClass; row < kFirstClass + kClasses; ++row) {
+        fixture.monster(row, "class" + std::to_string(row)).generic_spawn = true;
+        region.types.emplace_back(row, 1);
     }
-    assert(fight.monsters[0].ai_state3 == expected + 2);                 // picked on the hut's own seed
+    region.spawns = std::size_t(kClasses);
+    const auto& data = fixture.data;
+
+    d2d::rules::Rng seeds{ 3 }, game_rng{ 7 };
+    std::vector<Monster> pack;
+    pack.push_back(make_monster(data, kHutRow, centre(kHutX), centre(kHutY), seeds, 0));
+    auto& hut = pack.front();
+    hut.id = 1;
+    hut.aware = hut.first_sight = true;
+    std::array<Foe, 1> foes{};
+    foes[0].x = centre(kHutX + kFoeAway);
+    foes[0].y = centre(kHutY);
+    foes[0].size = 2;
+    foes[0].threat = 14;
+    const Crowd crowd;
+    std::vector<Missile> shots;
+    std::uint32_t now = 40000;
+    // One think; whether it drew on the hut's seed.
+    const auto think = [&](bool target) {
+        foes[0].alive = target;
+        hut.mode = "NU";
+        hut.next_act = now;
+        const auto low = hut.seed.low, high = hut.seed.high;
+        monster_update(data, level, hut, foes, game_rng, now, 0.04f, crowd, shots, pack, nullptr, nullptr, nullptr, nullptr, 0, &spawning);
+        now += 40;
+        return hut.seed.low != low || hut.seed.high != high;
+    };
+
+    const bool idle_drew = think(false);
+    assert(!idle_drew && hut.ai_state3 == 0);
+    auto expected_seed = hut.seed;
+    const int expected = d2d::rules::spawner_class(data.monsters, region, expected_seed);
+    assert(expected >= kFirstClass);
+    const bool first_drew = think(true);
+    assert(first_drew && hut.ai_state3 == expected + 2);                 // picked on the hut's own seed
+    assert(hut.seed.low == expected_seed.low && hut.seed.high == expected_seed.high);
+    const bool again_drew = think(true);
+    assert(!again_drew && hut.ai_state3 == expected + 2);                // once
     std::puts("OK: a generic spawner's class");
     return 0;
 } catch (const std::exception& error) {

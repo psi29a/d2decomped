@@ -42,8 +42,8 @@ class Spawner:
         e.brk = self.mark
         stats, rows = e.alloc(0x1000), e.alloc(0x1A8 * ROWS)
         e.w32(0x744304, stats)
-        e.w32(stats + 0xA78, rows)
-        e.w32(stats + 0xA80, ROWS)
+        tables = e.view("data_tables", stats)
+        tables.monstats, tables.spawn_class_count = rows, ROWS
         for row in range(1, SLOTS + 1):
             e.mu.mem_write(rows + 0x1A8 * row + 0xE, bytes([0x20 if mask >> row & 1 else 0]))
         region = e.alloc(0x14 + 0x34 * SLOTS)
@@ -52,16 +52,15 @@ class Spawner:
             e.mu.mem_write(region + 0x14 + 0x34 * slot, struct.pack("<h", slot + 1))
         game, unit, data, out = e.alloc(0x200), e.alloc(0x100), e.alloc(0x80), e.alloc(4)
         e.w32(game + 0xF0 + 4 * LEVEL, region)
-        e.w32(unit, 1)
-        e.w32(unit + 0x14, data)
-        e.w32(unit + 0x20, low)
-        e.w32(unit + 0x24, high)
-        e.w32(data + 0x58, LEVEL)
+        fields = e.view("unit", unit)
+        fields.type, fields.data = 1, data
+        fields.seed_low, fields.seed_high = low, high
+        e.view("monster_data", data).level = LEVEL
         found = e.call(PICK, out, ecx=game, edx=unit, require_return=True) & 0xFF
         picked = e.r32(out)
         if not found:
             return "none"
-        return f"{-1 if picked == NONE else picked} {e.r32(unit + 0x20)} {e.r32(unit + 0x24)}"
+        return f"{-1 if picked == NONE else picked} {fields.seed_low} {fields.seed_high}"
 
 
 def cases(count, seed):

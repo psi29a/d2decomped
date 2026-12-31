@@ -138,7 +138,7 @@ void leave_party(std::span<Monster> monsters, Monster& unit) {
 // DT's start (FUN_005a6520 -> FUN_0058f6c0). The unit's AI control +8 bit 1 says it leads a list: a MonStats
 // SetBoss party's leader, its own owner (FUN_005b2830), and a unique or superunique (FUN_005a09e0, FUN_005a49b0).
 // Bit 2 (BossXfer, the party leader's only) hands the list on (FUN_0058f530): to its first unit still about,
-// alive or dead (FUN_00552f60), which owns itself; its list is the dead leader, then each other member prepended
+// alive or dead (FUN_00552f60), which gets both bits (`hands_on`) and owns itself; its list is the dead leader, then each other member prepended
 // in turn. Without it (LAB_0058f660) each member's owner id becomes -1; the leader keeps its own.
 // d2d: the list is the units whose party_owner is the leader's id, the head the highest party_rank (else id), and
 // a member's `leader` (its group, the think's) goes with its owner.
@@ -149,7 +149,7 @@ void leader_died(std::span<Monster> monsters, Monster& dead, bool boss_xfer) {
     std::vector<Monster*> list;
     for (auto& member : monsters)
         if (&member != &dead && !member.gone && member.party_owner == dead.id) list.push_back(&member);
-    if (!own || !boss_xfer) {
+    if (!own || (!boss_xfer && !dead.hands_on)) {
         for (auto* member : list) member->party_owner = member->leader = -1;
         return;
     }
@@ -159,6 +159,7 @@ void leader_died(std::span<Monster> monsters, Monster& dead, bool boss_xfer) {
     const int index = int(&heir - monsters.data());
     int place = rank(heir);
     heir.party_owner = heir.id;
+    heir.hands_on = true;
     heir.leader = index;
     list.front() = &dead;                                // the old leader goes in first
     for (auto* member : list) {
