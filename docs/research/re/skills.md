@@ -1803,7 +1803,8 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   2026-12-23; the client's FUN_004ccbe0,
   FUN_004ccb50 and FUN_004cca00 the same).
 - **St 8** (FUN_005dacd0, Strafe): n = the monsters within aurarange,
-  clamped to [min(calc3, calc1), calc1]; **do 12** (FUN_005dba40) shoots one
+  clamped to [min(calc3, calc1), calc1] (tools/emu/strafe_start.py runs it
+  against Fight::fire, tests/game/test_strafe_count.cpp); **do 12** (FUN_005dba40) shoots one
   at the next (FUN_0056bd10) per call, calc2 as its damage % (0x5db6a0);
   with arrows left it picks the next and starts the swing over
   (FUN_0056e210 -> FUN_00553b10) with Param6 (+0x15c, FUN_004f4110: 50):
