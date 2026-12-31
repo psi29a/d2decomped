@@ -275,6 +275,7 @@ struct Tables {
     std::vector<SetBonus> set_bonuses;                    // by Sets.txt row
     std::unordered_map<std::string, std::vector<PropFunc>> properties;
     std::unordered_map<std::string, int> skill_id;         // Skills.txt skill name -> Id
+    std::unordered_map<std::string, int> param_row;        // a mod param no skill has: MonType, then States name (lower case) -> row (FUN_006336a0)
     int rare_prefixes = 0, rare_suffixes = 0;              // RarePrefix / RareSuffix rows
     // RarePrefix / RareSuffix itype1..7 and etype1..4 by row (FUN_0065e710: a name fits an item of one itype, none of its etypes).
     struct RareName { std::vector<std::string> itypes, etypes; };
