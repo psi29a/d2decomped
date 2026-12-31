@@ -374,6 +374,9 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
 - **+0xec**: the town's people with bit 1. **+0xd4**: bit 2 → log 2, state
   1. **+0xac**: out of 40 → off the rewarded list.
 
+`tools/emu/quest_act2_balloons.py` runs the Arcane "!" and the Summoner's
++0xa0; d2d agrees.
+
 d2d: `rules::ArcaneQuest`, `rules::SummonerQuest`, the journal / portals /
 pads in `World::operate`, `World::canyon_portal` (portal slots 4 / 5).
 Checked live (devctl, 2026-10-11): the staff made opens it; Drognan → 2,
