@@ -1565,6 +1565,12 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
                     }
                     continue;
                 }
+                // Frenzy's do (FUN_005d8e00) puts the charge on for the blow before it (FUN_005d8c70), hit or
+                // miss, then strikes (FUN_005d8b10). No current target at the swing's first event, no do.
+                if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && skill->srvdofunc == ServerDoFunction::kFrenzy) {
+                    if (actor->seq_struck == 1) actor->frenzy_aimed = actor->attack_mon >= 0 || actor->attack_player >= 0;
+                    if (actor->frenzy_aimed && actor->frenzy_landed) frenzy(*skill, now_ms);
+                }
                 // Frenzy's and Double Swing's second hand looks for another
                 // target (FUN_0056bd10 on the odd frame, FUN_005d8e00 /
                 // FUN_005d8470).
@@ -1862,7 +1868,8 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (blow.hit && charging) charge(*skill, now_ms);
         if (blow.hit && finishing && !released) release(target, now_ms);
         if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kDragonTail) dragon_tail(*skill, target, blow.phys, now_ms);
-        if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kFrenzy || skill->srvdofunc == ServerDoFunction::kStackingStrike)) frenzy(*skill, now_ms);   // Feral Rage / Maul stack as Frenzy
+        if (skill && skill->srvdofunc == ServerDoFunction::kFrenzy) actor->frenzy_landed = blow.hit;   // FUN_005d8b10: for the next do
+        if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kStackingStrike) frenzy(*skill, now_ms);   // Feral Rage / Maul stack as Frenzy
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
         if (!monsters[target].alive()) actor->attack_mon = -1;
@@ -1935,11 +1942,12 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         const auto& blow = made.blow;
         const bool released = finishing && blow.hit && actor->swing_skill == 0;      // before the blow, as at a monster
         if (released) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
+        if (skill && skill->srvdofunc == ServerDoFunction::kFrenzy) actor->frenzy_landed = blow.hit;   // FUN_005d8b10
         if (!land_on_player(*struck, blow)) return;
         if (charging) charge(*skill, now_ms);
         if (finishing && !released) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
         if (skill && skill->srvdofunc == ServerDoFunction::kDragonTail) dragon_tail(*skill, struck->player, blow.phys, now_ms);
-        if (skill && (skill->srvdofunc == ServerDoFunction::kFrenzy || skill->srvdofunc == ServerDoFunction::kStackingStrike)) frenzy(*skill, now_ms);
+        if (skill && skill->srvdofunc == ServerDoFunction::kStackingStrike) frenzy(*skill, now_ms);
         wear_weapon(now_ms);
         if (skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike))
             strike_bolts(*skill, struck->player, -2 - 2 * struck->id, now_ms);

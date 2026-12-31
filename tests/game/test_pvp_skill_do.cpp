@@ -2,7 +2,8 @@
 // test-links: game
 // A player's skill at a hostile player runs its own do, as at a monster (Fight::hit_player): a do-2
 // skill's record is built at the start keyed by the player's unit type 0 (FUN_0057dbf0) and taken by
-// the do (FUN_0056f1f0 -> FUN_0057d690); Frenzy's landed hit stacks its state (FUN_005d8c70). The
+// the do (FUN_0056f1f0 -> FUN_0057d690); Frenzy's landed hit sets the flag its next do stacks the state
+// on (FUN_005d8b10, FUN_005d8c70). The
 // struck player's gear absorb takes its share of each element field after the resistance (FUN_0057c1e0
 // -> FUN_0057bf10) and gives it back as life (FUN_0057a980); a knockback blow (result flag 8) knocks
 // them back from the attacker (FUN_0057cee0).
@@ -109,13 +110,15 @@ int main() try {
     assert(!attacker.hit_records.find(world.fight.player_key(), at_struck));
     struck.player_blows.clear();
 
-    // Frenzy's do at a player: a landed hit stacks its state on the attacker, as at a monster.
+    // Frenzy's blow at a player: a landed hit sets the skill node's flag (FUN_005d8b10), as at a monster; the state
+    // goes on at the next do (FUN_005d8c70, test_frenzy_do), not with the blow.
     const auto frenzy = data->skills.by_name.find("Frenzy");
     assert(frenzy != data->skills.by_name.end());
     attacker.swing_skill = frenzy->second;
     attacker.self_states.clear();
     const bool frenzy_landed = land_one(world, attacker, struck, 2000);
-    assert(frenzy_landed && std::ranges::any_of(attacker.self_states, [&](const auto& state) { return state.skill == frenzy->second; }));
+    assert(frenzy_landed && attacker.frenzy_landed);
+    assert(std::ranges::none_of(attacker.self_states, [&](const auto& state) { return state.skill == frenzy->second; }));
     struck.player_blows.clear();
 
     // Fire on a player with 40 % fire absorb: the field paired at 17 % takes the absorb after the resistance; what it

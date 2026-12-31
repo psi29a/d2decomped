@@ -333,6 +333,8 @@ struct Fight {
         // and the strikes still to come (Dragon Talon's kicks, Zeal's hits).
         int   attack_skill = 0, swing_skill = 0, kicks_left = 0;
         bool direct_swing = false;   // this active swing came from a touch/controller location cast
+        // Frenzy's skill node flag (+0x18): its last blow landed; and whether the swing now running had a target.
+        bool frenzy_landed = false, frenzy_aimed = false;
         ChargedSkill item_charge;             // the charged entry the cast came from (UseSkill::item; item -1 none): its level, a charge for its cost
         bool  attack_pad = false;             // the queued attack came from a controller (cmd::UseSkill::pad): its stick's walk doesn't keep it going
         ChargedSkill attack_charge;           // the queued attack's (attack_skill's) entry, item_charge once its swing starts

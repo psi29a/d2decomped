@@ -598,7 +598,13 @@ flag 0x2000, set by what isn't traced.
   the frenzy state's counter (stat 0xa9) + 1 up to the skill level, for
   auralencalc ticks, its aurastats (velocitypercent dm34, attackrate
   dm56) at that counter; FUN_005d8b10: toht, ResultFlags, ED calc1, the
-  element. **Double Swing** do 70 (FUN_005d8470): the odd frame retargets,
+  element, and the skill node's flag (+0x18, FUN_00644560) set to whether
+  it hit. The put runs before the strike, on both hands, so a blow's
+  charge goes on at the next do (the second hand's, or the next swing's
+  first), hit or miss, and the flag stays over the state's end.
+  `tools/emu/frenzy_do.py` runs the do against the real Fight
+  (`tests/game/test_frenzy_do.cpp`). Not traced: whether a block or dodge
+  clears the record's hit bit before the flag is written. **Double Swing** do 70 (FUN_005d8470): the odd frame retargets,
   then Bash's build (FUN_005d7ea0).
   FUN_005d8c70 is run by `tools/emu/frenzy_state.py` against
   `Fight::frenzy` and MonFrenzy's strike (`tests/game/test_frenzy_state.cpp`):

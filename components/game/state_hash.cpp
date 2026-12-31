@@ -335,7 +335,7 @@ void put_hero_more(Stream& out, const game::Fight::Hero& hero) {
     out.t(hero.merc_heal_until); out.t(hero.merc_poison_until);
     out.count(hero.merc_potion_states.size()); for (const auto& potion : hero.merc_potion_states) put_potion(out, potion);
     out.i(hero.owed.skill); out.i(hero.owed.lvl); out.i(hero.last_paid); out.u(hero.action_ms);   // a duration in ms, not a time
-    put_charged(out, hero.item_charge); put_charged(out, hero.attack_charge); out.b(hero.direct_swing);
+    put_charged(out, hero.item_charge); put_charged(out, hero.attack_charge); out.b(hero.direct_swing); out.b(hero.frenzy_landed); out.b(hero.frenzy_aimed);
     out.count(hero.seq.size()); out.u(hero.seq_frame_ms); out.t(hero.seq_since); out.i(hero.seq_speed); out.i(hero.seq_struck); out.i(hero.seq_sounded); out.i(hero.seq_loop);
     out.f(hero.smove.target_x); out.f(hero.smove.target_y); out.f(hero.smove.speed); out.b(hero.smove.active); out.b(hero.smove.fly); out.b(hero.smove.at_point);
     out.count(hero.smove.route.size()); for (const auto& [x, y] : hero.smove.route) { out.f(x); out.f(y); }
