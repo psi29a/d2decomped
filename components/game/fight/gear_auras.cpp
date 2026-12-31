@@ -52,6 +52,17 @@ auto Fight::gear_aura_pulse(std::size_t index, std::uint32_t now_ms) -> void {
         gear_aura_cast(*skill, aura->level, event.merc, now_ms);
     }
 
+// A frame of the gear's: its event hooks filed as it changes, then its auras' pulses due (unit event 9, FUN_0056fe40),
+// each on its own clock, in a town too: the unit's events run in any room, the callback that arms them is on it before
+// its items load (FUN_005348c0, a merc's FUN_00573cb0), and FUN_0056f7f0 refuses in a town (0x56f87e) only while the
+// unit has a skill selected (FUN_00620250) whose row isn't InTown. A do's own rules hold there: a friendly aura is on
+// its holder (FUN_0056b740) and on no ally (aurafilter 0x2000), an enemy one strikes no one.
+auto Fight::gear_aura_frame(std::uint32_t now_ms) -> void {
+        gear_worn(now_ms);
+        for (std::size_t k = 0; k < actor->gear_aura_events.size(); ++k)
+            if (now_ms >= actor->gear_aura_events[k].next) gear_aura_pulse(k, now_ms);
+    }
+
 // FUN_0056f7f0 for a gear aura: the player's do function as its own aura's, the merc's at its spot and level.
 auto Fight::gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms) -> void {
         if (!merc) { player_aura_pulse(skill, lvl, now_ms); return; }
@@ -164,10 +175,10 @@ auto Fight::gear_aura_states(const Hero& hero, bool merc) const -> std::vector<s
         std::vector<std::string_view> out;
         for (const auto& worn : hero.gear_auras) {
             const auto* skill = worn.merc == merc && worn.on() ? game_data->skills.get(worn.skill) : nullptr;
-            if (skill && (skill->srvdofunc == ServerDoFunction::kEnemyAura || skill->srvdofunc == ServerDoFunction::kHolyFreeze)
-                && !std::ranges::contains(out, std::string_view(skill->aurastate)))
+            if (skill && !std::ranges::contains(out, std::string_view(skill->aurastate)))
                 out.emplace_back(skill->aurastate);
         }
+        for (const auto name : gear_states(hero, merc)) out.push_back(name);   // a full set's
         return out;
     }
 

@@ -35,7 +35,7 @@ int main() try {
     OutdoorAssets assets;
     load_outdoor_assets(assets, [&](const std::string& path) { return mpqs.try_read(path); });
     assert(assets.levels.size() > 100 && assets.data.presets.count(52) && assets.data.subs.size() > 10);
-    const auto defs = level_defs(assets.levels);
+    const auto defs = level_defs(assets.levels, 0);
 
     std::vector<std::string> notes;
     std::array<std::uint32_t, 4> first{};                       // first map seed per town file

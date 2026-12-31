@@ -44,7 +44,8 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Drive it from a script, no window | `--headless --devctl /tmp/d2d.sock` (verbs: [docs/control_channel.md](../../docs/control_channel.md)) |
 | Every switch | `d2d --help` |
 
-In game, Alt+Enter switches window / borderless fullscreen.
+In game, Alt+Enter switches window / borderless fullscreen. On the menus,
+Ctrl+M turns their music off or on, and d2d remembers it (`menu_music`).
 
 ## Gamepad
 

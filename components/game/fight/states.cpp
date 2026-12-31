@@ -197,6 +197,7 @@ auto Fight::skill_element(d2d::rules::Fighter& fighter, const d2d::rules::Skill&
 // A state of the same States.txt group goes off as this one comes on (FUN_0056c740).
 auto Fight::add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t until) -> void {
         replace_state(actor->self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
+        end_gear_states(*actor, false, state_group(skill.aurastate));
     }
 
 auto Fight::replace_state(std::vector<SelfState>& states, const d2d::rules::Skill& skill, SelfState next) const -> void {
@@ -235,10 +236,12 @@ auto Fight::enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t 
             if (actor->cast_unit_type == 0) {
                 if (hero == actor || int(hero->id) != actor->cast_unit) continue;
                 replace_state(hero->self_states, skill, std::move(state));
+                end_gear_states(*hero, false, state_group(skill.aurastate));
                 return true;
             }
             if (hero->merc && hero->merc->alive() && hero->merc->id == actor->cast_unit) {
                 replace_state(hero->merc_self_states, skill, std::move(state));
+                end_gear_states(*hero, true, state_group(skill.aurastate));
                 return true;
             }
             for (auto& pet : hero->pets)
@@ -277,6 +280,7 @@ auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_
         const auto* own = actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr;
         const int group = state_group(skill.aurastate);
         if (own && (own->id == skill.id || (group != 0 && state_group(own->aurastate) == group))) actor->merc_buff = {};
+        end_gear_states(*actor, true, state_group(skill.aurastate));
         return true;
     }
 
@@ -315,10 +319,11 @@ auto Fight::state_group(const std::string& aurastate) const -> int {
 // none was on (or the group is 0), so the state goes on instead.
 auto Fight::shift_back(const d2d::rules::Skill& skill) -> bool {
         const int group = state_group(skill.aurastate);
-        return group != 0 && std::erase_if(actor->self_states, [&](const SelfState& state) {
+        const bool gear_off = end_gear_states(*actor, false, group);   // Trang-Oul's disguise
+        return (group != 0 && std::erase_if(actor->self_states, [&](const SelfState& state) {
             const auto* other = game_data->skills.get(state.skill);
             return other && state_group(other->aurastate) == group;
-        }) > 0;
+        }) > 0) || gear_off;
     }
 
 auto Fight::self_state(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {

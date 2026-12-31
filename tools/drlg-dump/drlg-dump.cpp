@@ -123,7 +123,7 @@ static std::string dump(const OutdoorAssets& assets, std::uint32_t seed, int id,
 #define pf(...) (std::snprintf(buffer, sizeof buffer, __VA_ARGS__), out << buffer)   // a literal format each time (-Wformat-security)
     if (const auto row = level_row(assets.levels, id); row && (to_int(assets.levels.get(*row, "DrlgType")) == 1 || to_int(assets.levels.get(*row, "DrlgType")) == 2)) {
         const bool preset_level = to_int(assets.levels.get(*row, "DrlgType")) == 2;
-        const int width = to_int(assets.levels.get(*row, "SizeX")), height = to_int(assets.levels.get(*row, "SizeY"));
+        const auto [width, height] = level_size(assets.levels, *row, dump_difficulty());
         const auto [origin_x, origin_y] = level_origin(assets.levels, *row);
         std::array<int, 4> rect{ origin_x, origin_y, width, height };
         MazeDef maze;
@@ -137,19 +137,20 @@ static std::string dump(const OutdoorAssets& assets, std::uint32_t seed, int id,
         maze.type = to_int(assets.levels.get(*row, "LevelType"));
         { auto act = act_seed(seed); const auto tombs = roll_act2_tombs(act); maze.boss_tomb = tombs.boss; maze.staff_tomb = tombs.staff; }
         std::vector<std::string> notes;
-        int court_file = id == 27 || id == 28 ? courtyard_file(act1_from_map_seed(level_defs(assets.levels), seed), act_seed(seed)) : -1;
-        if (id == level_ids::kLutGholein) court_file = lut_gholein_file(act2_layout(level_defs(assets.levels), act_seed(seed)));
+        int court_file = id == 27 || id == 28 ? courtyard_file(act1_from_map_seed(level_defs(assets.levels, dump_difficulty()), seed), act_seed(seed)) : -1;
+        if (id == level_ids::kLutGholein) court_file = lut_gholein_file(act2_layout(level_defs(assets.levels, dump_difficulty()), act_seed(seed)));
         if (id == level_ids::kRogueEncampment)               // the camp's file and spot: the side the Blood Moor went
-            for (const auto& placement : act1_from_map_seed(level_defs(assets.levels), seed))
+            for (const auto& placement : act1_from_map_seed(level_defs(assets.levels, dump_difficulty()), seed))
                 if (placement.level == id) court_file = placement.dir, rect = { placement.x, placement.y, width, height };
         if (const auto court = level_row(assets.levels, 27); id == 28 && court) {
             auto court_seed = level_seed(seed, 27);
             court_file = preset_file(assets.data, 27, court_seed, court_file);
             const auto [court_x, court_y] = level_origin(assets.levels, *court);
-            rect = { court_x, court_y, to_int(assets.levels.get(*court, "SizeX")), to_int(assets.levels.get(*court, "SizeY")) };
+            const auto [court_w, court_h] = level_size(assets.levels, *court, dump_difficulty());
+            rect = { court_x, court_y, court_w, court_h };
         }
         if (id == level_ids::kRiverOfFlame)                  // FUN_00673320 hangs it under the Chaos Sanctuary
-            for (const auto& placement : act4_layout(level_defs(assets.levels), act_seed(seed)))
+            for (const auto& placement : act4_layout(level_defs(assets.levels, dump_difficulty()), act_seed(seed)))
                 if (placement.level == level_ids::kChaosSanctuary) rect = { placement.x, placement.y, placement.width, placement.height };
         std::vector<Outdoor::RoomSeed> rooms = preset_level ? generate_preset(assets.data, id, width, height, level_seed(seed, id), notes, court_file)
                                   : generate_maze(assets.data, maze, id, width, height, level_seed(seed, id), dump_difficulty(), notes, court_file, &rect);
@@ -191,11 +192,11 @@ static std::string dump(const OutdoorAssets& assets, std::uint32_t seed, int id,
         for (const auto& note : notes) std::fprintf(stderr, "not implemented: %s\n", note.c_str());
         return out.str();
     }
-    const auto act3 = act3_layout(level_defs(assets.levels), act_seed(seed));
-    const std::vector<Placed> layout = id >= level_ids::kHarrogath ? act5_layout(level_defs(assets.levels), act_seed(seed))
-                      : id >= level_ids::kPandemoniumFortress ? act4_layout(level_defs(assets.levels), act_seed(seed))
+    const auto act3 = act3_layout(level_defs(assets.levels, dump_difficulty()), act_seed(seed));
+    const std::vector<Placed> layout = id >= level_ids::kHarrogath ? act5_layout(level_defs(assets.levels, dump_difficulty()), act_seed(seed))
+                      : id >= level_ids::kPandemoniumFortress ? act4_layout(level_defs(assets.levels, dump_difficulty()), act_seed(seed))
                       : id >= level_ids::kKurastDocks ? act3.levels
-                      : id >= level_ids::kLutGholein ? act2_layout(level_defs(assets.levels), act_seed(seed)) : act1_from_map_seed(level_defs(assets.levels), seed);
+                      : id >= level_ids::kLutGholein ? act2_layout(level_defs(assets.levels, dump_difficulty()), act_seed(seed)) : act1_from_map_seed(level_defs(assets.levels, dump_difficulty()), seed);
     if (std::getenv("DRLG_LAYOUT"))
         for (const auto& placement : layout) std::fprintf(stderr, "layout %d at %d,%d %dx%d dir %d flip %d flags %x\n", placement.level, placement.x, placement.y, placement.width, placement.height, placement.dir, placement.flip, placement.flags);
     const OutdoorLevel level = level_ids::act_of(id) == 2 ? act3_outdoor_level(assets.levels, act3, id) : outdoor_level(assets.levels, layout, id);
@@ -599,8 +600,9 @@ int main(int argc, char** argv) try {
             const auto row = d2d::drlg::level_row(assets.levels, level_ids::kRogueEncampment);
             if (!row) return 1;
             std::vector<std::string> notes;
-            const auto generated = d2d::drlg::generate_preset(assets.data, level_ids::kRogueEncampment, d2d::drlg::to_int(assets.levels.get(*row, "SizeX")),
-                                                              d2d::drlg::to_int(assets.levels.get(*row, "SizeY")),
+            const auto [width, height] = d2d::drlg::level_size(assets.levels, *row, dump_difficulty());
+            const auto generated = d2d::drlg::generate_preset(assets.data, level_ids::kRogueEncampment, width,
+                                                              height,
                                                               d2d::drlg::level_seed(game->map_seed, level_ids::kRogueEncampment), notes);
             const auto seeds = d2d::game::preset_room1_seeds(*game, game->town, assets, generated, walk_order(rects.size(), seed, order_kind));
             std::vector<std::size_t> sorted(rects.size());
@@ -668,7 +670,7 @@ int main(int argc, char** argv) try {
         d2d::mpq::Stack mpqs = open_mpqs(dir);
         OutdoorAssets assets;
         load_outdoor_assets(assets, [&](const std::string& path) { return mpqs.try_read(path); });
-        const auto defs = level_defs(assets.levels);
+        const auto defs = level_defs(assets.levels, dump_difficulty());
         const auto dash = range.find('-');
         const auto first = std::uint32_t(std::stoul(range.substr(0, dash), nullptr, 0));
         const auto last = dash == std::string::npos ? first : std::uint32_t(std::stoul(range.substr(dash + 1), nullptr, 0));
