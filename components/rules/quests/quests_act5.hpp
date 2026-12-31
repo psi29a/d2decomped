@@ -290,8 +290,10 @@ struct PrisonQuest {
     void opened() { if (open && state == 0) state = 1; }
     // FUN_005893e0's record part: Nihlathak leaves town.
     void leave_town() { town_left = true; }
-    // A level change.
-    void enter(QuestBits& quest_bits, int from, int into);
+    // A level change: the player's own bits, and what every player in the game gets the same way (share).
+    struct Entered { int marks = 0; bool shut = false; };   // the state marked with (0 none); Nihlathak's levels shut it
+    Entered enter(QuestBits& quest_bits, int from, int into);
+    static void share(QuestBits& quest_bits, const Entered& entered);
     // Fana's InitFn (74, FUN_0058aa50): the log 2.
     void fana_seen() { if (open && log < 2) { log = 2; news = true; } }
     // Fana used.
@@ -306,10 +308,12 @@ struct PrisonQuest {
     static int scroll_resist(const std::array<QuestBits, 3>& by_difficulty);
     // Malah's talk closes.
     void talk_closed(int npc);
+    // Which of kAnyaItems a player of `level` gets from.
+    static int anya_item_table(int difficulty, int level, bool single_player);
     // Heard (FUN_00589580): the item to give and its quality / level (the
     // player's), and Anya sent home.
     struct Heard { const char* give = nullptr; bool rare = false, anya_home = false; };
-    Heard said(QuestBits& quest_bits, int npc, int string, bool carries_potion, bool carries_scroll, int difficulty, int player_class, const auto& roll) {   // roll: drawn only for Anya's item
+    Heard said(QuestBits& quest_bits, int npc, int string, bool carries_potion, bool carries_scroll, int item_table, int player_class, const auto& roll) {   // roll: drawn only for Anya's item
         Heard out;
         if (npc == kMalah) {
             if (string == kTold) { told_heard = true; quest::state_to(state, 2); act5_detail::mark(quest_bits, kQuest, state); return out; }
@@ -333,7 +337,7 @@ struct PrisonQuest {
             }
         } else if (npc == kAnya && string == kAnyaReward) {
             if (!quest::bit(quest_bits, kQuest, 1) || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 10)) return out;
-            const auto& items = kAnyaItems[std::size_t(std::clamp(difficulty, 0, 2))][std::size_t(std::clamp(player_class, 0, 6))];
+            const auto& items = kAnyaItems[std::size_t(std::clamp(item_table, 0, 2))][std::size_t(std::clamp(player_class, 0, 6))];
             out.give = items[roll() % items.size()]; out.rare = true;
             quest::set(quest_bits, kQuest, 9);
             if (quest::bit(quest_bits, kQuest, 8)) { quest::set(quest_bits, kQuest, 1, false); quest::set(quest_bits, kQuest, 0); }

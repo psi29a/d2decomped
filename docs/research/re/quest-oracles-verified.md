@@ -21,15 +21,17 @@ superunique 60 in the Halls of Vaught, FUN_005891d0 Anya at her marker in
 Harrogath and runs the chain.
 
 Checked: `tools/emu/quest_anya_steps.py` and `tests/game/test_quest_anya_steps.cpp`,
-24020 cases. Differences:
+24020 cases.
 
-- Hearing Malah's 20116 (FUN_00589580) and a level change that moves the quest
-  on (FUN_00589d80) mark every player in the game: bit 2 or 3 by the state
-  through 0x588f10, and bit 14 through 0x589aa0 when Nihlathak's levels shut it.
-  d2d marks only the player who heard or moved.
-- Anya's item: with game +0x6a not 3 (TCP/IP), Nightmare's table needs a
-  player past level 45 and Hell's one past 65 (0x5898d9 .. 0x5898ff), else
-  the table below serves. d2d goes by the difficulty alone.
+Anya's item: with game +0x6a not 3 (not a single player game), Nightmare's
+table needs a player past level 45 and Hell's one past 65 (0x5898d9 ..
+0x5898ff), else normal's serves (0x5898c4). d2d takes a game it hosts
+(`World::split_levels`) for one.
+
+Hearing Malah's 20116 (FUN_00589580) and a level change that moves the quest
+on (FUN_00589d80) mark every player in the game: bit 2 or 3 by the state
+through 0x588f10, and bit 14 through 0x589aa0 when Nihlathak's levels shut it.
+d2d marked only the player who heard or moved; fixed.
 
 From Harrogath into Nihlathak's levels at state 2, a player with bit 0 or 1
 returns first (0x589e57, 0x589e6f): the quest stays open. d2d shut it for
@@ -52,13 +54,12 @@ bits 13 and 1). FUN_00597310 is the Rogues' rescue, FUN_00592b10 each player's
 part of it: bit 14 and list A.
 
 Checked: `tools/emu/quest_cain_steps.py` and `tests/game/test_quest_cain_steps.cpp`,
-24011 cases. Differences:
+24012 cases. Only a player newly credited passes the rescue on to their party;
+one in Tristram who was done already brings no one.
 
-- A player with bit 0 or 1 who uses the Gibbet while it's shut and the quest
-  open says "impossible" (0x5935c9, unit event 0x13). d2d is silent.
-- Only a player newly credited passes the rescue on to their party. d2d passes
-  it on from anyone in Tristram with bit 13, one done already too: their
-  member elsewhere in Act 1 gets bits 13 and 1 where game.exe gives bit 14.
+Marks (0x592130) go to every player in the game: as the talk with Akara closes
+(FUN_005921b0) and as someone goes into Tristram with Cain not freed
+(FUN_00596de0). d2d marked only the one who did it; fixed.
 
 Not covered: a game without the record, a player with no room, the objects'
 modes and event times, the packets, how many scrolls are out (data +0x7c).
@@ -80,6 +81,9 @@ bit 14, counted amulets on the level only, cleared bit 14 with a share and
 let a closed quest (bit 15) have one; `World::sun_altar_walks` does as
 game.exe does.
 
+Drognan's 348 (0x59ed05) and the darkness's timer (0x59ed80) mark every player in
+the game (0x59a4f0). d2d marked one; fixed.
+
 Not covered: the voices of those credited, the chest's own drops, and which
 players the walk passes by (`FUN_005537d0` skips units with flag 7).
 
@@ -98,22 +102,26 @@ each warp unit of its room, newest first.
 Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps.cpp`,
 24027 cases, the talk (FUN_0059c3c0) and the join (0x59d4f0) too. Differences:
 
-- Tyrael's 302 credits only the player he talks to in d2d: the others in the
-  Lair and the party get neither the quest nor Act 3, and no one gets bit 14.
-- Drognan's 439 is held back by the game's quest 12 flag (EDX 0xc at 0x59c61e:
-  the journal's portal is open). d2d asks quest 13's.
-- The orifice without the staff says "impossible" (0x59dd15, unit event 0x13);
-  d2d is silent. A busy player gets nothing (FUN_00535060: an item in the hand
-  among others); d2d opens the panel with one in hand.
-- d2d passes on the staff only to those on the orifice's level, and takes the
-  parts of a member who is trading, which game.exe leaves (FUN_005678a0).
+- A party member trading with a player keeps the staff's parts (0x59dc28,
+  FUN_005678a0); a d2d World has no trade between players.
 - With several warps in the stairs' room d2d goes through the newest;
   game.exe goes through each, so the oldest is the last.
+
+Act 2's chain runs on: Radament's (FUN_005991c0) to FUN_0059d450, always on to the
+Tainted Sun's (FUN_0059a480), which done or shut opens the Arcane Sanctuary
+(LAB_0059b500: state 0 -> 1). FUN_00546270 runs it at the game's first join
+(0x546455), Jerhyn's 430 from the Tainted Sun's on (0x59cc72). d2d stopped at the
+Seven Tombs, so in a game loaded with Radament and the Tainted Sun done Drognan had nothing
+to say of the Sanctuary; fixed.
 
 A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
 Tyrael leaves the Lair at his first think (FUN_0059df50). d2d left him standing
 there; fixed: he is there and goes at that think (quests-act2.md "A game
 joined done").
+
+Jerhyn's talk closed (0x59c760) marks every player in the game (FUN_0059c6c0); a
+level change marks only who made it (0x59d27a, 0x59d2ed). d2d marked only the
+talker as well; fixed.
 
 Not covered: a portal that finds no room (d2d ends the quest all the same), the
 log state data +0x10 forces, the rooms the staff wakes (FUN_0061aed0), a click on

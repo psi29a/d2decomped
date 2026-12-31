@@ -313,6 +313,30 @@ def operate(index, seconds=4):
     time.sleep(seconds)
 
 
+def speech_button():
+    """The quest log's Speech button replays the Den's message; a press on Close cuts it, the next one shuts the log."""
+    speech, close = "click 320 462", "click 376 462"   # the 800x600 panel's corner (80, 60) + the buttons' middles
+    cmd("key q")
+    until("the quest log opens", lambda: state()["quests"] == "1")
+    cmd(speech)
+    until("the message replays", lambda: state()["quest_replay"] == "1")
+    time.sleep(1)                                   # past the box's first 100 ms, in which a press cuts nothing
+    assert state()["quest_replay"] == "1" and state()["voice"] != "0", f"the replay is silent: {state()['voice']}"
+    cmd(close)
+    until("a press cuts the replay", lambda: state()["quest_replay"] == "0")
+    time.sleep(0.3)
+    assert state()["quests"] == "1", "the press that cut the replay shut the log too"
+    cmd(speech)
+    until("the message replays again", lambda: state()["quest_replay"] == "1")
+    time.sleep(0.3)
+    cmd("key Escape")
+    until("Esc cuts the replay", lambda: state()["quest_replay"] == "0")
+    assert state()["quests"] == "1", "the Esc that cut the replay shut the log too"
+    cmd(close)
+    until("Close shuts the log", lambda: state()["quests"] == "0")
+    print("OK: the quest log's Speech button")
+
+
 def act1():
     # The Den of Evil (quest 1).
     talk_until("Akara", lambda: bits(1) & 0x4, "didn't give the Den")   # she introduces herself first
@@ -324,6 +348,7 @@ def act1():
     talk("Akara")
     assert bits(1) & 1 and int(state()["skillpts"]) == points + 1, f"Den not rewarded: {bits(1):#x}"
     print("OK: The Den of Evil")
+    speech_button()
 
     # Sisters' Burial Grounds (quest 2): the chain opens it once the Den's done.
     talk_until("Kashya", lambda: bits(2) & 0x4, "didn't give quest 2")
