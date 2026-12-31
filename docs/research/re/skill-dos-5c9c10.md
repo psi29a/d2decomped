@@ -97,3 +97,10 @@ aimed at the target (the maggot's own spot plus spawnx / spawny): fixed in
 `monster_update`. The egg's hatch (do 84), a corpse eaten (do 108) and the
 Lightning Spire's nova (do 106) agree. Dead targets were not compared: the
 target lookup was hooked.
+
+## Chilling Armor's bolt: FUN_005cab40
+
+`tools/emu/skill_armor_events.py`, `test_skill_armor_events`. d2d agrees, for
+the player and the hireling: an owner that is gone gets nothing, a skill with
+no srvmissilea too, and the bolt has the skill's level and flies at the owner.
+The ReturnFire and hostility tests were hooked here, not compared.
