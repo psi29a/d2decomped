@@ -476,6 +476,7 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
     { "coop_lobby", &g_coop_lobby },
     { "direct_casts", &g_direct_casts },
     { "dismiss_effects", &g_dismiss_effects },
+    { "ladder_runewords", &g_ladder_runewords },
     { "trans_roof", &g_roof_cutout },
     { "unit_slide", &g_unit_slide },
     { "hwcursor", &g_hw_cursor },
@@ -493,7 +494,7 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
 };
 static_assert(std::ranges::equal(kExtraFlags, d2d::extras::kExtras, {}, &std::pair<std::string_view, bool*>::first, &d2d::extras::Extra::name));
 
-// The options a session or its World keeps its own copy of (ladder_runewords is d2d.cfg's alone).
+// The options a session or its World keeps its own copy of.
 static void give_extras(ClientSession& session) {
     session.auto_party = g_autoparty;         // from the next game on (ClientSession::enter)
     session.world.autoloot_gold = g_autoloot;

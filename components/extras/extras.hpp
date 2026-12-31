@@ -35,6 +35,7 @@ inline constexpr Extra kExtras[] = {
     { "coop_lobby", Group::Play, "Local co-op lobby", "With two or more gamepads, each player picks a character before the game starts.", true, When::NextGame },
     { "direct_casts", Group::Play, "Cast without a target", "Touch and gamepad can aim Charge, Leap Attack and melee skills at the ground. Counts only in games you host.", false },
     { "dismiss_effects", Group::Play, "Dismiss your own effects", "On touch, double tap one of your own buffs or a shrine's to end it. Counts only in games you host.", false },
+    { "ladder_runewords", Group::Play, "Ladder runewords", "The runewords the original kept for ladder games can be made. Counts only in games you host.", true },
     { "trans_roof", Group::Display, "See through roofs", "Roofs over your character turn see-through round them.", true },
     { "unit_slide", Group::Display, "Smooth movement", "Characters and monsters move at your display's frame rate. Off: 25 steps a second, as in the original.", true },
     { "hwcursor", Group::Display, "Fast mouse cursor", "The hand follows the mouse with no lag, even when frames drop.", true },

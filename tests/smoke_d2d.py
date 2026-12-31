@@ -507,7 +507,7 @@ try:
     keys("Up", "Return")                            # Previous, over the title: D2D Options again
     assert state()["gamemenu"] == "6:7", state()
     keys("Down", "Return")
-    assert state()["gamemenu"] == "7:6", state()
+    assert state()["gamemenu"] == "7:7", state()
     keys("Down", "Return")
     assert wrote(autoloot="0"), (kept(), want)
     assert running() == "0,0,0,0,0", running()
