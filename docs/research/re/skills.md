@@ -676,8 +676,12 @@ flag 0x2000, set by what isn't traced.
   or not; a bow, crossbow, orb or throwing potion isn't one; two broken
   one-handers are neither wielded, so component 5 is empty: one hit),
   each on FUN_0056bd10's next
-  target within **5** (round by id): toht, ResultFlags, ED calc1, the
-  element. It ends at the point.
+  target within **5 subtiles** (0x5d969f: x and y 0, so FUN_0056b7e0 walks
+  round the whirler's own path subtile, each unit at its whole subtile,
+  dx² + dy² ≤ 25; a hostile player as a monster; round by id): toht,
+  ResultFlags, ED calc1, the element. It ends at the point.
+  d2d: `Fight::move_event` (`rules::area_reach`),
+  `tools/emu/whirlwind_reach.py`, `test_whirlwind_reach`.
 - **Leap Attack**, start 41 (FUN_005da540): the leap's path to the target
   (FUN_00645ca0 finds the landing spot, held with bits 0x80 till it lands),
   flags 0x1080; no spot is FUN_0056e230's plain attack in reach (paid all
