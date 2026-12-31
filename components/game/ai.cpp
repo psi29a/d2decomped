@@ -2377,6 +2377,33 @@ void file_breath_run(Monster& monster, std::uint32_t run_ms) {
     if (monster.think_pending() && monster.next_act == run_ms) monster.scheduled_older_think_ms = run_ms;
 }
 
+// One run of Imp Inferno's do (srvdofunc 126, FUN_005d1350): a flame at its foe, its range calc2 + the row's Param2
+// (FUN_0064a2b0), whatever the frame; then again 3 frames on while it's before the end its start set (srvst 59,
+// FUN_005d1280) with state 0xc on. Else the breath ends and its think is filed 13 frames on (FUN_005417d0 type 2).
+// A run that goes on drops the cast mode's end (FUN_00540e60 type 1), so from then the mode holds till that think
+// (d2d: NU the frame before it).
+void imp_inferno(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms,
+                 std::vector<Missile>& missiles, const d2d::rules::Skill& cast) {
+    const int lvl = skill_level(game_data, monster, monster.breath);
+    const std::size_t sent = missiles.size();
+    if (const auto point = skill_target_point(level, monster, foes))
+        andariel_missile(game_data, monster, cast.srvmissilea, point->first - monster.unit.x, point->second - monster.unit.y, now_ms, missiles, lvl, &cast);
+    if (missiles.size() > sent) {
+        auto& flame = missiles.back();
+        flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast.calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
+    }
+    constexpr auto kHeld = std::numeric_limits<std::uint32_t>::max();
+    if (now_ms / 40 < monster.breath_until / 40 && monster.breath_state) {
+        monster.mode_until = kHeld;
+        file_breath_run(monster, now_ms + 3 * 40);
+        return;
+    }
+    monster.breath = -1;
+    const std::uint32_t think = now_ms + 13 * 40;
+    if (monster.mode_until == kHeld) monster.mode_until = think - 40;
+    monster.next_act = monster.think_pending() && monster.next_act > now_ms ? std::min(monster.next_act, think) : think;
+}
+
 // One run of a breath's do (srvdofunc 95 FUN_005cc4e0, DiabLight's 152 FUN_005cc690): a flame at its foe, its range
 // calc1, under 1 its row's Param2 + lvl - 1, 1..255, its animation rate AnimLen << 8 / range (FUN_005cc2e0 ->
 // FUN_00621780); then rules::breath_step: again calc3 frames on while it's before the end its start set (srvst 53)
@@ -2393,6 +2420,7 @@ void file_breath_run(Monster& monster, std::uint32_t run_ms) {
 void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
+    if (cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno) { imp_inferno(game_data, level, monster, foes, now_ms, missiles, *cast); return; }
     const int lvl = skill_level(game_data, monster, monster.breath);
     const std::size_t sent = missiles.size();
     if (const auto point = skill_target_point(level, monster, foes))
@@ -2537,28 +2565,20 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         dispatch_think();
         return monster.mode != old_mode || unit.mode_ms != old_start;
     };
-    // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below. Imp Inferno's (FUN_005d1350, event
-    // 0, its event 1 cleared): every 3 frames till its end, each flame's range calc2 + its row's Param2 (FUN_0064a2b0 /
-    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else,
-    // bar a think filed under it (Taunt's do: FUN_005d8570 0x5d8741) coming due, which runs below.
+    // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below, Imp Inferno's too. Frozen, its re-run
+    // is dropped and the breath ends. While it goes on, the monster does nothing else, bar a think filed under it
+    // (Taunt's do: FUN_005d8570 0x5d8741) coming due, which runs below.
     if (monster.breath >= 0) {
         const auto* cast = game_data.skills.get(monster.breath);
-        const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
-        if (!cast || (inferno && now_ms >= monster.breath_until) || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
+        if (!cast || (frozen && now_ms >= monster.breath_next)) {
+            // ponytail: Imp Inferno's think is filed by its last run; a dropped one gets it at the breath's end.
+            if (cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno) monster.next_act = std::max(monster.next_act, monster.breath_until);
+            monster.breath = -1;
+        }
         else if (now_ms >= monster.breath_next) {
             // A think filed before this run goes first: a mode it starts drops the run (FUN_00553990).
             if (run_older_think(monster.breath_next)) return false;
-            if (!inferno) breathe(game_data, level, monster, foes, now_ms, missiles);
-            else {
-                const int lvl = skill_level(game_data, monster, monster.breath);
-                const std::size_t sent = missiles.size();
-                andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl, cast);
-                if (missiles.size() > sent) {
-                    auto& flame = missiles.back();
-                    flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
-                }
-                file_breath_run(monster, now_ms + 3 * 40);   // FUN_005d1350
-            }
+            breathe(game_data, level, monster, foes, now_ms, missiles);
         }
         if (monster.breath >= 0 && !think_due()) return false;
     }
@@ -2895,9 +2915,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 // imp6..8's Inferno (seq_impinferno, its event-4 row 12): do 126 as the
                 // plain SC cast's, its end set as the sequence started (srvst 59, the use above).
                 monster.breath = monster.skill;
-                monster.breath_next = now_ms;
-                monster.next_act = std::max(monster.next_act, monster.breath_until);
                 d2d::log::info("{} breathes its Inferno (sequence)", monster.npc.name);
+                breathe(game_data, level, monster, foes, now_ms, missiles);
             } else if (const auto* breath = active_skill; breath && breath->srvdofunc == d2d::rules::ServerDoFunction::kMonsterBreath) {
                 // Baal Inferno (seq_baalinferno's event-4 row): do 95 (FUN_005cc4e0) as a plain mode's, its end set as the
                 // sequence started (srvst 53, the use above).
@@ -3374,12 +3393,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // FUN_005cc4e0 / FUN_005cc690: its first run now (breathe), its end
                     // set as the cast began (srvst 53, the think's use). Imp Inferno
                     // (FUN_005d1280 / FUN_005d1350): its end set at the start too
-                    // (srvst 59), a flame every 3 frames.
+                    // (srvst 59), its first flame now as well.
                     monster.breath = monster.skill;
-                    monster.breath_state = true;
-                    monster.breath_next = now_ms;
-                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) breathe(game_data, level, monster, foes, now_ms, missiles);
-                    else monster.next_act = std::max(monster.next_act, monster.breath_until);
+                    // Imp Inferno's do reads the state its start set; it sets none.
+                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) monster.breath_state = true;
+                    breathe(game_data, level, monster, foes, now_ms, missiles);
                 } else if (cast->srvdofunc == ServerDoFunction::kMissileAtTarget) {
                     // FUN_005ca3e0: its srvmissilea at the target (MonBlizzard's centre),
                     // or at its point (the hell meteor's), when the missile's Size

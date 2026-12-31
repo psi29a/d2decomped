@@ -610,9 +610,12 @@ and Skill5 come from the ride.
   do 126, FUN_005d1350): a flame (srvmissilea impinfernoflame1, velocity
   Vel + VelLev x lvl / 8) at the target's spot (path set to it, facing
   it); its range calc2 + the row's Param2 (16) (FUN_00648e70 path +0x90,
-  FUN_0064a2b0 / FUN_0064a330 missile +0xe / +0x10). While the end is
-  ahead and state 0xc on: the next think event 3 frames on, else event 2
-  13 frames on (the end).
+  FUN_0064a2b0 / FUN_0064a330 missile +0xe / +0x10). Every run makes its
+  flame first; then, while the end is ahead and state 0xc on, the do
+  again 3 frames on, else event 2 (its think) 13 frames on. The do sets
+  no state: it reads what the start set. d2d: `imp_inferno`, the first
+  run on the action frame; its mode holds till the frame before that
+  think. Re-check: `tools/emu/monster_skill_dos.py`, `test_monster_skill_dos`.
 
 Checked: `mon_ais.py ImpRide,SiegeTower 3000 7 --dump
 tests/mon_ais_imp_ride_cases.inc`, all paths match `rules::mon_think`
