@@ -748,6 +748,7 @@ struct Missile {
     std::optional<std::pair<int, int>> clt_burn;       // client hit 12's radius and frames (its skill's, Fight::burst)
     bool unseen = false;                               // the server's alone (Blizzard's shards): no client sees or seeds it
     int birth_sound = 0;                               // a Sounds.txt row cued on it as it's made (client do 51's ProgSound)
+    bool holy_puff = false;                            // Holy Bolt's puff on what it struck (rules::client_holy_touch)
     bool healed = false;                               // a recycler delay's heal given (missile do 29 / 33)
     // Its unit seed (+0x20): {a game seed step, 666}, as FUN_0059fa30 makes it
     // (FUN_00555230 type 3 -> FUN_00552df0 -> FUN_00650e40). Fight::missile_tick
