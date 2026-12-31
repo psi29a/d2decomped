@@ -111,16 +111,17 @@ the arrival.
 `FUN_005e5050(ECX game, EDX merc, class, owner, target, seed, params)`.
 Port: `rules::merc_attack` (with the skill pick), checked by
 `tools/emu/merc_attack.py` (FUN_005e5050 and FUN_005e4d30 natively on
-game.exe's own tables: 15,000 cases equal, every outcome, +0x14 and the
-seed); `tests/monsters/test_monster_ai.cpp` replays 16.
+game.exe's own tables, both unit sizes and the owner's spot varied);
+`tests/monsters/test_merc_attack.cpp` runs its cases through d2d.
 
 - The skill chance: 98 for the melee mercs (0x152, 0x230, 0x231); else the
   AI control's +0x14 + 40 + 2 × the merc's level, at most 95 (0x5f). A
   rand(100) on its seed at or over the chance: +0x14 += 10, no skill; under:
   +0x14 = 0, a skill.
 - aip1 (MonStats +0x56 by difficulty) 0 — the shooters: under 4 off, half
-  the time (rand(100) < 50) it backs off 4 from the foe (`FUN_005df530`,
-  else `FUN_005defe0`); else, with the skill, `FUN_005e4d30`.
+  the time (rand(100) < 50) it steps to a spot 4 about its **owner**
+  (`FUN_005df530`, the call's `owner` argument), else backs off 4 from the
+  foe (`FUN_005defe0`); else, with the skill, `FUN_005e4d30`.
 - aip1 not 0: over 2 off or not in melee (`FUN_00622c40`) it walks at the
   foe, stopping MonStats2 +0xe off (`FUN_005ded00`); in melee with the
   skill, `FUN_005e4d30`.

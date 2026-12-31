@@ -679,7 +679,8 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 .gap = gap, .distance = target_gap + 1,
                 .melee = melee,
                 .row = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), actor->character.header.merc_type, actor->merc_st.level), .ids = actor->merc_ids, .levels = actor->merc_levels,
-                .skill1 = skill1 ? skill1->id : -1, .sk1mode = monster_mode(type_info->sk_mode[0], 4) };
+                .skill1 = skill1 ? skill1->id : -1, .sk1mode = monster_mode(type_info->sk_mode[0], 4),
+                .owner_x = sub(actor->player.x), .owner_y = sub(actor->player.y) };
             for (std::size_t k = 0; k < actor->merc_ids.size(); ++k) {
                 const auto* skill = game_data->skills.get(actor->merc_ids[k]);
                 fight_view.aura[k] = skill && skill->aura;
