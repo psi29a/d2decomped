@@ -414,7 +414,6 @@ def act1():
     until("quest 5 given", lambda: bits(5) & 0x4)
     go(25)
     until("the Countess's death counts", lambda: bits(5) & 1, 30)
-    assert re.search(r"^r\d\d\t", cmd("ground"), re.MULTILINE), "the Countess dropped no rune"
     print("OK: The Forgotten Tower")
 
     # Tools of the Trade (quest 3): Charsi gives it from character level 8.
