@@ -58,8 +58,8 @@ class Game:
         tables = e.alloc(0x1000)
         e.w32(0x744304, tables)
         self.row = e.alloc(ROW)
-        e.w32(tables + 0xB98, self.row)
-        e.w32(tables + 0xBA0, 1)
+        view = e.view("data_tables", tables)
+        view.skills, view.skill_count = self.row, 1
         self.game, self.unit, self.target = (e.alloc(0x200) for _ in range(3))
         self.now = {}
 
@@ -86,9 +86,9 @@ class Game:
         def build(e):
             """FUN_0057dbf0(ECX game, EDX unit; target, record, src damage)."""
             need(regs() == (self.game, self.unit) and e.arg(0) == self.target, "build args")
-            record = e.arg(1)
-            self.now["record"] = (e.r32(record), e.r16(record + 4), e.r32(record + 0xC), e.r32(record + 0x60),
-                                  e.read(record + 0x65, 1)[0], e.r32(record + 0x68), e.arg(2) & 0xFF)
+            record = e.view("damage", e.arg(1))
+            self.now["record"] = (record.dmg_flags, record.flags & 0xFFFF, record.ed, record.hit_class,
+                                  record.conv_etype, record.conv_pct, e.arg(2) & 0xFF)
             return 0
 
         def node(e):
@@ -127,16 +127,11 @@ class Game:
         leap, level, tohit, levtohit, calc1, calc4, etype, result, hit_class, hit = case
         e, row = self.e, self.row
         e.mu.mem_write(row, bytes(ROW))
-        e.mu.mem_write(row + 0x4E, b"\xff\xff")                       # no overlay
-        e.w32(row + 0x198, tohit)
-        e.w32(row + 0x19C, levtohit)
-        e.w32(row + 0x1A0, 0xFFFFFFFF)                                # no ToHitCalc
-        e.mu.mem_write(row + 0x12E, result.to_bytes(2, "little"))
-        e.w32(row + 0x134, hit_class)
-        e.w32(row + 0x138, 0x1001)                                    # calc1's value is looked up by its "pointer"
-        e.w32(row + 0x13C, 0x1002)
-        e.w32(row + 0x144, 0x1004)
-        e.mu.mem_write(row + 0x1DC, bytes([etype]))
+        skill = e.view("skill", row)
+        skill.srvoverlay = 0xFFFF                                     # none
+        skill.tohit, skill.levtohit, skill.tohitcalc = tohit, levtohit, 0xFFFFFFFF    # no ToHitCalc
+        skill.result_flags, skill.hit_class, skill.etype = result, hit_class, etype
+        skill.calc1, skill.calc2, skill.calc4 = 0x1001, 0x1002, 0x1004    # a calc's value is looked up by its "pointer"
         e.mu.mem_write(self.unit, bytes(0x200))
         e.view("unit", self.unit).type = 0
         self.now = {"level": level, "hit": hit, "record": None, "calcs": {0x1001: calc1, 0x1002: 999, 0x1004: calc4}}
@@ -154,12 +149,7 @@ def answer(game, case):
     if record is None:
         return (bonus, 0, 0, 0, 0, 0, 0)
     _, result, ed, hit_class, conv_type, conv_pct, srcdam = record
-    return (bonus, signed(ed), conv_type, signed(conv_pct), int(bool(result & 8)), hit_class, srcdam)
-
-
-def signed(value):
-    """A record word as the int game.exe reads it."""
-    return value - (1 << 32) if value & 0x80000000 else value
+    return (bonus, ed, conv_type, conv_pct, int(bool(result & 8)), hit_class, srcdam)
 
 
 def model(case):
