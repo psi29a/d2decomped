@@ -44,3 +44,16 @@ name arithmetic there is unchanged.
 The variant dos, FUN_005cdfb0 (do 148) and FUN_005ce0b0 (do 149), add the
 monster data byte +0xe and +0xf to the row the same way; the same script runs
 them for variants 0..3, and d2d's trailing digit agrees.
+
+## Which corpses Find Potion, Find Item and Grim Ward take
+
+`tools/emu/grim_ward_row.py`, `test_grim_ward_row`. Find Potion and Grim Ward
+start on srvstfunc 33 (0x5d80c0): FUN_00645590, a corpse whose MonStats2 row
+has corpseSel (FUN_004638a0 bit 7) and soft (FUN_00621f60, bit 12), without
+state 118. The dos (FUN_005d81c0, FUN_005d89b0) ask FUN_00645590 again. Find
+Item's start (34, 0x5d8760) and do (FUN_005d8780) ask FUN_006455e0: corpseSel
+alone. A start that refuses costs nothing.
+
+d2d had taken any corpseSel corpse for Grim Ward (skeletons and wraiths
+among them) and any corpse at all for Find Potion and Find Item: fixed in
+`Fight::corpse_takes`.

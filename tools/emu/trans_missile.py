@@ -46,7 +46,7 @@ class Game:
             return 1
         e.hook(0x56ECB0, make, 7)
         e.hook(0x56EE90, make, 7)
-        e.hook(0x553540, lambda h: self.target, 0)
+        e.hook(0x553540, lambda h: self.target, 2)
 
     def rows_of(self, do_func):
         """The loaded Skills rows with this srvdofunc (+0x2e, a word)."""

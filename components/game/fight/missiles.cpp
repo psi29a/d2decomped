@@ -486,9 +486,10 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
             actor->attack_mon = -1;
             return false;
         }
-        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) and Grim Ward's (33, 0x5d80c0) refuse a cast
-        // with no corpse their test passes, before any cost.
-        if ((skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast || skill_row->srvdofunc == ServerDoFunction::kGrimWard)
+        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0), Grim Ward's and Find Potion's (33, 0x5d80c0)
+        // and Find Item's (34, 0x5d8760) refuse a cast with no corpse their test passes, before any cost.
+        if ((skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast || skill_row->srvstfunc == d2d::rules::ServerStartFunction::kTargetCorpse
+             || skill_row->srvstfunc == d2d::rules::ServerStartFunction::kFindItem)
             && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
         // Leap's start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the point as sent, before it's pulled back:
         // in the caster's room or its near list, not a town room (leap_point_open). A refusal fails the start, and

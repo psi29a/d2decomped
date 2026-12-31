@@ -114,7 +114,7 @@ int main() try {
     for (const auto& [large, small, row] : { std::tuple{ false, false, "grimwardmediumstart" }, std::tuple{ false, true, "grimwardsmallstart" },
                                              std::tuple{ true, false, "grimwardlargestart" } }) {
         const auto& types = data->monsters.types;
-        const auto sized = std::ranges::find_if(types, [&](const auto& type) { return type.corpse_sel && type.large == large && type.small == small; });
+        const auto sized = std::ranges::find_if(types, [&](const auto& type) { return type.corpse_sel && type.soft && type.large == large && type.small == small; });   // FUN_00645590
         assert(sized != types.end());
         fight.monsters.clear(); fight.pending.clear();
         Fight::Caster caster;

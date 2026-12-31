@@ -118,10 +118,11 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
 // skill's srvstfunc; any other start takes any corpse.
 auto Fight::corpse_takes(d2d::rules::ServerStartFunction start, const Monster& corpse) const -> bool {
         using Start = d2d::rules::ServerStartFunction;
-        if (start != Start::kRaiseSkeleton && start != Start::kCorpseBlast && start != Start::kRevive && start != Start::kTargetCorpse) return true;
+        if (start != Start::kRaiseSkeleton && start != Start::kCorpseBlast && start != Start::kRevive && start != Start::kTargetCorpse && start != Start::kFindItem) return true;
         if (corpse.type < 0 || std::size_t(corpse.type) >= game_data->monsters.types.size()) return false;
         const auto& type_info = game_data->monsters.types[std::size_t(corpse.type)];
-        if (start == Start::kTargetCorpse) return type_info.corpse_sel;     // FUN_00645590
+        if (start == Start::kTargetCorpse) return type_info.corpse_sel && type_info.soft;   // FUN_00645590: its MonStats2 corpseSel and soft
+        if (start == Start::kFindItem) return type_info.corpse_sel;                         // FUN_006455e0: corpseSel alone
         const int flags = d2d::rules::monster_data_flags(corpse.boss);
         const d2d::rules::CorpseState state{ .mode = 0xc, .flags = flags, .targetable = false, .dying = false, .hidden = false,
                                              .uninterruptable = corpse.uninterruptable(), .attached = corpse.riding,

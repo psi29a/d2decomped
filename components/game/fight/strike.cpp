@@ -2617,7 +2617,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // table always names one), placed from the corpse's spot (FUN_00555da0, none free: nothing),
             // quality 2 (+0x30), its level the corpse's (FUN_00558200: stat 0xc, at least 1): loot.put's.
             case ServerDoFunction::kFindPotion: case ServerDoFunction::kFindItem: {
-                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y);
+                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);   // the do's test is the start's
                 if (corpse_index < 0) break;
                 auto& corpse = monsters[std::size_t(corpse_index)];
                 corpse.corpse_used = true;
