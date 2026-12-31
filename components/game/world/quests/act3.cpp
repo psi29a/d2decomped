@@ -31,6 +31,17 @@
 
 namespace d2d::game {
 
+namespace {
+
+// Lam Esen's downstream chain (FUN_005b7cd0 -> record 0x13, then 0x14): opens
+// the Guardian once Lam Esen's Tome and the Blackened Temple are done or shut.
+void chain_onward(World& world) {
+    if ((world.lam_esen.open && world.lam_esen.state != 5) || (world.temple.open && world.temple.state != 7)) return;
+    world.guardian.chain();
+}
+
+}  // namespace
+
 auto World::act3_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const -> void {
         log[d2d::rules::GoldenBirdQuest::kQuest] = std::uint8_t(golden_bird.log_state(bits, carries(d2d::rules::GoldenBirdQuest::kFigurine), carries(d2d::rules::GoldenBirdQuest::kBird), !fight.remote_monsters));
         log[d2d::rules::BladeQuest::kQuest] = std::uint8_t(blade.log_state(bits, carries(d2d::rules::BladeQuest::kGidbinn)));
@@ -124,7 +135,7 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
                 if (points) { player.character.stats.values[d2d::d2s::kStatPts] += points; class_cue("act3_complete_lamesen", now); }
             });
         }
-        if (heard.chain) act3_chain();
+        if (heard.chain) chain_onward(*this);
         // The Golden Bird (FUN_005ba320): the figurine for the bird at Meshif's, the bird to Alkor, his potion.
         using Bird = d2d::rules::GoldenBirdQuest;
         const auto bird = golden_bird.said(quests(), game_bits, hc_idx, message_string, carries(Bird::kFigurine), carries(Bird::kBird), actor->id);
@@ -185,12 +196,8 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
 // The Golden Bird's +0xf0 (FUN_005ba7b0): Khalim's Will and the Blade. One done or shut hands it on to Lam Esen's Tome,
 // that to the Blackened Temple, that to the Guardian (record +0x10: 0xf, FUN_005b7cd0; 0x13, FUN_005bb410; 0x14).
 auto World::act3_chain() -> void {
-        const auto onward = [&] {
-            if ((lam_esen.open && lam_esen.state != 5) || (temple.open && temple.state != 7)) return;
-            guardian.chain();
-        };
-        if (!khalim.chain()) onward();
-        if (!blade.chain()) onward();
+        if (!khalim.chain()) chain_onward(*this);
+        if (!blade.chain()) chain_onward(*this);
     }
 
 auto World::act3_alert(int hc_idx) -> bool {

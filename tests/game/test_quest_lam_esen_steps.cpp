@@ -140,7 +140,12 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
         if (fields.size() != count) throw std::invalid_argument("a case of " + kind);
     };
     if (kind == "init") { want(0); return init(); }
-    if (kind == "block") { want(1); return d2d::test::block_row(LamEsen::kBlocks, fields[0]); }
+    if (kind == "block") {
+        want(1);
+        if (fields[0] < 0 || fields[0] >= int(std::size(LamEsen::kBlocks)))
+            throw std::invalid_argument("block index out of range: " + std::to_string(fields[0]));
+        return d2d::test::block_row(LamEsen::kBlocks, fields[0]);
+    }
     if (kind == "chain") { want(2); return chain(fields[0], fields[1] != 0); }
     if (kind == "told") { want(3); return told(fields); }
     if (kind == "crowd") { want(7); return crowd(fields); }
@@ -300,9 +305,36 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
     throw std::invalid_argument("an unknown case kind: " + kind);
 }
 
+// Handing in the Tome chains only from Lam Esen's downstream step (FUN_005b7cd0):
+// Khalim's Will and the Blade stay at 0, and the Guardian advances to 1.
+void check_tome_chain() {
+    d2d::test::QuestParty party(LamEsen::kQuest, { ids::kKurastDocks, ids::kKurastDocks, ids::kKurastDocks });
+    auto& world = party.world;
+    world.khalim.open = true;
+    world.khalim.state = 0;
+    world.blade.open = true;
+    world.blade.state = 0;
+    world.temple.open = true;
+    world.temple.state = 7;
+    world.guardian.open = true;
+    world.guardian.state = 0;
+    world.lam_esen.open = true;
+    world.lam_esen.state = 4;
+    world.lam_esen.first = true;
+    d2d::d2s::Item book;
+    book.code = LamEsen::kTome;
+    book.identified = true;
+    book.id = 77;
+    party.players[0]->character.items.push_back(std::move(book));
+    world.act3_said(LamEsen::kAlkor, LamEsen::kSuccess);
+    if (world.lam_esen.state != 5 || world.khalim.state != 0 || world.blade.state != 0 || world.guardian.state != 1)
+        throw std::runtime_error("Lam Esen hand-in chain touched Khalim/Blade or missed Guardian");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
+    if (argc <= 1) check_tome_chain();
     return d2d::test::run_oracle_cases(kCases, answer, argc, argv);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_quest_lam_esen_steps: %s\n", error.what());
