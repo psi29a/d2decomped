@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: d2gs
-// S->C 0x0c..0x10, 0x67 and 0x68, a unit's command, against game.exe's decoders (unit_commands_cases.inc,
+// S->C 0x0c..0x10, 0x67, 0x68 and 0x6d, a unit's command, against game.exe's decoders (unit_commands_cases.inc,
 // tools/emu/unit_commands.py: FUN_0045cc70 / FUN_0045ccc0 / FUN_0045cd10 / FUN_0045cd40 / FUN_0045cd90 /
-// FUN_0045cde0 / FUN_0045ce30 and the calls they hand on): s2c::unit_command gives the same command, the same
+// FUN_0045cde0 / FUN_0045ce30 / FUN_0045d010 and the calls they hand on): s2c::unit_command gives the same command, the same
 // record words where game.exe sets them and leaves the rest, the same correction and the same party life.
 #include <d2gs/s2c.hpp>
 
