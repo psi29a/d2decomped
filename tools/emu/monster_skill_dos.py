@@ -77,21 +77,21 @@ class Game:
         view.monstats, view.spawn_class_count = self.monstats, MONSTATS
         view.state_count = STATES
         e.w32(tables + 0xB64, self.missiles)
-        e.w32(tables + 0xB6C, MISSILES)
+        view.missile_count = MISSILES
         e.w32(tables + 0xBC0, 100)                       # overlay rows
         e.w32(TABLES_PTR, tables)
         e.w32(MONSTATS_PTR, self.monstats)
         e.w32(MONSTATS_COUNT_PTR, MONSTATS)
         self.row = self.skills + SKILL * SKILL_STRIDE
+        self.skill = e.view("skill", self.row)
         for offset, calc_id in CALC_ID.items():
             e.w32(self.row + offset, calc_id)
         self.game, self.caster, self.target = e.alloc(0x200), e.alloc(0x200), e.alloc(0x200)
         self.paths = {self.caster: e.alloc(0x80), self.target: e.alloc(0x80)}
         self.entry, self.room, self.room_list, self.statlist = e.alloc(0x40), e.alloc(0x200), e.alloc(4), e.alloc(0x40)
         for unit, unit_id in ((self.caster, 11), (self.target, 22)):
-            e.w32(unit, 1)
-            e.w32(unit + 0x0C, unit_id)
-            e.w32(unit + 0x2C, self.paths[unit])
+            made = e.view("unit", unit)
+            made.type, made.id, made.path = 1, unit_id, self.paths[unit]
         self.cur = {}
         self.log = []
         self._hooks()
@@ -111,9 +111,9 @@ class Game:
 
     def place(self, unit, x, y):
         """Puts a unit's path at subtile (x, y)."""
-        path = self.paths[unit]
-        self.e.w32(path, x << 16)
-        self.e.w32(path + 4, y << 16)
+        path = self.e.view("path", self.paths[unit])
+        path.x_fraction, path.x = 0, x
+        path.y_fraction, path.y = 0, y
 
     def monster_row(self, cls):
         """The planted MonStats row `cls`."""
@@ -272,14 +272,14 @@ class Game:
         self.log.clear()
         e = self.e
         for unit in (self.caster, self.target):
-            e.w32(unit + 0xC4, 0)
+            e.view("unit", unit).flags = 0
         self.place(self.caster, 100, 100)
         self.place(self.target, 100, 100)
         e.mu.mem_write(self.row, bytes(SKILL_STRIDE))
         for offset, calc_id in CALC_ID.items():
             e.w32(self.row + offset, calc_id)
-        e.w32(self.game + 0xA8, FRAME)
-        e.w32(self.game + 0x6D, 0)
+        game = e.view("game", self.game)
+        game.frame, game.difficulty = FRAME, 0
 
     def events(self):
         """The events filed (FUN_005417d0)."""
@@ -295,14 +295,14 @@ class Game:
         self.start(calc1=calc1, calc2=calc2)
         e = self.e
         e.mu.mem_write(self.entry, bytes(0x40))
-        self.w16(self.row + 0x48, 5)
+        self.skill.srvmissilea = 5
         missile_row = self.missiles + 5 * MISSILE_STRIDE
         e.w32(missile_row + 0x3C, param2)
         check(e.call(0x5D1280, SKILL, 1, ecx=self.game, edx=self.caster) == 1)
         check(("state", 12, 1) in self.log)
         frame, flames, run = FRAME + delay, [], 0
         while True:
-            e.w32(self.game + 0xA8, frame)
+            e.view("game", self.game).frame = frame
             if run == off_at:
                 self.cur["states"].discard(12)
             self.log.clear()
@@ -325,19 +325,19 @@ class Game:
     def missile(self, row, trans):
         """FUN_005d2090."""
         self.start()
-        self.w16(self.row + 0x48, row)
+        self.skill.srvmissilea = row
         e = self.e
-        e.w32(self.caster + 4, 40)
+        e.view("unit", self.caster)["class"] = 40
         self.w8(self.monster_row(40) + 0x4B, trans)
         check(e.call(0x5D2090, SKILL, 1, ecx=self.game, edx=self.caster) == 1)
-        check(e.r32(self.caster + 0xC4) == 0x40)
+        check(e.view("unit", self.caster).flags == 0x40)
         (_, made), = self.of("row")
         return [made - row]
 
     def maul(self, dx, dy, total, calc1):
         """FUN_005d25b0."""
         self.start(total=total, calc1=calc1)
-        self.w16(self.row + 0x48, 7)
+        self.skill.srvmissilea = 7
         self.place(self.target, 100 + dx, 100 + dy)
         result = self.e.call(0x5D25B0, SKILL, 1, ecx=self.game, edx=self.caster)
         made = self.of("missile")
@@ -352,8 +352,8 @@ class Game:
     def warcry(self, auralen, row):
         """FUN_005d83e0."""
         self.start(auralen=auralen)
-        self.w16(self.row + 0x48, row)
-        self.w16(self.row + 0x80, 51)
+        self.skill.srvmissilea = row
+        self.skill.state = 51
         check(self.e.call(0x5D83E0, SKILL, 1, ecx=self.game, edx=self.caster) == 1)
         (_, made), = self.of("row")
         (_, state, on), *_ = self.of("state")
@@ -365,7 +365,7 @@ class Game:
     def cold(self, dx, dy):
         """FUN_005d2940."""
         self.start()
-        self.w16(self.row + 0x48, 9)
+        self.skill.srvmissilea = 9
         self.place(self.target, 100 + dx, 100 + dy)
         check(self.e.call(0x5D2940, SKILL, 1, ecx=self.game, edx=self.caster) == 1)
         (_, _, way_x), = self.of("data28")
@@ -375,7 +375,7 @@ class Game:
     def cry(self, calc1, has_target, overlay):
         """FUN_005d1800."""
         self.start(calc1=calc1, has_target=has_target)
-        self.w16(self.row + 0x4E, overlay)
+        self.skill.srvoverlay = overlay
         result = self.e.call(0x5D1800, SKILL, 1, ecx=self.game, edx=self.caster)
         group = self.of("group")
         if not result:
@@ -399,7 +399,7 @@ class Game:
     def lust(self, auralen):
         """FUN_005d1d70."""
         self.start(auralen=auralen)
-        self.w16(self.row + 0x82, 77)
+        self.skill.auratargetstate = 77
         regs = {"edi": SKILL, "ebx": 1}
         self.e.call(0x5D1D70, self.target, ecx=self.game, regs=regs)
         (_, frames, state), = self.of("put")
@@ -419,23 +419,23 @@ class Game:
         if not result:
             return [0, 0]
         young = self.cur["young"][-1]
-        flags = e.r32(young + 0xC4)
+        flags = e.view("unit", young).flags
         return [len(tries), int(flags & 0x4020000 == 0x4020000)]
 
     def tentacle(self, seed_low, difficulty, dx, dy, salt):
         """FUN_005d2c20."""
         self.start(salt=salt)
         e = self.e
-        self.w8(self.game + 0x6D, difficulty)
-        e.w32(self.caster + 4, 0x220)
-        self.w16(self.monster_row(0x220) + 2, 0x220)
+        e.view("game", self.game).difficulty = difficulty
+        caster = e.view("unit", self.caster)
+        caster["class"] = 0x220
+        e.view("monstats_spawn", self.monster_row(0x220)).base_id = 0x220
         for step in range(8):                          # baaltentacle1..: the chain from 0x232
             cls = 0x232 + step
-            self.w16(self.monster_row(cls) + 2, 0x232)
+            e.view("monstats_spawn", self.monster_row(cls)).base_id = 0x232
             self.w16(self.monster_row(cls) + 4, cls + 1 if step < 7 else -1)
         self.place(self.target, 100 + dx, 100 + dy)
-        e.w32(self.caster + 0x20, seed_low)
-        e.w32(self.caster + 0x24, 666)
+        caster.seed_low, caster.seed_high = seed_low, 666
         check(e.call(0x5D2C20, SKILL, 1, ecx=self.game, edx=self.caster) == 1)
         tries = self.of("make")
         out = [len(tries)]
@@ -443,16 +443,16 @@ class Game:
             check(radius == -1 and flags == 0 and mode == 4)
             out += [x - 100, y - 100, cls - 0x232, int(not self.blocked(x, y, radius))]
         young = self.cur.get("young", [])
-        check(all(e.r32(u + 0xC4) & 0x4020000 == 0x4020000 for u in young))
+        check(all(e.view("unit", u).flags & 0x4020000 == 0x4020000 for u in young))
         delays = {when - FRAME for _, kind, when in self.events() if kind == 2}
         check(len(delays) <= 1)
-        out += [int(bool(young)), delays.pop() if delays else 0, e.r32(self.caster + 0x20), e.r32(self.caster + 0x24)]
+        out += [int(bool(young)), delays.pop() if delays else 0, caster.seed_low, caster.seed_high]
         return out
 
     def stomp(self, row):
         """FUN_005d2320."""
         self.start()
-        self.w16(self.row + 0x48, row)
+        self.skill.srvmissilea = row
         result = self.e.call(0x5D2320, SKILL, 1, ecx=self.game, edx=self.caster)
         check(not self.log)
         return [result]
@@ -461,19 +461,16 @@ class Game:
         """FUN_005d2e80."""
         self.start()
         e = self.e
-        self.w16(self.row + 0x48, 0)
-        e.w32(self.row + 0x158, 40)                                    # Param5: the radius
-        e.w32(self.row + 0x15C, 0)
-        e.w32(self.game + 0x1C, 0x1234)                                # the finder's memory pool
-        for k, v in enumerate((0, 0, 3200, 3200)):                     # the room's rect (FUN_00619730)
-            e.w32(self.room + 0x4C + 4 * k, v)
+        self.skill.srvmissilea = 0
+        self.skill.param5, self.skill.param6 = 40, 0                   # Param5: the radius
+        e.view("game", self.game).pool = 0x1234                    # the finder's memory pool
+        room, caster, target = e.view("room", self.room), e.view("unit", self.caster), e.view("unit", self.target)
+        room.x, room.y, room.w, room.h = 0, 0, 3200, 3200              # the room's rect (FUN_00619730)
         e.w32(self.room_list, self.room)
         self.place(self.caster, 1000, 1000)
         self.place(self.target, 1000 + dx, 1000 + dy)
-        e.w32(self.target + 0x10, mode)
-        e.w32(self.room + 0x74, self.target)                           # the room's units: the corpse, the caster
-        e.w32(self.target + 0xE8, self.caster)
-        e.w32(self.caster + 0x10, 1)
+        target.mode, caster.mode = mode, 1
+        room.units, target.room_next = self.target, self.caster        # the room's units: the corpse, the caster
         check(e.call(0x5D2E80, SKILL, 1, ecx=self.game, edx=self.caster) == 1)
         return [int(("spent", self.target) in self.log)]
 
