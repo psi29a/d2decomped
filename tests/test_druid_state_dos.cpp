@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The Druid's state dos through Fight, on the cases tools/emu/druid_state_dos.py ran in game.exe (no game data):
-// Werewolf / Werebear (FUN_005c6ec0: shift_back, start_state) and Feral Rage / Maul's charges (FUN_005c77c0:
-// frenzy).
+// Werewolf / Werebear (FUN_005c6ec0: shift_back, start_state), Armageddon / Hurricane (FUN_005c8190: start_state)
+// and Feral Rage / Maul's charges (FUN_005c77c0: frenzy).
 
 #include <ai/units.hpp>
 #include <fight.hpp>
@@ -84,6 +84,33 @@ int shape_checks(d2d::test::SkillScene& scene) {
     return failed;
 }
 
+// Do 124: {frame, level, length, Param4, seed low, seed high, held, seed low, seed high, word, end frame, pulse frame}.
+int storm_checks(d2d::test::SkillScene& scene) {
+    int failed = 0;
+    for (std::size_t index = 0; const auto& row : kStorm) {
+        for (const bool armageddon : { true, false }) {
+            const auto now = std::uint32_t(row[0]) * 40;
+            auto& skill = typed_skill(scene, ServerDoFunction::kStormAroundCaster, armageddon ? "armageddon" : "hurricane", row[2], 0);
+            skill.par[3] = int(row[3]);
+            auto* actor = scene.world.actor;
+            actor->self_states.clear();
+            if (row[6]) actor->self_states.push_back({ kSkill, 1, now + 4, 1 });
+            actor->seed.low = std::uint32_t(row[4]);
+            actor->seed.high = std::uint32_t(row[5]);
+            actor->armageddon_word = 0;
+            static_cast<void>(scene.world.fight.start_state(skill, int(row[1]), now));
+            bool same = expect("storm", index, "seed low", actor->seed.low, std::uint32_t(row[7]));
+            same = expect("storm", index, "seed high", actor->seed.high, std::uint32_t(row[8])) && same;
+            if (armageddon) same = expect("storm", index, "word", actor->armageddon_word, row[9]) && same;
+            same = expect("storm", index, "end", frame_of(held_of(scene, kSkill)), row[10]) && same;
+            same = expect("storm", index, "pulse", (armageddon ? actor->armageddon_next : actor->hurricane_next) / 40, row[11]) && same;
+            failed += int(!same);
+        }
+        ++index;
+    }
+    return failed;
+}
+
 // Do 120: {frame, level, length, calc2, charges, hit, charges after, end frame, aurastats' level}. frenzy is a hit's
 // (strike.cpp calls it for a blow that lands), so only the cases that hit are replayed.
 int charge_checks(d2d::test::SkillScene& scene) {
@@ -117,7 +144,7 @@ int main() try {
     for (int bit = 1; bit < 6; ++bit)
         rows.skill(kOther + bit, "Other " + std::to_string(bit)).aurastate = "s" + std::to_string(10 + bit);
     d2d::test::SkillScene scene(std::move(rows));
-    const int failed = shape_checks(scene) + charge_checks(scene);
+    const int failed = shape_checks(scene) + storm_checks(scene) + charge_checks(scene);
     std::printf("test_druid_state_dos: %d cases differ\n", failed);
     return failed ? 1 : 0;
 } catch (const std::exception& error) {
