@@ -737,9 +737,9 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
         }
         for (const int type : kElementOrder) {
             auto& part = blow.parts[std::size_t(type)];
-            if (part.raw <= 0) continue;
+            const int field = std::max(part.raw, 0) * 256 + part.moved;   // under a point too (damage function 1's move)
+            if (field <= 0) continue;
             accounted += part_fine(part);
-            const int field = part.raw * 256 + part.moved;
             const int cut = shield.take(field);
             if (cut <= 0) continue;
             const int fine = elemental_fine(field - cut, blow.mdr * 256, part.res, true, part.abs_pct, part.abs_flat);
@@ -752,6 +752,14 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
             part.dealt = std::max(fine, 0) >> 8;
             part.fine = fine;
         }
+        // The table's last three rows, the life, mana and stamina drains (+0x38, +0x3c, +0x40), flagged: only when no
+        // player or hireling strikes, and only a monster's record carries them. The total (+0x4c) holds the life drain.
+        accounted += blow.life_drain_fine;
+        const int life_cut = shield.take(blow.life_drain_fine);
+        blow.life_drain_fine -= life_cut;
+        total -= life_cut;
+        blow.mana_drain_fine -= shield.take(blow.mana_drain_fine);
+        blow.stamina_drain_fine -= shield.take(blow.stamina_drain_fine);
         if (const std::int64_t loose = whole - accounted; loose > 0) total -= shield.take(int(std::min<std::int64_t>(loose, 0x7fffffff)));
         store_total(blow, total);
     }

@@ -5,6 +5,8 @@
 // a = MulDiv(field, calc1, 100) capped at MulDiv(mana, 16, calc2), mana -= MulDiv(a, calc2, 16), in 256ths.
 // With no game data the rules::energy_shield_blows checks run; with it the REAL Fight::absorb runs a grid of
 // single-element blows against the same arithmetic written out here.
+// Its rules half also holds game.exe's answers (tools/emu/energy_shield.py) on whole records, the drains included;
+// --cases FILE prints d2d's answers to the oracle's case file.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -19,6 +21,8 @@
 #include <rules.hpp>
 #include <world.hpp>
 
+#include "case_input.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -27,7 +31,12 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <span>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 using namespace d2d::game;
@@ -49,6 +58,79 @@ Expect expected(int element, int res, int whole, int pct, int per16, std::int64_
     if (element == 5) return { 0, mana };
     if (element == 1) return { field, mana };
     return { element == 0 ? rules::reduce_fine(int(field), res, 0) : rules::resisted_fine(int(field), res), mana };
+}
+
+// A case of tools/emu/energy_shield.py: calc1, calc2, the mana, the attacker (2 a player, 3 a hireling: the flagged
+// drain rows are skipped, and d2d's records from them carry none) and the record's eight fields.
+struct Record {
+    int pct = 0, per16 = 1;
+    std::int64_t mana = 0;
+    int attacker = 1;
+    std::array<int, 8> fields{};
+};
+
+// d2d's line for it, as the oracle's `game` prints one: the fields after the shield, the mana left, the state on.
+std::string answer(const Record& record) {
+    const bool monster = record.attacker < 2;
+    const auto& [physical, fire, lightning, cold, magic, life, mana, stamina] = record.fields;
+    rules::StruckBlow blow;
+    blow.raw = physical;
+    const std::array<std::pair<std::size_t, int>, 4> elements{ { { 0, fire }, { 1, lightning }, { 2, cold }, { 4, magic } } };
+    std::int64_t total = physical;
+    for (const auto& [type, field] : elements) {
+        blow.parts[type] = { .raw = field >> 8, .dealt = field >> 8, .moved = field & 255 };
+        blow.parts[type].fine = field;
+        total += field;
+    }
+    if (monster) blow.life_drain_fine = life, blow.mana_drain_fine = mana, blow.stamina_drain_fine = stamina, total += life;
+    blow.damage = int(total >> 8);
+    blow.frac = int(total & 255);
+    rules::EnergyShield shield{ record.pct, record.per16, record.mana };
+    rules::energy_shield_blows(std::span(&blow, 1), shield);
+    std::string line = std::to_string(blow.raw);
+    for (const auto& [type, field] : elements) line += " " + std::to_string(blow.parts[type].fine);
+    for (const int drain : monster ? std::array{ blow.life_drain_fine, blow.mana_drain_fine, blow.stamina_drain_fine }
+                                   : std::array{ life, mana, stamina })
+        line += " " + std::to_string(drain);
+    return line + " " + std::to_string(shield.mana) + " " + (shield.spent() ? "0" : "1");
+}
+
+// Answers energy_shield.py's case file.
+void run_cases(const char* path) {
+    std::ifstream input(path);
+    if (!input) throw std::runtime_error(std::string("can't read ") + path);
+    std::string line;
+    while (std::getline(input, line)) {
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        std::istringstream in(line);
+        using d2d::test::read_in;
+        int index = 0;
+        Record record;
+        bool good = bool(in >> index) && read_in(in, record.pct, -100, 200) && read_in(in, record.per16, 1, 1000)
+                    && read_in(in, record.mana, std::int64_t{ 0 }, std::int64_t{ 0x7fffffff }) && read_in(in, record.attacker, 0, 3);
+        for (int& field : record.fields) good = good && read_in(in, field, 0, 0x1000000);
+        if (!good) throw std::invalid_argument("a malformed case line: " + line);
+        std::printf("%d %s\n", index, answer(record).c_str());
+    }
+}
+
+// game.exe's answers: each row a case line, then the oracle's line without its id.
+constexpr int kOracleRows[][23] = {
+#include "energy_shield_cases.inc"
+};
+
+void oracle_checks() {
+    int wrong = 0;
+    for (const auto& row : kOracleRows) {
+        Record record{ row[1], row[2], row[3], row[4] };
+        std::copy_n(row + 5, record.fields.size(), record.fields.begin());
+        std::string want = std::to_string(row[13]);
+        for (std::size_t column = 14; column < 23; ++column) want += " " + std::to_string(row[column]);
+        if (const auto got = answer(record); got != want && ++wrong <= 5)
+            std::fprintf(stderr, "case %d: game.exe '%s', d2d '%s'\n", row[0], want.c_str(), got.c_str());
+    }
+    assert(wrong == 0);
+    std::puts("OK: Energy Shield on whole records as game.exe (FUN_005ca6c0)");
 }
 
 rules::StruckBlow fire_blow(int roll, int res, int mdr = 0) {
@@ -163,7 +245,12 @@ void rules_checks() {
 
 }   // namespace
 
-int main() try {
+int main(int argc, char** argv) try {
+    if (argc > 2 && std::string_view(argv[1]) == "--cases") {
+        run_cases(argv[2]);
+        return 0;
+    }
+    oracle_checks();
     rules_checks();
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
@@ -278,11 +365,22 @@ int main() try {
         hero.character.stats.values[d2d::d2s::kMana] = std::int64_t{ 100 } << 8;
         const int pct = fight.calc(*es_skill, es_skill->calc[0], 40), per16 = std::max(fight.calc(*es_skill, es_skill->calc[1], 40), 1);
         (void)fight.absorb(foe, now);
-        const std::int64_t found = expected(0, 0, 20, pct, per16, std::int64_t{ 100 } << 8).mana;
-        std::int64_t second = found - (40 << 8);
+        // The shield takes from the drain's field too, the mana paid for it, before the drain comes off.
+        const std::int64_t after_hit = expected(0, 0, 20, pct, per16, std::int64_t{ 100 } << 8).mana;
+        const std::int64_t found = expected(0, 0, 40, pct, per16, after_hit).mana;
+        const std::int64_t left = (40 << 8) - std::min<std::int64_t>((40 << 8) * pct / 100, after_hit * 16 / per16);
+        std::int64_t second = found - left;
         if (second < 0x100) second = 0;
+        assert(foe.blows[0].mana_drain_fine == left);
         assert(foe.blows[0].mana_found == found && foe.blows[1].mana_found == -1 && foe.mana_burn == 0);
         assert(hero.character.stats.values[d2d::d2s::kMana] == expected(0, 0, 80, pct, per16, second).mana);
+    }
+
+    // FUN_005ca6c0 takes the state off with the mana (0x5ca8b0), and keeps it while any is left.
+    for (const auto& [mana, held] : { std::pair{ std::int64_t{ 1 } << 8, false }, std::pair{ std::int64_t{ 4000 } << 8, true } }) {
+        const auto [life, mana_left] = run(2, 0, 80, 40, mana);
+        assert((mana_left > 0) == held);
+        assert(std::ranges::contains(hero.self_states, es_id, &World::Player::SelfState::skill) == held);
     }
 
     // Bone Armor and Energy Shield together: the state cast later takes from the record first (FUN_005c0ad0, 0x5c0ad0, puts

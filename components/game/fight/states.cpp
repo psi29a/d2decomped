@@ -420,6 +420,7 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
             // the earlier records left; with none left it returns 1 and rolls none (drop_dry_infernos took such a
             // record out already; this one is marked -1 for it). The pass takes the frame's drain: hurt_side's is then 0.
             foe.mana_drop = 0;
+            bool spent = false;                                  // no mana left after a record's shield: the state goes
             for (auto& blow : foe.blows) {
                 if (blow.inferno_pct > 0) {
                     const auto left = d2d::rules::inferno_mana(true, int(shield.mana), blow.inferno_pct);
@@ -433,20 +434,28 @@ auto Fight::absorb(Foe& foe, std::uint32_t now_ms) -> int {
                     }
                     shield.mana = *left;
                 }
+                const int mana_drain = blow.mana_drain_fine, stamina_drain = blow.stamina_drain_fine;
                 d2d::rules::energy_shield_blows(std::span(&blow, 1), shield);
+                foe.mana_burn -= mana_drain - blow.mana_drain_fine;   // what the shield took off the frame's drains
+                foe.stamina_drain -= stamina_drain - blow.stamina_drain_fine;
+                spent = spent || shield.spent();
                 if (blow.mana_drain_fine <= 0) continue;
                 blow.mana_found = shield.mana;
                 if ((shield.mana -= blow.mana_drain_fine) < 0x100) shield.mana = 0;
                 foe.mana_burn -= blow.mana_drain_fine;
             }
             fine += blows_fine() - before_shield;
-            if (loose > 0) fine -= shield.take(int(std::min<std::int64_t>(loose, 0x7fffffff)));
+            if (loose > 0) {
+                fine -= shield.take(int(std::min<std::int64_t>(loose, 0x7fffffff)));
+                spent = spent || shield.spent();
+            }
             actor->character.stats.values[kMana] = shield.mana;
             if (shield.absorbed > 0 && actor->character.character_class == 1 && !dry_absorb) {
                 static constexpr std::array<std::string_view, 5> kEnergyShieldHits = { "sorceress_energyshield_hit_1", "sorceress_energyshield_hit_2",
                     "sorceress_energyshield_hit_3", "sorceress_energyshield_hit_4", "sorceress_energyshield_hit_5" };
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), kEnergyShieldHits[std::size_t(sound_rng(int(kEnergyShieldHits.size())))], now_ms, actor->player.x, actor->player.y);
             }
+            if (spent) std::erase_if(actor->self_states, [id = skill->id](const SelfState& state) { return state.skill == id; });
         };
         // The unit's event list runs newest first (FUN_005c0ad0, 0x5c0ad0, puts a node at its head) and a re-cast moves its
         // state's nodes to the front (do 18 FUN_005c9480 / do 23 FUN_005c9c10: FUN_005c0b50 then re-register): self_states is
