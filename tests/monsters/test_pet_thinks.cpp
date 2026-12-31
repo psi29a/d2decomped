@@ -5,20 +5,22 @@
 // with `--cases <file>` every case of a run (pet_ais.py --all <file>). The
 // follow / decide / move answers are replayed: the scene, the calls each think
 // makes, what it comes to, its AI control and its seed.
+#include <merc.hpp>
 #include <pets.hpp>
-#include <shadows.hpp>
+#include <rules.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <fstream>
+#include <istream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace {

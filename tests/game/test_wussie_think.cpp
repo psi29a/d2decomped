@@ -7,18 +7,17 @@
 // D2_PATCH_INSTALLER) for its MonStats row; skips without.
 
 #include <ai.hpp>
+#include <ai/units.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <missiles.hpp>
-#include <monsters.hpp>
+#include <quests_act5.hpp>
 #include <rules.hpp>
 
 #include <array>
 #include <cassert>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -62,17 +61,17 @@ int main() try {
     for (std::string line; std::getline(lines, line);) {
         if (line.empty()) continue;
         std::istringstream fields(line);
-        int portal = 0, left = 0, off_x = 0, off_y = 0, by = 0, broken = 0, listed = 0;
+        int portal = 0, left = 0, off_x = 0, off_y = 0, nearby = 0, broken = 0, listed = 0;
         std::uint32_t low = 0, high = 0, after_low = 0, after_high = 0;
         int kind = 0, count = 0, spot_y = 0, opened = 0, joins = 0, cried = 0, helps = 0;
-        fields >> portal >> left >> off_x >> off_y >> by >> broken >> listed >> low >> high >> kind >> count >> spot_y >> opened >> joins >> cried >> helps >> after_low >> after_high;
+        fields >> portal >> left >> off_x >> off_y >> nearby >> broken >> listed >> low >> high >> kind >> count >> spot_y >> opened >> joins >> cried >> helps >> after_low >> after_high;
         assert(fields);
         std::vector<Monster> pack{ made };
         auto& prisoner = pack[0];
         prisoner.aware = true;
         prisoner.listed = listed != 0;
         prisoner.seed.low = low; prisoner.seed.high = high;
-        prisoner.wussie = { .portal = portal != 0, .cage_left = left != 0, .player = by != 0, .door_broken = broken != 0,
+        prisoner.wussie = { .portal = portal != 0, .cage_left = left != 0, .player = nearby != 0, .door_broken = broken != 0,
                             .portal_x = 40 + off_x, .portal_y = 40 + off_y };
         constexpr std::uint32_t kNow = 40000;
         monster_update(*data, here, prisoner, player, rng, kNow, 0.04f, crowd, shots, pack);

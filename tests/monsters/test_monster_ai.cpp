@@ -9,7 +9,6 @@
 #include <pets.hpp>
 #include <rules.hpp>
 #include <shadows.hpp>
-#include <thinks.hpp>
 
 #include <algorithm>
 #include <array>
@@ -18,7 +17,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
-#include <functional>
 #include <optional>
 #include <span>
 #include <sstream>

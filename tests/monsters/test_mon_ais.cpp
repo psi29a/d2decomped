@@ -5,6 +5,7 @@
 // <file>` every case of a run (mon_ais_baal.py writes one). Each line: the
 // scene | the moves asked (answered from it) | its effects | what it comes to.
 #include <monsters.hpp>
+#include <rules.hpp>
 #include <thinks.hpp>
 
 #include <array>
