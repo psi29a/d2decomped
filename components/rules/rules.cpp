@@ -1702,7 +1702,9 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
         auto skill_found = tables.skill_id.find(name);
         if (skill_found == tables.skill_id.end())   // UniqueItems writes `feral rage` for Skills.txt's `Feral Rage`
             skill_found = std::ranges::find_if(tables.skill_id, [&](const auto& row) { return lower_case(row.first) == lower_case(name); });
-        return skill_found != tables.skill_id.end() ? skill_found->second : 0;
+        if (skill_found != tables.skill_id.end()) return skill_found->second;
+        const auto row = tables.param_row.find(lower_case(name));   // FUN_006336a0: then MonType's rows (0x96c868), then States' (0x96bcf0)
+        return row != tables.param_row.end() ? row->second : 0;
     };
     const int par = mod.param.empty() ? 0 : (mod.param[0] >= '0' && mod.param[0] <= '9') || mod.param[0] == '-'
                                                ? std::atoi(mod.param.c_str()) : skill(mod.param);

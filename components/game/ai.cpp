@@ -2390,6 +2390,7 @@ void imp_inferno(const GameData& game_data, const Level& level, Monster& monster
         andariel_missile(game_data, monster, cast.srvmissilea, point->first - monster.unit.x, point->second - monster.unit.y, now_ms, missiles, lvl, &cast);
     if (missiles.size() > sent) {
         auto& flame = missiles.back();
+        flame.unseen = client_lays_its_own(cast);
         flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast.calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
     }
     constexpr auto kHeld = std::numeric_limits<std::uint32_t>::max();

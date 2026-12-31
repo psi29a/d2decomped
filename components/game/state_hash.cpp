@@ -366,6 +366,10 @@ void put_hero_more(Stream& out, const game::Fight::Hero& hero) {
     for (const auto& event : hero.gear_aura_events) { out.i(event.skill); out.i(event.item); out.b(event.merc); out.t(event.next); }
     out.count(hero.gear_aura_sources.size());
     for (const auto& source : hero.gear_aura_sources) { out.i(source.skill); out.i(source.item); out.b(source.merc); out.i(source.value); }
+    out.count(hero.gear_states.size());
+    for (const auto& state : hero.gear_states) { out.i(state.row); out.b(state.merc); }
+    out.count(hero.gear_state_sources.size());
+    for (const auto& source : hero.gear_state_sources) { out.i(source.row); out.i(source.item); out.b(source.merc); out.i(source.value); }
 }
 
 void put_pet_more(Stream& out, const game::Fight::Hero::Pet& pet) {

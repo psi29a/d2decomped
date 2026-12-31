@@ -133,10 +133,13 @@ std::optional<std::size_t> level_row(const d2d::txt::Table& levels, int id);
 // level's when it has one (FUN_00642d10).
 std::pair<int, int> level_origin(const d2d::txt::Table& levels, std::size_t row);
 
-// Sizes and anchors for the act layout (normal difficulty).
+// A level's size in tiles on a difficulty (Levels.txt SizeX / SizeY and their (N), (H)).
+std::pair<int, int> level_size(const d2d::txt::Table& levels, std::size_t row, int difficulty);
+
+// Sizes on a difficulty and anchors for the act layout.
 // Sizes and offsets kept to what a level can be (1.14d's largest is 400
 // tiles), so the layout's sums stay far from overflowing.
-LevelDefs level_defs(const d2d::txt::Table& levels);
+LevelDefs level_defs(const d2d::txt::Table& levels, int difficulty);
 
 // Act 1's layout from the map seed: the act seed is `{map seed, 666}`
 // stepped once (FUN_00642da0).

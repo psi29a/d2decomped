@@ -35,6 +35,7 @@ struct MonsterCast {
     float x = 0, y = 0;         // the caster's cells
     int to_x = 0, to_y = 0;     // its target's subtile in the level
     int level = 1, facing = 0;  // 0..63
+    int height = 0;             // its own motion's z, pixels up
 };
 
 struct Bleeder {

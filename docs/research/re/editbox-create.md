@@ -36,6 +36,12 @@ fills the kind-1 edit box. `char-create-table.md:184` called it the
 "Kind-1 marker"; the disassembly shows a control build: allocation, state,
 handlers and the list add.
 
+Bit 3 of the record's flags gives a box of several lines: `FUN_004ff620`
+draws it and `FUN_004fe710` takes its clicks. The one kind-1 record in
+game.exe with that bit is `0x70e740` (432, 387, 327 x 150), used only at
+`0x445b76`, in Battle.net's `FUN_00445a80` (out-of-scope.tsv). So both are
+Battle.net's, and d2d has neither.
+
 ## FUN_005001d0
 
 Head bytes at `0x5001d0`:

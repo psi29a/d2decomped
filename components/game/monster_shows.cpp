@@ -68,21 +68,37 @@ void death_maul(const SightLayer& sights, const d2d::rules::Skill& skill, const 
     }
 }
 
+// Sent at the target at its row's Vel plus a draw of `pace` (FUN_004cd540's flag 4), for `frames`, its picture's over those.
+void breathe_out(Missile& made, const MonsterCast& cast, std::span<const int, 5> pace, int frames, d2d::rules::Rng& seed) {
+    const int velocity = (made.info->vel + pace[seed.next() % 5]) << 8;
+    SightLayer::send(made, cast.to_x - subtile(cast.x), cast.to_y - subtile(cast.y));
+    if (const float length = std::hypot(made.velocity_x, made.velocity_y); length > 0) {
+        const float share = missile_speed(velocity * 75 / 100) / length;
+        made.velocity_x *= share; made.velocity_y *= share;
+    }
+    made.dies = made.born + std::uint32_t(frames) * 40;
+    made.anim_rate = (made.info->anim_len << 8) / frames;
+}
+
 // FUN_004e14d0, a breath's flame: three in four unlit, a step of `pace` on its row's Vel, for calc1 frames or, under 1, Param2 - 1
 // and its level; its picture's frames over those (FUN_004e1400).
 void flame(const SightLayer& sights, const std::string& row, const MonsterCast& cast, int calc1, std::span<const int, 5> pace, d2d::rules::Rng& seed) {
     auto* made = sights.lay(row, cast.level, cast.x, cast.y);
     if (!made) return;
     if ((seed.next() & 3) != 0) made->light = 0;
-    const int velocity = (made->info->vel + pace[seed.next() % 5]) << 8;
-    SightLayer::send(*made, cast.to_x - subtile(cast.x), cast.to_y - subtile(cast.y));
-    if (const float length = std::hypot(made->velocity_x, made->velocity_y); length > 0) {
-        const float share = missile_speed(velocity * 75 / 100) / length;
-        made->velocity_x *= share; made->velocity_y *= share;
-    }
-    const int frames = std::clamp(calc1 < 1 ? made->info->param2 - 1 + cast.level : calc1, 1, 255);
-    made->dies = made->born + std::uint32_t(frames) * 40;
-    made->anim_rate = (made->info->anim_len << 8) / frames;
+    breathe_out(*made, cast, pace, std::clamp(calc1 < 1 ? made->info->param2 - 1 + cast.level : calc1, 1, 255), seed);
+}
+
+// cltdo 71 (FUN_004efdf0): one of cltmissilea or, one in two, cltmissileb, lit, for its Param2 + cltcalc2 frames, from
+// cltcalc1 pixels over the caster's height to as far under the ground.
+void imp_flame(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast, std::span<const int, 5> pace, d2d::rules::Rng& seed) {
+    const auto calc = [&](std::size_t slot) { return d2d::rules::eval_calc(sights.game_data.skills, skill.clt_calc[slot], {}, skill.id, cast.level); };
+    const bool other = !skill.clt_missile_abc[1].empty() && (seed.next() & 1) != 0;
+    auto* made = sights.lay(skill.clt_missile_abc[other ? 1 : 0], cast.level, cast.x, cast.y);
+    if (!made) return;
+    const int height = calc(0) + cast.height, frames = std::max(calc(1) + made->info->param2, 1);
+    breathe_out(*made, cast, pace, frames, seed);
+    made->motion = { { 0, 0, height }, { 0, 0, -2 * height / frames } };
 }
 
 }  // namespace
@@ -152,7 +168,7 @@ void blood_trail(const SightLayer& sights, const Bleeder& bleeder, int count, bo
     }
 }
 
-bool client_breathes(const d2d::rules::Skill& skill) { return skill.clt_do_func == 54 || skill.clt_do_func == 56; }
+bool client_breathes(const d2d::rules::Skill& skill) { return skill.clt_do_func == 54 || skill.clt_do_func == 56 || skill.clt_do_func == 71; }
 bool client_lays_its_own(const d2d::rules::Skill& skill) { return skill.clt_st_func == 44 || skill.clt_do_func == 76 || client_breathes(skill); }
 
 void monster_start_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast) {
@@ -188,6 +204,9 @@ void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, 
             sights.scatter_gore(rows[1], cast.level, gore_x, gore_y, 4, 5, seed);
             break;
         }
+        // ponytail: from its feet. FUN_004efdf0 adds the caster's own height (FUN_004da150), an imp's on its mount (do 74
+        // below); MonsterCast's stays 0.
+        case 71: imp_flame(sights, skill, cast, kBreathPace, seed); break;
         case 73: static_cast<void>(sights.lay(rows[1], 1, cast.x, cast.y)); break;                                   // 0x4f03c0
         // ponytail: not lifted onto its mount. FUN_004f0430 takes the mount's S7 cel offset in the frame it shows (FUN_004706e0,
         // layer 0xe) as the motion record's (x, 0, -y). Missing: the mount's id in MonsterCast (fight/client_casts.cpp) and
