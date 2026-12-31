@@ -85,3 +85,15 @@ state lasts auralen frames and keeps the skill and level in stats 0x15e /
 the caster, with the caster's length; an aurastat whose calc is 0 sets no stat.
 Chain Lightning's missile gets calc1 as its hop count (FUN_0064a710). The
 state's event registration (do 23) was hooked, not compared.
+
+## Four monster dos: FUN_005cb3c0, FUN_005cafa0, FUN_005cdc10, FUN_005cd870
+
+`tools/emu/skill_mon_lays.py`, `test_skill_mon_lays`. The egg a maggot lays
+(do 87) is placed by the 64-way direction from the maggot to the unit its path
+is at (FUN_00553540), where that unit stands when the do runs: the direction in
+8 picks the ring-2 step, which at direction 0 is (-2, -2). d2d had taken the
+direction to the point the cast kept, and for this cast that is not a point
+aimed at the target (the maggot's own spot plus spawnx / spawny): fixed in
+`monster_update`. The egg's hatch (do 84), a corpse eaten (do 108) and the
+Lightning Spire's nova (do 106) agree. Dead targets were not compared: the
+target lookup was hooked.
