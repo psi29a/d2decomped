@@ -19,8 +19,13 @@ them.
 Not covered: synergies, the events' own functions, what a timed-out state's callback does.
 """
 # gaps-runs: 005c6cc0, 005c6dc0, 005c9480, 00627150, 00646ca0
+import os
+import re
 import struct
 import sys
+
+from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+from unicorn import UcError
 
 import drlg
 import emu
@@ -29,7 +34,8 @@ DO, ROW = 0x5C9480, 0x23C
 SKILLS = (40, 50, 60, 68, 117, 235, 258, 267, 278)       # the player skills with srvdofunc 18
 LEVELS = (1, 2, 7, 8, 9, 16, 17, 20, 23, 28, 30, 45, 60)
 ATTACK_RATE, OTHER_ANIM_RATE = 68, 69
-MUTANTS = ("frame_longer", "no_anim_rate", "no_passive")
+MUTATED = ((DO, 441), (0x5C6CC0, 246), (0x5C6DC0, 251))     # entry, size: the mutation check's functions
+CASES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tests/self_state_do_cases.inc")
 
 
 def need(cond, what):
@@ -103,21 +109,55 @@ class Game:
         return request[4], dict(sorted(self.stats.items()))
 
 
-def model(got, skill, level, mutant):
-    """What a mutant would have game.exe write."""
-    frames, stats = got[skill, level]
-    stats = dict(stats)
-    if mutant == "frame_longer" and frames:
-        frames += 1
-    if mutant == "no_anim_rate":
-        stats.pop(OTHER_ANIM_RATE, None)
-    if mutant == "no_passive":
-        stats.pop(181, None)
-    return frames, stats
+def frozen():
+    """tests/self_state_do_cases.inc, the table d2d replays: {(skill, level): (frames, {stat: value})}."""
+    table = {}
+    with open(CASES, encoding="utf-8") as lines:
+        for line in lines:
+            if not line.lstrip().startswith("{"):
+                continue
+            skill, level, frames, *pairs = map(int, re.findall(r"-?\d+", line))
+            table[skill, level] = frames, {stat: value & 0xFFFFFFFF for stat, value in zip(pairs[::2], pairs[1::2])}
+    return table
+
+
+def branches(e, start, size):
+    """The condition byte of each conditional jump in a function."""
+    for insn in Cs(CS_ARCH_X86, CS_MODE_32).disasm(bytes(e.mu.mem_read(start, size)), start):
+        if 0x70 <= insn.bytes[0] <= 0x7F:
+            yield insn.address
+        elif insn.bytes[0] == 0x0F and 0x80 <= insn.bytes[1] <= 0x8F:
+            yield insn.address + 1
+
+
+def flip(e, at):
+    """Turn a jump's condition round in the emulator's game.exe."""
+    e.mu.mem_write(at, bytes([e.read(at, 1)[0] ^ 1]))
+    e.mu.ctl_remove_cache(at, at + 1)
+
+
+def mutants(game, table):
+    """Turn each function's jumps round, one at a time: some answer must leave the table. A crash doesn't count."""
+    for start, size in MUTATED:
+        tried = caught = 0
+        for at in branches(game.e, start, size):
+            tried += 1
+            flip(game.e, at)
+            try:
+                caught += any(game.do(skill, level) != answer for (skill, level), answer in table.items())
+            except SystemExit:                           # do()'s own test of the request, the flag or the events
+                caught += 1
+            except (UcError, RuntimeError):
+                pass
+            finally:
+                flip(game.e, at)
+        need(caught > 0, f"no mutant of {start:08x} caught")
+        print(f"ok: {start:08x}, {caught} of {tried} turned jumps caught")
+    need(all(game.do(*case) == answer for case, answer in table.items()), "game.exe not put back")
 
 
 def main():
-    """Run every case, check the mutants, or print the test's cases."""
+    """Run every case against the test's table, turn game.exe's jumps round, or print the cases."""
     game = Game()
     got = {(skill, level): game.do(skill, level) for skill in SKILLS for level in LEVELS}
     if "inc" in sys.argv[1:]:
@@ -127,16 +167,15 @@ def main():
             pairs = ", ".join(f"{{ {stat}, {value - (value >> 31 << 32)} }}" for stat, value in stats.items())
             print(f"    {{ {skill}, {level}, {frames}, {{ {{ {pairs} }} }} }},")
         return
+    table = frozen()
+    need(got == table, "game.exe's answers aren't tests/self_state_do_cases.inc")
     # The shapes the reading expects.
     need(all(got[skill, level][0] == 0 for skill in (68, 235) for level in LEVELS), "the bone and cyclone armors time out")
     need(all(stats.get(ATTACK_RATE) == stats.get(OTHER_ANIM_RATE) for _, stats in got.values()), "attackrate not copied")
     need(all(181 in got[267, level][1] for level in LEVELS), "Fade's passive stat")
     print(f"ok: {len(got)} self state casts")
     if "--mutation-check" in sys.argv[1:]:
-        for mutant in MUTANTS:
-            caught = sum(model(got, skill, level, mutant) != got[skill, level] for skill, level in got)
-            need(caught > 0, f"mutant {mutant} not caught")
-            print(f"ok: mutant {mutant} caught ({caught})")
+        mutants(game, table)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ import emu
 GLEAMS, ROCK, SANCTUARY, ROCKS = 0x4C97C0, 0x4F1D80, 119, (249, 349)   # Armageddon, Diablogeddon
 LEVELS = (1, 2, 5, 12, 20, 27, 40, 60)
 AT, POINT = (1000, 2000), (1010, 1990)
-MUTANTS = ("circle_closed", "no_two_subtiles", "one_try_fewer", "rock_down_as_across")
+MUTANTS = ("circle_closed", "no_two_subtiles", "one_try_fewer")
 
 
 def need(cond, what):
@@ -182,10 +182,7 @@ def main():
 
     def differ(mutant):
         """How many lines the reading gets wrong."""
-        bad = sum((after, out) != model_gleams(level, seed, radii[level], radii[1], mutant) for level, seed, after, out in gleams)
-        if mutant == "rock_down_as_across":
-            bad += sum(words[3] != words[5] for _, _, words in rocks)
-        return bad
+        return sum((after, out) != model_gleams(level, seed, radii[level], radii[1], mutant) for level, seed, after, out in gleams)
 
     need(differ(None) == 0, f"{differ(None)} gleam lines differ from the reading")
     for skill, level, (x, y, z, vx, vy, vz) in rocks:

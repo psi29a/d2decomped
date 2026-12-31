@@ -81,6 +81,7 @@ int main() try {
         assert(started && actor.self_states.size() == 1);
         const auto& state = actor.self_states.front();
         const int frames = state.until == ~0u ? 0 : int((state.until - now) / kTickMs);
+        const std::uint32_t until = want.frames == 0 ? ~0u : now + std::uint32_t(want.frames) * kTickMs;
         fight.update_fighters(now);
         std::array<int, d2d::rules::StatSum{}.size()> want_sum{};
         bool fade = false;
@@ -88,7 +89,7 @@ int main() try {
             if (stat == kFadeStat) fade = value != 0;           // d2d keeps it as the state's name (GameData::fade_states)
             else if (value != 0) want_sum[std::size_t(stat)] = value;
         }
-        bool ok = frames == want.frames && fade == std::ranges::contains(data->fade_states, skill->aurastate);
+        bool ok = state.until == until && fade == std::ranges::contains(data->fade_states, skill->aurastate);
         for (std::size_t stat = 0; stat < want_sum.size(); ++stat) {
             const auto added = actor.psum[stat] - before[stat];
             if (added == want_sum[stat]) continue;

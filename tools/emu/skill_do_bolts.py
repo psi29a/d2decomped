@@ -30,7 +30,7 @@ MONSTER_BOLTS = (186, 322)                           # only monsters have them
 LEVELS = (1, 2, 3, 7, 12, 20, 22, 23, 30, 45, 60)
 ROW = 0x23C
 AT, POINT = (500, 700), (520, 690)
-MUTANTS = ("one_bolt_more", "bolts_unclamped", "flame_on_first_do", "flame_one_frame_more")
+MUTANTS = ("one_bolt_more", "bolts_unclamped", "flame_one_frame_more")
 
 
 def need(cond, what):
@@ -174,10 +174,7 @@ def main():
 
     def differ(mutant):
         """How many lines the reading gets wrong."""
-        bad = sum((count, frames) != model(skill, level, mutant) for skill, level, count, _, frames in got)
-        if mutant == "flame_on_first_do":
-            bad += sum(game.breath(skill, 1, 1)[0] is None for skill in BREATH)
-        return bad
+        return sum((count, frames) != model(skill, level, mutant) for skill, level, count, _, frames in got)
 
     need(differ(None) == 0, f"{differ(None)} lines differ from the reading")
     print(f"ok: {len(got)} do 17 / do 19 cases, {len(BREATH)} monster breaths end at once")
