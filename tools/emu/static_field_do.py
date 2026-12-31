@@ -45,8 +45,8 @@ class Game:
         tables = e.alloc(0x1000)
         e.w32(0x744304, tables)
         self.row = e.alloc(ROW)
-        e.w32(tables + 0xB98, self.row)
-        e.w32(tables + 0xBA0, 1)
+        view = e.view("data_tables", tables)
+        view.skills, view.skill_count = self.row, 1
         self.game, self.unit, self.levels = (e.alloc(0x200) for _ in range(3))
         self.now, self.walked = {}, None
 
@@ -91,14 +91,12 @@ class Game:
     def cast(self, case):
         """(radius, calc1, calc2, floor) as the walk got them."""
         expansion, difficulty, calc1, calc2, radius = case
-        e, row = self.e, self.row
-        e.mu.mem_write(row, bytes(ROW))
-        for offset, pointer in ((0x138, 0x1001), (0x13C, 0x1002), (0x64, 0x1003)):
-            e.w32(row + offset, pointer)
-        e.w32(row + 0x50, FILTER)
-        e.mu.mem_write(row + 0x1DC, bytes([ETYPE]))
-        e.mu.mem_write(self.game + 0x6D, bytes([difficulty]))
-        e.w32(self.game + 0x70, expansion)
+        e = self.e
+        e.mu.mem_write(self.row, bytes(ROW))
+        skill, game = e.view("skill", self.row), e.view("game", self.game)
+        skill.calc1, skill.calc2, skill.aurarangecalc = 0x1001, 0x1002, 0x1003
+        skill.aurafilter, skill.etype = FILTER, ETYPE
+        game.difficulty, game.expansion = difficulty, expansion
         self.now = {"difficulty": difficulty, 0x1001: calc1, 0x1002: calc2, 0x1003: radius}
         self.walked = None
         done = e.call(DO, SKILL_ID, LEVEL, ecx=self.game, edx=self.unit, limit=100_000)

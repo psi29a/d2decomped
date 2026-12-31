@@ -54,9 +54,8 @@ class Game:
         tables = e.alloc(0x1000)
         e.w32(0x744304, tables)
         self.row = e.alloc(ROW)
-        e.w32(tables + 0xB98, self.row)
-        e.w32(tables + 0xBA0, 1)
-        e.w32(tables + 0xC4, 0x100)                                    # states
+        view = e.view("data_tables", tables)
+        view.skills, view.skill_count, view.state_count = self.row, 1, 0x100
         self.game, self.unit, self.node, self.list, self.foe, self.other = (e.alloc(0x200) for _ in range(6))
         self.now = {}
 
@@ -114,22 +113,21 @@ class Game:
     def run(self, case):
         """The charges after each of the six events."""
         level, hits, alone = case
-        e, row = self.e, self.row
-        e.mu.mem_write(row, bytes(ROW))
-        e.w32(row + 0x60, 0x1001)                                     # auralencalc
-        e.mu.mem_write(row + 0x80, STATE.to_bytes(2, "little"))
-        e.w32(self.game + 0xA8, FRAME)
+        e = self.e
+        e.mu.mem_write(self.row, bytes(ROW))
+        skill, unit = e.view("skill", self.row), e.view("unit", self.unit)
+        skill.auralencalc, skill.state = 0x1001, STATE
+        e.view("game", self.game).frame = FRAME
         e.w32(self.node + NODE_FLAG, 0)
         self.now = {"charges": -1, "hit": False, "alone": False}
         out = []
         for event in range(EVENTS):
             self.now["hit"] = bool(hits >> event & 1)
             self.now["alone"] = bool(alone >> event & 1)
-            e.w32(self.unit + 0x38, event << 8)
-            e.w32(self.unit + 0xC4, 0)
+            unit.seq_pos, unit.flags = event << 8, 0
             e.call(DO, 0, level, ecx=self.game, edx=self.unit, limit=100_000)
             need(e.mu.reg_read(UC_X86_REG_EIP) == emu.RET_MAGIC, "the do did not return")
-            need(bool(e.r32(self.unit + 0xC4) & 0x40) == bool(event & 1), "the second hand's flag")
+            need(bool(unit.flags & 0x40) == bool(event & 1), "the second hand's flag")
             out.append(self.now["charges"])
         return tuple(out)
 
