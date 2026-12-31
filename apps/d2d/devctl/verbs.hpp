@@ -374,6 +374,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              }()
              + " character_panel=" + std::to_string(session.char_open)
              + " quests=" + std::to_string(session.quest_log.open)
+             + " quest_replay=" + std::to_string(session.quest_log.replaying())
              + " touch_page=" + std::to_string(session.touch_input.alternate)
              + " touch_last=" + (session.last_device == touch::LastDevice::Touch ? "1" : "0")
              + " touch_aiming=" + std::to_string(session.touch_input.aiming)

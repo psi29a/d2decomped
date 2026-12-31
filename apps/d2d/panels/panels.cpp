@@ -29,6 +29,7 @@
 #include <rules.hpp>
 #include <screen_size.hpp>
 #include <skills.hpp>
+#include <speech_box.hpp>
 #include <use_marks.hpp>
 #include <wear.hpp>
 
@@ -976,7 +977,8 @@ void quest_log_open(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits
     quest_log.frame.fill(0);
     quest_log.frame_ms.fill(0);
     quest_log.pressed = -1;
-    quest_log.close_down = quest_log.last_down = quest_log.replayed = false;
+    quest_log.close_down = quest_log.last_down = false;
+    quest_log.replay = {};
     quest_log_select(quest_log, quest_bits, quest_state, false);
 }
 
@@ -987,7 +989,8 @@ void quest_log_close(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bit
     quest_log_mark_seen(quest_log, quest_bits, quest_state);
     quest_log.open = false;
     quest_log.pressed = -1;
-    quest_log.close_down = quest_log.last_down = quest_log.replayed = false;
+    quest_log.close_down = quest_log.last_down = false;
+    quest_log.replay = {};
 }
 
 void quest_log_tab(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits, const QuestState& quest_state, int act, bool expansion) {
@@ -1014,7 +1017,7 @@ void quest_log_notify(QuestLog& quest_log, int quest) {
     if (!quest_log.open) {
         quest_log.button = quest_log.notified = true;
         quest_log.pending[std::size_t(found->act)] = found->slot;     // FUN_004a2c30
-    } else if (found->act == quest_log.act) {
+    } else if (found->act == quest_log.act && !quest_log.replaying()) {   // 0x4a2f4a
         quest_log.slot = found->slot;
     }
 }
@@ -1086,7 +1089,9 @@ bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& que
     auto line = [&](const std::string& text, int x, int y) { font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + x, panel_y + y - font.line_height(), text); };
     const auto name = string_id(scene, std::uint16_t(sel->name));
     line(name, 0xa0 - font.measure(name) / 2, 248);
-    if (picked.string && !quest_log.replayed) {
+    if (quest_log.replaying()) {
+        if (d2d::rules::speech_option(g_npc_speech).text) draw_quest_replay(framebuffer, scene, quest_log.replay, now_ms);
+    } else if (picked.string) {
         std::string text = string_id(scene, std::uint16_t(picked.string)), row;
         if (const auto format_at = text.find("%d"); picked.count >= 0 && format_at != std::string::npos) text.replace(format_at, 2, std::to_string(picked.count));   // a format line (FUN_005269d0)
         else if (picked.count >= 0) text += std::to_string(picked.count);
