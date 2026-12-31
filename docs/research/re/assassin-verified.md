@@ -289,7 +289,8 @@ there: game.exe keeps the first list's callback), and in `end_state`
 `monster.stats.hit_points`. It shows on any monster Mind Blast turns that is
 above the caster's level.
 
-FUN_005d01a0, read and not run, differs from it twice more, neither in d2d:
+FUN_005d01a0 (run by the same oracle, with no clamp; its flag 8 lists go only
+with list 0x6d) differs from it twice more, neither in d2d:
 - It holds the new life to no minimum (0x5d022f..0x5d0245): life under one
   point ends at 0 and a wrapped product can end below 0. d2d keeps at least 1.
 - It writes stat 7 as stat 0xb1 with no `<< 8` (0x5d0251..0x5d025a), where
