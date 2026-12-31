@@ -93,6 +93,15 @@ int main() try {
         world.malus_stand(0, 1000);
         check(world.tools.dropped && party.word(1) == 0 && party.word(2) == 0, "the stand at state 4: no one else marked");
     }
+    {   // Out of town with Tools of the Trade given (LAB_00591810): every player is marked.
+        QuestParty party(rules::ToolsQuest::kQuest, { 2, 1, 1 });
+        auto& world = party.world;
+        Level from{};
+        from.id = rules::level_ids::kRogueEncampment;
+        world.tools.state = 2;
+        world.act1_enter(from, party.levels[0]);
+        check(world.tools.state == 3 && all_have(party, 3), "out of town for the malus: every player marked");
+    }
     std::printf("%d failed\n", failures);
     return failures ? 1 : 0;
 } catch (const std::exception& error) {

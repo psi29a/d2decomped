@@ -1028,7 +1028,8 @@ struct ToolsQuest {
     // The talk with `npc` closed.
     void talk_closed(QuestBits& quest_bits, int npc);
     // The player left level `from`: out of town after Charsi gave it.
-    void enter(QuestBits& quest_bits, int from);
+    // True: every player in the game is marked.
+    bool enter(QuestBits& quest_bits, int from);
     // The stand operated (OperateFn 21, FUN_00591ac0). drop: the malus
     // falls from it (FUN_00559a30) and it's used (mode 2); refuse: "I
     // can't" (FUN_00553380) — too low a level, or it's off in this game

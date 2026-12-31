@@ -1594,12 +1594,14 @@ auto ToolsQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
 
 // The player left level `from` (LAB_00591810): out of town after
 // Charsi gave it.
-auto ToolsQuest::enter(QuestBits& quest_bits, int from) -> void {
-    if (!active || from != 1 || state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return;
+// +0xac (LAB_00591810): out of town with it given. The marks (0x591340) run over every player.
+auto ToolsQuest::enter(QuestBits& quest_bits, int from) -> bool {
+    if (!active || from != 1 || state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
     if (log != 1) news = true;                            // flag 1 (0x591891), only for a change
     log = 1;
     quest::state_to(state, 3);
     mark(quest_bits);
+    return true;
 }
 
 auto ToolsQuest::operate(QuestBits& quest_bits, int clvl) -> Stand {

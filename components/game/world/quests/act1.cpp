@@ -84,7 +84,7 @@ auto World::act1_enter(const Level& from, const Level& into) -> void {
         if (andy.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { andy.mark(quests()); });   // FUN_00596010
         burial.enter(quests(), from.id, into.id, actor->id);
         if (tower.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });
-        tools.enter(quests(), from.id);
+        if (tools.enter(quests(), from.id)) each_in_game([&](Player&, int) { tools.mark(quests()); });   // LAB_00591810
         const int cain_was = cain.state;
         const bool cain_open = cain.state != 7;
         if (cain.enter(quests(), from.id, into.id, actor->id)) place_camp_cain();   // FUN_00596de0: into the camp, at the start object
