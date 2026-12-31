@@ -717,7 +717,8 @@ unit's death).
   100 + 20 a level, at least 1) for its group (`FUN_0058f730`: the
   leader's member list, `FUN_0058ec90` a command each); srvoverlay
   (Skills +0x4e, used when over 0: curseattract, Overlay row 133) on the
-  target, played once (`FUN_00621e40`, a stat list flagged 0x80). A
+  target, played once (`FUN_00621e40`, a stat list flagged 0x80). With
+  no unit on its path it does neither. A
   commanded Minion (its think, command kind 1) goes at that unit. d2d:
   `Foe::flashed` → the player's, merc's or pet's one-shot overlay;
   `tests/game/test_cry_help_overlay.cpp`.

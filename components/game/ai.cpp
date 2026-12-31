@@ -3086,20 +3086,23 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // unit is its path's (+0x58, FUN_00553540): the think's second
                     // target, which `use` made the foe; its overlay (row > 0,
                     // FUN_00621e40) a monster's one_shots, else Foe::flashed.
-                    const auto& rows = game_data.overlay_rows;
-                    const auto named = game_data.overlays.find(cast->srvoverlay);
-                    if (const auto row = named == game_data.overlays.end() ? rows.end() : std::ranges::find(rows, &named->second); row > rows.begin() && row != rows.end()) {
-                        const int overlay = int(row - rows.begin());
-                        if (foe.monster && foe.monster >= pack.data() && foe.monster < pack.data() + pack.size()) { d2d::rules::add_one_shot(pack[std::size_t(foe.monster - pack.data())].one_shots, overlay, now_ms); }
-                        else foe.flashed = overlay;
-                    }
-                    const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl), 1);
-                    const int group = monster.leader >= 0 ? monster.leader : int(self_index);
-                    for (std::size_t k = 0; k < pack.size(); ++k)
-                        if (auto& member = pack[k]; member.alive() && (member.leader == group || int(k) == group)) {
-                            member.ai_command = 1; member.command_foe = foe.id; member.command_until = int(now_ms / 40) + frames;
+                    // With no unit on the path it does nothing.
+                    if (chased_foe(monster, foes) != nullptr) {
+                        const auto& rows = game_data.overlay_rows;
+                        const auto named = game_data.overlays.find(cast->srvoverlay);
+                        if (const auto row = named == game_data.overlays.end() ? rows.end() : std::ranges::find(rows, &named->second); row > rows.begin() && row != rows.end()) {
+                            const int overlay = int(row - rows.begin());
+                            if (foe.monster && foe.monster >= pack.data() && foe.monster < pack.data() + pack.size()) { d2d::rules::add_one_shot(pack[std::size_t(foe.monster - pack.data())].one_shots, overlay, now_ms); }
+                            else foe.flashed = overlay;
                         }
-                    d2d::log::info("{} cries for help ({} frames)", monster.npc.name, frames);
+                        const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl), 1);
+                        const int group = monster.leader >= 0 ? monster.leader : int(self_index);
+                        for (std::size_t k = 0; k < pack.size(); ++k)
+                            if (auto& member = pack[k]; member.alive() && (member.leader == group || int(k) == group)) {
+                                member.ai_command = 1; member.command_foe = foe.id; member.command_until = int(now_ms / 40) + frames;
+                            }
+                        d2d::log::info("{} cries for help ({} frames)", monster.npc.name, frames);
+                    }
                 } else if (cast->srvdofunc == ServerDoFunction::kOverseerWhip) {
                     // Overseer Whip (do 131, FUN_005d1f70) at a live monster: a minion
                     // (BaseId 0x1c5) not bloodlusted, with rand(100) at least calc1
