@@ -377,6 +377,19 @@ net-packets.md lists the packet.
   `+8` and nothing at `+0`; with no unit added, the first entry written comes from
   that unwritten slot 0.
 
+By default no host sends it: the flush `FUN_0052e320` calls `FUN_0052da00` only with `DAT_00883d4c` set
+(0x52e365), and only `FUN_00530690` writes that, from the registry value `Diablo II` / `PlayerPos`.
+
+The client's handler (0x45d2e0; a count of 0 is fatal, line 0x855) looks each entry's unit up
+(`FUN_00463990`) and corrects it with `FUN_004804e0(unit, x, y, 0, 0, 0)`: nothing for a zero x
+or y or a dying or dead unit (`FUN_00464820`); another player is moved when more than 15 subtiles off
+on either axis, or nearer but walled off from the spot, and a walk goes on from there
+(`FUN_00463180`). With two players near, #111 leaves only the client's own in the list, so the
+others are corrected from three players on. d2d: `near_positions` and `drifted`
+(components/net/d2gs/near_positions.hpp), `NetGame::handle` case 0x16; the walled-off case isn't done (a
+`ponytail:` note). `tools/emu/near_player_packet.py` (--mutation-check, 2026-12-30) builds packets with
+the host's code and gives them to the client's; tests/test_near_positions.cpp reads the same ones.
+
 ### Adding and removing a unit for a client
 
 - `FUN_00538410` (ECX client, EDX unit): returns quietly when the unit is the
@@ -1048,6 +1061,10 @@ returned B3 chunks.
   On the wire the order is: B3 chunks, then B0, then a frame with [05][06].
 - **Socket loss**: the lib's disconnect callback injects `[70]`. The client record stays until
   sends fail 3 times. `FUN_0052caf0` then calls `FUN_00539da0`, which saves and removes it.
+- **What the others read.** 0x5a, gold: event 3 after a leave, string 0xe3a "%s left our world..."; event 0 from
+  `FUN_0052caf0`, the name and string 0xe37 " dropped due to timeout.". d2d's LAN host says the same
+  (apps/d2d/session/lan_left.hpp): a joiner who said goodbye left, any other was dropped. The lines are
+  checked by `tools/emu/host_session.py`.
 
 ### The client's leave flags
 
@@ -1101,6 +1118,22 @@ It takes no arguments and always returns 1. Its calls, in order (0x4fa550..0x4fa
 | `FUN_00451f20` | The pair of `FUN_00451f10`: `FUN_004f59a0`, then `FUN_00420320(hwnd)`, which calls `FUN_004269c0(tag, hwnd)` for the same four tags. `FUN_004269c0` finds the node and reads the top level's +0xc (the level below): when it is 0 it calls `FUN_00426810(tag, window)`; otherwise it calls `FUN_00426210` and makes that lower level `node[3]` again. It sets `DAT_007792f8`. Its caller is the call at 0x44d569, in the unlisted function at 0x44d550 (`FUN_00475ef0`, `FUN_00468170`, `FUN_00451850`, `FUN_004794b0`, `FUN_00478a50`, `FUN_00451f20`, return 1), which is not in `game-functions.tsv`. What `FUN_00426210` and `FUN_00426810` do is not read. | `python3 tools/ghidra/fn.py 00451f20 00420320 004269c0`, `uv run --project tools/emu python tools/emu/disasm.py 44d550` |
 | call at 0x460557 (`FUN_004f59a0`; inside a function whose start is not in `game-functions.tsv`, between `FUN_00460480` and `FUN_00460730`) | The getter's result goes to ECX of `FUN_00451db0` with EDX 0x711d40 and a pushed count of 4 (0x460555..0x460563). `FUN_00451db0` is the register side of the same shape as `FUN_00506da0` (null ECX line 0x153; per 12-byte entry `FUN_00451c70(code, handler)`); `FUN_00451e10` (null line 0x166) takes the same arguments to undo it, and the code runs `FUN_00451bb0(0x460490)` between the two (0x460568..0x460580). The table at 0x711d40: kind 0 code 0x201 handler 0x45fe30; kind 0 code 0x202 handler 0x45fed0; kind 3 code 0x1b handler 0x45ffb0; kind 3 code 0xd handler 0x45ff70, i.e. with the tags above a mouse-down, a mouse-up, and key-down 0x1b and 0xd for the span of that call. That `FUN_00451e10` undoes `FUN_00451db0` is by its shape; its body past the first entry is not read. | `uv run --project tools/emu python tools/emu/disasm.py 460540`, `python3 tools/ghidra/fn.py 00451db0 00451e10` |
 
+### A whole stay, run
+
+`tools/emu/host_session.py` (--mutation-check, 2026-12-30) gives a d2d client's bytes to the server's
+packet handler `FUN_0053f100` with the join, the upload, the ping, the flush, the autosave and the leave
+under it stock, and tests/test_host_session.cpp plays the same stays with `JoinSession`. Read there:
+
+- The 0x69 counts only in client state 4 (`FUN_0052c8e0`): a leave sent while the game loads is ignored,
+  and the client stays until its sends fail.
+- `[70]`'s sibling 0x6e reaches `FUN_00530270` (a drop, 0x5a type 0) only when `FUN_0052cbe0` does *not* find
+  the client's id, so it never drops one that is in the table.
+- A leave saves everyone when the client is the host's own or game `+0x6a` isn't 0
+  (`FUN_0052ca10`), so the leaver's save chunks are fresh.
+- `FUN_0052e320` puts a frame that didn't go back at the queue's head and counts the failure at client
+  `+0x1c4`; the third in a row runs `FUN_0052caf0` with type 0. In an open game at most three queued
+  frames go out a flush.
+
 ## Save-back (S->C 0xb3)
 
 In an open game the **host** writes the joiner's save and sends it back. The joiner stores it
@@ -1117,7 +1150,15 @@ on its own disk.
   - `FUN_0052e2a0` (every player; drains the chunks at once);
   - `FUN_0052e9c0`, `FUN_00534630`, `FUN_0057fca0`.
 
-  Which game events call these was not traced.
+  The callers' events: `FUN_0052ca10` is the autosave (below), the first step of a leave
+  (`FUN_005303d0`) and the end of the idle sweep; `FUN_0057fca0` is a player's death. The rest is not
+  traced.
+- **The autosave.** The server's frame `FUN_0052d440` tests game `+0xa8`, the game's frame, before
+  anything else (0x52d453..0x52d4bd): on every multiple of 0x2000 (327.68 s), unless the idle sweep
+  `FUN_0052d350` dropped a client that frame, `FUN_0052ca10` saves every client's player, in single
+  player too. d2d: `autosave_due` (apps/d2d/session/autosave.hpp) after the frame's ticks, then
+  `ClientSession::save`, which sends each LAN joiner's. Oracle `tools/emu/autosave_frames.py`
+  (--mutation-check, 2026-12-30), test tests/test_autosave.cpp on its frames.
 - **Send** (`FUN_0052e110`, from each flush when `FUN_00538fc0` finds flag 0x10 set and a buffer):
   one chunk every 6th call. The counter is at client +0x184 and reloads to 5. Each chunk is sent with `FUN_0052b330(0, ...)`:
 
@@ -1264,3 +1305,25 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_0053f4b0`, `FUN_0053f5d0`, `FUN_0053fca0`, `FUN_0053fce0` | makes or reads the game's flag word; difficulty, expansion and hardcore are World fields. Bit 2 (arena) comes only from -arena | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
 | `FUN_00564250`, `FUN_005642e0`, `FUN_00564340`, `FUN_00564400`, `FUN_00564460`, `FUN_00564a00` | Task.cpp: the 32 locked timer queues that share the server's games between worker threads (rings at 0x88c788, locks 0x88c7a8) | its host has one thread |
 | `FUN_0061a550`, `FUN_0061a5a0` | a room's client pointer array checked and bubble-sorted | its host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables |
+
+Game.cpp and Clients.cpp, read in game.exe 2026-12-30:
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044ce60`, `FUN_0044ce70` | the last ping's round trip `DAT_007a04a4` (the overlay, and a few subtiles on our own player's tolerance, 0x480574) and its average, halved into the next 0x6d | measures none; its own player goes back to the host's spot by its own rule (session/walk.cpp) |
+| `FUN_0044dc80` | `DAT_007a04f4` := ECX, 0x01's expansion byte (0x45c8b0); the end and credits screens read it | the character's save and `NetGame::game_flags` |
+| `FUN_0044e040` | whether a (start, length) pair of ticks still runs; `0x7a0684`'s is the time the disconnect message stays up | character select shows the reason (`lan_lost`, NetGame) |
+| `FUN_0052c8e0`, `FUN_0052cbe0` | the gates of 0x69 (client state 4) and 0x6e (the id not in the table) | `Host::Client`'s `joined` and `leaving` |
+| `FUN_0052d720` | the frame-rate sample | none kept |
+| `FUN_0052d7b0` | per act: when the time of day changed (`FUN_0061c040`), 0x53 to each client in state 4 there, and `FUN_0055fde0` for every player | the day in each View. What `FUN_0055fde0` refreshes on the player's items isn't checked against d2d |
+| `FUN_0052dfb0`, `FUN_00538410` | a unit's remove (0x0a) and add packets to a client that has its room | whole Views |
+| `FUN_0052e320`, `FUN_0052e440`, `FUN_0052fd90` | the flush: every 40 ms each client's queue, three frames at most, the third failed send in a row drops it; a game empty for 300 s closes | `lan_publish` each tick; a failed or silent connection is `Host::Event::Left`; the host plays, so its game is never empty |
+| `FUN_0052e9c0` | closes every game: B0 to each client, the save, its chunks, the client off | `ClientSession::save`, then `Host`'s Bye as it closes |
+| `FUN_005300f0`, `FUN_00530270` | the library's lost connection: the client saved and off; 0x6e's drop | `Host::Event::Left`, then `lan_remove` |
+| `FUN_00530bf0` | the host's own game made: record, name, difficulty, expansion and ladder flags, its client, act and start | `World::new_game` and `lan::Host::listen` |
+| `FUN_00537d10`, `FUN_00537fd0` | the nearest players for 0x16 | every View has the players |
+| `FUN_005387f0` | whether a client is on a unit's room's list | whole Views |
+| `FUN_00538f80`, `FUN_00538fc0` | the save sender's start and whether there is one to send | `Host::send_save`, whole |
+| `FUN_00539360`, `FUN_005393f0` | a ring of five frames at which `FUN_0054cc40` resynced a client's walk | the host walks its players from their orders |
+| `FUN_00539a30` | a client's record, 8 a game | `Host::poll` seats `kMaxClients` |
+| `FUN_00539da0` | a client off: saved with everyone else (`FUN_0052c900`), off the lists, 0x5c to the others, its unit out of the party, its pets, quests, town and trade, then freed | `lan_remove` and `World::leave` |

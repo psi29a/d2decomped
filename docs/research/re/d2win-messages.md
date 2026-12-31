@@ -11,10 +11,8 @@ id, 3 a key down, 2 a key up). The handlers are in `.\Src\D2WinMain.cpp` by
 the asm. No oracle ran for the handlers, which are **cited**; only the
 window-procedure getter at the end has one.
 
-d2d ports none of these handlers: its front end reads SDL events itself
-(apps/d2d/frontend). The one thing a player would notice is missing: d2d
-has no Ctrl+M music toggle (`git grep -n "Options Music" -- apps components`
-finds nothing).
+d2d's front end reads SDL events itself (apps/d2d/frontend), so it ports none
+of these handlers but Ctrl+M's.
 
 ## The message record
 
@@ -171,6 +169,9 @@ menu sounds, frontier-ring.md):
 - Either way **`FUN_00514d90`** stores the new state (0 or 1) in
   `DAT_008817c0` and the registry value `Diablo II` / `Options Music`
   (`FUN_004150e0`). Then handled 1, result 0.
+- d2d: `music_key` (apps/d2d/frontend/menu_music.hpp), the setting kept as
+  `menu_music` in d2d.cfg; `tools/emu/menu_music_key.py`,
+  tests/test_menu_music.cpp.
 
 **`FUN_00515c60`** (ECX = a sample, EDX = a target, stack = a time) asserts
 the sample (line 0x39e). Once sound is up (`FUN_00513b50`), under the lock
@@ -265,6 +266,19 @@ whose +8 has bit 3 (`DAT_006ce274`, the constant 8) clear before
 0x7f (0x4f9a2b). The cursor draw, `renderer_present` `FUN_004f6190` and
 the list free close the frame, and its answer is the list free's.
 
+`DAT_007d55e8` is the second word of the modal call `FUN_004fa470`, so each
+box says whether the screen behind it dims:
+
+- 1: the message box (`FUN_00433380`), a refused name or full disk
+  (`FUN_00433460`), hardcore's warning (`FUN_00430520`), Delete (`0x439cc0`),
+  Convert (`0x439be0`) and the difficulty box (`0x439780`);
+- 0: TCP/IP's join box (`0x431d44`) and PLEASE WAIT (`FUN_0042f6e0`).
+
+The software renderer draws alpha 0x7f with the half table (`0x5128b0`,
+mode 1) and stops a column and a row short of the screen's right and bottom
+edges (`0x512710`). `tools/emu/menu_dim.py` runs the frame over a buffer; d2d:
+`menu_dim` (apps/d2d/frontend/menu_dim.hpp), tests/test_menu_dim.cpp.
+
 ## The cursor draw (`FUN_004f97e0`)
 
 Called from the per-frame draw `FUN_004f98e0` after the controls' draws
@@ -328,6 +342,9 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_004f8fc0`, `FUN_004f9180`, `FUN_004f9190`, `FUN_004f9a80`, `FUN_004fa590`, `FUN_00506c40`, `FUN_00506cf0` | the window messages pumped (a frame each 40 ms), handler tables filled and emptied, start and stop | its front end reads SDL events itself in one loop (apps/d2d/main.cpp) |
 | `FUN_004f91a0`, `FUN_004f9200`, `FUN_004f9710`, `FUN_004f9740`, `FUN_004fa420`, `FUN_004fa460`, `FUN_004fa4b0`, `FUN_004fb6a0`, `FUN_004fb790`, `FUN_004fb870`, `FUN_004fb910`, `FUN_004fb950`, `FUN_004fb990`, `FUN_004fb9d0`, `FUN_004fbb30`, `FUN_004fbb90`, `FUN_004fbc80`, `FUN_004fbcd0`, `FUN_004fbd20`, `FUN_004fbde0`, `FUN_004fbe90`, `FUN_004fc5e0`, `FUN_004fc620`, `FUN_004fc660`, `FUN_004fc6a0`, `FUN_004fc6e0`, `FUN_004fcc40`, `FUN_004fcd40`, `FUN_004fcd90`, `FUN_004fcf80`, `FUN_004fd0b0`, `FUN_004fd0f0`, `FUN_004fd100`, `FUN_004fd110`, `FUN_004fd170`, `FUN_004fd1b0`, `FUN_004fd6c0`, `FUN_004fd770`, `FUN_004fd820`, `FUN_004fd830`, `FUN_00500300`, `FUN_00500810`, `FUN_00500850`, `FUN_00500930`, `FUN_00500960`, `FUN_005009a0`, `FUN_005009d0`, `FUN_00500a70`, `FUN_00500b20`, `FUN_00507db0`, `FUN_00507ee0`, `FUN_00507f20`, `FUN_00507f60`, `FUN_00507fa0`, `FUN_00507fd0`, `FUN_00508000`, `FUN_005080c0`, `FUN_00508310` | a field of one control read, written or cleared, or a row node added, found or freed; no behaviour of its own | its front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list |
 | `FUN_004f9210`, `FUN_004f9250`, `FUN_004fc960`, `FUN_004fd9d0`, `FUN_00501290`, `FUN_00506a40`, `FUN_00506b70`, `FUN_00506e60`, `FUN_005075e0`, `FUN_00507850`, `FUN_00507af0`, `FUN_00507ca0`, `FUN_00507e50` | a control record allocated, filled with its handlers and listed, or unlisted and freed; no behaviour of its own | its front end keeps its fields and buttons as plain structs (apps/d2d/ui.hpp Button, frontend.hpp), no D2Win control list |
+| `FUN_004f98e0` | the frame: controls, figures, the dim, the box, the cursor ("The frame" above) | draws each screen in its own render function, in that order (apps/d2d/frontend/frontend.cpp) |
+| `FUN_004fa200` | the nearer of two scrollbars to the mouse, for the wheel ("The wheel" above; its one call is `0x4fa3b5`) | has one scrollbar on a menu, character select's, and the wheel moves it (apps/d2d/main.cpp) |
+| `FUN_004fa410` | stores whether the cursor shows, `DAT_0072dc3c`: 0 as the trademark screen comes up (`0x42fcb2`, `0x435263`), 1 at `0x42f519` | keeps it as `cursor_waits`, set there and cleared by the first move (apps/d2d/main.cpp) |
 | `FUN_004f95c0` | one control freed by its kind 1..13 and its pointer cleared: the other half of 004f93c0 | its front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list |
 | `FUN_004fd5d0` | the click handed to the entry under the mouse; Esc handed to the Esc button | its front end keeps its fields and buttons as plain structs and tests each itself (apps/d2d/ui.hpp update_button), no D2Win control list |
 | `FUN_004fdaa0`, `FUN_005001d0` | edit box record: allocated, filled, listed; and freed | its front end keeps its fields and buttons as plain structs, no D2Win control list |

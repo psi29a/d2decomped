@@ -115,13 +115,22 @@ std::pair<int, int> level_origin(const d2d::txt::Table& levels, std::size_t row)
     return { x, y };
 }
 
-LevelDefs level_defs(const d2d::txt::Table& levels) {
+// The level def's three widths (+0xc) and heights (+0x18), by the act's difficulty byte (+0x450): FUN_00642d10, and the
+// layouts' own reads (FUN_006772c0, FUN_00677880, FUN_00678910, FUN_006789b0, FUN_0067e910).
+std::pair<int, int> level_size(const d2d::txt::Table& levels, std::size_t row, int difficulty) {
+    static constexpr std::array<std::pair<const char*, const char*>, 3> kColumns{ { { "SizeX", "SizeY" }, { "SizeX(N)", "SizeY(N)" }, { "SizeX(H)", "SizeY(H)" } } };
+    const auto& [width, height] = kColumns[std::size_t(std::clamp(difficulty, 0, 2))];
+    return { to_int(levels.get(row, width)), to_int(levels.get(row, height)) };
+}
+
+LevelDefs level_defs(const d2d::txt::Table& levels, int difficulty) {
     LevelDefs defs;
-    const auto size = [&](std::size_t row, const char* column) { return std::clamp(to_int(levels.get(row, column)), 0, 0x1000); };
     const auto offset = [&](std::size_t row, const char* column) { return std::clamp(to_int(levels.get(row, column)), -0x10000, 0x10000); };
-    for (std::size_t row = 0; row < levels.size(); ++row)
-        defs[to_int(levels.get(row, "Id"), -1)] = { size(row, "SizeX"), size(row, "SizeY"), offset(row, "OffsetX"), offset(row, "OffsetY"),
+    for (std::size_t row = 0; row < levels.size(); ++row) {
+        const auto [width, height] = level_size(levels, row, difficulty);
+        defs[to_int(levels.get(row, "Id"), -1)] = { std::clamp(width, 0, 0x1000), std::clamp(height, 0, 0x1000), offset(row, "OffsetX"), offset(row, "OffsetY"),
                                                     to_int(levels.get(row, "DrlgType")) == 3 };
+    }
     return defs;
 }
 
