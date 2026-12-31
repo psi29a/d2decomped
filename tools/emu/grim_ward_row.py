@@ -30,7 +30,9 @@ START_FUNCS = (0x5D80C0, 0x5D8760)      # srvstfunc 33 (Find Potion, Grim Ward),
 
 
 class Game:
+    """game.exe with its tables loaded and the callees hooked."""
     def __init__(self):
+        """Load the tables and plant the hooks."""
         from unicorn.x86_const import UC_X86_REG_EDX
 
         self.e = e = drlg.boot()
@@ -43,10 +45,12 @@ class Game:
         self.fired, self.states = -1, []
 
         def make(h):
+            """FUN_0059fa30: read the missile row."""
             self.fired = h.s32(h.mu.reg_read(UC_X86_REG_EDX) + 0x10)
             return 1
 
         def state(h):
+            """FUN_00639db0: note the state set."""
             self.states.append(h.arg(1))
             return 0
         e.hook(0x59FA30, make, 0)
@@ -60,6 +64,7 @@ class Game:
         e.hook(0x64E7B0, lambda h: 1, 5)
 
     def fire(self, monster):
+        """The do and both starts on a corpse of `monster`."""
         e = self.e
         e.w32(self.corpse, 1)
         e.w32(self.corpse + 4, monster)
@@ -71,6 +76,7 @@ class Game:
         return f"{do} {potion} {item}"
 
     def lines(self):
+        """A line a MonStats row."""
         for monster in range(self.monsters):
             yield self.fire(monster)
 
@@ -97,6 +103,7 @@ def mutation_check():
 
 
 def main():
+    """Print the lines or run --mutation-check."""
     args = sys.argv[1:]
     if args == ["--mutation-check"]:
         mutation_check()

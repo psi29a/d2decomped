@@ -32,6 +32,7 @@
 
 using namespace d2d::game;
 
+// --cases FILE: every monster's corpse through Fight::fire and corpse_near.
 int main(int argc, char** argv) try {
     if (argc < 3 || std::string_view(argv[1]) != "--cases") {
         std::printf("SKIP: an oracle mode, run `test_grim_ward_row --cases FILE` (see tools/emu/grim_ward_row.py)\n");

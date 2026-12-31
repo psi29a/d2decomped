@@ -32,7 +32,9 @@ RECORD_SIZE = 0x23C
 
 
 class Game:
+    """game.exe with its tables loaded and the missile make hooked."""
     def __init__(self):
+        """Load the tables and plant the hooks."""
         from unicorn.x86_const import UC_X86_REG_EDX
 
         self.e = e = drlg.boot()
@@ -42,6 +44,7 @@ class Game:
         self.fired = -1
 
         def make(h):
+            """The missile make: read its row."""
             self.fired = h.mu.reg_read(UC_X86_REG_EDX)
             return 1
         e.hook(0x56ECB0, make, 7)
@@ -54,6 +57,7 @@ class Game:
                 if int.from_bytes(self.e.read(self.skill_table + skill * RECORD_SIZE + 0x2E, 2), "little") == do_func]
 
     def fire(self, monster, skill):
+        """FUN_005cb0c0 for a MonStats row casting `skill`."""
         e = self.e
         e.w32(self.unit, 1)
         e.w32(self.unit + 4, monster)
@@ -62,6 +66,7 @@ class Game:
         return self.fired
 
     def fire_variant(self, do_func, variant, skill):
+        """A variant do on a monster of that variant."""
         e = self.e
         function, byte = VARIANT_DOS[do_func]
         e.w32(self.unit, 1)
@@ -72,6 +77,7 @@ class Game:
         return self.fired
 
     def lines(self):
+        """Every variant do, then every caster."""
         for do_func in VARIANT_DOS:
             for skill in self.rows_of(do_func):
                 for variant in range(4):
@@ -112,6 +118,7 @@ def mutation_check():
 
 
 def main():
+    """Print the lines or run --mutation-check."""
     args = sys.argv[1:]
     if args == ["--mutation-check"]:
         mutation_check()

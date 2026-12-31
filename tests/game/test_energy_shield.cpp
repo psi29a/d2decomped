@@ -119,6 +119,7 @@ constexpr int kOracleRows[][23] = {
 #include "energy_shield_cases.inc"
 };
 
+// The committed oracle rows against energy_shield_blows.
 void oracle_checks() {
     int wrong = 0;
     for (const auto& row : kOracleRows) {
@@ -245,6 +246,7 @@ void rules_checks() {
 
 }   // namespace
 
+// The shield's rows, then its records through the game; --cases FILE answers the oracle.
 int main(int argc, char** argv) try {
     if (argc > 2 && std::string_view(argv[1]) == "--cases") {
         run_cases(argv[2]);

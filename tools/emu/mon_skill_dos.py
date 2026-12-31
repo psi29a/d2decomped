@@ -29,6 +29,7 @@ CURSES = (66, 72, 82, 87, 91)
 
 
 def gen(count, seed):
+    """Write `count` random cases from `seed`."""
     rng = random.Random(seed)
     for _ in range(count):
         x, y = rng.randint(100, 30000), rng.randint(100, 30000)
@@ -39,7 +40,9 @@ def gen(count, seed):
 
 
 class Game:
+    """game.exe with what the two dos call outside the claim hooked."""
     def __init__(self):
+        """Plant the hooks."""
         import emu
         self.e = e = emu.Emu()
         tables = e.alloc(0xC00)
@@ -67,12 +70,14 @@ class Game:
         e.hook(0x56E780, self.walk, 4)
 
     def missile(self, h):
+        """The missile make: read the aim."""
         from unicorn.x86_const import UC_X86_REG_EDX
         params = h.mu.reg_read(UC_X86_REG_EDX)
         self.made = (h.s32(params + 0x1C), h.s32(params + 0x20))
         return 1
 
     def walk(self, h):
+        """The area walk: read the stats handed to it."""
         params = h.arg(3)
         self.cursed = [self.e.r32(params + 0x10)]
         for slot in range(6):
@@ -82,6 +87,7 @@ class Game:
         return 1
 
     def run(self, case):
+        """Run one case and return its line."""
         e = self.e
         if case[0] == "s":
             self.x, self.y, target_x, target_y, frame = map(int, case[1:])
@@ -103,11 +109,13 @@ class Game:
 
 
 def read(path):
+    """The case lines of a file."""
     with open(path, encoding="utf-8") as cases:
         return [line.split() for line in cases if line.strip()]
 
 
 def rows(count, seed):
+    """`count` cases from `seed`, for the committed include."""
     import contextlib
     import io
     out = io.StringIO()
@@ -134,6 +142,7 @@ def mutation_check():
 
 
 def main():
+    """gen, game, inc or --mutation-check."""
     args = sys.argv[1:]
     if args[:1] == ["gen"] and len(args) == 3:
         gen(int(args[1]), int(args[2]))

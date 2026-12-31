@@ -28,11 +28,13 @@ FIELDS = (0x08, 0x10, 0x1C, 0x24, 0x20, 0x38, 0x3C, 0x40)
 
 
 def field(rng):
+    """One damage field of a case, drawn across its sizes and signs."""
     return rng.choice((0, 0, 0, rng.randint(1, 0x300), rng.randint(1, 0x20000), rng.randint(1, 0x20000),
                        rng.randint(0x100001, 0x800000)))
 
 
 def gen(count, seed):
+    """Write `count` random cases from `seed`."""
     rng = random.Random(seed)
     for index in range(count):
         pct = rng.choice((0, -5, 1, 20, 40, 95, 100, rng.randint(1, 100)))  # Skills.txt's calc1 stops at 95
@@ -43,7 +45,9 @@ def gen(count, seed):
 
 
 class Shield:
+    """game.exe with what FUN_005ca6c0 calls outside the claim hooked."""
     def __init__(self):
+        """Plant the hooks."""
         import emu
         self.e = e = emu.Emu()
         tables, self.row = e.alloc(0xC00), None
@@ -70,14 +74,17 @@ class Shield:
         e.hook(0x639DB0, self.remove, 3)
 
     def set_mana(self, h):
+        """Record the caster's mana the function writes."""
         self.mana = h.arg(2)
         return 0
 
     def remove(self, h):
+        """Record that the state was removed."""
         self.removed = 1
         return 0
 
     def run(self, case):
+        """Run FUN_005ca6c0 on one case and return what it wrote."""
         e = self.e
         _, self.pct, self.per16, self.mana, attacker, *fields = case
         self.removed = 0
@@ -94,11 +101,13 @@ class Shield:
 
 
 def read(path):
+    """The case lines of a file."""
     with open(path, encoding="utf-8") as cases:
         return [list(map(int, line.split())) for line in cases if line.strip()]
 
 
 def rows(count, seed):
+    """`count` cases from `seed`, for the committed include."""
     import contextlib
     import io
     out = io.StringIO()
@@ -125,6 +134,7 @@ def mutation_check():
 
 
 def main():
+    """gen, game, inc or --mutation-check."""
     args = sys.argv[1:]
     if args[:1] == ["gen"] and len(args) == 3:
         gen(int(args[1]), int(args[2]))

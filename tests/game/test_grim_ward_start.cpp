@@ -31,6 +31,7 @@
 
 using namespace d2d::game;
 
+// The totem's start and end, then the cast on a corpse of each size.
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");

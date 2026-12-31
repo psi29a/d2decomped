@@ -115,6 +115,7 @@ std::string fired(const GameData& data, std::string_view id, std::string_view sk
     return shots.empty() ? std::string{} : shots.front().info->name;
 }
 
+// The missile id a knight of `variant` fires, through monster_update; -1 none.
 int knight_missile(const GameData& data, int variant) {
     const auto name = fired(data, "doomknight3", "DoomKnightMissile", variant);
     const auto found = data.missiles.find(name);
@@ -123,6 +124,7 @@ int knight_missile(const GameData& data, int variant) {
 
 }  // namespace
 
+// Two TransMissile casters and a knight; --cases FILE compares the oracle's lines.
 int main(int argc, char** argv) try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
