@@ -2172,7 +2172,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   FUN_005c96a0, Static Field): calc1 % of life within aurarange; its walk
   (FUN_0056b7e0 from 0x005c98dd: the caster in EDX, x = y = 0) takes
   Skills.txt +0x50 (0x8783), so a monster behind a wall (0x200, mask 4)
-  or in town isn't struck (`Fight::spot`, `filter_takes`). The record it
+  or in town isn't struck (`Fight::spot`, `filter_takes`). The do is run
+  by `tools/emu/static_field_do.py` against `Fight::spot`
+  (`tests/game/test_static_field_do.cpp`). The record it
   hands FUN_0057c6c0 / FUN_0057cee0 has result flags 0x4001 (0x5c97d2;
   hit class +0x60 |= 0xd at 0x5c97be, +0x64 = 1): no knockback (8) and no
   get-hit (4), so a monster goes through FUN_0057cee0's 0x4000 path
