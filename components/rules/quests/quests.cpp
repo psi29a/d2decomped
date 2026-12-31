@@ -1446,7 +1446,7 @@ auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> void {
 
 auto TowerQuest::talk(const QuestBits& quest_bits, int npc, int player) const -> std::vector<QuestMsg> {
     const bool bit0 = quest::bit(quest_bits, kQuest, 0), b13 = quest::bit(quest_bits, kQuest, 13);
-    if (bit0 && !b13) return {};
+    if (!active || (bit0 && !b13)) return {};
     if (state > 3 && !due.has(player) && !told.has(player)) return {};
     int block = -1;
     if (due.has(player)) block = 2;
@@ -1467,14 +1467,14 @@ auto TowerQuest::alert(const QuestBits&, int npc, int player) const -> bool {
 // The player went from level `from` to `dest` (FUN_00595010). True: the
 // state moved, every player's bits to mark ("mark all").
 auto TowerQuest::enter(const QuestBits& quest_bits, int from, int dest, int player) -> bool {
-    if (dest == kTower) {
+    if (active && dest == kTower) {
         if (state == 0) { quest::state_to(state, 2); log = 3; }                  // FUN_00595010: each sets the log with flag 1
         else if (state <= 3 && log == 1) log = 4;
         else return false;
         news = true;
         return true;
     }
-    if (dest == kCellar) {
+    if (active && dest == kCellar) {
         if (state > 3 || log == 2) return false;
         quest::state_to(state, 3); log = 2;
         news = true;
@@ -1482,7 +1482,7 @@ auto TowerQuest::enter(const QuestBits& quest_bits, int from, int dest, int play
     }
     if (from == 1) {                               // out of town
         if (state == 2) { if (!quest::bit(quest_bits, kQuest, 0)) quest::state_to(state, 3); }
-        else if (state == 5) told.remove(player);        // FUN_00594740 (then rec+0xa = 0 once both lists are empty)
+        else if (state == 5 && active) told.remove(player);        // FUN_00594740 (then rec+0xa = 0 once both lists are empty)
     }
     return false;
 }

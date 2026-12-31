@@ -908,7 +908,7 @@ struct TowerQuest {
     void join(const QuestBits& quest_bits);
     // The chain reached it (+0xf0, FUN_00595240). True: it passes on to
     // quest 3's (+0x10).
-    [[nodiscard]] bool chain() const { return state == 5; }
+    [[nodiscard]] bool chain() const { return state == 5 || !active; }
     // The quest log's state (+0xd 4).
     [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 4); }
     // A quest-clock step (QuestClock): the kill's timer sets the log to 13.
