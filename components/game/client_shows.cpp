@@ -451,8 +451,8 @@ bool client_show_do(const ClientMissiles& client, Missile& missile) {
 bool client_show_hit(const ClientMissiles& client, Missile& missile, bool on_unit) {
     const auto& info = *missile.info;
     switch (info.clt_hit) {
-        case 9:                                              // FUN_004cf3c0 (holybolt): teethexplode, row 204 whatever the column says
-            if (on_unit && missile.holy_puff && info.clt_hit_subs[0]) lay(client, missile, *info.clt_hit_subs[0]);
+        case 9:                                              // FUN_004cf3c0 (holybolt): teethexplode, row 204 whatever row the column names
+            if (const auto* puff = row_of(missile, 0); on_unit && missile.holy_puff && info.clt_hit_subs[0] && puff) lay(client, missile, *puff);
             return true;
         case 37: {                                           // FUN_004d1bd0 -> FUN_004d1be4 (radamenthandofgod): its count of holy bolts, on {its frames left, 666}
             const auto* bolt = row_of(missile, 0);

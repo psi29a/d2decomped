@@ -42,7 +42,8 @@ int main() try {
     bolt.clt_hit_pars = { 1, 1, 0 };
     auto& puff = test.data.missiles["teethexplode"];
     puff.range = 13;
-    test.data.missiles["holybolt"].clt_hit_subs[0] = &puff;
+    test.data.missiles["holybolt"].clt_rows = { &puff };
+    test.data.missiles["holybolt"].clt_hit_subs[0] = &test.data.missiles["another"];   // the column only says whether, not which
     bolt.prog_overlay = "healing";
     test.data.overlay_rows = { nullptr, &test.data.overlays["healing"] };   // healing is Overlay.txt row 1
 
@@ -78,7 +79,8 @@ int main() try {
         client_missile_hit({ level, 1000, laid, undrawn }, struck, true);
         return laid.size() == 1 && laid.front().info == &puff && laid.front().visual_only;
     };
-    assert(!puffs(missile));
+    const bool pet_puffs = puffs(missile);
+    assert(!pet_puffs);
     for (const int type : { 1, 2 }) {
         Monster foe;
         foe.type = type;
@@ -88,12 +90,14 @@ int main() try {
         Missile struck = missile;
         struck.struck = std::make_shared<std::vector<int>>();
         fight.skill_missile_hits(struck, fight.monsters.size() - 1, 1000);
-        assert(puffs(struck) == (type == 1));
+        const bool struck_puffs = puffs(struck);
+        assert(struck_puffs == (type == 1));
         bolt.client_col = false;
         Missile fist = missile;
         fist.struck = std::make_shared<std::vector<int>>();
         fight.skill_missile_hits(fist, fight.monsters.size() - 1, 1000);
-        assert(!puffs(fist));
+        const bool fist_puffs = puffs(fist);
+        assert(!fist_puffs);
         bolt.client_col = true;
     }
     std::printf("holy bolt overlay: ok\n");
