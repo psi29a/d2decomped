@@ -421,9 +421,13 @@ wears one armour piece, picked by weight from the table at 0x732b90
 among the slots holding armour (ItemTypes 50): a random start slot, a
 random point in the total weight, walked round the slots.
 
-`FUN_00559e30` on an armour (50) or weapon (45) with durability: a roll
-on the unit's seed under 10 (armour, a throwable) or 4 (other weapons)
-takes 1 durability. At 0: armour breaks (`FUN_0055f850`: flag 0x100, its
+`FUN_00559e30` on an armour (50) or weapon (45) with durability
+(`FUN_00629930`, so no nodurability base): a roll
+on the unit's seed under 10 (armour, a throwable: ItemTypes Throwable,
+`FUN_0062ba80`) or 4 (other weapons)
+takes 1 durability. In a classic game (`game+0x70` 0) a throwing weapon
+returns at `0x559e88` with no roll. `tools/emu/wear_hit.py` runs it against
+`Fight::wear`. At 0: armour breaks (`FUN_0055f850`: flag 0x100, its
 stats off the owner); a stack loses one of its quantity and comes back
 whole, its last running out as ammo does; any other weapon stays at 0.
 
