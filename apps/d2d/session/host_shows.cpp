@@ -172,6 +172,7 @@ void HostShows::begin(const Player& player, const Cast& started) {
     caster.do_at = started.at_ms + (swings ? fight.action_at() : hero.action_ms);
 }
 
+// Another side's monster starts `started`: a copy of it, set as its cast's start leaves it (srvst).
 void HostShows::cast(const Monster& caster, const MonsterCast& started) {
     using d2d::rules::ServerStartFunction;
     std::erase_if(starting_, [&](const Monster& other) { return other.id == caster.id; });

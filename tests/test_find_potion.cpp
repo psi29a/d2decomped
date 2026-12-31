@@ -22,6 +22,7 @@ constexpr const char* kOracleCases[] = {
 
 }   // namespace
 
+// Replays every case through rules::find_potion and counts the differences.
 int main() try {
     int checked = 0;
     for (const char* text : kOracleCases) {

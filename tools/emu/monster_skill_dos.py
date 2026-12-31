@@ -64,6 +64,7 @@ class Game:
     """game.exe with a caster (a monster), a target and a planted skill row."""
 
     def __init__(self, patches=()):
+        """Plants the data tables, the units and the hooks, with `patches` applied first."""
         self.e = e = emu.Emu()
         for at, data in patches:
             e.mu.mem_write(at, data)

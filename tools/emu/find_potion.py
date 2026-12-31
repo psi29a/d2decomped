@@ -25,7 +25,9 @@ SKILL = 3
 
 
 class Game:
+    """game.exe with the room, level and units FUN_005d8100 reads."""
     def __init__(self, patch=None):
+        """Loads game.exe, plants a room and level, hooks the drop."""
         self.e = e = emu.Emu()
         if patch:
             e.mu.mem_write(*patch)
@@ -43,6 +45,7 @@ class Game:
         self.unit = e.alloc(0x200)
 
     def run(self, level, difficulty, low, high, mana, rejuv):
+        """One FUN_005d8100 call with these inputs."""
         e = self.e
         self.level = level
         e.mu.mem_write(self.game + 0x6D, bytes([difficulty]))
@@ -55,6 +58,7 @@ class Game:
 
 
 def cases():
+    """The inputs, both sides of each threshold."""
     rng = random.Random(5)
     out = []
     for level in range(1, 137):
@@ -70,6 +74,7 @@ def cases():
 
 
 def answers(game):
+    """Each case's line: its inputs and what game.exe did."""
     out = []
     for case in cases():
         name, low, high = game.run(*case)
@@ -78,6 +83,7 @@ def answers(game):
 
 
 def mutation_check():
+    """Each patched game.exe must answer some case differently."""
     truth = answers(Game())
     # Each patch moves one rule in game.exe's own code; the cases must see it.
     mutants = {
@@ -92,6 +98,7 @@ def mutation_check():
 
 
 def main():
+    """`inc` prints the case file; --mutation-check runs the patches."""
     if "--mutation-check" in sys.argv:
         return mutation_check()
     rows = answers(Game())

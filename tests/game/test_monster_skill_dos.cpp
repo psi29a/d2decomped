@@ -49,9 +49,12 @@ constexpr int kTiles = 40, kSubtiles = kTiles * 5;
 constexpr int kAt = 100;                      // the caster's subtile, both ways
 constexpr int kCaster = 1, kChild = 2, kTentacle = 10, kMinion = 3, kBarred1 = 4, kBarred2 = 5, kOther = 6;
 
+// A subtile's centre in cells.
 float centre(int sub) { return (float(sub) + 0.5f) / 5.f; }
+// A position's subtile.
 int subtile_of(float cells) { return int(std::floor(cells * 5)); }
 
+// A calc that gives `value`.
 d2d::rules::Calc constant(int value) {
     d2d::rules::Calc calc;
     calc.code = { { d2d::rules::Calc::Const, value } };
@@ -70,6 +73,7 @@ struct Scene {
     d2d::rules::Rng loop_rng{ 7 };
     d2d::rules::Skill* skill = nullptr;
 
+    // The level, monster rows, skill and target every case starts from.
     explicit Scene(ServerDoFunction srvdo) {
         auto& data = fixture.data;
         level.id = d2d::rules::level_ids::kBloodyFoothills;
@@ -96,6 +100,7 @@ struct Scene {
         foes[0].id = 22;
     }
 
+    // A monster row: size 1, one subtile stamped.
     void define(int row, const std::string& name) {
         auto& type = fixture.monster(row, name);
         type.size = 1;
@@ -108,6 +113,7 @@ struct Scene {
         shape.pattern = 0;
     }
 
+    // A missile row living `range` frames.
     GameData::MissileInfo& missile(const std::string& name, int range) {
         auto& info = fixture.data.missiles[name];
         info.name = name;
@@ -116,6 +122,7 @@ struct Scene {
         return info;
     }
 
+    // A monster of row `type` at a subtile.
     Monster& add(int type, int x, int y) {
         d2d::rules::Rng spawn(0x5eed);
         auto& made = pack.emplace_back(make_monster(fixture.data, type, centre(x), centre(y), spawn, 0));
@@ -135,13 +142,16 @@ struct Scene {
         return made;
     }
 
+    // One frame of the caster.
     void update(std::uint32_t now_ms) {
         monster_update(fixture.data, level, pack[0], foes, loop_rng, now_ms, 0.04f, crowd, shots, pack, &born, nullptr, nullptr, &rooms);
     }
 
+    // Takes one subtile.
     void block(int x, int y) { level.walk[std::size_t(y) * std::size_t(kSubtiles) + std::size_t(x)] = 0xffff; }
 };
 
+// FUN_005d2090: the row picked.
 std::string missile(std::istream& args) {
     int row = 0, trans = 0;
     const bool parsed = d2d::test::read_in(args, row, 0, 1000) && d2d::test::read_in(args, trans, 0, 4);
@@ -157,6 +167,7 @@ std::string missile(std::istream& args) {
     return std::to_string(scene.shots[0].info->name.back() - '1');
 }
 
+// FUN_005d25b0: made or not, the range, the anim rate.
 std::string maul(std::istream& args) {
     int dx = 0, dy = 0, total = 0, calc1 = 0;
     const bool parsed = d2d::test::read_in(args, dx, -150, 150) && d2d::test::read_in(args, dy, -150, 150)
@@ -184,6 +195,7 @@ std::string maul(std::istream& args) {
     return "1 " + std::to_string((erupt.dies - kStart) / 40) + ' ' + std::to_string(calc1 > 0 ? erupt.anim_rate : -1);
 }
 
+// FUN_005d83e0 / FUN_005d8290: the missile and the state's frames.
 std::string warcry(std::istream& args) {
     int auralen = 0, row = 0;
     const bool parsed = d2d::test::read_in(args, auralen, 1, 100000) && d2d::test::read_in(args, row, 0, 1000);
@@ -202,6 +214,7 @@ std::string warcry(std::istream& args) {
     return "0 " + std::to_string((states[0].until - kStart) / 40);
 }
 
+// FUN_005d2940: the maker's way.
 std::string cold(std::istream& args) {
     int dx = 0, dy = 0;
     const bool parsed = d2d::test::read_in(args, dx, -90, 90) && d2d::test::read_in(args, dy, -90, 90);
@@ -220,6 +233,7 @@ std::string cold(std::istream& args) {
     return std::to_string(scene.shots[0].way_x) + ' ' + std::to_string(scene.shots[0].way_y);
 }
 
+// FUN_005d1800: the command's frames and the overlay.
 std::string cry(std::istream& args) {
     int calc1 = 0, has_target = 0, overlay = 0;
     const bool parsed = d2d::test::read_in(args, calc1, -100, 1000) && d2d::test::read_in(args, has_target, 0, 1)
@@ -243,6 +257,7 @@ std::string cry(std::istream& args) {
     return std::to_string(member.command_until - kFrame) + ' ' + std::to_string(scene.foes[0].flashed > 0 ? scene.foes[0].flashed : 0);
 }
 
+// FUN_005d2250: whether the unit is impregnated.
 std::string impreg(std::istream& args) {
     int has_target = 0, dead = 0, base = 0, infected = 0, align = 0;
     const bool parsed = d2d::test::read_in(args, has_target, 0, 1) && d2d::test::read_in(args, dead, 0, 1)
@@ -260,6 +275,7 @@ std::string impreg(std::istream& args) {
     return scene.pack[1].impregnated && infected == 0 ? "1" : "0";
 }
 
+// FUN_005d1d70: the bloodlust's frames.
 std::string lust(std::istream& args) {
     int auralen = 0;
     const bool parsed = d2d::test::read_in(args, auralen, 0, 100000);
@@ -276,6 +292,7 @@ std::string lust(std::istream& args) {
     return std::to_string((curse.until - kStart) / 40);
 }
 
+// FUN_005d2490: where the young one is, and its flags.
 std::string spawn(std::istream& args) {
     int dx = 0, dy = 0, blocked = 0;
     const bool parsed = d2d::test::read_in(args, dx, -10, 10) && d2d::test::read_in(args, dy, -10, 10)
@@ -296,6 +313,7 @@ std::string spawn(std::istream& args) {
     return std::string(there ? "1" : "2") + (young.no_exp && young.no_drop ? " 1" : " 0");
 }
 
+// FUN_005d2c20: the tentacles made, their think and the seed after.
 std::string tentacle(std::istream& args) {
     std::uint32_t seed = 0;
     int difficulty = 0, dx = 0, dy = 0, salt = 0;
@@ -343,6 +361,7 @@ std::string made_only(const std::string& want) {
     return out.str() + rest;
 }
 
+// FUN_005d2320: nothing made, the seed kept.
 std::string stomp(std::istream& args) {
     int row = 0;
     const bool parsed = d2d::test::read_in(args, row, -1, 0);
@@ -355,6 +374,7 @@ std::string stomp(std::istream& args) {
     return "0";
 }
 
+// FUN_005d2e80: whether the corpse is spent.
 std::string corpse(std::istream& args) {
     int dx = 0, dy = 0, mode = 0;
     const bool parsed = d2d::test::read_in(args, dx, -90, 90) && d2d::test::read_in(args, dy, -90, 90)
@@ -371,6 +391,7 @@ std::string corpse(std::istream& args) {
 
 }   // namespace
 
+// Replays every case and counts the differences.
 int main() try {
     int checked = 0, differ = 0;
     for (const char* text : kOracleCases) {
