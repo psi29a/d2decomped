@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -160,10 +161,21 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
     want(15);
     return chest(fields);
 }
+
+// The Seven Tombs closed for the host: a join no longer unshows a lost part.
+void join_after_the_tombs() {
+    d2d::test::QuestParty party(Staff::kQuest, { ids::kLutGholein, ids::kLutGholein, ids::kLutGholein });
+    auto& world = party.world;
+    quest::set(world.quests(), d2d::rules::SevenTombsQuest::kQuest, 0);
+    quest::set(world.quests(), Staff::kQuest, 5);
+    world.act2_join();
+    assert(quest::bit(world.quests(), Staff::kQuest, 5));
+}
 }  // namespace
 
 // The frozen cases against d2d, or a case file's answers.
 int main(int argc, char** argv) try {
+    if (argc <= 1) join_after_the_tombs();
     return d2d::test::run_oracle_cases(kCases, answer, argc, argv);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "FAIL: %s\n", error.what());

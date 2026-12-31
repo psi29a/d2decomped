@@ -268,7 +268,9 @@ read (or any part shown), 4 / 5 / 6 the amulet / shaft / Cube shown,
 - **+0xd4** (`FUN_0059e850`): counts the parts carried; without bit 0,
   record 13 open and its data+0xb clear (the staff not placed) and no
   staff: unless all three parts are carried, the missing ones' shown bits
-  (5 shaft, 6 Cube, 4 amulet) clear.
+  (5 shaft, 6 Cube, 4 amulet) clear. `FUN_00545d80` puts each new record
+  at the list's head, so record 13's join has already run: once the Tombs
+  are done nothing clears.
 - **+0xac** (`LAB_00599a00`): leaving 40, off the rewarded list.
 - **Item pickup** (event 4 to record 9, `FUN_00599a30`; Items.txt quest 10
   binds `tr1`, `vip`, `box`, `msf` and `hst`, `FUN_00555d20`; `FUN_005439a0`
