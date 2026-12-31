@@ -286,11 +286,7 @@ def main():
             raise SystemExit(f"{address:x} isn't {stock} on this game.exe")
         mutant = Rig()
         mutant.e.mu.mem_write(address, bytes.fromhex(patched))
-        try:
-            same = answers(mutant) == want
-        except (SystemExit, KeyError, RuntimeError, emu.UcError):
-            same = False
-        if same:
+        if answers(mutant) == want:                      # a mutant that only stops the run raises: it isn't caught
             raise SystemExit(f"mutant not caught: {what}")
         print(f"caught: {what}")
 
