@@ -3685,6 +3685,11 @@ bonus levels (ESI the unit) only when the skill's owner is -1. FUN_00644aa0
 takes FUN_00643810's skill (EAX unit, ESI id), adds the bonus the same way,
 floors at 0 and caps at the experience table's last level (FUN_00611830(0),
 called twice when it caps).
+FUN_00644180 for a player: the node's +0x2c, FUN_00644150 (2 under state
+0x86), stat 127; for a skill of the unit's class stats 83, 188 (class x 8 +
+SkillDesc page - 1) and 97 up to 3, else 97 in full; then 126 by the row's
+EType and 107 by id. `rules::item_skill_bonus` agrees on the item stats
+(`tools/emu/item_skill_bonus.py`, `tests/test_item_skill_bonus.cpp`).
 
 **Other helpers**: FUN_00643d00 (fastcall unit, skill): a player (type 0) gets
 the record's seqnum (byte `+0x13`); any other unit type takes the MonStats path:
