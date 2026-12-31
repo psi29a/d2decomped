@@ -2089,6 +2089,13 @@ auto Fight::rooms_up(const Level& here, float x, float y, bool arrived) -> void 
                 if (monster.leader == int(index)) monster.leader = int(list.size());   // its group's first: itself
                 else if (monster.leader >= 0) monster.leader = std::size_t(monster.leader) < slots.size() ? slots[std::size_t(monster.leader)] : -1;
                 slots[index] = add_monster(std::move(monster), grown);
+                // In a SetBoss party (Spawn::party): its owner and group are that leader, made before it.
+                if (const int party = spawns[index].party; party >= 0 && std::size_t(party) < slots.size() && slots[std::size_t(party)] >= 0) {
+                    auto& joined = grown == mon_level ? monsters : kept[grown];
+                    auto& made_one = joined[std::size_t(slots[index])];
+                    made_one.leader = slots[std::size_t(party)];
+                    made_one.party_owner = joined[std::size_t(made_one.leader)].id;
+                }
             }
         }
     }

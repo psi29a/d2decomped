@@ -705,9 +705,13 @@ struct ObjectRooms {
     // spot only, at 0x6e2cf0's offsets from a step of its seed % 6 down,
     // row 0 for a north-south head (MonPlace 10), row 1 else.
     bool tentacle_ns = false;
+    // The party of the unit just made (the FUN_005b2830 comment above).
     void party(int row, d2d::rules::Rng& own, int at_x, int at_y) {
         const auto* type = type_at(row);
         if (!type || type->minion[0] < 0) return;
+        // A SetBoss leader attaches itself and each unit of its party (FUN_005b2830, FUN_0058f030, FUN_0058f100).
+        const int lead = type->set_boss && spawns && !spawns->empty() ? int(spawns->size()) - 1 : -1;
+        if (lead >= 0) spawns->back().party = lead;
         const int kinds = type->minion[1] >= 0 ? 2 : 1;
         if (type->base == int(game_data.mon_bin[0x105])) {   // its BaseId, MonStats +2 (FUN_00463830)
             static constexpr std::array<std::pair<int, int>, 12> kSpread = { { { -1, -4 }, { 1, 4 }, { 1, -3 }, { -1, 3 }, { 0, 2 }, { 0, -2 },
@@ -717,12 +721,18 @@ struct ObjectRooms {
             for (int i = 0; i < count; ++i) {
                 const auto [dx, dy] = kSpread[std::size_t((tentacle_ns ? 0 : 6) + turn)];
                 turn = (turn + 5) % 6;
-                if (int to_x, to_y; put(type->minion[0], at_x + dx, at_y + dy, -1, false, to_x, to_y)) made(type->minion[0], to_x, to_y);
+                if (int to_x, to_y; put(type->minion[0], at_x + dx, at_y + dy, -1, false, to_x, to_y)) member(type->minion[0], to_x, to_y, lead);
             }
             return;
         }
         for (int i = 0, count = own.range(type->party_min, type->party_max); i < count; ++i)
-            if (int to_x, to_y; put(type->minion[std::size_t(i % kinds)], at_x, at_y, 4, false, to_x, to_y)) made(type->minion[std::size_t(i % kinds)], to_x, to_y);
+            if (int to_x, to_y; put(type->minion[std::size_t(i % kinds)], at_x, at_y, 4, false, to_x, to_y)) member(type->minion[std::size_t(i % kinds)], to_x, to_y, lead);
+    }
+    // One of `lead`'s party (-1: a party with no list), made at its spot.
+    void member(int row, int at_x, int at_y, int lead) {
+        const auto before = spawns ? spawns->size() : 0;
+        made(row, at_x, at_y);
+        if (lead >= 0 && spawns->size() > before) spawns->back().party = lead;
     }
 
     // FUN_005b2a00 at a preset monster's spot (FUN_0054e490), then its party.

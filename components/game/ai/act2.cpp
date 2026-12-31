@@ -93,8 +93,9 @@ struct Act2Ai : ThinkCtx {
         // In a group: an owner (FUN_0058f0d0: AI control +0x28 / +0x2c, set by
         // FUN_0058f030 on a boss's minions, FUN_005a0c00; never on the boss),
         // not a plain pack's. A MonStats SetBoss party (FUN_005b2830, +0xc &
-        // 0x10) would group too, but no Vulture row has SetBoss or minion1.
-        input.grouped = monster.boss == d2d::rules::Boss::minion;
+        // 0x10) would group too, but no Vulture row has SetBoss or minion1. A
+        // dead boss gives its minions up (leader_died).
+        input.grouped = monster.boss == d2d::rules::Boss::minion && monster.party_owner >= 0;
         // Weak unit within 11 (squared 0x79) in near rooms (FUN_005f30f0 via
         // FUN_005dd0b0 mode 1): FUN_00625480 / FUN_00625d10 compare in 256ths
         // against (max_256 / 100) * aip3, avoiding whole-HP max_hp / 100 == 0 truncation.

@@ -237,6 +237,7 @@ struct Monster {
     // Prison's later bones the first's (FUN_005b31b0); -1 none. `owner_born`: that owner's index in the
     // frame's born list, made the same frame (World ids come as they're added).
     int party_owner = -1, owner_born = -1;
+    int party_rank = 0;                       // its place in its owner's list, highest first (0: its id, FUN_0058f100 prepends)
     int difficulty = 0;
     float home_x = 0, home_y = 0;             // where it spawned: wandering stays near
     std::string_view mode = "NU";             // animation mode token

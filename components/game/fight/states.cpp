@@ -135,6 +135,39 @@ void leave_party(std::span<Monster> monsters, Monster& unit) {
         if (&member != &unit && member.party_owner == unit.id) member.party_owner = -1;
 }
 
+// DT's start (FUN_005a6520 -> FUN_0058f6c0). The unit's AI control +8 bit 1 says it leads a list: a MonStats
+// SetBoss party's leader, its own owner (FUN_005b2830), and a unique or superunique (FUN_005a09e0, FUN_005a49b0).
+// Bit 2 (BossXfer, the party leader's only) hands the list on (FUN_0058f530): to its first unit still about,
+// alive or dead (FUN_00552f60), which owns itself; its list is the dead leader, then each other member prepended
+// in turn. Without it (LAB_0058f660) each member's owner id becomes -1; the leader keeps its own.
+// d2d: the list is the units whose party_owner is the leader's id, the head the highest party_rank (else id), and
+// a member's `leader` (its group, the think's) goes with its owner.
+void leader_died(std::span<Monster> monsters, Monster& dead, bool boss_xfer) {
+    const bool own = dead.party_owner == dead.id;
+    if (!own && dead.boss != d2d::rules::Boss::unique && dead.boss != d2d::rules::Boss::superunique) return;
+    const auto rank = [](const Monster& unit) { return unit.party_rank ? unit.party_rank : unit.id; };
+    std::vector<Monster*> list;
+    for (auto& member : monsters)
+        if (&member != &dead && !member.gone && member.party_owner == dead.id) list.push_back(&member);
+    if (!own || !boss_xfer) {
+        for (auto* member : list) member->party_owner = member->leader = -1;
+        return;
+    }
+    if (list.empty()) return;
+    std::ranges::sort(list, std::greater{}, [&](const Monster* member) { return rank(*member); });
+    auto& heir = *list.front();
+    const int index = int(&heir - monsters.data());
+    int place = rank(heir);
+    heir.party_owner = heir.id;
+    heir.leader = index;
+    list.front() = &dead;                                // the old leader goes in first
+    for (auto* member : list) {
+        member->party_owner = heir.id;
+        member->leader = index;
+        member->party_rank = ++place;
+    }
+}
+
 void put_slow(const GameData& game_data, Monster& monster, int slow, std::uint32_t now_ms) {
     if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return;
     const auto row = std::size_t(monster.type);

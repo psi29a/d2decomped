@@ -182,6 +182,8 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // minion by its sumumod): hook 1 (FUN_005a3e70) puts it from GH
             // straight into death (FUN_005a7e60 mode 0: no credit); dead, its
             // event 7 four frames on is the blast (FUN_005a3ef0).
+            // A dead leader's list (DT's start, FUN_005a6520 -> FUN_0058f6c0): handed on or given up.
+            if (monster.mode != monster.fx_mode && monster.mode == "DT") leader_died(monsters, monster, type_info && type_info->boss_xfer);
             const bool suicide = std::ranges::contains(family, d2d::rules::umod::suicideminion) || std::ranges::contains(monster.mods, d2d::rules::umod::suicideminion);
             if (suicide && !monster.gone && monster.mode == "GH") { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); }
             const int mlvl = std::max(monster.stats.level, 1);

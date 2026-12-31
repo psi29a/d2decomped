@@ -634,12 +634,6 @@ int main() try {
                 toggle(0, false);                                  // and back on its own
                 assert(special == 0 && !other);
             }
-            // AI control and pack minion management (FUN_0058f530 / FUN_0058f6c0).
-            {
-                const std::array<int, 3> pack_minions{ 101, 102, 103 };
-                assert(d2d::rules::ai_minion_elect_leader(pack_minions) == 101);
-                assert(d2d::rules::ai_minion_elect_leader({}) == -1);
-            }
             // Generic spawner init (FUN_005e6190).
             assert(d2d::rules::generic_spawner_init() == -1);
             // Ancient AI scratch flag update (FUN_005ef1f0).

@@ -743,13 +743,6 @@ int imp_ride_pick(Rng& rng, bool has_fireball, bool has_inferno) {
     return 0;
 }
 
-// Leader death and minion pack promotion (FUN_0058f530 / FUN_0058f6c0):
-// When a pack's leader dies, the first living minion in the group is elected
-// as the new leader, updating siblings. Returns the elected leader ID or -1 if empty.
-int ai_minion_elect_leader(std::span<const int> live_minions) {
-    return live_minions.empty() ? -1 : live_minions.front();
-}
-
 void ancient_flag_apply(std::uint32_t& flags, std::uint32_t mask, bool turn_on) {
     if (turn_on) flags |= mask;
     else flags &= ~mask;

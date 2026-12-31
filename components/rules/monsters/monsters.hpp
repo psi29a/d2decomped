@@ -88,6 +88,7 @@ struct Spawn {
     int cage = -1;                                            // a5q2's prisoner: its cage's slot (FUN_00588600)
     std::vector<SpawnGear> gear;                              // its MonEquip items
     bool preset = false;                                      // made by its room's preset units (FUN_005559a0), not its populate
+    int party = -1;                                           // the spawn whose member list it's in (FUN_005b2830), its own for a leader
 };
 
 // A level's population so far (monster region +4 rooms done, +0xc rooms
@@ -1320,10 +1321,6 @@ bool ai_toggle(int& special, bool& other, std::array<int*, 3> scratch, int next,
 
 // The riding imp's init.
 int imp_ride_pick(Rng& rng, bool has_fireball, bool has_inferno);
-
-// Leader death and minion pack promotion: When a pack's leader dies, the first living minion in the group is
-// elected as the new leader, updating siblings.
-int ai_minion_elect_leader(std::span<const int> live_minions);
 
 // Ancient AI scratch flag update (FUN_005ef1f0): sets or clears bitmask in +0x18.
 void ancient_flag_apply(std::uint32_t& flags, std::uint32_t mask, bool turn_on);
