@@ -100,14 +100,17 @@ def mutation_check():
     VARIANT_DOS.update(swapped)
     if not any(not line.endswith(" -1") for line in plain):
         raise SystemExit("trans_missile: nothing was fired")
-    stats = e.r32(0x96C6A8)
-    for name, offset in (("every TransLvl one higher", 0x4B),):
-        for monster in range(game.monsters):
-            at = stats + monster * 0x1A8 + offset
-            e.mu.mem_write(at, bytes([(e.read(at, 1)[0] + 1) & 0xFF]))
-        if list(game.lines()) == plain:
-            raise SystemExit(f"mutant not caught: {name}")
-        print(f"caught: {name}")
+    trans_levels = [e.r32(0x96C6A8) + monster * 0x1A8 + 0x4B for monster in range(game.monsters)]
+    kept = [bytes(e.read(at, 1)) for at in trans_levels]
+    for at, byte in zip(trans_levels, kept, strict=True):
+        e.mu.mem_write(at, bytes([(byte[0] + 1) & 0xFF]))
+    if list(game.lines()) == plain:
+        raise SystemExit("mutant not caught: every TransLvl one higher")
+    print("caught: every TransLvl one higher")
+    for at, byte in zip(trans_levels, kept, strict=True):   # back, so the next mutant stands alone
+        e.mu.mem_write(at, byte)
+    if list(game.lines()) != plain:
+        raise SystemExit("trans_missile: TransLvl not put back")
     for skill in game.rows_of(DO_TRANS):
         at = game.skill_table + skill * RECORD_SIZE + 0x48
         e.mu.mem_write(at, ((int.from_bytes(e.read(at, 2), "little") + 1) & 0xFFFF).to_bytes(2, "little"))
