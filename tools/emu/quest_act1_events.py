@@ -6,7 +6,7 @@ own functions (Quests/a1q3.cpp .. a1q6.cpp) against d2d's.
     export D2_MPQ_DIR=/path/to/d2
     uv run python quest_act1_events.py gen 4000 1 > /tmp/cases.txt
     uv run python quest_act1_events.py game /tmp/cases.txt | tr -d '\\r' > /tmp/game.txt
-    build/tests/test_quest_act1_events /tmp/cases.txt | diff /tmp/game.txt -
+    ../../build/tests/test_quest_act1_events /tmp/cases.txt | diff /tmp/game.txt -
     uv run python quest_act1_events.py inc 1100 1 | tr -d '\\r' > ../../tests/quest_act1_events_cases.inc
     uv run python quest_act1_events.py --mutation-check
 

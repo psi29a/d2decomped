@@ -544,8 +544,9 @@ auto AndyQuest::talk_closed(int npc) -> void {
 
 // The player went from level `from` to `dest` (FUN_00596010). Into
 // Catacombs 4 (0x25) under log 2: log 2 (0x596058, flag 1); into another
-// Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0). The Catacombs count only with the record open (+9);
-// out of town takes the player off rec+0x1c (FUN_00545310) either way. The
+// Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0). The
+// Catacombs count only with the record open (+9); out of town to anywhere
+// else takes the player off rec+0x1c (FUN_00545310). The
 // marks (LAB_00595bd0) run over every player, and only when the state or the
 // log moved.
 auto AndyQuest::enter(QuestBits& quest_bits, int from, int dest, int player) -> bool {

@@ -982,7 +982,9 @@ read that is easy to miss:
   the state or the log moved; the malus stand (`FUN_00591ac0`) only as the
   state goes to 4.
 - **Leaving town** takes the player off quest 6's paid list (`rec+0x1c`,
-  `FUN_00545310` from `FUN_00596010`), so the payee's lines end there.
+  `FUN_00545310` from `FUN_00596010`), so the payee's lines end there; not
+  straight into the Catacombs (0x22..0x25) with the record open, whose
+  branch returns first.
 
 ## Quest log records (Act 1 quests 2, 4, 5)
 

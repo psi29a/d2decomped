@@ -157,6 +157,7 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
     if (kind == "chain") { want(3); return chain(fields); }
     if (kind != "talk" && kind != "balloon") throw std::invalid_argument("no such case: " + kind);
     want(8);
+    if (fields[0] < 3 || fields[0] > 6) throw std::invalid_argument("no such quest");
     const Asked asked{ fields };
     rules::QuestBits bits{};
     d2d::test::set_quest_word(bits, fields[0], asked.word);

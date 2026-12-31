@@ -6,7 +6,7 @@
     export D2_MPQ_DIR=/path/to/d2
     uv run python quest_act1_talk.py gen 3000 1 > /tmp/cases.txt
     uv run python quest_act1_talk.py game /tmp/cases.txt | tr -d '\\r' > /tmp/game.txt
-    build/tests/test_quest_act1_talk /tmp/cases.txt | diff /tmp/game.txt -
+    ../../build/tests/test_quest_act1_talk /tmp/cases.txt | diff /tmp/game.txt -
     uv run python quest_act1_talk.py inc 900 1 | tr -d '\\r' > ../../tests/quest_act1_talk_cases.inc
     uv run python quest_act1_talk.py --mutation-check
 
