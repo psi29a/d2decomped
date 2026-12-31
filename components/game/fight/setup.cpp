@@ -419,9 +419,11 @@ auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         }
         if (potion.stamina) actor->stamina_pot = { potion.stamina, now_ms + std::uint32_t(std::max(potion.ticks, 1)) * 40 };
         if (potion.stamina) { cues.cue("item_potion_drink", now_ms, actor->player.x, actor->player.y); return; }
-        if (potion.percent) {
-            actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + golem_share(actor->character.stats.values[kMaxLife] * potion.life / 100));
-            actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + actor->character.stats.values[kMaxMana] * potion.mana / 100);
+        if (potion.percent) {                          // FUN_005beac0: its share of each maximum, the whole one at 100
+            const auto share = [](std::int64_t most, int pct) -> std::int64_t { return pct == 100 ? most : d2d::rules::mul_div(int(most), pct, 100); };
+            auto& values = actor->character.stats.values;
+            values[kLife] = std::min(values[kMaxLife], values[kLife] + golem_share(share(values[kMaxLife], potion.life)));
+            values[kMana] = std::min(values[kMaxMana], values[kMana] + share(values[kMaxMana], potion.mana));
         } else {                                       // FUN_005be3f0: into the healthpot / manapot state, with what's left of it
             const bool life = potion.life > 0;
             const int stat = int(actor->character.stats.get(life ? kVit : kEne) + actor->character.panel.bonus[life ? kVit : kEne]);
