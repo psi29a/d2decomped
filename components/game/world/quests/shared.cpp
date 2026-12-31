@@ -970,16 +970,25 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
             return;
         }
         if (object.operate_fn == d2d::rules::operate_fn::kGibbet) {
-            if (!cain.gibbet(quest_bits, fresh)) return;
+            const bool done = d2d::rules::quest::bit(quest_bits, Cain::kQuest, 0) || d2d::rules::quest::bit(quest_bits, Cain::kQuest, 1);
+            if (!cain.gibbet(quest_bits, fresh)) {
+                if (done && !hosted_quests && cain.active && !cain.resolved && cain.state < 6) class_cue("impossible_1", now_ms);   // 0x5935c9: unit event 0x13
+                return;
+            }
             class_cue("act1_rescue_cain", now_ms);   // FUN_00593290: unit event 0x30
             party_bits(d2d::rules::CainQuest::kQuest, { 13, 1 });     // the party in Act 1 (FUN_005930b0)
             operated[{ level, npc_index }] = now_ms;
             const auto found = std::ranges::find(level->npcs, d2d::rules::monster_ids::kCain, &Npc::hc_idx);
             const bool spawned = found != level->npcs.end();
             cain.rescued(spawned);
-            // Over the players (FUN_00593130 / LAB_005931c0): those in Tristram, then their
-            // party, neither done nor due, bits 13 and 1; the rest bit 14.
-            kill_credit(d2d::rules::CainQuest::kQuest, 0, { 13, 1 }, [&](const Player&) { return level->id == d2d::rules::CainQuest::kTristram; },
+            // Over the players (FUN_00593130 / LAB_005931c0): those in Tristram neither done nor due, then the party of
+            // each likewise, bits 13 and 1; the rest bit 14. One done already brings no one; the user did above.
+            const int user = actor->id;
+            const auto in_tristram = [&](const Player& player) {
+                const auto& bits = quests();
+                return level->id == Cain::kTristram && (player.id == user || (!d2d::rules::quest::bit(bits, Cain::kQuest, 0) && !d2d::rules::quest::bit(bits, Cain::kQuest, 1)));
+            };
+            kill_credit(d2d::rules::CainQuest::kQuest, 0, { 13, 1 }, in_tristram,
                         [&](Player&) {
                             auto& bits = quests();
                             if (!d2d::rules::quest::bit(bits, d2d::rules::CainQuest::kQuest, 0) && !d2d::rules::quest::bit(bits, d2d::rules::CainQuest::kQuest, 1)) {

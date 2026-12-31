@@ -409,8 +409,8 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
         // level 103), without it the client leaves (S->C 0x50 -> C->S 0x69);
         // 95 s the game closes (FUN_00530590).
         // The 75 s step (FUN_0052e2a0) saves each client's character to the
-        // realm (game +0x6a 1 / 2, FUN_00532400); a single player or TCP/IP
-        // game (+0x6a 3) does nothing, nor does d2d.
+        // realm (game +0x6a 1 / 2, FUN_00532400); any other game does
+        // nothing (0x52e2aa), nor does d2d.
         if (diablo_dead_at && now_ms - diablo_dead_at >= 90000 && !fortress_warp_done) {
             fortress_warp_done = true;
             const Level* fortress = game_data->level(d2d::rules::level_ids::kPandemoniumFortress);

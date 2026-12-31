@@ -272,12 +272,14 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.hc_idx = std::atoi(std::string(monstats.get(row, "hcIdx")).c_str());
     npc.id     = std::string(monstats.get(row, "Id"));
     npc.interact = monstats.get(row, "interact") == "1";
+    npc.flying = monstats.get(row, "flying") == "1";
+    npc.in_town = monstats.get(row, "inTown") == "1";
     npc.base_w = std::string(ms2.get(row2, "BaseW"));
     npc.composite_death = ms2.get(row2, "compositeDeath") == "1";
     npc.size_x = std::atoi(std::string(ms2.get(row2, "SizeX")).c_str());
     npc.size_y = d2d::rules::unit_size_y(int(d2d::rules::UnitType::kMonster), std::atoi(std::string(ms2.get(row2, "SizeY")).c_str()));   // FUN_006205a0
-    npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || monstats.get(row, "inTown") == "1") && monstats.get(row, "interact") != "1",
-                                   monstats.get(row, "flying") == "1", monstats.get(row, "opendoors") == "1");
+    npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || npc.in_town) && !npc.interact, npc.flying,
+                                   monstats.get(row, "opendoors") == "1");
     npc.light  = std::atoi(std::string(ms2.get(row2, "Light")).c_str());
     npc.light_colour = colour_cells([&](const std::string& column) { return ms2.get(row2, column); }, "light-r", "light-g", "light-b");
     npc.bleed  = std::atoi(std::string(ms2.get(row2, "bleed")).c_str());
@@ -2150,8 +2152,8 @@ static std::vector<d2d::drlg::Outdoor::RoomSeed> preset_generated(const GameData
     const auto row = d2d::drlg::level_row(assets.levels, level_id);
     if (!row) return {};
     std::vector<std::string> notes;
-    return d2d::drlg::generate_preset(assets.data, level_id, d2d::drlg::to_int(assets.levels.get(*row, "SizeX")),
-                                      d2d::drlg::to_int(assets.levels.get(*row, "SizeY")), d2d::drlg::level_seed(game_data.map_seed, level_id), notes);
+    const auto [width, height] = d2d::drlg::level_size(assets.levels, *row, game_data.difficulty);
+    return d2d::drlg::generate_preset(assets.data, level_id, width, height, d2d::drlg::level_seed(game_data.map_seed, level_id), notes);
 }
 
 // The DT1s a preset level's rooms pick from (FUN_0066d820); none for the miniature towns.
@@ -2414,7 +2416,7 @@ bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::Out
     const bool preset_level = d2d::drlg::to_int(assets.levels.get(row, "DrlgType")) == 2;
     if (maze.width == 0 && !preset_level) { d2d::log::warn("{}: no LvlMaze row", level.name); return false; }
     std::vector<std::string> notes;
-    const int size_x = d2d::drlg::to_int(assets.levels.get(row, "SizeX")), size_y = d2d::drlg::to_int(assets.levels.get(row, "SizeY"));
+    const auto [size_x, size_y] = d2d::drlg::level_size(assets.levels, row, game_data.difficulty);
     const auto seed = d2d::drlg::level_seed(game_data.map_seed, level.id);
     int court_file = level.id == d2d::rules::level_ids::kOuterCloister || level.id == d2d::rules::level_ids::kBarracks ? d2d::drlg::courtyard_file(game_data.layouts.act1_layout, d2d::drlg::act_seed(game_data.map_seed)) : -1;
     if (level.id == d2d::rules::level_ids::kLutGholein) court_file = d2d::drlg::lut_gholein_file(game_data.layouts.act2_layout);   // LutW / LutN by the Rocky Waste's side
@@ -2424,7 +2426,8 @@ bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::Out
         auto court_seed = d2d::drlg::level_seed(game_data.map_seed, 27);
         court_file = d2d::drlg::preset_file(assets.data, 27, court_seed, court_file);
         const auto [court_x, court_y] = d2d::drlg::level_origin(assets.levels, *court);
-        rect = { court_x, court_y, d2d::drlg::to_int(assets.levels.get(*court, "SizeX")), d2d::drlg::to_int(assets.levels.get(*court, "SizeY")) };
+        const auto [court_w, court_h] = d2d::drlg::level_size(assets.levels, *court, game_data.difficulty);
+        rect = { court_x, court_y, court_w, court_h };
     }
     if (level.id == d2d::rules::level_ids::kRiverOfFlame)   // FUN_00673320 hangs it under the Chaos Sanctuary
         for (const auto& placement : game_data.layouts.act4_layout)
@@ -2458,8 +2461,8 @@ std::optional<std::vector<d2d::drlg::Outdoor::RoomSeed>> camp_room_seeds(const G
     const auto row = d2d::drlg::level_row(assets.levels, d2d::rules::level_ids::kRogueEncampment);
     if (!row) return std::vector<d2d::drlg::Outdoor::RoomSeed>{};
     std::vector<std::string> notes;
-    return d2d::drlg::generate_preset(assets.data, d2d::rules::level_ids::kRogueEncampment, d2d::drlg::to_int(assets.levels.get(*row, "SizeX")),
-                                      d2d::drlg::to_int(assets.levels.get(*row, "SizeY")), d2d::drlg::level_seed(game_data.map_seed, d2d::rules::level_ids::kRogueEncampment), notes);
+    const auto [width, height] = d2d::drlg::level_size(assets.levels, *row, game_data.difficulty);
+    return d2d::drlg::generate_preset(assets.data, d2d::rules::level_ids::kRogueEncampment, width, height, d2d::drlg::level_seed(game_data.map_seed, d2d::rules::level_ids::kRogueEncampment), notes);
 }
 
 // The camp's DRLG rooms (preset_generated): the room seeds its tile picks roll on.

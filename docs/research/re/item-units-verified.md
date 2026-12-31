@@ -140,3 +140,54 @@ Checked: `tools/emu/item_client_body.py` (4500 random cases, 62 call paths).
 
 Not covered: the callees and the dispatcher. d2d keeps only the equipped
 items of other players (`worn_item_heard`), so nothing is diffed.
+
+## Our own items' places after each message (FUN_0045eb10, FUN_0045ec70)
+
+The oracles above hook every callee and compare calls. `tools/emu/item_client_places.py`
+keeps the state instead: both dispatchers, the handlers and Inventory.cpp's grids, body, belt and
+cursor run for real on the game's tables, over runs of the messages a server sends for a player's moves, and every
+item's place is read off the inventory after each. `tests/test_item_reconcile.cpp` replays 25 of the runs
+through d2d's `own_item_heard`.
+
+| Message | Handler | The item after it |
+|---|---|---|
+| 0x9d / 5, 8; 0x9c / 0xf | `FUN_004c2c80`, `FUN_004c3380`, `FUN_004c42a0` | the cursor; header flag 0x20: freed |
+| 0x9d / 6, 0x14 | `FUN_004c2e90`, `FUN_004c4aa0` | body slot +0x11, off the cursor (header flag 8: the cursor keeps what it had) |
+| 0x9d / 7 | `FUN_004c3070` | body slot +0x11; the **other** hand's item goes to the cursor, unsent (table 0x4c3358: slot 4 and 0xb empty hand 5, 5 and 0xc empty hand 4) |
+| 0x9d / 9 | `FUN_004c3920` | header flag 0x80 (`FUN_004c3760`): that slot's item to the cursor; 0x40 (`FUN_004c35f0`): the item into the slot |
+| 0x9c / 0xd, 0x10 | `FUN_004c40d0`, `FUN_004c45c0` | by the unit's mode before it: a grid's (`FUN_004c3f60`) or the belt's (`FUN_004c44d0`) to the cursor, the cursor's into the grid or the belt |
+| 0x9c / 0x12; 0x9d / 0x16 | `FUN_004c20b0`, `FUN_004c2340` | a new item on the cursor; 0x16's has quantity (stat 0x46) 1 |
+| 0x9d / 0x17 | `FUN_004c3b00` | the weapon switch: each hand's item again at its new slot |
+| 0x9d / 0x13 | `FUN_004c4990` | in a socket of its owner, an item: last in that item's own list |
+| 0x9c / 0xa | `FUN_004c3b30` | where it was, its bits read again; the cursor emptied unless the item has flag 8 |
+
+0x9c / 4 into the bags, the cube or the stash empties the cursor whatever it holds (`FUN_004c2970`,
+page other than 1); d2d keeps a held item there.
+
+The only sender of 0x9c / 0xa found is a stack put on another (`FUN_0055e7c0`, transient flag 0x100, the one
+call of `FUN_00628170` with it). `FUN_0055e590` sets flag 8 when some of the held stack is left and sends 0x42
+when none is, so d2d's 0x42 case empties the hand where the client's handler does.
+
+**Fixed:** action 7. C->S 0x1b (`FUN_0054ae30`, `FUN_00563d20`) puts a two-hander on over the other hand;
+d2d had both items worn in its copy of the host's items, so once traffic was quiet `reconcile_items` put the
+one in the hand back on the body. And flag 0x20 for action 8, which left the item behind.
+
+**Filled sockets.** Both builders (`FUN_0053eae0`, `FUN_0053cef0`) end in `FUN_0053ea50`: unless header flag
+0x20 is set, each item in the item's own inventory follows as 0x9d action 0x13, first to last, its owner the item
+(type 4) and flag 8 set. The item's own bits carry only how many sockets there are. `socketed_heard` puts them back on
+the item (the frozen runs have up to three each). NetGame does not call it yet: it skips a 0x9d whose owner is no
+player, so an item picked up, bought or traded for in a joined game has empty sockets, and another player's
+gemmed armor its own colour.
+
+**Not ported:** S->C 0x3e, an item's new stat (`FUN_004c1f30`): quantity (0x46), durability (0x48) and an item
+skill's charges (0xcc, `FUN_004c1e40`, on the item or one in its sockets, the count kept in 0..max). The host
+sends it for each arrow, stack put together and hit on the armor (about 30 calls of `FUN_0053d130`). And 0x7d
+(`FUN_004c2270`), a worn item's broken flag 0x100 on or, for 0x200, off. NetGame drops both, so a joined player's
+stacks, durability and charges stay as they were when the item was last sent.
+
+**Not ported:** a gambled item's identify. When the header has flag 2, `FUN_004c0f20` / `FUN_004c0ff0` clear it on the item they make and, asked
+to by their last argument (0x9c / 4 and 0xe; 0x9d / 6 of our own), send C->S 0x37 with its id (`FUN_00478680`) when it isn't identified.
+The host (`FUN_0054bc30`, `FUN_00578640`) then identifies the item last gambled for and sends it again (`FUN_00562590`).
+d2d sends no 0x37.
+
+Not covered: another player's items (`worn_item_heard`), stores, trades and items on the ground.

@@ -31,6 +31,9 @@ namespace d2d::net::d2gs::s2c {
 //   at +1, the command at +5; {+6 u16 x, +8 u16 y, +0xa, +0xc, i16 +0xd
 //   sign-extended, +0xf, +0xb} and, after the correction to +6, +8,
 //   {+0xa, u32 +0xb, +0xf, +0x11, i16 +0x12, +0x14, +0x10}.
+// - FUN_0045d010, the monster's 0x6d stop (10): the id at +1; the correction to
+//   +5, +7, then command 7 with {u16 +5, u16 +7, u8 +9 life, 2, 0, 4, 0}. Between
+//   them the client adds one to the unit's stat 0x148, which d2d doesn't keep.
 auto unit_command(std::span<const std::uint8_t> packet) -> std::optional<UnitCommand> {
     if (packet.empty()) return std::nullopt;
     const auto byte = [&](std::size_t offset) { return std::uint32_t(packet[offset]); };
@@ -68,12 +71,17 @@ auto unit_command(std::span<const std::uint8_t> packet) -> std::optional<UnitCom
         out.correction = { read_u16(packet, 6), read_u16(packet, 8) };
         out.record = { byte(0xa), read_u32(packet, 0xb), byte(0xf), byte(0x11), signed_word(0x12), byte(0x14), byte(0x10) };
         break;
+    case 0x6d:
+        if (!sized(10)) return std::nullopt;
+        out.correction = { read_u16(packet, 5), read_u16(packet, 7) };
+        out.record = { word(5), word(7), byte(9), 2, 0, 4, 0 };
+        break;
     default:
         return std::nullopt;
     }
     out.type = 1;
     out.id = read_u32(packet, 1);
-    out.command = packet[5];
+    out.command = packet[0] == 0x6d ? std::uint8_t{ 7 } : packet[5];
     out.words = 7;
     return out;
 }

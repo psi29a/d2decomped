@@ -78,6 +78,10 @@ auto JoinSession::receive(std::span<const std::uint8_t> received, std::uint32_t 
     return step;
 }
 
+// A stay on game.exe's own host (tools/emu/host_session.py): FUN_0052fa50 answers the 0x68 with 01 00 02 and
+// FUN_00530190 the 0x6b with the game or a B4, FUN_0052db10 and FUN_00538ce0 put the 0x6c chunks together,
+// FUN_0052e110 sends the save back a chunk every sixth flush, and FUN_005303d0 answers the 0x69 with 05, the rest of
+// the save, B0 and 06.
 auto JoinSession::handle(const Bytes& packet, std::vector<Bytes>& to_send) -> void {
     switch (packet[0]) {
     case 0xaf:   // the host's hello, raw: the join and the whole save at once
@@ -117,6 +121,7 @@ auto JoinSession::handle(const Bytes& packet, std::vector<Bytes>& to_send) -> vo
     }
 }
 
+// FUN_005389a0 takes the ping: the time it was heard and a pong.
 auto JoinSession::tick(std::uint32_t now_ms) -> std::vector<Bytes> {
     if (state_ != JoinState::InGame || now_ms - last_ping_ms_ < kPingEveryMs) return {};
     last_ping_ms_ = now_ms;

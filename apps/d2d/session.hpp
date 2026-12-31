@@ -593,7 +593,7 @@ struct ClientSession {
     struct LanPlayer {
         int client = -1, id = 0; ViewEncoder view_enc; std::vector<Command> orders;
         std::vector<std::byte> save;            // their .d2s as last sent (the Hello's, then each Save): the next one's base
-        std::uint32_t saved_ms = 0;             // when it was last sent (every kLanSaveMs while they play)
+        std::uint32_t saved_ms = 0;             // when it was last sent (D2D_LAN_SAVE_SECONDS)
         LanQuestNotices quest_notices{};
         LanPanelHistory panel_history{};
         std::vector<d2d::game::Cues::Cue> kept_cues{};   // on them, from a turn after their level's: their next View's (joiner_cues)
@@ -605,8 +605,8 @@ struct ClientSession {
     std::size_t lan_cue_from = 0;                          // split levels: this turn's sounds start here in cues.due
     // A joiner's character, built and sent to them (their machine keeps it). False if it couldn't be.
     bool lan_send_save(LanPlayer& lan_player);
-    // A joiner gone: out of the World, never saved on this machine.
-    void lan_remove(LanPlayer& lan_player, const std::string& why);
+    // A joiner gone: out of the World, never saved on this machine. `dropped`: its connection failed.
+    void lan_remove(LanPlayer& lan_player, const std::string& why, bool dropped);
     // --connect: this d2d plays in a d2d host's game. Its World doesn't tick; the host's Views
     // come in and are taken as publish takes the local one, its commands go out over the socket.
     std::optional<d2d::net::lan::Client> lan_client;
@@ -1149,7 +1149,6 @@ struct ClientSession {
     std::vector<int> unclickable_npcs;             // Level::npcs indices a quest's 0x5d made unclickable (ev::OpenUI::unclickable), till the level changes
     bool questdone_sound = false;                  // the quest log's done animation began (draw → update)
     bool quest_log_was_open = false;               // UI 0xf last frame: shutting it marks the animations seen (FUN_004a28d0)
-    int replay_speech = 0;                         // questlast: a quest message to play again
     d2d::rules::Rain rain;                         // the weather (its state lasts the session, like game.exe's)
     auto rain_join() -> void;
     std::uint32_t thunder_at = 0;                  // the thunder queued by a strike (FUN_004b9a00's delay)

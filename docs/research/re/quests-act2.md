@@ -394,7 +394,8 @@ open), 4 Jerhyn's reward heard, 5 at Duriel's death, 6..11 the town's
 lines after Tyrael, 13 took part, 14 by others, 15 closed.
 
 - **Open** (`FUN_0059d450`): the chain from Radament's +0xf0, and from
-  the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1.
+  the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1, then always
+  on to the Tainted Sun's +0xf0 (0x59d477). d2d: `rules::act2_chain`.
 - **Join** (`LAB_0059d4f0`): quest 10 bit 9 off; quest 10 done → the
   staff was placed in an earlier game (data+0xc, +0xd); bit 0 / 15 →
   data +0x3d (`0x59d5a4`; its only write) and nothing else; bit 2 → log
@@ -418,7 +419,7 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **Mark** (`FUN_0059c6c0`): state > 1, not done → bit 2.
 - **+0xa0** (`FUN_0059c3c0`): blocks by state − 1: 0 Jerhyn's 430
   (greeting); 1 the town's 431..441 (Drognan quiet with the game's
-  quest 13 bit 13); 2 Tyrael's 302; 3 the town's 442..452 with Jerhyn's
+  quest 12 bit 13, the journal's portal open: EDX 0xc at 0x59c61e); 2 Tyrael's 302; 3 the town's 442..452 with Jerhyn's
   442 and Tyrael's 302 as greetings; 4 the same, Jerhyn's not; 5 Meshif's
   450; 6 the six town lines (444..449, 452) as greetings. Nothing when
   done or past state 3 without bit 13.
@@ -428,8 +429,11 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **+0xcc** (`FUN_0059cb20`): Tyrael's 302 (once) → a town portal by the
   player (`FUN_0056d130`: object 59 to level 40), state 4; heard in the
   Lair without bits 13 / 3 / 4 → bits 13, 3 and Act 3 open
-  (`FUN_0059c860` → `FUN_00538680`); not done and no bit 3 / 4 → bit 14
-  (`LAB_0059c9f0`). Jerhyn's 430 → state 2; his 442 with bit 3 → state 5
+  (`FUN_0059c860` → `FUN_0059c810` → `FUN_00538680`), every player there; the
+  party in Act 2 of each with bit 13 the same (0x59c9a0, 0x59c920: no bit 0,
+  3, 4); not done and no bit 3 / 4 → bit 14 (`LAB_0059c9f0`). d2d:
+  `tyrael_credit` (act2.cpp). Jerhyn's 430 → state 2, then the Tainted
+  Sun's +0xf0 (0x59cc72); his 442 with bit 3 → state 5
   (bit 13), bit 4 on, bit 3 off. Meshif's 450 with bit 4 → the staff and
   its parts taken if quest 10 is done; bit 13: the game's bit 13, state
   5, log 0xd; done, bit 4 off, rewarded. The town's 444..449, 452 → bits
@@ -449,7 +453,8 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
      (`FUN_00554120(player, 2, orifice id)`: player +0x64 the id, +0x68
      2, +0x6c 1), the orifice goes to mode 1, and S->C **0x58 {orifice id,
      UI 0}** (7 bytes, built at 0x59dd54) opens the panel. Without the
-     staff: `FUN_00553380`, "I can't use this yet". In mode 1, a click by
+     staff: `FUN_00553380`, "I can't use this yet"; a busy player
+     (`FUN_00535060`, an item in the hand among others) gets neither. In mode 1, a click by
      the player busy on it releases them (`FUN_00554190`) and sets mode 2.
   2. **The panel** is the item panel (`.\UI\UseItem.cpp`, act1-end.md
      "The item panel"): 0x58 UI 0 (`FUN_0045e490` -> `FUN_004c0550`) sets
@@ -465,7 +470,7 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
      player, orifice)`.
   4. **Placed** (`FUN_0059dd80`): quest 10 bits 0 and 13, the staff and
      its parts gone (`FUN_00544160` 'hst ', 'vip ', 'msf '), the party's
-     the same (`FUN_0059dbd0`); `FUN_00545760` (S->C 0x89); data +0xd and
+     in Act 2 the same (`FUN_0059dbd0`; one trading keeps the parts); `FUN_00545760` (S->C 0x89); data +0xd and
      +0xe = 1; once (+3), the quest timer `FUN_0059d870` at
      **(Range - 75) / 20** of Missiles.txt row 338 `horadricstaff`
      (+0x96, Range 440, loader `FUN_00661b20` at 0x66250f): **18 ticks**;
