@@ -37,7 +37,9 @@ auto World::act3_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBit
         log[d2d::rules::KhalimQuest::kQuest] = std::uint8_t(khalim.log_state(bits, khalim_parts(), temple.orb_broken));
         log[d2d::rules::BlackenedTempleQuest::kQuest] = std::uint8_t(temple.log_state(bits));
         log[d2d::rules::GuardianQuest::kQuest] = std::uint8_t(guardian.log_state(bits));
-        log[d2d::rules::LamEsenQuest::kQuest] = std::uint8_t(lam_esen.log_state(bits, carries("bbb"), !fight.remote_monsters, d2d::rules::level_act(level->id) == 2));
+        const bool party_tome = std::ranges::any_of(players, [&](const auto& player) { return same_party(*actor, *player) && carries(*player, d2d::rules::LamEsenQuest::kTome); })
+            || std::ranges::any_of(elsewhere, [&](const auto* player) { return same_party(*actor, *player) && carries(*player, d2d::rules::LamEsenQuest::kTome); });
+        log[d2d::rules::LamEsenQuest::kQuest] = std::uint8_t(lam_esen.log_state(bits, carries("bbb"), !fight.remote_monsters, d2d::rules::level_act(level->id) == 2, party_tome));
     }
 
 // The player joins: each act 3 record's +0xd4 (FUN_005b7c10, LAB_005b8470, FUN_005b9700, FUN_005ba870, LAB_005bb480, LAB_005bcc80).
@@ -48,7 +50,7 @@ auto World::act3_join() -> void {
         if (fight.spawning.wanderer_seen) d2d::rules::quest::set(game_bits, 0x20, 13);
         d2d::rules::HratliGreeting::join(quests(), game_bits);
         lam_esen = {};
-        lam_esen.join(quests(), game_bits, carries(d2d::rules::LamEsenQuest::kTome));
+        lam_esen.join(quests(), game_bits, carries(d2d::rules::LamEsenQuest::kTome), actor->id);
         khalim = {};
         khalim.join(quests(), khalim_parts());
         temple = {};
@@ -76,7 +78,8 @@ auto World::act3_join() -> void {
 // 0x11, 0xd) at 0x5bb1ce and 0x5bc45e), not their own.
 auto World::act3_enter(const Level& from, const Level& into) -> void {
         const bool tome_done = d2d::rules::quest::bit(game_bits, d2d::rules::LamEsenQuest::kQuest, 13);
-        lam_esen.enter(quests(), from.id, into.id);
+        if (lam_esen.enter(quests(), from.id, into.id, actor->id))   // 0x5b76ca: every player's bits
+            each_in_game([&](Player&, int) { lam_esen.told(quests()); });
         if (guardian.enter(quests(), from.id, into.id, tome_done)) each_in_game([&](Player&, int) { guardian.mark(quests()); });
         khalim.enter(into.id);
         if (temple.enter(quests(), from.id, into.id, tome_done)) each_in_game([&](Player&, int) { temple.mark(quests()); });
@@ -107,20 +110,21 @@ auto World::act3_talk_closed(int hc_idx) -> void {
 auto World::act3_said(int hc_idx, int message_string) -> void {
         d2d::rules::HratliGreeting::said(quests(), game_bits, hc_idx, message_string);
         // Lam Esen's Tome handed to Alkor (FUN_005b7740): the tome goes (FUN_00544160), 5 stat points.
-        if (const auto heard = lam_esen.said(quests(), game_bits, hc_idx, message_string, carries(d2d::rules::LamEsenQuest::kTome), d2d::rules::level_act(level->id) == 2, actor->id); heard.takes_tome || heard.stat_points) {
-            if (heard.stat_points) class_cue("act3_complete_lamesen", now);
-            if (heard.takes_tome) take_carried(d2d::rules::LamEsenQuest::kTome);   // taken (FUN_00544160): no drop event
-            actor->character.stats.values[d2d::d2s::kStatPts] += heard.stat_points;
-            d2d::log::info("Lam Esen's Tome: handed to Alkor, +{} stat points", heard.stat_points);
-            if (heard.first) {
-                const int giver = actor->id;
-                each_player([&](Player& player) {
-                    if (player.id == giver) return;
-                    const int points = d2d::rules::LamEsenQuest::hand_in_credit(quests(), d2d::rules::level_act(level->id) == 2);
-                    if (points) { player.character.stats.values[d2d::d2s::kStatPts] += points; class_cue("act3_complete_lamesen", now); }
-                });
-            }
+        const auto heard = lam_esen.said(quests(), game_bits, hc_idx, message_string, carries(d2d::rules::LamEsenQuest::kTome), d2d::rules::level_act(level->id) == 2, actor->id);
+        if (heard.told_all) each_in_game([&](Player&, int) { lam_esen.told(quests()); });   // 0x5b77cb: every player's bits
+        if (heard.stat_points) class_cue("act3_complete_lamesen", now);
+        if (heard.takes_tome) take_carried(d2d::rules::LamEsenQuest::kTome);   // taken (FUN_00544160): no drop event
+        if (heard.stat_points) actor->character.stats.values[d2d::d2s::kStatPts] += heard.stat_points;
+        if (heard.takes_tome || heard.stat_points) d2d::log::info("Lam Esen's Tome: handed to Alkor, +{} stat points", heard.stat_points);
+        if (heard.first) {
+            const int giver = actor->id;
+            each_in_game([&](Player& player, int their_act) {
+                if (player.id == giver) return;
+                const int points = d2d::rules::LamEsenQuest::hand_in_credit(quests(), their_act == 2);
+                if (points) { player.character.stats.values[d2d::d2s::kStatPts] += points; class_cue("act3_complete_lamesen", now); }
+            });
         }
+        if (heard.chain) act3_chain();
         // The Golden Bird (FUN_005ba320): the figurine for the bird at Meshif's, the bird to Alkor, his potion.
         using Bird = d2d::rules::GoldenBirdQuest;
         const auto bird = golden_bird.said(quests(), game_bits, hc_idx, message_string, carries(Bird::kFigurine), carries(Bird::kBird), actor->id);

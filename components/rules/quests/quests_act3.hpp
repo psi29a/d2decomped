@@ -57,7 +57,8 @@ struct LamEsenQuest {
     bool stand_taken = false;      // data+0x18 2: the stand's mode (InitFn 23)
     bool held = false;             // data+2: a tome was taken
     int holders = 0;               // data+8: tomes carried
-    bool flourish = false;         // data+0xc: Alkor's thanks plays on the talk's close (LAB_005b76e0)
+    bool flourish = false;         // data+0xc: Alkor's thanks plays on the talk's close (0x005b76e0)
+    int flourish_player = -1;      // data+0x10: the player who handed the tome in (0x005b7860)
     int log = 0;                   // +0xb: the last log FUN_00544300 stored
     bool news = false;             // the log sent to each player (FUN_00544300 flag 1, FUN_005b7340) since the World last took it
     quest::Players rewarded;         // in the record's +0x1c list (FUN_005452c0): handed in this game
@@ -68,21 +69,29 @@ struct LamEsenQuest {
     // carrier leaves, LAB_005b7b80: not ported), resends log 2 (0x5b7c05).
     void join_more(bool has_tome) { if (has_tome) ++holders; }
     // The player joins (FUN_005b7c10): the tome, log 2; bit 3 or 2, log 1.
-    void join(QuestBits& quest_bits, QuestBits& game_bits, bool has_tome) {
+    void join(QuestBits& quest_bits, QuestBits& game_bits, bool has_tome, int player = -1) {
         if (quest::bit(quest_bits, kQuest, 0)) { quest::set(game_bits, kQuest, 13); return; }
-        if (has_tome) { state = 4; log = 2; ++holders; stand_taken = true; held = true; return; }
+        if (has_tome) {
+            state = 4; log = 2; ++holders; stand_taken = true; held = true;
+            if (player >= 0) holders_list.add(player);   // 0x5b7c8c..0x5b7c95
+            return;
+        }
         if (quest::bit(quest_bits, kQuest, 3)) { state = 3; log = 1; }
         else if (quest::bit(quest_bits, kQuest, 2)) { state = 2; log = 1; }
     }
-    // A level change (LAB_005b7620): into Lower Kurast opens it; out of the
-    // docks, told: log 1 unless it is (flag 1, 0x5b76af), under way, the told
-    // bit for those not done.
-    void enter(QuestBits& quest_bits, int from, int into) {
+    // A level change (0x005b7620): into Lower Kurast opens it; out of the
+    // docks unlists `player` from `rewarded` (FUN_00545310), and at state 2
+    // logs 1 unless it is (flag 1, 0x5b76af), moves to state 3, and returns
+    // true so every player in the game is marked told (0x5b76ca).
+    bool enter(QuestBits& quest_bits, int from, int into, int player = -1) {
         if (into == kLowerKurast && open && state == 0) state = 1;
-        if (from != kDocks || state != 2 || quest::bit(quest_bits, kQuest, 0)) return;
+        if (from != kDocks) return false;
+        if (player >= 0) rewarded.remove(player);   // 0x5b7648 -> FUN_00545310
+        if (state != 2 || quest::bit(quest_bits, kQuest, 0)) return false;
         if (log != 1) { log = 1; news = true; }
         quest::state_to(state, 3);
         told(quest_bits);
+        return true;
     }
     // FUN_005b73a0: told, while it's told or under way.
     void told(QuestBits& quest_bits) const {
@@ -132,25 +141,37 @@ struct LamEsenQuest {
         if (npc != kAlkor) return false;
         return (state == 1 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 15)) || has_tome;
     }
-    // The player heard `string` from `npc` (FUN_005b7740). Alkor's 549: told,
-    // log 1 (flag 1, 0x5b77c6). His thanks with the tome: it's taken
-    // (`gives_tome`), and the first time everyone in act 3 not done gets bits
-    // 13, 0, 1, the reward (bit 1 -> 5 stat points), others bit 14; log 0xd
-    // (flag 0, 0x5b78c7); done here: the game's bit 13, state 5.
-    struct Heard { bool takes_tome = false; int stat_points = 0; bool first = false; };   // first: the others' share is due (hand_in_credit)
+    // Alkor's talk closes (0x005b76e0): plays unit sound event 0x43 unless
+    // the player is a Druid (5) or Assassin (6).
+    bool talk_closed(int npc, int player, int player_class) {
+        if (npc != kAlkor || !flourish || player != flourish_player) return false;
+        flourish = false;
+        return player_class != 5 && player_class != 6;
+    }
+    // The player heard `string` from `npc` (FUN_005b7740). Alkor's 549: told
+    // for every player (0x5b77cb), log 1 (flag 1, 0x5b77c6). His thanks with
+    // the tome: it's taken (`takes_tome`), and the first time everyone in act
+    // 3 not done gets bits 13, 0, 1, the reward (bit 1 -> 5 stat points),
+    // others bit 14; log 0xd (flag 0, 0x5b78c7); rewarded always (0x5b78e0);
+    // done here: the game's bit 13, state 5 and chain (0x5b7907..0x5b795a).
+    struct Heard { bool takes_tome = false; int stat_points = 0; bool first = false; bool chain = false; bool told_all = false; };
     Heard said(QuestBits& quest_bits, QuestBits& game_bits, int npc, int string, bool has_tome, bool in_act3, int player) {
         if (npc != kAlkor || quest::bit(quest_bits, kQuest, 0)) return {};
-        if (string == kInit) { quest::state_to(state, 2); log = 1; news = true; told(quest_bits); return {}; }
+        if (string == kInit) { quest::state_to(state, 2); log = 1; news = true; told(quest_bits); return { .told_all = true }; }
         if (string != kSuccess) return {};
         Heard out;
         log = 0xd;
-        if (has_tome) { out.takes_tome = true; flourish = true; rewarded.add(player); if (holders > 0) --holders; }
+        if (has_tome) { out.takes_tome = true; flourish = true; flourish_player = player; if (holders > 0) --holders; }
         if (first) {
             first = false;
             out.first = true;
             out.stat_points = hand_in_credit(quest_bits, in_act3);
         }
-        if (quest::bit(quest_bits, kQuest, 13) && open) { quest::set(game_bits, kQuest, 13); quest::state_to(state, 5); }
+        rewarded.add(player);   // 0x5b78cc..0x5b78e0: unconditional, not gated on has_tome
+        if (quest::bit(quest_bits, kQuest, 13) && open) {
+            quest::set(game_bits, kQuest, 13);
+            if (state != 5) { quest::state_to(state, 5); out.chain = true; }   // 0x5b7907..0x5b795a
+        }
         return out;
     }
     // A player's share of the first hand-in (FUN_005b74e0 over the players,
@@ -164,12 +185,13 @@ struct LamEsenQuest {
         return points;
     }
     // Its log (FUN_005b7d70): hidden till Act 2's last (word 0xf bit 0);
-    // done 0xb (0xd here); the tome carried 2; under way 1, lost (taken, none
-    // carried) 8 in single player (9 else); found 0xc (1 in act 3 with one held).
-    [[nodiscard]] int log_state(const QuestBits& quest_bits, bool has_tome, bool single_player, bool in_act3) const {
+    // done 0xb (0xd here); the tome carried (or by party, 0x5b7d40) 2; under
+    // way 1, lost (taken, none carried) 8 in single player (9 else); found
+    // 0xc (1 in act 3 with one held).
+    [[nodiscard]] int log_state(const QuestBits& quest_bits, bool has_tome, bool single_player, bool in_act3, bool party_has_tome = false) const {
         if (!quest::bit(quest_bits, 0xf, 0)) return 0;
         if (quest::bit(quest_bits, kQuest, 0)) return quest::bit(quest_bits, kQuest, 13) ? 0xd : 0xb;
-        if (has_tome) return 2;
+        if (has_tome || party_has_tome) return 2;
         if (!open) return 0;
         if (state < 4) return held && holders == 0 ? (single_player ? 8 : 9) : 1;
         return in_act3 && holders != 0 ? 1 : 0xc;
