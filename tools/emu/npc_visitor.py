@@ -123,7 +123,7 @@ def main():
     scenes = [setup(rng) for _ in range(cases)]
     got = [run(e, cur, s) for s in scenes]
     kinds, lines = {}, {}
-    for s, out in zip(scenes, got):
+    for s, out in zip(scenes, got, strict=True):
         kinds[s["first"], out[0], out[1], out[2]] = kinds.get((s["first"], out[0], out[1], out[2]), 0) + 1
         gap = max(abs(s["vx"] - s["x"]) - SIZE, 0), max(abs(s["vy"] - s["y"]) - SIZE, 0)
         gap = (max(gap) * 2 + min(gap)) // 2
@@ -143,7 +143,7 @@ def main():
             at = 0x5e68f0 + found + offset
             old = bytes(e.read(at, 1))
             e.mu.mem_write(at, bytes([value])); e.mu.ctl_remove_cache(at - 8, at + 8)
-            differ = sum(run(e, cur, s) != out for s, out in zip(scenes, got))
+            differ = sum(run(e, cur, s) != out for s, out in zip(scenes, got, strict=True))
             e.mu.mem_write(at, old); e.mu.ctl_remove_cache(at - 8, at + 8)
             print(f"mutant {name}: {differ} cases differ")
             if not differ: missed.append(name)

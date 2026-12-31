@@ -25,6 +25,7 @@
 #include <exception>
 #include <filesystem>
 #include <iterator>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -53,9 +54,9 @@ int main() try {
     Character character;
     character.character_class = kNecromancer;
     character.name = "Headless";
-    character.header = made.header;
-    character.stats = made.stats;
-    character.items = made.items;
+    character.header = std::move(made.header);
+    character.stats = std::move(made.stats);
+    character.items = std::move(made.items);
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
     World world(&*data, -1, -1);
     world.enter(character);

@@ -40,6 +40,7 @@ int main() try {
             const auto act = d2d::rules::npc_think(brain, seed, {}, x, y, 148, 0, 1);
             assert(acted != 0 && act.kind == Kind::stand && act.frames == frames && brain.homed);
             assert(brain.home_x == linger_x && brain.home_y == linger_y);
+            assert(brain.held == want_held && brain.greeted == want_greeted);
             continue;
         }
         brain.homed = true;
