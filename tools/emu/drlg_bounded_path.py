@@ -91,7 +91,7 @@ def walk(start, end, box, near, limit, blocked, toward):
     if nodes is None:
         return []
     points, before = [], None
-    for older, newer in zip(nodes[-2::-1], nodes[:0:-1]):
+    for older, newer in zip(nodes[-2::-1], nodes[:0:-1], strict=True):
         way = newer["spot"][0] - older["spot"][0], newer["spot"][1] - older["spot"][1]
         if way != before:
             points.append(newer["spot"])

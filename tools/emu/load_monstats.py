@@ -73,7 +73,7 @@ MADE = {"MonStats": _excel_loader.made_table(
      "UMonSound": "succubus", "MonType": "demon", "MonProp": "mephisto", "AI": "Imp", "spawn": "skeleton1", "spawnmode": "S1", "minion1": "fallen2",
      "minion2": "brute1", "placespawn": 1, **dict.fromkeys(FLAGS, 1), "lUndead": 0, **{name: 3 + 2 * at for at, name in enumerate(NUMBERS)}, "MissA1": "arrow",
      "MissA2": "bolt", "MissS1": "spike1", "MissC": "icebolt", **numbered(200),
-     **{f"TreasureClass{at}{tail}": f"Act {at} {what} {letter}" for at, what in enumerate(("H2H", "Cast", "Champ", "Unique"), 1) for tail, letter in zip(DIFFICULTIES, "ABA")},
+     **{f"TreasureClass{at}{tail}": f"Act {at} {what} {letter}" for at, what in enumerate(("H2H", "Cast", "Champ", "Unique"), 1) for tail, letter in zip(DIFFICULTIES, "ABA", strict=True)},
      "El1Mode": "A1", "El1Type": "fire", "El2Mode": "S1", "El2Type": "frze", "El3Mode": "SC", "El3Type": "stun",
      **{f"Skill{at}": name for at, name in enumerate(("Fire Bolt", "Teleport", "Jab", "Meteor", "Blizzard", "Smite", "Charge", "Nova"), 1)},
      **{f"Sk{at}mode": mode for at, mode in enumerate(("S1", "seq_nestlay", "SC", "A2", "S2", "S3", "S4", "KB"), 1)},

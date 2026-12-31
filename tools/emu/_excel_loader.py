@@ -142,7 +142,7 @@ def d2d_lines(path):
 
 def show_diff(ours, theirs, most=20):
     """Print the lines that differ; returns how many."""
-    differ = [(left, right) for left, right in zip(ours + [""] * (len(theirs) - len(ours)), theirs + [""] * (len(ours) - len(theirs))) if left != right]
+    differ = [(left, right) for left, right in zip(ours + [""] * (len(theirs) - len(ours)), theirs + [""] * (len(ours) - len(theirs)), strict=True) if left != right]
     for left, right in differ[:most]:
         print(f"  d2d      {left}\n  game.exe {right}")
     return len(differ)
@@ -198,7 +198,7 @@ def main(doc, script, cases, made, dump, mutations, texts=None, stale=()):
     loaders = Loaders()
     real = dump(loaders, None)
     from_bin = dump(Loaders(compile_txt=False, names_from=loaders), None)
-    if len(from_bin) != len(real) or any((one != other) != one.startswith(tuple(stale)) for one, other in zip(from_bin, real)):
+    if len(from_bin) != len(real) or any((one != other) != one.startswith(tuple(stale)) for one, other in zip(from_bin, real, strict=True)):
         show_diff(from_bin, real)
         sys.exit("game.exe's lines from the .bin (above as d2d) and the .txt differ")
     real = from_bin

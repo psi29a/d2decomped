@@ -51,12 +51,12 @@ class Rig:
         game.events, game.made = [], 0
         game.set_unit(game.owner, 0, 0, 0, 0)
         game.set_unit(game.first, 3, CONTROL, 0, 0, (low, 666))
-        for at, ((what, number), unit) in enumerate(zip(UNITS, game.stones)):
+        for at, ((what, number), unit) in enumerate(zip(UNITS, game.stones, strict=True)):
             x, y = place(number, apart)
             game.set_unit(unit, what, number, x, y, (low ^ number, 666))
             exe.w32(unit["at"] + 0xE8, game.stones[at + 1]["at"] if at + 1 < len(UNITS) else 0)
         exe.w32(0x5000 + game.room + 0x74, game.stones[0]["at"])
-        remembered = next((unit for unit, (what, number) in zip(game.stones, UNITS) if what == 2 and number == told), None)
+        remembered = next((unit for unit, (what, number) in zip(game.stones, UNITS, strict=True) if what == 2 and number == told), None)
         game.first.update(age=age, left=left, d28=remembered["id"] if remembered else 0, d2c=0)
         exe.call(DO, regs={"ecx": game.first["at"]})
         out = []
@@ -70,8 +70,8 @@ class Rig:
             assert z[:2] == (0, 0) and down[:2] == (0, 0), event
             out.append((event["row"], event["x"], event["y"], *to, z[2], down[2] if "raw_vel" not in event else 999, frames))
         kept = game.first["d28"]
-        after = [exe.r32(unit["at"] + 0x20) for (what, number), unit in zip(UNITS, game.stones) if what == 2 and 17 <= number <= 21]
-        return out, next((number for unit, (_, number) in zip(game.stones, UNITS) if unit["id"] == kept), 0), exe.r32(game.first["at"] + 0x20), after
+        after = [exe.r32(unit["at"] + 0x20) for (what, number), unit in zip(UNITS, game.stones, strict=True) if what == 2 and 17 <= number <= 21]
+        return out, next((number for unit, (_, number) in zip(game.stones, UNITS, strict=True) if unit["id"] == kept), 0), exe.r32(game.first["at"] + 0x20), after
 
 
 def place(number, apart):

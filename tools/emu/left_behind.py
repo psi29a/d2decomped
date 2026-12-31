@@ -39,6 +39,11 @@ MUTATIONS = ((0x542115, b"\x83\xf9\x45", "BaseId 0x44 -> 0x45"), (0x54211A, b"\x
              (0x54216C, b"\x90\x90", "every class's part saved"))
 
 
+def signed(word):
+    """A dword as the signed number it holds."""
+    return (word ^ 0x80000000) - 0x80000000
+
+
 class Rig:
     def __init__(self):
         self.e = e = emu.Emu()
@@ -50,13 +55,11 @@ class Rig:
     def unit(self, row, words, flags):
         e = self.e
         unit, data, control = e.alloc(0x100), e.alloc(0x60), e.alloc(0x40)
-        e.w32(unit, 1)
-        e.w32(unit + 4, row)
-        e.w32(unit + 0x14, data)
-        e.w32(unit + 0xC4, flags)
-        e.w32(data + 0x28, control)
-        for at, word in enumerate(words):
-            e.w32(control + 0x14 + 4 * at, word)
+        view = e.view("unit", unit)
+        view.type, view["class"], view.data, view.flags = 1, row, data, flags
+        e.view("monster_data", data).ai_control = control
+        held = e.view("ai_control", control)
+        held.scratch_one, held.scratch_two, held.scratch_three = words
         return unit, control
 
     def run(self, case):
@@ -71,12 +74,13 @@ class Rig:
         e.call(SAVE, regs={"eax": unit, "edi": record, "ebx": e.alloc(0x100)}, require_return=True)
         made, control = self.unit(row, (0, 0, 0), 0)
         e.call(RESTORE, e.alloc(0x100), regs={"esi": made, "ebx": record}, require_return=True)
-        marked = e.r32(made + 0xC4)
+        marked = e.view("unit", made).flags
         e.mu.reg_write(emu.unicorn.x86_const.UC_X86_REG_ESI, made)
         e.mu.reg_write(emu.unicorn.x86_const.UC_X86_REG_EBX, record)
         e.mu.emu_start(FLAGS_BACK, FLAGS_DONE)
-        after = e.r32(made + 0xC4)
-        out = [e.s32(control + 0x14 + 4 * at) for at in range(3)] + [int(after & NO_EXP > 0), int(after & NO_DROP > 0)]
+        after = e.view("unit", made).flags
+        held = e.view("ai_control", control)
+        out = [signed(word) for word in (held.scratch_one, held.scratch_two, held.scratch_three)] + [int(after & NO_EXP > 0), int(after & NO_DROP > 0)]
         e.brk = kept
         return out, marked
 
