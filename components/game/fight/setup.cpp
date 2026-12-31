@@ -72,7 +72,6 @@ std::vector<int> dying_stop_groups(const GameData::MonSound& sounds) {
     return groups;
 }
 
-
 // A rejuvenation's share of a maximum (FUN_005beac0): FUN_00483360, the whole one at 100.
 std::int64_t potion_share(std::int64_t most, int pct) { return pct == 100 ? most : d2d::rules::mul_div(int(most), pct, 100); }
 
