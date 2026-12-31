@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Which missile a monster's TransMissile do fires (srvdofunc 85, FUN_005cb0c0), by game.exe's own code on its own
-loaded tables.
+"""Which missile a monster's TransMissile do fires (srvdofunc 85, FUN_005cb0c0), and the variant dos (148,
+FUN_005cdfb0; 149, FUN_005ce0b0), by game.exe's own code on its own loaded tables.
 
     export D2_MPQ_DIR=/path/to/d2 D2_PATCH_INSTALLER=/path/to/LODPatch_114d.exe
     uv run python trans_missile.py > g.txt
@@ -9,19 +9,25 @@ loaded tables.
 
 game.exe loads every table (drlg.boot: FUN_00619300). For every MonStats row and every Skills row with srvdofunc 85,
 FUN_005cb0c0 runs on a monster of that class, with FUN_006510c0 reading its TransLvl from the loaded MonStats.
-Hooked (not the claim): the missile make (FUN_0056ecb0, its missile row read).
+FUN_005cdfb0 and FUN_005ce0b0 run on a monster whose data holds each variant 0..3 (+0xe and +0xf), over the Skills
+rows with srvdofunc 148 and 149.
+Hooked (not the claim): the missile make (FUN_0056ecb0 / FUN_0056ee90, its missile row read) and the target
+(FUN_00553540).
 
 A line is `85 <MonStats row> <Skills row> <Missiles row, -1 none>`. The test compares d2d's pick for each monster
-that has the skill (Skill1..8), the only casters d2d loads the row for. The numbers are the game's: print them,
+that has the skill (Skill1..8), the only casters d2d loads the row for. A variant do's line is
+`148|149 <variant> <Skills row> <Missiles row>`. The numbers are the game's: print them,
 don't commit them.
 """
 import sys
 
 import drlg
 
-# gaps-runs: 005cb0c0 006510c0
+# gaps-runs: 005cb0c0 005cdfb0 005ce0b0 006510c0 0046ace0
 
 DATA_TABLE, TRANS_MISSILE, DO_TRANS = 0x744304, 0x5CB0C0, 85
+# srvdofunc: (the function, the monster data byte it adds)
+VARIANT_DOS = {148: (0x5CDFB0, 0xE), 149: (0x5CE0B0, 0xF)}
 RECORD_SIZE = 0x23C
 
 
@@ -32,13 +38,15 @@ class Game:
         self.e = e = drlg.boot()
         table = e.r32(DATA_TABLE)
         self.skill_table, self.skills, self.monsters = e.r32(table + 0xB98), e.r32(table + 0xBA0), e.r32(table + 0xA80)
-        self.unit = e.alloc(0x200)
+        self.unit, self.data, self.target = e.alloc(0x200), e.alloc(0x80), e.alloc(0x40)
         self.fired = -1
 
         def make(h):
             self.fired = h.mu.reg_read(UC_X86_REG_EDX)
             return 1
         e.hook(0x56ECB0, make, 7)
+        e.hook(0x56EE90, make, 7)
+        e.hook(0x553540, lambda h: self.target, 0)
 
     def rows_of(self, do_func):
         """The loaded Skills rows with this srvdofunc (+0x2e, a word)."""
@@ -53,7 +61,21 @@ class Game:
         e.call(TRANS_MISSILE, skill, 1, ecx=0x1000, edx=self.unit)
         return self.fired
 
+    def fire_variant(self, do_func, variant, skill):
+        e = self.e
+        function, byte = VARIANT_DOS[do_func]
+        e.w32(self.unit, 1)
+        e.w32(self.unit + 0x14, self.data)
+        e.mu.mem_write(self.data + byte, bytes([variant]))
+        self.fired = -1
+        e.call(function, skill, 1, ecx=0x1000, edx=self.unit)
+        return self.fired
+
     def lines(self):
+        for do_func in VARIANT_DOS:
+            for skill in self.rows_of(do_func):
+                for variant in range(4):
+                    yield f"{do_func} {variant} {skill} {self.fire_variant(do_func, variant, skill)}"
         for skill in self.rows_of(DO_TRANS):
             for monster in range(self.monsters):
                 yield f"85 {monster} {skill} {self.fire(monster, skill)}"
@@ -64,6 +86,12 @@ def mutation_check():
     game = Game()
     e = game.e
     plain = list(game.lines())
+    swapped = dict(VARIANT_DOS)
+    VARIANT_DOS.update({148: (swapped[148][0], 0xF), 149: (swapped[149][0], 0xE)})
+    if list(game.lines()) == plain:
+        raise SystemExit("mutant not caught: the variant in the other byte")
+    print("caught: the variant in the other byte")
+    VARIANT_DOS.update(swapped)
     if not any(not line.endswith(" -1") for line in plain):
         raise SystemExit("trans_missile: nothing was fired")
     stats = e.r32(0x96C6A8)

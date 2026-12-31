@@ -3,13 +3,17 @@
 // Which missile a monster's TransMissile do fires (srvdofunc 85,
 // FUN_005cb0c0): srvmissilea's row plus its TransLvl, by number. unraveler5's
 // (TransLvl 4; Baal's second wave) is the row after unholybolt4,
-// sanctuarycenter, as tools/emu/trans_missile.py reads on game.exe.
+// sanctuarycenter, as tools/emu/trans_missile.py reads on game.exe. The variant
+// dos (148, FUN_005cdfb0: the knights in monster_update; 149, FUN_005ce0b0: the
+// skeletal mage's Fight::pet_missile) add the caster's variant to that row.
 // --cases FILE: every caster in the oracle's output against d2d's pick.
 #include <ai.hpp>
+#include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <monsters.hpp>
+#include <world.hpp>
 
 #include <cassert>
 #include <cstddef>
@@ -28,6 +32,16 @@ using namespace d2d::game;
 
 namespace {
 
+// The mage's missile row for `variant`, by Fight::pet_missile; -1 none.
+int mage_missile(const GameData& data, const d2d::rules::Skill& skill, int variant) {
+    const World world(&data, -1, -1);
+    const auto* info = world.fight.pet_missile(skill, variant);
+    return info ? info->id : -1;
+}
+
+// The missile id an Oblivion Knight of `variant` casts DoomKnightMissile as, through the real monster_update; -1 none.
+int knight_missile(const GameData& data, int variant);
+
 // Compares each caster's line of the oracle's output; the lines whose monster lacks the skill aren't d2d's.
 void run_cases(const GameData& data, const char* path) {
     std::ifstream input(path);
@@ -40,7 +54,15 @@ void run_cases(const GameData& data, const char* path) {
         int do_func = 0, row = 0, skill_id = 0, missile = 0;
         if (!(fields >> do_func >> row >> skill_id >> missile)) throw std::invalid_argument("a malformed case line: " + line);
         const auto* skill = data.skills.get(skill_id);
-        if (do_func != 85 || !skill || row < 0 || std::size_t(row) >= data.mon_bin.size()) throw std::invalid_argument("an unknown case: " + line);
+        if (!skill) throw std::invalid_argument("an unknown case: " + line);
+        if (do_func == 148 || do_func == 149) {
+            if (row < 0 || row > 3) throw std::invalid_argument("an unknown case: " + line);
+            const int got = do_func == 148 ? knight_missile(data, row) : mage_missile(data, *skill, row);
+            ++checked;
+            if (got != missile && ++wrong <= 5) std::fprintf(stderr, "do %d variant %d: game.exe missile %d, d2d %d\n", do_func, row, missile, got);
+            continue;
+        }
+        if (do_func != 85 || row < 0 || std::size_t(row) >= data.mon_bin.size()) throw std::invalid_argument("an unknown case: " + line);
         const auto& type = data.monsters.types[std::size_t(data.mon_bin[std::size_t(row)])];
         bool casts = false;
         for (const auto& name : type.skill)
@@ -57,7 +79,7 @@ void run_cases(const GameData& data, const char* path) {
 }
 
 // The missile `id`'s UnHolyBolt / ShamanFire sequence sends through the real monster_update.
-std::string fired(const GameData& data, std::string_view id, std::string_view skill_name) {
+std::string fired(const GameData& data, std::string_view id, std::string_view skill_name, int variant = -1) {
     constexpr int kTiles = 16;
     Level level;
     level.id = d2d::rules::level_ids::kRockyWaste;
@@ -72,7 +94,9 @@ std::string fired(const GameData& data, std::string_view id, std::string_view sk
     auto& monster = pack.front();
     monster.id = 1;
     monster.skill = skill->second;
-    monster.mode = "S1";
+    monster.variant = variant;
+    monster.mode = variant < 0 ? "S1" : "SC";                             // a sequence, or a plain cast on its action frame
+    if (variant >= 0) monster.scheduled_action_ms = 80;
     monster.unit.mode_ms = 0;
     monster.seq_done = 0;
     monster.seq_once = false;
@@ -83,6 +107,12 @@ std::string fired(const GameData& data, std::string_view id, std::string_view sk
     for (std::uint32_t now = 40; now <= 4000 && shots.empty(); now += 40)
         static_cast<void>(monster_update(data, level, monster, foes, loop, now, 0.04f, crowd, shots, pack));
     return shots.empty() ? std::string{} : shots.front().info->name;
+}
+
+int knight_missile(const GameData& data, int variant) {
+    const auto name = fired(data, "doomknight3", "DoomKnightMissile", variant);
+    const auto found = data.missiles.find(name);
+    return found == data.missiles.end() ? -1 : found->second.id;
 }
 
 }  // namespace
@@ -102,6 +132,7 @@ int main(int argc, char** argv) try {
     assert(fired(*data, "unraveler4", "UnHolyBolt") == "unholybolt4");
     assert(fired(*data, "unraveler5", "UnHolyBolt") == "sanctuarycenter");
     assert(fired(*data, "fallenshaman5", "ShamanFire") == "shafire5");
+    assert(fired(*data, "doomknight3", "DoomKnightMissile", 3) == "undeadmissile4");
     std::puts("OK: a TransMissile cast's missile by its row (FUN_005cb0c0)");
     return 0;
 } catch (const std::exception& error) {

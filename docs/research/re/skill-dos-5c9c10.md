@@ -40,3 +40,7 @@ d2d: `missile_row_after` (ai.cpp); the loader takes each caster's row.
 The client's own missile for these casts was not traced. FUN_005d2090 (do
 132, the imps) does the same sum; its five rows are consecutive, and d2d's
 name arithmetic there is unchanged.
+
+The variant dos, FUN_005cdfb0 (do 148) and FUN_005ce0b0 (do 149), add the
+monster data byte +0xe and +0xf to the row the same way; the same script runs
+them for variants 0..3, and d2d's trailing digit agrees.
