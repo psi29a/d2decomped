@@ -605,9 +605,10 @@ flag 0x2000, set by what isn't traced.
   one more charge up to the level, the aurastats read at that count.
   FUN_005d8b10 and Leap Attack's strike FUN_005da660 are run by
   `tools/emu/frenzy_record.py` against `Fight::skill_swing`
-  (`tests/game/test_frenzy_record.cpp`): the strike takes no ResultFlags,
-  HitFlags or HitClass from its row (its hit class is the weapon's,
-  FUN_00623c20), only the knockback it sets itself.
+  (`tests/game/test_frenzy_record.cpp`). Frenzy's blow reads its row's
+  ResultFlags and HitClass. Only Leap Attack's strike takes no ResultFlags,
+  HitFlags or HitClass from its row: its hit class is the weapon's
+  (FUN_00623c20), and it sets its knockback itself.
 
 ### Target search, Fend, Impale, Holy Shield
 - **FUN_0056b7e0** walks the units in the rooms around the caster within

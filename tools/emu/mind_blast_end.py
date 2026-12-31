@@ -215,19 +215,19 @@ def mutation_check():
     game = Game()
     cases = list(gen(1000, 3))
     got = [game.answer(case) for case in cases]
-    wrong = [(c, g, model(c)) for c, g in zip(cases, got) if g != model(c)]
+    wrong = [(c, g, model(c)) for c, g in zip(cases, got, strict=True) if g != model(c)]
     need(not wrong, f"game.exe differs from the reading: {wrong[:3]}")
     print(f"ok: {len(cases)} Mind Blast conversion ends")
     for mutant in MUTANTS:
-        caught = sum(g != model(c, mutant) for g, c in zip(got, cases))
+        caught = sum(g != model(c, mutant) for g, c in zip(got, cases, strict=True))
         need(caught, f"mutant {mutant} was not caught")
         print(f"caught: {mutant}: {caught} cases")
     got = [game.answer(case, CONVERSION_END) for case in cases]
-    wrong = [(c, g, conversion_model(c)) for c, g in zip(cases, got) if g != conversion_model(c)]
+    wrong = [(c, g, conversion_model(c)) for c, g in zip(cases, got, strict=True) if g != conversion_model(c)]
     need(not wrong, f"game.exe differs from the reading of FUN_005d01a0: {wrong[:3]}")
     print(f"ok: {len(cases)} Conversion ends")
     for mutant in CONVERSION_MUTANTS:
-        caught = sum(g != conversion_model(c, mutant) for g, c in zip(got, cases))
+        caught = sum(g != conversion_model(c, mutant) for g, c in zip(got, cases, strict=True))
         need(caught, f"mutant {mutant} was not caught")
         print(f"caught: Conversion {mutant}: {caught} cases")
 
