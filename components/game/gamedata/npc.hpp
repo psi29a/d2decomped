@@ -71,6 +71,7 @@ struct Npc {
     std::optional<int> name_offset;      // objects.txt NameOffset: its hover name's height over its feet (FUN_00454f30)
     int automap = 0;                     // objects.txt AutoMap (+0x1bc) / MonStats2 automapCel (+0x118): its automap icon's cel, 0 none (FUN_00458dc0)
     bool interact = false;               // MonStats interact (flags bit 9): a white automap mark (FUN_00459bc0)
+    bool flying = false, in_town = false;   // MonStats flying / inTown (+0xc bits 14, 10): its shape (UnitShape::monster)
     // Its shape once a player's (+0xc4 bit 31): a pet's pattern, an interact row's own (FUN_00648580).
     [[nodiscard]] UnitShape owned_shape() const { return interact ? shape : shape.owned(); }
     UnitShape shape;                     // an NPC's collision (MonStats / MonStats2)

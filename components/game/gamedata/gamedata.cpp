@@ -272,12 +272,14 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.hc_idx = std::atoi(std::string(monstats.get(row, "hcIdx")).c_str());
     npc.id     = std::string(monstats.get(row, "Id"));
     npc.interact = monstats.get(row, "interact") == "1";
+    npc.flying = monstats.get(row, "flying") == "1";
+    npc.in_town = monstats.get(row, "inTown") == "1";
     npc.base_w = std::string(ms2.get(row2, "BaseW"));
     npc.composite_death = ms2.get(row2, "compositeDeath") == "1";
     npc.size_x = std::atoi(std::string(ms2.get(row2, "SizeX")).c_str());
     npc.size_y = d2d::rules::unit_size_y(int(d2d::rules::UnitType::kMonster), std::atoi(std::string(ms2.get(row2, "SizeY")).c_str()));   // FUN_006205a0
-    npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || monstats.get(row, "inTown") == "1") && monstats.get(row, "interact") != "1",
-                                   monstats.get(row, "flying") == "1", monstats.get(row, "opendoors") == "1");
+    npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || npc.in_town) && !npc.interact, npc.flying,
+                                   monstats.get(row, "opendoors") == "1");
     npc.light  = std::atoi(std::string(ms2.get(row2, "Light")).c_str());
     npc.light_colour = colour_cells([&](const std::string& column) { return ms2.get(row2, column); }, "light-r", "light-g", "light-b");
     npc.bleed  = std::atoi(std::string(ms2.get(row2, "bleed")).c_str());
