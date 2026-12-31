@@ -32,6 +32,7 @@
 namespace fs = std::filesystem;
 using namespace d2d::game;
 
+// Each dumped think through monster_update; skips without the MPQs.
 int main() try {
     static constexpr std::string_view kCases =
 #include "wussie_think_cases.inc"
@@ -75,7 +76,7 @@ int main() try {
                             .portal_x = 40 + off_x, .portal_y = 40 + off_y };
         constexpr std::uint32_t kNow = 40000;
         monster_update(*data, here, prisoner, player, rng, kNow, 0.04f, crowd, shots, pack);
-        const auto goal = [&](float at) { return int(std::floor(at * 5)); };
+        const auto goal = [&](float coord) { return int(std::floor(coord * 5)); };
         switch (kind) {
         case 0:   // walk at the portal
             assert(prisoner.mode == "WL" && goal(prisoner.unit.goal_x) == 40 + off_x && goal(prisoner.unit.goal_y) == 40 + off_y);

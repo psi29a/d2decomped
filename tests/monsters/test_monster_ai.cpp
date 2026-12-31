@@ -344,13 +344,13 @@ int main() try {
             // Ancient AI scratch flag update (FUN_005ef1f0; tools/emu/ancient_flag.py
             // --dump: flags, mask, set, game.exe's flags after).
             {
-                struct FlagCase { std::uint32_t flags, mask; int on; std::uint32_t after; };
+                struct FlagCase { std::uint32_t flags, mask; int set_bit; std::uint32_t after; };
                 static constexpr FlagCase kCases[] = {
 #include "ancient_flag_cases.inc"
                 };
-                for (const auto& [before, mask, on, after] : kCases) {
+                for (const auto& [before, mask, set_bit, after] : kCases) {
                     std::uint32_t flags = before;
-                    d2d::rules::ancient_flag_apply(flags, mask, on != 0);
+                    d2d::rules::ancient_flag_apply(flags, mask, set_bit != 0);
                     assert(flags == after);
                 }
             }

@@ -247,6 +247,7 @@ def w8(e, addr, val):
 
 
 def run_oracle(cases, e=None):
+    """Each case's answer from game.exe's own FUN_005ef320 / FUN_005ef620."""
     e = e or open_emu()
     # Verify MonAI table search types for Wussie (131), BaalThrone (134), BaalToStairs (138).
     assert e.r32(ADDR_MONAI + 131 * 16) == 2
@@ -324,6 +325,7 @@ def run_oracle(cases, e=None):
         return 0
 
     def on_cast(ev):
+        """FUN_005dead0 hooked: record which cast it was."""
         skill_id = ev.arg(1)
         if skill_id == SKILL_BAAL_WAVE:
             # FUN_005ef210: mode 10 (S3) at no unit, 13 subtiles south of him.
@@ -506,6 +508,7 @@ def mutation_check(cases):
     mark = e.brk
 
     def differs(_):
+        """Whether the mutant's answers differ."""
         e.brk = mark
         return run_oracle(cases, e) != want
 
@@ -513,6 +516,7 @@ def mutation_check(cases):
 
 
 def main():
+    """Check, dump, break or mutation-check."""
     args = sys.argv[1:]
     dump = "--dump" in args
     broken = "--break" in args

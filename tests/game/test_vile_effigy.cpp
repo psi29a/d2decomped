@@ -28,6 +28,7 @@
 namespace fs = std::filesystem;
 using namespace d2d::game;
 
+// Each dumped effigy through vile_effigy; skips without the MPQs.
 int main() try {
     static constexpr std::string_view kCases =
 #include "vile_effigy_cases.inc"

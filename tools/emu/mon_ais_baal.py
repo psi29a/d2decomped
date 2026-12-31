@@ -36,6 +36,7 @@ def answers(e, ais, cases, seed):
 
 
 def main():
+    """Check Baal's and the Ancient's cases, or mutation-check."""
     args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--all"]
     cases = int(args[0]) if args else 2000
     seed = int(args[1]) if len(args) > 1 else 1
@@ -44,6 +45,7 @@ def main():
     if "--mutation-check" in sys.argv:
         mark = e.brk
         def run(start):
+            """Each case of these AIs through game.exe."""
             e.brk = mark
             return answers(e, ("Ancient",) if start == 0x5eeb70 else THINKS[:2], 400, seed)
         before = {start: run(start) for start, _ in MUTATED}

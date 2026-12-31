@@ -32,10 +32,12 @@ def answers(e, cases, seed):
 
 
 def differs(e):
+    """Whether a case's flags after aren't the set or cleared mask."""
     return any(after != (flags | mask if on else flags & ~mask) for flags, mask, on, after in answers(e, 100, 1))
 
 
 def main():
+    """Check, dump or mutation-check."""
     e = emu.Emu()
     if "--mutation-check" in sys.argv:
         return 1 if branch_mutants.check(e, ((0x5ef1f0, 27),), lambda _: differs(e)) else 0

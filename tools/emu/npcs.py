@@ -118,6 +118,7 @@ def mutation_check(seed):
     want = dump(drlg.boot(), seed, 80, 40)
 
     def differs(_):
+        """Whether the flipped Vendor branch changes the town's lines."""
         e = drlg.boot()
         branch_mutants.flip(e, at[0])
         return dump(e, seed, 80, 40) != want

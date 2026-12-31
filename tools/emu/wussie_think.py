@@ -17,10 +17,8 @@ game.exe's answers for tests/game/test_wussie_think.cpp.
 """
 # gaps-runs: FUN_005ee3c0
 import random
-import struct
 import sys
 
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 import branch_mutants
 import emu
@@ -31,6 +29,7 @@ CUR = {}
 
 
 def install(e):
+    """Hook the think's world calls and record them."""
     cur = CUR
     def out(*item): cur["out"].append(item); return 0
     def portal(e):
@@ -59,6 +58,7 @@ def install(e):
 
 
 def setup(rng):
+    """A random scene around the caged prisoner."""
     near = lambda: rng.choice((rng.randint(-4, 4), rng.randint(-15, 15)))
     return {"portal": rng.random() < 0.6, "left": rng.random() < 0.15, "dx": near(), "dy": near(),
             "player": rng.random() < 0.7, "broken": rng.random() < 0.5, "listed": rng.random() < 0.3,
@@ -66,6 +66,7 @@ def setup(rng):
 
 
 def run_game(e, s):
+    """One think through FUN_005ee3c0: its calls and seed."""
     def alloc(n): a = e.alloc(n); e.mu.mem_write(a, bytes(n)); return a
     def unit(kind, x, y):
         u, path = alloc(0x200), alloc(0x80)
@@ -107,7 +108,7 @@ def rule(s):
 
 def outcome(s, out, seed):
     """game.exe's calls in the rule's terms."""
-    kind, n, x, y = "none", 0, 0, 0
+    kind, n, x = "none", 0, 0
     opened = listed = cried = helps = 0
     for item in out:
         k = item[0]
@@ -127,6 +128,7 @@ KINDS = ("walk", "wander", "idle", "gone")
 
 
 def differs(e, cases, seed, dumped=None):
+    """The first case where game.exe and the rule part, or None."""
     rng, mark = random.Random(seed), e.brk
     for case in range(cases):
         e.brk = mark

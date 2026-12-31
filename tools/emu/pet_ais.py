@@ -664,6 +664,7 @@ def install(e):
 
 
 def run_game(e, s, addr, rng_moves):
+    """One case through game.exe's think: its calls and answer."""
     def alloc(n): a = e.alloc(n); e.mu.mem_write(a, bytes(n)); return a
     data = alloc(0x1000)                                                  # the excel tables: their counts
     e.w32(0x744304, data); e.w32(data + 0xba0, SKILLS); e.w32(data + 0xb98, alloc(0x23c * SKILLS)); e.w32(data + 0xb6c, 1000)
@@ -751,6 +752,7 @@ def dump_case(ai, s, out, ctrl, seed):
 
 
 def check(e, ai, cases, rng, dumped=None, every=None):
+    """An AI's cases through game.exe against the Python rule."""
     addr, port, cls = AIS[ai]
     mark, bad, kinds = e.brk, 0, {}
     for case in range(cases):
@@ -806,6 +808,7 @@ def mutation_check(e):
 
 
 def main():
+    """Check the AIs asked for, dump them or mutation-check."""
     args = [a for i, a in enumerate(sys.argv[1:], 1)
             if not a.startswith("--") and not a.endswith(".inc") and sys.argv[i - 1] != "--all"]
     which = args[0] if args else "all"

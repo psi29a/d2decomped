@@ -34,6 +34,7 @@ void expect(bool holds, const char* what) {
 struct Replay {
     std::vector<std::string> calls;
     std::size_t next = 0;
+    // The next logged call's numbers; it must be of `kind`.
     std::vector<int> call(char kind) {
         expect(next < calls.size(), "call");
         std::istringstream fields(calls[next++]);
@@ -44,24 +45,30 @@ struct Replay {
         for (int value = 0; fields >> value;) values.push_back(value);
         return values;
     }
+    // A move (FUN_005a7c20) as game.exe asked it; answers whether it found a path.
     bool try_move(const d2d::rules::MercMove& move) {
         const auto want = call('m');
         expect(move.mode == want[2] && move.unit == want[3] && move.type == want[4] && move.pct == want[5] && move.steps == want[6], "calls");
         expect(move.unit != 0 || move.mode == 0 || ((move.x & 0xffff) == want[0] && (move.y & 0xffff) == want[1]), "calls");
         return want[7] != 0;
     }
+    // A follow (FUN_005e3ea0), answered from the case.
     bool follow(int mode, bool run, int pct, int reach) {
         const auto want = call('f');
         expect(mode == want[0] && int(run) == want[1] && pct == want[2] && reach == want[3], "calls");
         return want[4] != 0;
     }
+    // Follow or fight (FUN_005e45d0), answered from the case.
     bool decide(PetUnit foe, bool melee, bool stay, int reach) {
         const auto want = call('d');
         expect(int(foe) == want[0] && int(melee) == want[1] && int(stay) == want[2] && reach == want[3], "calls");
         return want[4] != 0;
     }
+    // The teleport into the owner's room (FUN_00554ea0).
     bool teleport() { return call('t')[0] != 0; }
+    // The Shadow Warrior's hands: nothing to log.
     void give_hands() {}
+    // A stand of -7 frames, which the tail reads as "followed".
     [[nodiscard]] PetAct followed() const { return { .kind = PetAct::Kind::stand, .frames = -7 }; }
 };
 
@@ -145,6 +152,7 @@ void run_case(const std::string& line) {
 
 }  // namespace
 
+// The committed cases, or `--cases <file>`'s.
 int main(int argc, char** argv) try {
     static constexpr std::string_view kCases =
 #include "pet_ais_cases.inc"

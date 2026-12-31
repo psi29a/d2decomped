@@ -23,6 +23,7 @@ def branches(e, start, size):
 
 
 def flip(e, at):
+    """Flip bit 0 of the byte at `addr` in the emulator's game.exe."""
     old = bytes(e.mu.mem_read(at, 1))
     e.mu.mem_write(at, bytes([old[0] ^ 1]))
     e.mu.ctl_remove_cache(at, at + 1)

@@ -35,6 +35,7 @@ static constexpr AiCase kAis[] = {
 #include "mon_ais_names.inc"
 };
 
+// The name of the AI a case line's first number indexes.
 std::string_view ai_of(int index) { return kAis[std::size_t(index)].name; }
 
 // One case line, asserting on the first difference.
@@ -191,6 +192,7 @@ void run_case(const std::string& line) {
 
 }  // namespace
 
+// The committed cases, or `--cases <file>`'s.
 int main(int argc, char** argv) try {
     static const std::string_view kCases[] = {   // not constexpr: their lengths pass the step limit
 #include "mon_ais3_cases.inc"

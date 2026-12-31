@@ -21,10 +21,9 @@ for tests/game/test_vile_effigy.cpp, which runs d2d's vile_effigy on them.
 """
 # gaps-runs: FUN_005fc860
 import random
-import struct
 import sys
 
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_EDX
 
 import branch_mutants
 import emu
@@ -34,9 +33,13 @@ CUR = {}
 
 
 def install(e):
+    """Hook what stands in for spawning, stats and links."""
     cur = CUR
-    def reg(r): return e.mu.reg_read(r)
+    def reg(r):
+        """A register's value."""
+        return e.mu.reg_read(r)
     def count(e):                                                    # FUN_0058f380(ECX him, EDX &him; &count, fn)
+        """The live effigies the gate counts."""
         e.w32(e.arg(0), cur["s"]["alive"]); return 0
     e.hook(0x58f380, count, 2)
     e.hook(0x552fd0, lambda e: cur["linked"] if cur["s"]["linked"] else 0, 0)
@@ -48,6 +51,7 @@ def install(e):
     e.hook(0x620bb0, lambda e: cur["room"], 1)
     e.hook(0x463740, lambda e: int(cur["s"]["room"]), 1)
     def spawn(e):                                                    # FUN_005b2f20(ECX game, EDX room; x, y, class, mode, -1, 0)
+        """The spawn: record where, answer the new unit."""
         cur["log"].append(("spawn", e.arg(0), e.arg(1), e.arg(2), e.arg(3)))
         return cur["clone"] if cur["s"]["spawns"] else 0
     e.hook(0x5b2f20, spawn, 6)
@@ -62,6 +66,7 @@ def install(e):
 
 
 def setup(rng):
+    """A random scene for one effigy."""
     spot = lambda: (rng.randint(100, 30000), rng.randint(100, 30000))
     s = {"alive": int(rng.random() < 0.15), "linked": rng.random() < 0.25, "linked_dying": rng.random() < 0.5,
          "target": rng.random() < 0.75, "target_type": rng.choice((0, 1, 2, 4)), "room": rng.random() < 0.9,
@@ -73,11 +78,15 @@ def setup(rng):
 
 
 def run_game(e, s):
-    def alloc(n): a = e.alloc(n); e.mu.mem_write(a, bytes(n)); return a
+    """One case through game.exe's FUN_005fc860."""
+    def alloc(n):
+        """Zeroed emulator memory."""
+        a = e.alloc(n); e.mu.mem_write(a, bytes(n)); return a
     data, game, ctrl = alloc(0x1000), alloc(0x100), alloc(0x40)
     e.w32(0x744304, data); e.w32(data + 0xa80, 0x2c0)
     paths = {}
     def unit(kind, pos):
+        """A unit with its path at a spot."""
         u, path = alloc(0x200), alloc(0x80)
         e.w32(u, kind); e.w32(u + 0x2c, path)
         if kind in (2, 4): e.w32(path + 0xc, pos[0]); e.w32(path + 0x10, pos[1])
@@ -93,6 +102,7 @@ def run_game(e, s):
 
 
 def rule(s):
+    """What the effigy should be, from the scene."""
     seed = Seed(*s["seed"])
     if s["alive"] or (s["linked"] and not s["linked_dying"]): return (0, [], 0, s["count"], s["seed"])
     at = s["foe"] if s["target"] else s["self"]
@@ -123,6 +133,7 @@ def differs(e, cases, seed, dumped=None):
 
 
 def main():
+    """Check, dump or mutation-check."""
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
     cases = int(args[0]) if args else 5000
     seed = int(args[1]) if len(args) > 1 else 1

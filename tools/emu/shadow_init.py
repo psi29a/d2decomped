@@ -240,6 +240,7 @@ def differs(e, cases, seed):
 
 
 def main():
+    """Check, dump or mutation-check."""
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
     cases = int(args[0]) if args else 2000
     rng = random.Random(int(args[1]) if len(args) > 1 else 1)

@@ -101,6 +101,7 @@ MODE_ACT = {0: "die", 4: "a1", 5: "a2", 7: "sc", 8: "s1", 9: "s2", 10: "s3", 11:
 
 
 def setup(rng, ai):
+    """A random scene for one think of the case's AI."""
     s = {"ai": ai, "diff": rng.randint(0, 2), "frame": rng.randint(100, 5000)}
     s["seed"] = (rng.getrandbits(32), rng.getrandbits(32))
     s["target"] = True                                                     # search types 1 / 4: none found, no think (FUN_005b1650)
@@ -807,6 +808,7 @@ def dump_case(s, act, pace, effects, asks, ctrl, seed):
 
 
 def check(e, ai, cases, rng, dumped, every=None):
+    """Each case run through game.exe; the lines d2d replays."""
     mark, kinds = e.brk, {}
     for _ in range(cases):
         e.brk = mark
@@ -823,6 +825,7 @@ def check(e, ai, cases, rng, dumped, every=None):
 
 
 def main():
+    """Check, or write every case for test_mon_ais."""
     args = [a for i, a in enumerate(sys.argv[1:], 1)
             if not a.startswith("--") and not a.endswith(".inc") and sys.argv[i - 1] != "--all"]
     which = args[0] if args else "all"

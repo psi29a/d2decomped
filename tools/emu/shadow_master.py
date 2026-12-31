@@ -558,6 +558,7 @@ def mutation_check():
     install(e)
 
     def differs(start):
+        """Whether the mutant's answers differ."""
         if start != 0x5eb6d0: return think_differs(e, 600, 1)
         return scan_check(scans, 300, random.Random(1)) != 0
 
@@ -566,6 +567,7 @@ def mutation_check():
 
 
 def main():
+    """Check, dump or mutation-check."""
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
     cases = int(args[0]) if args else 2000
     rng = random.Random(int(args[1]) if len(args) > 1 else 1)
