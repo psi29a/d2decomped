@@ -648,7 +648,8 @@ flag 0x2000, set by what isn't traced.
   FUN_005daa40: **calc2** % (par6 − dm34) of the time the weapon loses
   **calc3** durability (stat 72; at 0 FUN_0055f850 breaks it), or, for a
   throwing weapon (FUN_006289f0), one of its quantity (stat 70,
-  FUN_0056c3f0).
+  FUN_0056c3f0). The start is run by `tools/emu/impale_start.py` against
+  `Fight::skill_swing` (`tests/game/test_impale_start.cpp`).
 - **Holy Shield**, start 36, do 18 (FUN_005c9480; anim SC): the holyshield
   state (0x65) for auralencalc (ln12) ticks, its aurastats (toblock =
   dm56) via FUN_005c6cc0, FUN_005c6dc0's part, the skill and level in
