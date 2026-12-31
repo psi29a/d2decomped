@@ -1856,6 +1856,12 @@ wall orientations 10 / 11, FUN_0066e160); act 1's are all 'b'. d2d:
 (`Level::warp_spot`; none, the warp is not taken). Differential:
 `tools/emu/sk_tele_spot.py warp` (README), `tests/game/test_warp_arrival.cpp`.
 
+The pets come last: FUN_00554ea0 puts the player on the spot it found in the
+room and only then calls FUN_005754b0 with that spot. d2d builds a level's
+rooms and their objects as the player arrives and then moves the player off
+them, so `World::arrive` moves the pets and the party after that
+(`tests/game/test_pet_arrival_spot.cpp`).
+
 When: C->S 0x13 on the tile unit (`FUN_00548b00` case 5):
 `FUN_00641530(player, tile unit)` (`rules::unit_distance`; the player's
 size 2, a warp unit's 0: `FUN_00620510` has no case 5) under 5 takes it at
