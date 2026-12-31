@@ -7,11 +7,11 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
-#include <missiles.hpp>
 #include <character.hpp>
 #include <d2s.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
+#include <missiles.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>

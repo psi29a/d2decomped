@@ -37,6 +37,7 @@ Hooked (external world inputs and terminal sinks only):
 - 0x57ec10 (to-hit result), 0x57b7d0 (SrcDam weapon add), 0x57dbf0 (hit sink), 0x57d4f0
 """
 # gaps-runs: 0x5d7e10 0x5d7ce0 0x5d7c40
+# gaps-runs: 0x45c3e0 0x56b3e0 0x56b770 0x56b7e0 0x56c8e0 0x56e0c0 0x56e170 0x56e6f0 0x5d3da0 0x6492a0
 import sys
 from dataclasses import dataclass
 
