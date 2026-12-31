@@ -257,6 +257,33 @@ void rules_checks() {
         assert(shield.absorbed == 64);
         assert(foe.blows[0].damage == 0 && foe.blows[0].frac == 64);
     }
+    // Cyclone Armor and the shield on one 100-point fire field, rolled or all moved in: each writes what it leaves
+    // back in the record (FUN_005c87a0, FUN_005ca6c0), so the later one sees that alone.
+    for (const bool moved : { false, true })
+        for (const bool armor_first : { true, false }) {
+            rules::Taken taken;
+            taken.hit = true;
+            taken.raw = 0;
+            taken.damage = taken.elemental = 100;
+            taken.element_dealt[0] = 100;
+            taken.element_fine[0] = 100 * 256;
+            (moved ? taken.element_moved[0] : taken.element_raw[0]) = moved ? 100 * 256 : 100;
+            Foe foe;
+            foe.fighter = {};
+            foe.take(taken);
+            assert(foe.blows.size() == 1);
+            int pool = 70 * 256;
+            rules::EnergyShield shield{ 50, 16, 1'000 * 256 };
+            const auto armor = [&] { return rules::absorb_blows(foe.blows, pool, true); };
+            const int before = armor_first ? armor() : 0;
+            rules::energy_shield_blows(foe.blows, shield);
+            const int after = armor_first ? 0 : armor();
+            const auto& blow = foe.blows[0];
+            const int left = blow.damage * 256 + blow.frac;
+            if (armor_first) assert(before == 70 * 256 && pool == 0 && shield.absorbed == 15 * 256 && left == 15 * 256);
+            else assert(shield.absorbed == 50 * 256 && after == 50 * 256 && pool == 20 * 256 && left == 0 && !blow.marked);
+            assert(shield.mana == 1'000 * 256 - shield.absorbed);
+        }
     std::puts("OK: Energy Shield on the raw field, then the resistance (rules)");
 }
 

@@ -516,6 +516,12 @@ void settle_blow(StruckBlow& blow, std::int64_t old) {
     blow.physical = int(std::max<std::int64_t>(fine, 0) >> 8);
 }
 
+// What an absorb left of an element's field (FUN_005c87a0, FUN_005ca6c0 write it back in the record): the next one's.
+static void keep_field(StruckBlow::Part& part, int field) {
+    part.raw = field >> 8;
+    part.moved = field & 255;
+}
+
 // A state's absorb pool on the frame's blows: FUN_0057c1e0 raises state event 0xb
 // (FUN_005c0c30, 0x57c2fc) on each record before it sums the total +0x4c, so the
 // pool empties record by record in landing order and each blow loses only its own
@@ -541,7 +547,7 @@ void settle_blow(StruckBlow& blow, std::int64_t old) {
 int absorb_blows(std::span<StruckBlow> blows, int& pool, bool elemental) {
     int taken = 0;
     for (auto& blow : blows) {
-        if (elemental && std::ranges::any_of(std::array{ 0, 1, 2 }, [&](int type) { return blow.parts[std::size_t(type)].raw > 0; })) {
+        if (elemental && std::ranges::any_of(std::array{ 0, 1, 2 }, [&](int type) { const auto& part = blow.parts[std::size_t(type)]; return part.raw > 0 || part.moved > 0; })) {
             std::int64_t total = blow_total(blow);
             for (const int type : { 0, 2, 1 }) {   // fire, cold, lightning
                 auto& part = blow.parts[std::size_t(type)];
@@ -554,6 +560,7 @@ int absorb_blows(std::span<StruckBlow> blows, int& pool, bool elemental) {
                 blow.elemental = std::max(blow.elemental + (std::max(fine, 0) >> 8) - part.dealt, 0);
                 part.dealt = std::max(fine, 0) >> 8;
                 part.fine = fine;
+                keep_field(part, field - cut);
                 taken += cut;
             }
             store_total(blow, total);
@@ -751,6 +758,7 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
             }
             part.dealt = std::max(fine, 0) >> 8;
             part.fine = fine;
+            keep_field(part, field - cut);
         }
         // The table's last three rows, the life, mana and stamina drains (+0x38, +0x3c, +0x40), flagged: only when no
         // player or hireling strikes, and only a monster's record carries them. The total (+0x4c) holds the life drain.
