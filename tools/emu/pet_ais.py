@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The pets' thinks but NecroPet's (docs/research/re/pet-ai.md) against ports.
 
-    uv run python pet_ais.py <ai|all> [cases] [seed] [--dump]
+    uv run python pet_ais.py <ai|all> [cases] [seed] [--dump tests/pet_ais_cases.inc]
+    uv run python pet_ais.py all 3000 7 --all cases.txt && test_pet_thinks --cases cases.txt
+    uv run python pet_ais.py --mutation-check
 
 Each think runs natively in game.exe on random setups. What it reads comes
 from the setup: the owner (or none), town, levels, the foes the searches
@@ -14,12 +16,19 @@ Following (FUN_005e3ea0) and the follow-or-fight test (FUN_005e45d0) are
 necropet.py's; here they're logged and answer from the setup. The moves
 run natively down to FUN_005a7c20 (logged with the path ctx), skills
 (FUN_005dead0 / FUN_005de000) and stands / waits are logged. The port
-below each must give the same log, AI control and seed. Prints `ok`.
+below each must give the same log, AI control and seed. `--all` writes every
+case's game.exe answers for d2d's own rules::*_think (tests/monsters/
+test_pet_thinks.cpp; the .inc keeps a few of each). Prints `ok`.
 """
+# gaps-runs: FUN_005e9e60 FUN_005ea2b0 FUN_005ea3d0 FUN_005ea540 FUN_005ea980 FUN_005ead50 FUN_005eafa0
+# gaps-runs: FUN_005ec6c0 FUN_005ec8c0 FUN_005ecbc0 FUN_005ecc10 FUN_005ecee0 FUN_005ed2a0 FUN_005ed730 FUN_005ed9e0
+# gaps-runs: FUN_005ddfc0 FUN_005de200 FUN_005de4e0 FUN_005de6f0 FUN_005deb60 FUN_005ded20 FUN_005defe0 FUN_005df530
 import random
 import struct
 import sys
 
+from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 import emu
@@ -685,7 +694,7 @@ def run_game(e, s, addr, rng_moves):
     e.mu.mem_write(row + 0x82, struct.pack("<hh", r["x82"], r["x84"]))
     CUR.update(blank=alloc(0x200), has={0} if s["pet_attack"] else set(), s=s, out=[], ctx={"type": 0, "pct": 0, "steps": 0}, units=units, names=names, room=room, moves=rng_moves,
                follow=list(s["follow"]), decide=list(s["decide"]))
-    e.call(addr, params, ecx=game, edx=pet)
+    e.call(addr, params, ecx=game, edx=pet, limit=2_000_000, require_return=True)
     return CUR["out"], [e.r32(ctrl + 0x14 + 4 * k) for k in range(3)], (e.r32(pet + 0x20), e.r32(pet + 0x24))
 
 
@@ -742,7 +751,7 @@ def dump_case(ai, s, out, ctrl, seed):
     return " ".join(map(str, nums)) + " | " + " ; ".join(calls) + " | " + " ".join(map(str, tail))
 
 
-def check(e, ai, cases, rng, dumped=None):
+def check(e, ai, cases, rng, dumped=None, every=None):
     addr, port, cls = AIS[ai]
     mark, bad, kinds = e.brk, 0, {}
     for case in range(cases):
@@ -755,6 +764,7 @@ def check(e, ai, cases, rng, dumped=None):
         want = (p.out, [v & MASK for v in p.ctrl], (p.seed.lo, p.seed.hi))
         kind = got[0][-1][0] if got[0] else "-"
         kinds[kind] = kinds.get(kind, 0) + 1
+        if every is not None: every.write(dump_case(ai, s, got[0], got[1], got[2]) + "\n")
         if dumped is not None and got == want and len(dumped.setdefault(ai, {})) < 16:
             key = (tuple(x[0] for x in p.out), tuple(x[3] for x in p.out if x[0] == "move"))
             if key not in dumped[ai]: dumped[ai][key] = dump_case(ai, s, p.out, want[1], want[2])
@@ -766,15 +776,70 @@ def check(e, ai, cases, rng, dumped=None):
     return bad
 
 
+# The mutation check's targets: each function (entry, size) and the AI whose think runs it.
+MUTATED = ((0x5ed730, 681, "bear"), (0x5ecee0, 953, "spiritwolf"), (0x5ed2a0, 1131, "fenris"), (0x5ed9e0, 538, "totem"),
+           (0x5ec6c0, 501, "vines"), (0x5ec8c0, 682, "carrion"), (0x5ecbc0, 77, "raven"), (0x5eafa0, 1140, "shadowwarrior"),
+           (0x5ead50, 421, "shadowwarrior"), (0x5ea2b0, 282, "sentry"), (0x5ea3d0, 310, "sentry"),
+           (0x5ea980, 405, "deathsentry"), (0x5ea540, 595, "bladecreeper"))
+
+
+def branches(e, start, size):
+    """The conditional jumps of a function: (address of the opcode byte that holds the condition)."""
+    for insn in Cs(CS_ARCH_X86, CS_MODE_32).disasm(bytes(e.mu.mem_read(start, size)), start):
+        if 0x70 <= insn.bytes[0] <= 0x7f: yield insn.address
+        elif insn.bytes[0] == 0x0f and 0x80 <= insn.bytes[1] <= 0x8f: yield insn.address + 1
+
+
+def differs(e, ai, cases, seed):
+    """Whether the port and game.exe disagree on one of `cases` setups (a mutant that only crashes doesn't count)."""
+    addr, port, cls = AIS[ai]
+    rng, mark = random.Random(seed), e.brk
+    for _ in range(cases):
+        e.brk = mark
+        s = setup(rng, cls)
+        move_seed = rng.getrandbits(32)
+        try:
+            got = run_game(e, s, addr, random.Random(move_seed))
+        except (UcError, RuntimeError, IndexError, KeyError):
+            return False
+        p = Port(s, random.Random(move_seed))
+        port(p)
+        if got != (p.out, [v & MASK for v in p.ctrl], (p.seed.lo, p.seed.hi)): return True
+    return False
+
+
+def mutation_check(e):
+    """One inverted branch (or constant) in each listed function's own body must change what the think does."""
+    missed = 0
+    for start, size, ai in MUTATED:
+        # FUN_005ecbc0 has no branch: its move mode (the push 2 at LAB_005ecbe0) instead.
+        for at in ((0x5ecbe1,) if start == 0x5ecbc0 else branches(e, start, size)):
+            old = bytes(e.mu.mem_read(at, 1))
+            e.mu.mem_write(at, bytes([old[0] ^ 1])); e.mu.ctl_remove_cache(at, at + 1)
+            caught = differs(e, ai, 400, 1)
+            e.mu.mem_write(at, old); e.mu.ctl_remove_cache(at, at + 1)
+            if caught:
+                print(f"mutant {start:08x} (bit 0 of {at:08x} flipped): caught by {ai}")
+                break
+        else:
+            print(f"mutant {start:08x}: none caught"); missed += 1
+    return missed
+
+
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
+    args = [a for i, a in enumerate(sys.argv[1:], 1)
+            if not a.startswith("--") and not a.endswith(".inc") and sys.argv[i - 1] != "--all"]
     which = args[0] if args else "all"
     cases = int(args[1]) if len(args) > 1 else 2000
     rng = random.Random(int(args[2]) if len(args) > 2 else 1)
     e = emu.Emu()
     install(e)
+    if "--mutation-check" in sys.argv:
+        return 1 if mutation_check(e) else 0
     dumped = {} if "--dump" in sys.argv else None
-    bad = sum(check(e, ai, cases, rng, dumped) for ai in (AIS if which == "all" else [which]))
+    every = open(sys.argv[sys.argv.index("--all") + 1], "w") if "--all" in sys.argv else None
+    bad = sum(check(e, ai, cases, rng, dumped, every) for ai in (AIS if which == "all" else [which]))
+    if every is not None: every.close()
     if dumped is not None:
         with open(sys.argv[sys.argv.index("--dump") + 1], "w") as f:
             f.write("// tools/emu/pet_ais.py --dump: game.exe's own pet thinks (see the script).\nR\"(\n")
