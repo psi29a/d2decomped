@@ -1199,7 +1199,11 @@ Not traced here: Fade's stat 109 (`curse_resistance`) and stat 162
   without ammo (`FUN_0056c4e0`).
 - **The ammo** (`FUN_0056c4e0` / `FUN_0056c3f0`, players only): with a
   bow / crossbow (ItemTypes 27 / 35) the ammo or throwable in hand 4,
-  else hand 5; with any other weapon, the weapon itself. `FUN_0056c310`
+  else hand 5; with any other weapon, the weapon itself. The client's check
+  is `FUN_004c54f0` (yes with no weapon), and Attack's start `FUN_004c5f30`
+  asks it for a bow or crossbow (`FUN_0064f460`), else refuses a throwing
+  potion. V (`tools/emu/ammo_pick.py`, test_ammo_pick: one weapon at most).
+  `FUN_0056c310`
   takes 1 off its quantity (stat 70; `sub` then `jns`: below 0 it writes
   0, and INT_MIN wraps to INT_MAX and stays), queues the replenish timer
   (`FUN_00558580`, items.md), puts its durability (stat 0x48) back at the
