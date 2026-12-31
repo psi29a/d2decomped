@@ -993,7 +993,11 @@ stands (range none); d2d walked up and swung instead. Not ported: the mode
   an entry with an item pays one charge and no mana (FUN_0056bec0: the
   stat on the item, else in its sockets, FUN_0065c820; left - 1, at least
   0; stat packet 0x3e). FUN_005531c0 there is the unit's client, not a
-  sound. `Fight::pay`.
+  sound. `Fight::pay`. A max outside 1..255 is refused: nothing written, 0
+  returned (0x56bf61). left is held to the max. `FUN_0056bfe0` hands that 0 on
+  and its callers drop it, after the cast: a max of 0 with charges left casts
+  for ever (bugs.md #174). `tools/emu/charge_spend.py`,
+  `d2d::game::use_charge`, test_charge_spend.
 - Usable (FUN_00647840): the entry's item still in the inventory with the
   stat nonzero, checked when the cast is paid for: an entry gone between
   the click and the swing (used up, unequipped, the weapons swapped) casts

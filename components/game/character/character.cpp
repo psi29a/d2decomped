@@ -245,7 +245,7 @@ std::vector<ChargedSkill> charged_skills(const std::vector<d2d::d2s::Item>& item
 bool use_charge(std::vector<d2d::d2s::Item>& items, const ChargedSkill& entry) {
     const auto spend = [&](d2d::d2s::Item& holder) {
         for (auto& prop : holder.props)
-            if (const auto had = charged_skill(entry.item, prop); prop.stat == d2d::d2s::kChargedSkill && had.skill == entry.skill && had.level == entry.level && had.left > 0) {
+            if (const auto had = charged_skill(entry.item, prop); prop.stat == d2d::d2s::kChargedSkill && had.skill == entry.skill && had.level == entry.level && had.left > 0 && had.max > 0) {   // FUN_0056bec0: max 1..255
                 prop.value = had.max << 8 | std::min(had.left - 1, had.max);
                 return true;
             }
