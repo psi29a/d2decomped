@@ -22,7 +22,6 @@
 #include <cstdio>
 #include <exception>
 #include <string>
-#include <utility>
 #include <vector>
 
 using namespace d2d::game;
