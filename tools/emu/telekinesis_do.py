@@ -64,14 +64,13 @@ class Game:
         self.records = []
         e.mu.mem_write(self.caster, bytes(0x400))
         e.mu.mem_write(self.target, bytes(0x400))
-        e.w32(self.target, 1)
-        e.w32(self.target + 0x10, CORPSE if dead else 1)
-        e.w32(self.caster + 4, 1)                        # a Sorceress
-        e.w32(self.caster + 0x20, seed)
-        e.w32(self.caster + 0x24, 666)
+        caster, target = e.view("unit", self.caster), e.view("unit", self.target)
+        target.type, target.mode = 1, CORPSE if dead else 1
+        caster["class"] = 1                              # a Sorceress
+        caster.seed_low, caster.seed_high = seed, 666
         done = e.call(DO, TELEKINESIS, level, ecx=self.game, edx=self.caster, limit=5_000_000)
         need(len(self.records) <= 1, "more than one hit")
-        return done, self.records[0] if self.records else None, (e.r32(self.caster + 0x20), e.r32(self.caster + 0x24))
+        return done, self.records[0] if self.records else None, (caster.seed_low, caster.seed_high)
 
 
 def cases(game):
