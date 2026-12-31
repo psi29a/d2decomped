@@ -36,6 +36,7 @@ Hooked (external world inputs, stat accessors, and terminal damage sink only):
 - 0x63e990 / 0x63e9f0 / 0x63edc0 / 0x451f80 / 0x554010 / 0x554de0 / 0x554200 / 0x64e260
 - 0x56b9c0 (damage delivery: runs native FUN_0057c6c0 hostility gate on allies, records hit)
 """
+# gaps-runs: 0x5d3e80 0x5d3da0 0x56e170 0x56e0c0 0x56b7e0 0x56b770 0x6492a0 0x56b3e0 0x5d3cb0 0x57c6c0 0x681ef0
 import sys
 from dataclasses import dataclass
 
