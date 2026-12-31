@@ -326,6 +326,18 @@ struct Fight {
         // Each item's stat 151 at a skill, as last seen: a change is the stat callback's (FUN_0055b800 case 0x97).
         struct GearAuraSource { int skill = 0, item = -1; bool merc = false; int value = 0; };
         std::vector<GearAuraSource> gear_aura_sources;
+        // The States.txt rows its gear's stat 98 holds on the player (`merc` false) and the merc, and the lists they come
+        // from as last seen (Fight::gear_states_worn); `stamp`: when the list went on (Item::set_stamp).
+        struct GearState { int row = 0; bool merc = false; friend bool operator==(const GearState&, const GearState&) = default; };
+        std::vector<GearState> gear_states;
+        struct GearStateSource {
+            int row = 0, item = -1;
+            bool merc = false;
+            std::uint32_t stamp = 0;
+            int value = 0;
+            friend bool operator==(const GearStateSource&, const GearStateSource&) = default;
+        };
+        std::vector<GearStateSource> gear_state_sources;
         // The order its gear's event hooks were filed in, the player's and the merc's (rules::file_hooks).
         d2d::rules::HookFiling hook_filing, merc_hook_filing;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one
@@ -965,17 +977,19 @@ struct Fight {
     // subtiles of its holder, at the holder's level and calc env.
     // `by_hero`: the hero itself holds it (its own aura or its gear's), so its passivestats are its too.
     struct AuraOn { const d2d::rules::Skill* skill = nullptr; int level = 0; d2d::rules::CalcEnv env; bool by_hero = false; };
+    // `taker`: whose they are asked for, none the player, else its merc or a pet: its own aura needs no filter.
     [[nodiscard]] std::vector<AuraOn> friendly_auras(float x, float y, const Monster* taker = nullptr) const;
     // The aura states on a unit at (x, y) whose own aura is `own_aura` (0 none), by
     // States.txt name, for its look: its own aura's, then the friendly auras it stands in.
     [[nodiscard]] std::vector<std::string_view> aura_states_on(float x, float y, int own_aura, const Monster* taker = nullptr) const;
-    // The aurastates of `hero`'s gear's enemy auras (do 66 / 81) on their holder (the merc's with `merc`):
-    // FUN_005cf3a0 / FUN_005d0920 put each on its caster as they pulse; a friendly one's is auras_of's.
+    // The aurastates of `hero`'s gear's auras on their holder (the merc's with `merc`), and its gear's own states:
+    // each do puts its aurastate on its caster as it pulses (FUN_0056b740), in a town too.
     [[nodiscard]] std::vector<std::string_view> gear_aura_states(const Hero& hero, bool merc) const;
     // The same names from a list of auras (auras_of's, several heroes' joined).
     [[nodiscard]] std::vector<std::string_view> aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const;
     // Whether an aura's filter takes the unit asked about, from its holder's spot (from_x, from_y).
-    using AuraFilter = std::function<bool(const d2d::rules::Skill&, float from_x, float from_y)>;
+    // `holder`: the merc or pet that holds it, none the hero itself.
+    using AuraFilter = std::function<bool(const d2d::rules::Skill&, const Monster* holder, float from_x, float from_y)>;
     // `from`'s auras (its own, its merc's, its totems') covering (x, y) that `takes` passes, one of each state.
     [[nodiscard]] std::vector<AuraOn> auras_of(const Hero& from, float x, float y, bool enemy, const AuraFilter& takes) const;
     // A player at (x, y) by FUN_0056b3e0's type 0 (`ally`: FUN_00554de0 to the aura's holder; `dead`: a ghost).
@@ -984,7 +998,7 @@ struct Fight {
     [[nodiscard]] int concentration_share(float x, float y, int param1) const;
     // The enemy auras (do 66, Holy Freeze's 81) over the monster the same way.
     [[nodiscard]] std::vector<AuraOn> enemy_auras(const Monster& monster) const;
-    // `taker`: for an enemy aura, the monster its filter must take.
+    // `taker`: for an enemy aura, the monster its filter must take; for a friendly one, friendly_auras'.
     [[nodiscard]] std::vector<AuraOn> auras_at(float x, float y, bool enemy, const Monster* taker = nullptr) const;
     // An enemy aura's pulse (do 66 / 81 with an EType): its element at every
     // live monster within its aurarange of (x, y), struck by `striker`.
@@ -1155,6 +1169,8 @@ struct Fight {
     void aura_pulse(std::uint32_t now_ms);
     // One pulse of an aura the player holds (its own or its gear's) at level `lvl`.
     void player_aura_pulse(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    // The gear's part of it, which a town's frame runs by itself: gear_worn, then the pulses due.
+    void gear_aura_frame(std::uint32_t now_ms);
     // Hero::gear_auras after the gear (stat 151): an item's change arms that item's
     // pulse, and casts at once when the skill is `immediate`; a total of 0 turns the aura off.
     void gear_auras_worn(std::uint32_t now_ms);
@@ -1162,6 +1178,14 @@ struct Fight {
     void gear_aura_changed(int skill, bool merc, int item, int total, std::uint32_t now_ms);
     // A level gained relinks the player's items (FUN_0055f500): each aura item off, then on.
     void gear_auras_relinked(std::uint32_t now_ms);
+    // Hero::gear_states after the gear (stat 98: a full set's state), and the stat callback for one change:
+    // `total` the new sum at that States.txt row.
+    void gear_states_worn();
+    void gear_state_changed(int row, bool merc, int total);
+    // The gear's states of that States.txt group go off `hero` or its merc: true when one did.
+    bool end_gear_states(Hero& hero, bool merc, int group) const;
+    // Their names, for the look and the disguise.
+    [[nodiscard]] std::vector<std::string_view> gear_states(const Hero& hero, bool merc) const;
     // Hero::gear_aura_events[index]'s pulse (unit event 9) and its cast.
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
