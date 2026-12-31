@@ -53,7 +53,8 @@ using Bytes = std::vector<std::uint8_t>;
 // 36: a look says which layers are ethereal and when its shield is Holy Shield's (compcode::Appearance), a monster its fade, a pet its draw's (View::Pet::fade), a ground item its quality and an identified one's row.
 // 37: the Movie frame: a joiner's cinematic (S->C 0x61).
 // 38: the View carries each player's Maul or Feral Rage charges (View::stacks).
-inline constexpr std::uint32_t kProtocolVersion = 38;
+// 39: trades between players: the View's (View::trade), a player asked (C->S 0x13 with unit type 0), 0x4f's trade buttons and their lines (ev::Message::trade).
+inline constexpr std::uint32_t kProtocolVersion = 39;
 inline constexpr std::uint16_t kDefaultPort = 6113;      // game.exe hosts on 4000; this is a different protocol
 inline constexpr std::size_t kMaxPayload = 8u << 20;     // a View or a save is far smaller
 inline constexpr int kMaxClients = 3;                    // the host plays too: four players

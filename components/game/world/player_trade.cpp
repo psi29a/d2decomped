@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -135,6 +136,28 @@ auto World::trade_partner(const Player& player) -> Player* {
     if (!player.trade.on()) return nullptr;
     Player* const other = player_by_id(player.trade.with);
     return other && other->trade.on() && other->trade.with == player.id ? other : nullptr;
+}
+
+// What the player's client is told of their trade (S->C 0x77, 0x78, 0x79 and
+// the items on page 1, FUN_00568770's copies of the other's offer).
+auto World::trade_view(const Player& player) const -> View::Trade {
+    View::Trade told;
+    if (!player.trade.on()) return told;
+    told.state = player.trade.state;
+    told.with = player.trade.with;
+    told.our_gold = player.trade.gold;
+    told.revision = player.trade.revision;
+    told.locked = player.trade.locked_until && now < *player.trade.locked_until;
+    const auto is_other = [&](const Player& other) { return other.id == player.trade.with; };
+    const auto here_now = std::ranges::find_if(players, [&](const auto& other) { return is_other(*other); });
+    const auto away = std::ranges::find_if(elsewhere, [&](const Player* other) { return is_other(*other); });
+    if (here_now == players.end() && away == elsewhere.end()) return told;
+    const Player& other = here_now != players.end() ? **here_now : **away;
+    told.name = other.character.name;
+    told.they_accepted = other.trade.state == State::accepted;
+    told.their_gold = other.trade.gold;
+    std::ranges::copy_if(other.character.items, std::back_inserter(told.theirs), offered);
+    return told;
 }
 
 // Both accepts taken back, the window open (FUN_00567020: S->C 0x77 6 to both).

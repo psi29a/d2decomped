@@ -126,7 +126,7 @@ inline const Level* level_of(const GameData& game_data, int id) { return game_da
 // client lost track, everything (a keyframe).
 struct ViewEncoder {
     int level = -2;
-    std::array<std::vector<std::uint8_t>, 9> section;
+    std::array<std::vector<std::uint8_t>, 10> section;
     std::unordered_map<int, std::vector<std::uint8_t>> look, state;
     std::vector<std::vector<std::uint8_t>> npc;
     void reset() { *this = {}; }

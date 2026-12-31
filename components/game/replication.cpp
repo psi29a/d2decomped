@@ -9,6 +9,7 @@
 #include "loot.hpp"
 #include "protocol.hpp"
 #include "world.hpp"
+#include "world_trade.hpp"
 
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -229,6 +230,17 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             }
         }
         wire::section(out, enc.section[6], std::move(chunk.bytes));
+    }
+    {
+        const auto& trade = view.trade;
+        wire::Out chunk;
+        chunk.u8(int(trade.state));
+        if (trade.state != PlayerTrade::State::none) {
+            chunk.u8(int(trade.they_accepted) | int(trade.locked) << 1).i32(trade.with).i32(trade.our_gold).i32(trade.their_gold).u32(trade.revision).str(trade.name);
+            chunk.u8(game_data.item_tables.has_value());
+            if (game_data.item_tables) wire::items(chunk, trade.theirs, *game_data.item_tables);
+        }
+        wire::section(out, enc.section[9], std::move(chunk.bytes));
     }
     {
         wire::Out chunk;
@@ -555,6 +567,17 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             store.header = view.header;
             view.store = std::move(store);
         }
+    });
+    body([&] {
+        const int state = byte();
+        if (state > int(PlayerTrade::State::accepted)) { input.ok = false; return; }
+        auto& trade = view.trade = {};
+        trade.state = PlayerTrade::State(state);
+        if (trade.state == PlayerTrade::State::none) return;
+        const int flags = byte();
+        trade.they_accepted = (flags & 1) != 0; trade.locked = (flags & 2) != 0;
+        trade.with = i32(); trade.our_gold = i32(); trade.their_gold = i32(); trade.revision = u32(); trade.name = input.str();
+        if (byte() && game_data.item_tables) trade.theirs = wire::items(input, *game_data.item_tables);
     });
     body([&] {
         view.hire_offers.clear();

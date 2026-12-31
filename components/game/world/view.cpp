@@ -432,6 +432,7 @@ auto World::view() const -> View {
         view.header = actor->character.header; view.stats = actor->character.stats; view.items = actor->character.items; view.held = actor->held;
         view.merc_items = actor->character.merc_items;
         view.hire_offers = hire_offers(act());
+        view.trade = trade_view(*actor);
         return view;
     }
 

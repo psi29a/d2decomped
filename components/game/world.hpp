@@ -308,6 +308,17 @@ struct View {
     // optional is its d2d counterpart, tested directly at each call site.
     std::optional<d2d::d2s::Item> held;
     std::optional<Store> store;
+    // The trade with another player (Player::trade), and their offer: ours is in `items`, on the trade
+    // page. `revision` goes back with an accept; `locked`: none is taken for now (S->C 0x77 0xe / 0xf).
+    struct Trade {
+        PlayerTrade::State state = PlayerTrade::State::none;
+        bool they_accepted = false, locked = false;
+        int with = -1, our_gold = 0, their_gold = 0;
+        std::uint32_t revision = 0;
+        std::string name;
+        std::vector<d2d::d2s::Item> theirs;
+    };
+    Trade trade;
     std::vector<d2d::rules::MercOffer> hire_offers;
     std::vector<Cues::Cue> sounds;         // the world's sounds cued since the last View
     std::vector<Event> events;             // what the World said since the last View
@@ -1229,6 +1240,7 @@ struct World {
     };
     void trades_frame(std::uint32_t now_ms);
     Player* trade_partner(const Player& player);
+    [[nodiscard]] View::Trade trade_view(const Player& player) const;
     void trade_end(Player& player, std::uint32_t now_ms, bool rest);
     bool trade_command(const Command& command, std::uint32_t now_ms);
     bool trade_allows(const Command& command);
