@@ -29,7 +29,9 @@ struct ClientMissiles {
     const ClientView* view = nullptr;                        // the screen a blood splash is kept on (none: its Range runs out)
 };
 
-// One client frame of its pCltDoFunc, after its step.
+// The part of its pCltDoFunc that comes before its step.
+void client_missile_start(const ClientMissiles& client, Missile& missile);
+// ... and after it.
 void client_missile_do(const ClientMissiles& client, Missile& missile);
 // Its pCltHitFunc as it goes off; `on_unit`: it struck one.
 void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_unit);

@@ -71,6 +71,8 @@ data_tables	0xbf8	ptr	item_types	the ItemTypes records, with stride 0xe4	docs/re
 data_tables	0xbfc	u32	item_type_count	the number of ItemTypes records	docs/research/re/items.md:53
 data_tables	0xc18	ptr	set_items	SetItems records, stride 0x1b8 (0x005c2614)	docs/research/re/drops.md:332
 data_tables	0xc1c	u32	set_item_count	number of SetItems records (0x005c261d)	docs/research/re/drops.md:332
+drlg_act	0x450	u8	difficulty	the difficulty, 0 to 2	tools/emu/level_size.py:11
+drlg_act	0x47c	ptr	levels	the first level of the act's list	docs/research/re/drlg.md:1711
 drlg_astar_cell	0x00	u32	cost	visited grid entry	docs/research/re/drlg.md:2338
 drlg_astar_node	0x00	u16	total	total path cost	docs/research/re/drlg.md:2343
 drlg_astar_node	0x02	u16	heuristic	remaining cost estimate	docs/research/re/drlg.md:2343
@@ -97,6 +99,12 @@ drlg_astar_state	0x6288	i32	offset_x	visited grid x offset	docs/research/re/drlg
 drlg_astar_state	0x628c	i32	offset_y	visited grid y offset	docs/research/re/drlg.md:2337
 drlg_astar_state	0x36fd0	u32	randomized	random direction flag	docs/research/re/drlg.md:2346
 drlg_astar_state	0x36fd4	ptr	seed	random direction seed	docs/research/re/drlg.md:2347
+drlg_level	0x1c	i32	x	the level's own x, in tiles	tools/emu/level_size.py:13
+drlg_level	0x20	i32	y	the level's own y	tools/emu/level_size.py:13
+drlg_level	0x24	i32	w	the level's width	tools/emu/level_size.py:11
+drlg_level	0x28	i32	h	the level's height	tools/emu/level_size.py:11
+drlg_level	0x1ac	ptr	next	the next level of the act's list	docs/research/re/drlg.md:1711
+drlg_level	0x1d0	u32	id	its Levels.txt id	docs/research/re/drlg.md:1447
 drlg_walk_context	0x08	u32	room	collision helper's first argument	docs/research/re/drlg.md:2321
 drlg_walk_context	0x24	u32	shape	collision helper's fourth argument	docs/research/re/drlg.md:2321
 drlg_walk_context	0x2c	u32	mask	collision helper's fifth argument	docs/research/re/drlg.md:2321
@@ -183,6 +191,15 @@ item_record	0x12b	u8	quest_diff	questdiffcheck flag (nonzero when quest difficul
 item_record	0x143	u8	compact_save	compactsave column (sets item flag 0x200000 in FUN_006312b0)	docs/research/re/items.md:454
 item_type	0x10	u8	field_10	the byte returned by FUN_00628860	docs/research/re/items.md:53
 key_panel	0x20	ptr	rows	the row array: 12-byte rows whose +4 dword takes the key code (FUN_004535f0)	docs/research/re/ui-module-frontier.md:70
+level_def	0x0c	i32	width	SizeX, normal	tools/emu/level_size.py:10
+level_def	0x10	i32	width_n	SizeX(N)	tools/emu/level_size.py:10
+level_def	0x14	i32	width_h	SizeX(H)	tools/emu/level_size.py:10
+level_def	0x18	i32	height	SizeY, normal	tools/emu/level_size.py:10
+level_def	0x1c	i32	height_n	SizeY(N)	tools/emu/level_size.py:10
+level_def	0x20	i32	height_h	SizeY(H)	tools/emu/level_size.py:10
+level_def	0x24	i32	offset_x	OffsetX	tools/emu/level_size.py:12
+level_def	0x28	i32	offset_y	OffsetY	tools/emu/level_size.py:12
+level_def	0x2c	u32	depend	Depend: the level its offset counts from	tools/emu/level_size.py:12
 level_rect	0x1c	u32	x	the level rect's x, in tiles	docs/research/re/drlg-barracks.md:57
 level_rect	0x20	u32	y	the level rect's y	docs/research/re/drlg-barracks.md:57
 level_rect	0x24	u32	w	the level rect's width	docs/research/re/drlg-barracks.md:57

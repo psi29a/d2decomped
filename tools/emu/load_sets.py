@@ -19,10 +19,9 @@ and on made-up ones.
 * The loader's own fields, checked here: +0 the row, +0x24 the string id of
   index (0x1507 for a key no table has), the set's item pointers (+0x110).
 
-Not compared: the param of a `state` mod (six sets' full bonuses name a
-States row, fullsetgeneric or monsterset, which d2d's apply_mod reads as 0),
-flippyfile (+0x42), which d2d doesn't read, and invfile (+0x62), which
-apps/d2d/load.cpp takes as it stands. --mutation-check changes each other
+Not compared: flippyfile (+0x42), which d2d doesn't read, and invfile (+0x62),
+which apps/d2d/load.cpp takes as it stands. A `state` mod's param is its States
+row (FUN_006336a0; six sets' full bonuses: fullsetgeneric 175, monsterset 176). --mutation-check changes each other
 column of a made-up row of both tables in turn: every one must show.
 """
 # gaps-runs: 00634dc0 006336a0 006117b0
@@ -61,7 +60,8 @@ MADE = {
         {"index": "Made Set One", "name": "Runeword1", "version": 0, **filled(("PCode{}", "PParam{}", "PMin{}", "PMax{}"), PARTIAL, 100),
          **filled(("FCode{}", "FParam{}", "FMin{}", "FMax{}"), range(1, 9), 200)},
         {"index": "Made Set Two", "name": "Runeword2", "version": 100, "PCode2a": "att-skill", "PParam2a": "Teeth", "PMin2a": -5, "PMax2a": 70000,
-         "FCode1": "aura", "FParam1": "Fanaticism", "FMin1": 1, "FMax1": 2, "FCode3": "ac"},
+         "FCode1": "aura", "FParam1": "Fanaticism", "FMin1": 1, "FMax1": 2, "FCode3": "ac",
+         "FCode4": "state", "FParam4": "Freeze", "FMin4": 1, "FMax4": 1},
         {"index": "Expansion"},
         {"index": "Made Set None", "name": "Runeword3", "version": 100}),
     "SetItems": _excel_loader.made_table(
@@ -79,6 +79,7 @@ MADE = {
     "ItemTypes": "ItemType|Code\nMade Axe|axe\n",
     "Weapons": "name|type|code\nMade Hand Axe|axe|hax\n",
     "Skills": "skill|Id\nTeeth|67\nFanaticism|122\n",
+    "States": "state|id\nnone|0\nfreeze|1\n",
 }
 
 

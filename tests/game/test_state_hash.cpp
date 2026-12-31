@@ -341,6 +341,8 @@ int main() try {
     add("hero.self_struck", "players", [](auto& wld, auto&) { return push(wld.players.front()->self_struck, 3); });
     add("hero.gear_aura_events", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_aura_events, game::Fight::Hero::GearAuraEvent{}); });
     add("hero.gear_aura_sources", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_aura_sources, game::Fight::Hero::GearAuraSource{}); });
+    add("hero.gear_states", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_states, game::Fight::Hero::GearState{}); });
+    add("hero.gear_state_sources", "players", [](auto& wld, auto&) { return push(wld.players.front()->gear_state_sources, game::Fight::Hero::GearStateSource{}); });
     add("pet.shot_skill", "players", [](auto& wld, auto&) { return bump(wld.players.front()->pets.front().shot_skill); });
     add("pet.shot_level", "players", [](auto& wld, auto&) { return bump(wld.players.front()->pets.front().shot_level); });
     add("pet.shots", "players", [](auto& wld, auto&) { return bump(wld.players.front()->pets.front().shots); });

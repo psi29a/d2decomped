@@ -7,7 +7,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004fa160` | `d2win_toggle_music_msg` | 80 bytes (`0x004fa160..0x004fa1af`), `void __stdcall(void *msg)`, `RET 4`. Returns immediately if Ctrl is not held (`DAT_007d55e4 == 0`) or `FUN_00515060() == 0` (reads `DAT_008817fc`). If music is on (`FUN_00514d80() != 0`), stops it with `FUN_00514960()` and stores off via `FUN_00514d90(0)`; otherwise starts it with `FUN_005148f0(1)` and stores on via `FUN_00514d90(1)`. Then sets `msg[+0x18] = 1` and `msg[+0x1c] = 0`. Verified by `tools/emu/d2win_toggle_music_msg.py --mutation-check` | not ported |
+| `FUN_004fa160` | `d2win_toggle_music_msg` | 80 bytes (`0x004fa160..0x004fa1af`), `void __stdcall(void *msg)`, `RET 4`. Returns immediately if Ctrl is not held (`DAT_007d55e4 == 0`) or `FUN_00515060() == 0` (reads `DAT_008817fc`). If music is on (`FUN_00514d80() != 0`), stops it with `FUN_00514960()` and stores off via `FUN_00514d90(0)`; otherwise starts it with `FUN_005148f0(1)` and stores on via `FUN_00514d90(1)`. Then sets `msg[+0x18] = 1` and `msg[+0x1c] = 0`. Verified by `tools/emu/d2win_toggle_music_msg.py --mutation-check` | `music_key` (apps/d2d/frontend/menu_music.hpp) |
 
 ## `FUN_004fa160` (`d2win_toggle_music_msg`)
 

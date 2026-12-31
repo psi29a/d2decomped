@@ -226,6 +226,11 @@ auto Fight::new_game(int difficulty) -> void {
         actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = actor->merc_heal_acc = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
         actor->charges.clear();
         actor->self_states.clear();
+        actor->gear_states.clear();                          // its gear puts these on anew as it loads (gear_worn)
+        actor->gear_state_sources.clear();
+        actor->gear_auras.clear();
+        actor->gear_aura_events.clear();
+        actor->gear_aura_sources.clear();
         actor->host_states.clear();                          // a joined game's host's, gone with it
         actor->boost = {};
         actor->stamina_pot = {};
@@ -820,7 +825,7 @@ auto Fight::gfx() const -> const GameData::Appearance& {
 // A disguised player's mode is its monster's AnimData record (FUN_00623f50 -> FUN_00645270 -> FUN_00620f00 keeps it at
 // unit +0x50): FUN_00624390 takes its frames from it (+0x48 = record +8 << 8) and FUN_00623f50 its speed (+0xc), so a
 // wolf's swing lasts the wolf's frames, its action frame the wolf's too. The disguise comes from the hero's own
-// states (Werewolf's wolf, Werebear's bear: a self cast's aurastate).
+// states (Werewolf's wolf, Werebear's bear: a self cast's aurastate) and its gear's (Trang-Oul's vampire).
 // Its weapon class is the unit's (FUN_0064f380 -> FUN_0064f060: rules::unit_weapon_class).
 // The draw names its COF by it too (FUN_0046e740 -> FUN_0064fa00: rules::draw_weapon_class), FUN_00504af0's look-byte
 // class being the char-select and roster previews'.
@@ -835,9 +840,10 @@ auto Fight::player_anim(int mode) const -> const GameData::AnimTiming& {
 
 auto Fight::player_disguise(int mode) const -> std::optional<GameData::Disguise> {
         std::vector<std::string_view> held;
-        held.reserve(actor->self_states.size());
+        held.reserve(actor->self_states.size() + actor->gear_states.size());
         for (const auto& state : actor->self_states)
             if (const auto* skill = game_data->skills.get(state.skill)) held.emplace_back(skill->aurastate);
+        for (const auto name : gear_states(*actor, false)) held.push_back(name);
         return game_data->disguise_of(held, mode);
     }
 
@@ -854,6 +860,8 @@ auto Fight::shifted_rate(int from) const -> int {
         for (const auto& state : actor->self_states)
             if (const auto* skill = game_data->skills.get(state.skill))
                 if (const auto info = game_data->states.find(skill->aurastate); info != game_data->states.end()) melee_only = melee_only || info->second.melee_only;
+        for (const auto name : gear_states(*actor, false))
+            if (const auto info = game_data->states.find(std::string(name)); info != game_data->states.end()) melee_only = melee_only || info->second.melee_only;
         if (!melee_only) return 0;
         const auto worn = d2d::rules::worn_items(game_data->rules, actor->character.items);
         const int cls = actor->character.character_class;
@@ -1082,6 +1090,7 @@ auto Fight::die(std::uint32_t now_ms) -> void {
         return !skill ? std::string_view{} : target ? std::string_view(skill->auratarget) : std::string_view(skill->aurastate);
     };
     for (const auto& state : actor->self_states) add_state(skill_state(state.skill, false));
+    for (const auto name : gear_states(*actor, false)) add_state(name);
     for (const auto& charge : actor->charges) add_state(skill_state(charge.skill, false));
     add_state(skill_state(actor->aura, false));
     add_state(skill_state(actor->curses[0].skill, true));
@@ -1137,6 +1146,7 @@ auto Fight::end_player_states(const std::function<bool(std::string_view)>& ends)
             return !skill ? std::string_view{} : target ? std::string_view(skill->auratarget) : std::string_view(skill->aurastate);
         };
         std::erase_if(actor->self_states, [&](const SelfState& state) { return end(skill_state(state.skill, false)); });
+        std::erase_if(actor->gear_states, [&](const Hero::GearState& state) { return !state.merc && end(game_data->state_names[std::size_t(state.row)]); });
         std::erase_if(actor->charges, [&](const Charge& charge) { return end(skill_state(charge.skill, false)); });
         if (end(skill_state(actor->aura, false))) actor->aura = 0;
         if (end(skill_state(actor->curses[0].skill, true))) actor->curses[0] = {};

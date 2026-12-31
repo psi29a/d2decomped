@@ -184,6 +184,7 @@ auto Fight::gear_worn(std::uint32_t now_ms) -> void {
         file_worn_hooks(false);
         if (actor->merc) file_worn_hooks(true);
         gear_auras_worn(now_ms);
+        if (!remote_monsters) gear_states_worn();   // a joined game's come from its host (S->C 0xa8)
     }
 
 auto Fight::worn_hooks(bool merc, std::span<const int> stats) -> std::vector<d2d::rules::ItemHook> {
