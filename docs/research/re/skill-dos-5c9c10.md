@@ -95,8 +95,11 @@ is at (FUN_00553540), where that unit stands when the do runs: the direction in
 direction to the point the cast kept, and for this cast that is not a point
 aimed at the target (the maggot's own spot plus spawnx / spawny): fixed in
 `monster_update`. The egg's hatch (do 84), a corpse eaten (do 108) and the
-Lightning Spire's nova (do 106) agree. Dead targets were not compared: the
-target lookup was hooked.
+Lightning Spire's nova (do 106) agree. The oracle hooks the target lookup, so
+who the target is was read, not run: FUN_00553540 gives the path's unit
+(+0x58), dead or not (FUN_00553490 drops only one that is gone, or an item),
+and with none the do lays nothing. d2d does the same; a dead target for the
+nova was not compared.
 
 ## Chilling Armor's bolt: FUN_005cab40
 

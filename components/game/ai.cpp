@@ -2955,8 +2955,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (const auto* done = seq ? game_data.skills.get(monster.skill) : nullptr; done && done->srvdofunc == d2d::rules::ServerDoFunction::kMaggotLay) {
                 // MagottLay (srvdofunc 87, FUN_005cb3c0): its MonStats spawn (an
                 // egg) in spawnmode two subtiles off, placed by the way to the
-                // unit it's at, where that stands now (FUN_00553540 at 0x5cb420,
-                // not the cast's point): the 64-way direction (FUN_0064fdc0) in 8
+                // unit it's at, dead or not, where that stands now (FUN_00553540
+                // at 0x5cb420, not the cast's point; none, no egg): the 64-way direction (FUN_0064fdc0) in 8
                 // (DAT_00745600), the ring-2 step (DAT_006e3138 into
                 // DAT_006ea998 / DAT_006ea978).
                 // Made exactly there (FUN_005b2f20 radius -1, none where it won't
@@ -2964,12 +2964,14 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 static constexpr std::array<int, 8> kRing{ 10, 8, 22, 20, 18, 16, 14, 12 };
                 static constexpr std::array<int, 24> kStepX{ 0, -1, -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1 };
                 static constexpr std::array<int, 24> kStepY{ -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2 };
+                const Foe* const at_foe = chased_foe(monster, foes);
+                const bool has_foe = at_foe && at_foe->monster != &monster;
                 const int at_x = subtile(unit.x), at_y = subtile(unit.y);
-                const int ring = kRing[std::size_t(((d2d::rules::direction64(at_x, at_y, subtile(foe.x), subtile(foe.y)) + 4) >> 3) & 7)];
+                const int ring = has_foe ? kRing[std::size_t(((d2d::rules::direction64(at_x, at_y, subtile(at_foe->x), subtile(at_foe->y)) + 4) >> 3) & 7)] : 0;
                 const int egg_x = at_x + kStepX[std::size_t(ring)], egg_y = at_y + kStepY[std::size_t(ring)];
                 const int room = room_of(level, (float(egg_x) + 0.5f) / 5, (float(egg_y) + 0.5f) / 5);
                 const auto young = game_data.monsters.by_id.find(type_info.spawn);
-                if (int put_x = 0, put_y = 0; born && young != game_data.monsters.by_id.end()
+                if (int put_x = 0, put_y = 0; born && has_foe && young != game_data.monsters.by_id.end()
                     && spawn_spot(game_data, level, crowd, rooms_in_play, young->second, egg_x, egg_y, -1, room, put_x, put_y)) {
                     auto laid = make_monster(game_data, young->second, (float(put_x) + 0.5f) / 5, (float(put_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
                     laid.aware = true; laid.no_exp = true;

@@ -38,6 +38,7 @@ using namespace d2d::game;
 namespace {
 
 constexpr int kCaster = 0, kYoung = 1, kHatch = 84, kLay = 87, kNova = 106, kEat = 108, kTiles = 64;
+constexpr int kFirstPlayer = -2, kSecondPlayer = -4;   // Foe::id of two players
 
 struct OracleCase { const char* line; const char* expect; };
 constexpr OracleCase kOracleCases[] = {
@@ -90,8 +91,11 @@ void rows(d2d::test::TestData& test, int calc1) {
     data.mon_npc[kCaster].shape = data.mon_npc[kYoung].shape = UnitShape::monster(1, false, false, false);
 }
 
+// Whom the maggot is at as its egg comes out: its target, that target dead by a live player's side, or no one.
+enum class Chased { alive, dead, none };
+
 // d2d's line for a case line, as the oracle's `game` prints one.
-std::string answer(const std::string& line) {
+std::string answer(const std::string& line, Chased chased = Chased::alive) {
     std::istringstream fields(line);
     using d2d::test::read_in;
     char kind = 0, what = 0;
@@ -145,10 +149,16 @@ std::string answer(const std::string& line) {
         pack[0].mode = "SC";
         pack[0].scheduled_action_ms = 80;
     }
-    std::array<Foe, 1> foes{};
+    std::array<Foe, 2> foes{};
     foes[0].x = centre(target_x);
     foes[0].y = centre(target_y);
-    foes[0].alive = kind != 'n' || what == 'a';
+    foes[0].alive = kind == 'n' ? what == 'a' : chased != Chased::dead;
+    foes[0].id = kFirstPlayer;
+    if (kind == 'l' && chased != Chased::none) pack[0].chase = kFirstPlayer;
+    foes[1].x = centre(2 * x - target_x);        // the other side of the caster
+    foes[1].y = centre(2 * y - target_y);
+    foes[1].alive = chased == Chased::dead;
+    foes[1].id = kSecondPlayer;
     std::vector<Missile> shots;
     std::vector<Monster> born;
     monster_update(test.data, level, pack[0], foes, rng, 80, 0.04f, Crowd{}, shots, pack, &born, nullptr, nullptr, &rooms_up);
@@ -188,6 +198,17 @@ int main(int argc, char** argv) try {
             std::fprintf(stderr, "game.exe '%.60s', d2d '%.60s' for %s\n", oracle_case.expect, got.c_str(), oracle_case.line);
     if (wrong) std::fprintf(stderr, "%d cases differ\n", wrong);
     assert(wrong == 0);
+    // FUN_00553540 gives a dead unit as a live one, and none when the path has none: the egg goes by the target that
+    // died, not by the player still up, and with no target there's no egg.
+    int laid = 0;
+    for (const auto& oracle_case : kOracleCases) {
+        if (oracle_case.line[0] != 'l') continue;
+        ++laid;
+        const auto by_the_dead = answer(oracle_case.line, Chased::dead), by_no_one = answer(oracle_case.line, Chased::none);
+        assert(by_the_dead == oracle_case.expect);
+        assert(by_no_one == "-");
+    }
+    assert(laid > 0);
     std::puts("OK: the maggot's egg and its hatch, the eaten corpse and the spire's nova");
     return 0;
 } catch (const std::exception& error) {
