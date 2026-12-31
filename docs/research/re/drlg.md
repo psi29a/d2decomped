@@ -2653,6 +2653,26 @@ Collision, direction selection and backtracking are hooked; the oracle checks
 arguments, resulting grid costs, allocated child fields and the random seed.
 It does not check a general search or d2d parity.
 
+**The whole search (FUN_0067ad00).** `tools/emu/drlg_bounded_path.py` runs it
+with everything it calls, on random walls in one room or two, and compares the
+points with a model; only the collision test and the rooms' boxes are hooked.
+The box is the rooms' together, with 10 subtiles more a side on an axis where
+that is no wider than the start's room. The first bound is the start's own
+heuristic, and each failed search raises it by 5 while it stays under path
++0x1c. FUN_0067a690 tries up to five ways from a node (eight from the start),
+turned by the row of 0x6f17d8 for how far the target is off the way it came
+(FUN_00678d10), then falls back to the node before. FUN_0067a9f0 keeps a point
+where the way changes; **one point alone, a clear straight line, counts as no
+path**, and so do more than 77. When it leaves the box the path ends outside.
+
+**What walks with it.** The path type is unit path +0x38. Type 16 is set only
+by FUN_00663e00 and FUN_00663ed0, which nothing calls. Type 0 (with 0 steps)
+is set as a monster's mode goes to GH (0x5a7e30..0x5a7e43); a new monster has
+type 2, and every walk sets its own. What keeps the unit's type is Charge's
+start (FUN_005cf6b0: Duriel, the vipers), which asks FUN_00649970 for 0x14
+steps itself. So this is the path of a charge started right after a get-hit,
+and with nothing between the two it finds none.
+
 ## Oracle-only helpers d2d does the same
 
 These DRLG helpers each had an oracle against a model but no d2d
@@ -2768,8 +2788,9 @@ blocked. It now uses `rules::knockback_point` and `rules::straight_line`.
 (`tests/test_knockback_point.cpp`). The cut asks the level's collision
 only; game.exe's FUN_0064d910 also counts the units standing there.
 Path types 0 and 16 (FUN_0067ad00, with FUN_0067aaa0, FUN_0067a740,
-FUN_0067a690, FUN_0067a9f0 and FUN_0067a4a0) have no d2d counterpart and
-weren't compared here.
+FUN_0067a690, FUN_0067a9f0 and FUN_0067a4a0) have no d2d counterpart: d2d's
+charge always takes the toward pather ("What walks with it" above), so one
+right after a get-hit goes where game.exe's may stand.
 
 ## Plumbing d2d does its own way
 
