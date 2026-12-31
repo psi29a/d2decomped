@@ -8,6 +8,7 @@
     uv run python potion_drink.py --dump > ../../tests/potion_drink_cases.inc   # what d2d replays
 
 # gaps-runs: 005be3f0, 005beac0, 005beda0, 005bef90
+# gaps-runs: 0044be50, 0045c390, 0045c3e0, 00483360, 0062a5d0, 0062a620
 
 Run natively: the four handlers, the class bonuses FUN_0062a5d0 / FUN_0062a620, the seed rolls
 FUN_0045c3e0 / FUN_0045c390, FUN_00483360 (MulDiv) and FUN_0044be50 (the unit's type).
