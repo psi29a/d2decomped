@@ -464,6 +464,9 @@ address	replacement	doc
 0044c890	d2d's session and world are owned values, dropped on leaving	client-leave-game-teardown.md
 0044c930	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
 0044cca0	d2d draws every frame at the display's rate: no frame skipping	net-join.md
+0044cd70	JoinSession::tick is the one ping throttle, on the loading screens too	loading-screen.md
+0044ce60	d2d measures no latency to a host: its pings carry 0, and it has no such debug overlay	net-join.md
+0044ce70	d2d measures no latency to a host: its pings carry 0, and it has no such debug overlay	net-join.md
 0044cf20	d2d's host has one thread	frontier-ring.md
 0044d080	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	frontier-ring.md
 0044d510	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
@@ -480,13 +483,17 @@ address	replacement	doc
 0044dac0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
 0044dad0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
 0044db10	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+0044db40	d2d's game clock (rules::GameClock) drops a stall itself: no frame skipping to hold off	loading-screen.md
 0044db60	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md
 0044dc70	d2d keeps the game's settings as plain values set where the game starts (apps/d2d/main.cpp)	source-leaf-routines.md
+0044dc80	d2d reads the expansion from the character's save and NetGame::game_flags	net-join.md
 0044dc90	d2d keeps the game's settings as plain values set where the game starts (apps/d2d/main.cpp)	source-leaf-routines.md
 0044dca0	d2d keeps the game's settings as plain values set where the game starts (apps/d2d/main.cpp)	net-join.md
 0044dce0	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	handler-tables-install.md
 0044dd20	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	handler-tables-install.md
 0044df30	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	net-join.md
+0044e040	a lost host's reason shows at character select (lan_lost, NetGame): no timed screen over the game	net-join.md
+0044e0b0	closing the window saves and leaves the game in d2d's own loop (apps/d2d/main.cpp)	game-window-activate-handler.md
 0044f820	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	net-join.md
 0044f8e0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	net-join.md
 0044f930	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	net-join.md
@@ -1641,11 +1648,18 @@ address	replacement	doc
 0052c110	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052c170	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052c320	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
+0052c8e0	Host::poll takes a goodbye from any joined client (components/net/lan.cpp): no client states	net-join.md
+0052cbe0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player in the World: no client record, id or name tables	net-join.md
+0052d720	d2d's host keeps no frame-rate samples	network.md
+0052d7b0	the time of day is in every View (View::day): no S->C 0x53 on a change	net-join.md
 0052da90	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052dbc0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052ded0	d2d walks its players in a vector (World::each_in_game)	client-list-each.md
 0052df40	d2d's host has one thread	frontier-ring.md `server_game_unlock`
 0052dfa0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
+0052dfb0	d2d's host sends each client its whole View (lan_publish): no per-unit packets, no packet queue	net-join.md
+0052e320	d2d's host sends each client its whole View (lan_publish): no per-unit packets, no packet queue	net-join.md
+0052e440	d2d's host sends each client its whole View (lan_publish): no per-unit packets, no packet queue	net-join.md
 0052e490	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052e5d0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052e650	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
@@ -1654,15 +1668,20 @@ address	replacement	doc
 0052e860	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052e8e0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052e9b0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
+0052e9c0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052eff0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052f6e0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052f8b0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052f940	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
+0052fd90	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052fee0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 0052ff20	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
+005300f0	a closed or silent connection is Host's Left event, handled by lan_remove (apps/d2d/session/lan.cpp)	net-join.md
+00530270	a closed or silent connection is Host's Left event, handled by lan_remove (apps/d2d/session/lan.cpp)	net-join.md
 00530600	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 00530690	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 00530820	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
+00530bf0	d2d's host runs one game, its World, on one thread: no table of games, no keys, names or locks	net-join.md
 00532240	d2d reads and writes its saves whole and atomically (components/d2s/save_file.hpp)	d2s-save-write.md
 005343a0	d2d reads and writes its saves whole and atomically (components/d2s/save_file.hpp)	d2s-save-write.md
 005344b0	d2d reads and writes its saves whole and atomically (components/d2s/save_file.hpp)	d2s-save-write.md
@@ -1695,10 +1714,13 @@ address	replacement	doc
 00537970	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 005379a0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00537ac0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00537d10	d2d's host sends each client its whole View (lan_publish): no per-unit packets, no packet queue	net-join.md
+00537fd0	d2d's host sends each client its whole View (lan_publish): no per-unit packets, no packet queue	net-join.md
 005381c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00538260	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 005382b0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 005382e0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538410	d2d's host sends each client its whole View (lan_publish): no per-unit packets, no packet queue	net-join.md
 00538590	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 005385f0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538620	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
@@ -1708,6 +1730,7 @@ address	replacement	doc
 00538760	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538790	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 005387c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005387f0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player in the World: no client record, id or name tables	net-join.md
 00538830	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 005388c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538930	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
@@ -1716,6 +1739,8 @@ address	replacement	doc
 00538e00	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538e30	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538f10	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00538f80	d2d's host sends a joiner's save whole (Host::send_save): no chunks, no send state	client-save-send.md
+00538fc0	d2d's host sends a joiner's save whole (Host::send_save): no chunks, no send state	client-save-send.md
 00539000	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00539030	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00539070	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
@@ -1743,6 +1768,10 @@ address	replacement	doc
 00539300	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00539310	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00539330	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
+00539360	d2d's host walks the players itself: no client walk to refuse, no resyncs to count	net-join.md
+005393f0	d2d's host walks the players itself: no client walk to refuse, no resyncs to count	net-join.md
+00539a30	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player in the World: no client record, id or name tables	net-join.md
+00539da0	Host::drop / close, then lan_remove and World::leave (apps/d2d/session/lan.cpp, components/game/world/setup.cpp)	net-join.md
 0053ac70	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0053afb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0053afd0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
