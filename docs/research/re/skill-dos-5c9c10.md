@@ -76,3 +76,12 @@ adds to the shield's damage only Holy Shield's: it asks for state 0x65
 overwrite it, so Battle Orders, cast after Holy Shield or before it, left Smite
 with the shield's damage or with the other skill's: fixed in
 `Fight::skill_swing`. Sacrifice's to-hit, calc1, SrcDam and knockback agree.
+
+## Self states, Enchant and Chain Lightning: FUN_005c9c10, FUN_005ca030, FUN_005ca1b0
+
+`tools/emu/skill_state_dos.py`, `test_skill_state_dos`. d2d agrees. Do 23's
+state lasts auralen frames and keeps the skill and level in stats 0x15e /
+0x15f. Enchant's state goes on the target when FUN_00554de0 takes it, else on
+the caster, with the caster's length; an aurastat whose calc is 0 sets no stat.
+Chain Lightning's missile gets calc1 as its hop count (FUN_0064a710). The
+state's event registration (do 23) was hooked, not compared.
