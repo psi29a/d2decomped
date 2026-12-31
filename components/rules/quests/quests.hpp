@@ -625,13 +625,14 @@ struct SevenTombsQuest {
     };
     // The town's first lines after Tyrael, by the bit each sets.
     static constexpr std::array<std::pair<int, int>, 6> kTownLines{ { { 176, 6 }, { 175, 7 }, { 177, 8 }, { 202, 9 }, { 244, 10 }, { 178, 11 } } };
-    // `summoner_done`: the game's quest 13 bit 13 (Drognan stays quiet in block 1).
-    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool summoner_done, int player) const;
+    // `arcane_done`: the game's quest 12 bit 13 (Drognan stays quiet in block 1).
+    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool arcane_done, int player) const;
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
     // What hearing `string` from `npc` does (FUN_0059cb20).
     struct Heard { bool town_portal = false, act3 = false, take_staff = false; };
     Heard said(QuestBits& quest_bits, QuestBits& game_bits, int npc, int string, bool in_lair, int player);
-    void talk_closed(QuestBits& quest_bits, int npc);
+    // The talk with `npc` closed. True: every player in the game is marked.
+    bool talk_closed(QuestBits& quest_bits, int npc);
     // Duriel died.
     void duriel_died(QuestBits& quest_bits, bool by_him);
     // The way down's timer (FUN_0059dd80): (Range - 75) / 20 ticks of
@@ -689,8 +690,8 @@ struct TaintedSunQuest {
     [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 4); }
     // The player went from level `from` to `dest`.
     bool enter(int from, int dest, int player);
-    // A quest-clock step (QuestClock).
-    void tick(QuestBits& quest_bits);
+    // A quest-clock step (QuestClock). True: every player in the game is marked.
+    bool tick(QuestBits& quest_bits);
     // The altar's room comes up: in the temple, dark if not yet; log 2 if none.
     void altar_seen();
     // What `npc` says (FUN_0059a270): blocks at 0x73a188 by the state
@@ -805,8 +806,8 @@ struct CainQuest {
     // going on runs the chain (+0xf0).
     enum class Said { none, decipher, ring };
     Said said(QuestBits& quest_bits, int npc, int string, bool bks, int player);
-    // The talk with `npc` closed.
-    void talk_closed(QuestBits& quest_bits, int npc);
+    // The talk with `npc` closed. True: every player in the game is marked.
+    bool talk_closed(QuestBits& quest_bits, int npc);
     // A Bark Scroll (bks / bkd, Items.txt quest 5: bound to this record)
     // into the player's inventory (event 4, FUN_00592e20): with +9, their
     // bits for the state (LAB_00592130). tools/emu/quest_item_events.py.
@@ -1042,6 +1043,8 @@ struct ToolsQuest {
 
 // The chain from `quest`: 1 → 2 → 4 → 3 → 6, 5 → 3.
 void chain(int quest, DenQuest& den, BurialQuest& burial, CainQuest& cain, TowerQuest& tower, ToolsQuest& tools, AndyQuest& andy);
+// Act 2's: Radament's 9 → the Seven Tombs' 14 → the Tainted Sun's 11 → the Arcane Sanctuary's 12, → 14 as it opens.
+void act2_chain(int quest, const RadamentQuest& radament, SevenTombsQuest& tombs, const TaintedSunQuest& tainted, ArcaneQuest& arcane);
 
 // The quest log (client side, QuestLog.cpp).
 // What the log says about a quest (FUN_004a1950): its record (0x7237a4 on,

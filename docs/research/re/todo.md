@@ -1,11 +1,11 @@
-# What's left for classic (Acts 1–4)
+# What's left
 
 One list of what d2d still doesn't do, or doesn't do the way game.exe
-1.14d does, in the base game (no expansion). Act 5 and the LoD-only
-classes and items are out of scope here: what's open there is in PLAN.md
-"Checkpoint 2026-10-24: Act 5" ("Still open for Act 5"). The details stay
-in the docs each row points to; this file is the index. Rows as of
-2026-10-23; the sound and `ponytail:` counts as of 2026-10-29.
+1.14d does. It began as classic's (Acts 1–4) and the counts below are the
+base install's; for Act 5, PLAN.md "Still open for Act 5" lists the live
+checks owed. The details stay in the docs each row points to; this file is
+the index. What players report is in the GitHub issues, and what 1.0 waits
+for in #1276.
 
 **Kind:**
 - *build*: game.exe does it and d2d doesn't yet.
@@ -24,7 +24,7 @@ Ranked by Seen, then by how much play it touches.
 
 | # | What | Kind | Seen | Where / notes |
 |---|---|---|---|---|
-| 1 | Nobody has played an act end to end by play: the quest tests set each quest up with debug verbs. A play bot (clicks only) would give the real gap list | check | yes | PLAN.md "Checkpoint 2026-10-14 (later)", `tests/play_d2d.py` (planned) |
+| 1 | No test plays an act end to end: the quest tests set each quest up with debug verbs (by hand, Acts 1–4 were played through on a game.exe host, net-join-plan.md). A play bot (clicks only) would give the real gap list | check | yes | PLAN.md "Checkpoint 2026-10-14 (later)", #83 |
 | 37 | Languages other than English: localized folders, UTF-8 text, KAMAP sizing, shared hover metrics, 1252 chat narrowing and the id-9 TCP/IP and character creation moves are in. Left: chat in another system code page (game.exe's CP_ACP), the language 6..9 character panel art and Japanese value font, and localized play checks. Asked by a player on Discord (2026-11-27) | build | yes | language.md "d2d" |
 | 8 | Skills: every class skill works, fidelity varies by skill | exact | maybe | skills.md, each phase's "gaps". The char panel's damage and rating lines follow game.exe's handlers for every classic skill, two hands and throws included (`tools/emu/panel_damage.py`). A two-weapon blow takes its hand's weapon alone (skills.md "Which hand a skill swings"), and the panel's weapon sum is FUN_004e86f0's (run by the same oracle) |
 | 14 | Seed stand-ins: d2d's rng where game.exe rolls a unit's or the game's own seed (same odds, different rolls) | exact | no | Matters once machines share a game. In: the client unit seed (FUN_00465fd0: `client_unit_seed` for objects, the ancient death cloud, a shatter's ice, Lightning's sparks, the Horadric Staff), a made unit's seed off the game seed (FUN_00555230 -> FUN_00650e40) with FUN_00573cb0's rolls on it in its order (life, MonProp, MonEquip: `finish_unit_seed`; a summon's in summons.cpp), the object seed (FUN_00546c60), camp Cain's spot (World::place_camp_cain). A made monster faces 0 and draws nothing for it or a first wait (FUN_00649d00, FUN_005a7e60; `tools/emu/spawn_facing.py`, `test_spawn_facing`), the worm's young too. A missile's own rolls (its damage, element, soft hit) are on its seed, taken off the game seed as it's made (`missile_seed`; the shrine potions' and clouds' blows, the Radament, Mephisto and Ancients' death missiles, a trap's shots). The fallback think for an AI not traced (a safety net no level reaches) draws on the unit's seed. A missile with no owner makes no record (FUN_005ad730); a chest trap's monster is made for its seed (`World::make_trap_monster`), its shots' to-hit on it; Flavie's on hers. The gem, exploding, poison and warping shrines, the quests' objects (`World::quest_object`) and the seal bosses' minions draw on their game.exe seeds. A pet's or merc's missile still in flight after d2d drops its owner at the DT's end rolls its to-hit on the owner's kept seed (`Missile::owner_unit_seed`; `test_pet_missile_seed_kept`, `test_merc_missile_seed_kept`). Left: none known (2026-12-30); a new stand-in goes here |
@@ -57,26 +57,17 @@ Known differences in the ones it draws, and what's left to check:
 
 | # | What | Kind | Seen | Where |
 |---|---|---|---|---|
-| 36 | The play tests reach a quarter of the animations; a run (or devctl tour) that gives each class every weapon class, casts every skill, opens every object type and fights every monster would show which ones d2d really never asks for | check | — | tools/anim_coverage.py; `tests/play_d2d.py` (planned, #1) |
+| 36 | The play tests reach a quarter of the animations; a run (or devctl tour) that gives each class every weapon class, casts every skill, opens every object type and fights every monster would show which ones d2d really never asks for | check | — | tools/anim_coverage.py; the play bot (#83) |
 ## Tables
 
-Every excel table that drives classic play is read, apart from #2, #5
-and #6 above. The others the code doesn't name:
+Every excel table that drives classic play is read. The others the code
+doesn't name:
 
 - **Code lists** (d2d has the values as constants, as game.exe mostly
   does): ObjMode, ObjType, PlrMode, PlrType, MonMode, Composit, ArmType,
   WeaponClass, BodyLocs, ElemTypes, PlayerClass, HireDesc.
 - **Not read by game.exe at runtime**: Arena, CharTemplate, Events,
   CubeMod.
-
-| # | What | Kind | Seen | Where / notes |
-|---|---|---|---|---|
-
-## Formats read on another project's word
-
-They all parse every file in the MPQs and draw or load right; tracing
-them would only confirm it (unverified.md has each row): the DCC format as
-a whole, the DS1 layer order, and the .d2s header and item bitstream.
 
 ## Joined games
 
