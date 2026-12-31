@@ -464,7 +464,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (const auto lan_player = std::ranges::find(lan_players, leaving.id, &LanPlayer::id); lan_player != lan_players.end()) {
                 lan_send_save(*lan_player);              // a joiner: its dead save home, then out with game.exe's deeds line
                 lan_host->kick(lan_player->client, string_id(*scene, 0x13e8));
-                lan_remove(*lan_player, "dead in hardcore");
+                lan_remove(*lan_player, "dead in hardcore", false);
                 lan_players.erase(lan_player);
             } else if (index == 0 && !lan_players.empty()) {
                 if (!game_menu.open) open_game_menu();   // a dead host keeps the game up; its Save and Exit ends it

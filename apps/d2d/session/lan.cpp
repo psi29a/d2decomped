@@ -8,6 +8,7 @@
 #include "load.hpp"
 #include "panels/panels.hpp"
 #include "session/lan_cues.hpp"
+#include "session/lan_left.hpp"
 #include "session/lan_recovery.hpp"
 #include "ui.hpp"
 
@@ -39,11 +40,11 @@
 namespace d2d::client {
 
 namespace {
-// A joiner's save goes back this often while they play, so a dead machine loses little.
-// D2D_LAN_SAVE_SECONDS shortens it (tests).
+// D2D_LAN_SAVE_SECONDS (tests): a joiner's save goes back this often too, besides the game's autosave
+// (session/autosave.hpp). 0: only with that one.
 auto lan_save_ms() -> std::uint32_t {
     if (const char* seconds = std::getenv("D2D_LAN_SAVE_SECONDS")) return std::uint32_t(std::max(1, std::atoi(seconds))) * 1000u;
-    return 5u * 60u * 1000u;
+    return 0;
 }
 auto steady_ms() -> std::uint32_t {
     return std::uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -104,13 +105,15 @@ auto ClientSession::lan_poll() -> void {
                     lan_send_save(*found);
                     lan_host->close(event.client);
                 }
-                lan_remove(*found, event.reason);
+                lan_remove(*found, event.reason, !event.goodbye);
                 lan_players.erase(found);
             }
         }
-        const auto now = steady_ms();
-        for (auto& lan_player : lan_players)
-            if (now - lan_player.saved_ms >= lan_save_ms()) lan_send_save(lan_player);
+        if (const auto every = lan_save_ms(); every != 0) {
+            const auto now = steady_ms();
+            for (auto& lan_player : lan_players)
+                if (now - lan_player.saved_ms >= every) lan_send_save(lan_player);
+        }
     }
 
 auto ClientSession::lan_send_save(LanPlayer& lan_player) -> bool {
@@ -127,10 +130,10 @@ auto ClientSession::lan_send_save(LanPlayer& lan_player) -> bool {
         return sent;
     }
 
-auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why) -> void {
+auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why, bool dropped) -> void {
         const auto* saved_store = std::exchange(world.characters, nullptr);   // their save is theirs: none written here
         if (const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; }); found != world.players.end())
-            world.announce({ ev::Message::left, (*found)->character.name, {} });
+            world.announce(lan_left((*found)->character.name, dropped));
         world.leave(lan_player.id);
         world.characters = saved_store;
         // FUN_0052c900: a player gone, everyone still in is saved too.

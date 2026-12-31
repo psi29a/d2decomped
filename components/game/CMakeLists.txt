@@ -25,6 +25,7 @@ add_library(game STATIC
     fight/deaths.cpp
     fight/direct.cpp
     fight/gear_auras.cpp
+    fight/gear_states.cpp
     fight/inactive.cpp
     fight/item_casts.cpp
     fight/merc.cpp

@@ -140,7 +140,7 @@ auto World::view() const -> View {
             for (const auto& source : players)
                 if (here(*source)) {
                     const bool ally = allied(*source, owner);
-                    auto found = fight.auras_of(*source, x, y, false, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
+                    auto found = fight.auras_of(*source, x, y, false, [&](const d2d::rules::Skill& skill, const Monster* /*holder*/, float from_x, float from_y) {
                         return pet ? fight.aura_takes(skill, *pet, from_x, from_y, ally) : fight.player_takes(skill.aura_filter, x, y, dead, ally, from_x, from_y);
                     });
                     std::ranges::move(found, std::back_inserter(auras));

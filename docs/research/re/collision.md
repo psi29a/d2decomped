@@ -1631,8 +1631,8 @@ unit, no stack arguments, in the order `FUN_00480810` calls them:
   `d2d_path_get_x`/`_get_y`), then `FUN_00463740(0, y, x)` — not the same
   call shape as the near-list walk missiles.md:81 reads for this address
   elsewhere, so this may be a different overload; not resolved here. Then,
-  unless the row's `+5` byte bit 4 is set, `FUN_0061ab00` of that result
-  non-zero also tail-calls `FUN_004cd390` and returns. Otherwise it reads
+  unless the row has Town (`+4` bit 0xa: mask 4 of the `+5` byte), `FUN_0061ab00` of that result
+  non-zero (a town's room) also tail-calls `FUN_004cd390` and returns. Otherwise it reads
   the row's `+8` short and, when it's a valid index under `DAT_0072a34c`,
   tail-jumps through the pointer table at `0x72a398` — the same client
   missile-callback table missiles.md:161 already names two slots further
