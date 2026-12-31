@@ -5,7 +5,7 @@
     .venv/bin/python scmd_client_forwarders.py                     # check game.exe against the table
     .venv/bin/python scmd_client_forwarders.py --mutation-check    # the check catches each mutant
 
-# gaps-runs: 0045dfc0 0045e070 0045e0a0 0045e270 0045e300 0045e490 0045e540 0045ea40 0045d160 0045d780 0045d4b0
+# gaps-runs: 0045dfc0 0045e070 0045e0a0 0045e270 0045e300 0045e490 0045e540 0045ea40 0045e050 0045e220 0045e3d0 0045e580 0045e7b0 0045e910 0045d160 0045d780 0045d4b0
 
 Each handler runs with ECX the packet and every function it calls stubbed; what each call is
 handed is compared with the table here. FUN_0045d160, FUN_0045d780, FUN_0045d4b0 and
@@ -24,11 +24,17 @@ import emu
 # Handler: the packet's size, its callee, how many bytes of a copy of the packet the callee gets in
 # which register, and that call's other register (None: not checked).
 COPIES = {
+    0x45E050: (6, 0x49F8C0, 6, "ecx", None),        # 0x76
     0x45E070: (40, 0x49EB10, 40, "ecx", None),
     0x45E0A0: (40, 0x4A1600, 40, "ecx", None),
+    0x45E220: (8, 0x4C4620, 8, "ecx", None),        # 0x3f
     0x45E270: (6, 0x4C2050, 6, "ecx", None),
+    0x45E3D0: (7, 0x4B3240, 7, "ecx", None),        # 0x4e
     0x45E490: (7, 0x4C0550, 7, "ecx", None),
     0x45E540: (6, 0x4A2CB0, 6, "edx", 1),
+    0x45E580: (26, 0x4B3510, 26, "ecx", None),      # 0x91
+    0x45E7B0: (10, 0x462F60, 10, "ecx", None),      # 0x74
+    0x45E910: (6, 0x4C51B0, 6, "ecx", None),        # 0x7c
     0x45EA40: (6, 0x4B3380, 6, "ecx", None),
 }
 MUTANTS = ("copy_a_byte_short", "chat_name_after_message", "gain_is_a_set", "stat_index_is_value",
