@@ -289,8 +289,8 @@ flags 2} plus sound event 0x4b. The client (`FUN_004a2cb0`): classic sets
 
 The timer (`FUN_005b4be0`, real milliseconds, not frames):
 - 75 s: `FUN_0052e2a0` over the clients, once (+0x15): in a realm game
-  (game +0x6a 1 / 2) each client's character saved (`FUN_00532400`); a
-  single player or TCP/IP game (+0x6a 3) does nothing.
+  (game +0x6a 1 / 2) each client's character saved (`FUN_00532400`); any
+  other game does nothing (0x52e2aa; +0x6a 3 is single player only).
 - 90 s, classic: each player (`FUN_005b4a80`). With bit 13: warped to the
   Pandemonium Fortress (`FUN_0053aec0` level 103) and S→C 0x5d {0x17,
   flags 1}, which sets the client's leave flag (`DAT_007a0620`). Without:
