@@ -246,7 +246,11 @@ ToBlock, ResDm, ResMa are blank for all five.
 
 `Fight::merc_turn` runs the think, then on an attack the attack think: a
 move (WL, or RN at the foe), a skill in its hireling Mode (or MonStats
-Sk1mode for roguehire's Skill1), a swing, a stand. On the mode's action
+Sk1mode for roguehire's Skill1), a swing, a stand. The
+melee attack think runs at the foe (`FUN_005ded00`) while the gap is over 2
+or `FUN_00622c40` says it isn't in melee, and d2d ends the run early only
+once both pass (`tests/game/test_merc_chase_reach.cpp`); how game.exe's path
+ends a run short of that is not traced. On the mode's action
 frame the skill goes through `Fight::fire` / `spot` with a merc
 `Caster`: its missiles strike with the merc's weapon damage, attack rating
 and level and no synergies (Fire Arrow, Cold Arrow, the Act 3 bolts and
