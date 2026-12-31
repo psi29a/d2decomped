@@ -370,6 +370,8 @@ inline bool speech_line_visible(int baseline, int cell, int box_top = kSpeechBox
 Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint32_t now_ms);
 
 void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms, bool touch_layout = false);
+// The quest log's replay: the same lines rising in its panel, with no box behind them.
+void draw_quest_replay(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms);
 
 // FUN_004b8100: a black box at draw mode 1 (half transparent) in its frame of
 // boxpieces (FUN_00452e50 on x .. x + w - 1, y .. y + h - 1), each line's text

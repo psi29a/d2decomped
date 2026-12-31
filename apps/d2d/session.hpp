@@ -1149,7 +1149,6 @@ struct ClientSession {
     std::vector<int> unclickable_npcs;             // Level::npcs indices a quest's 0x5d made unclickable (ev::OpenUI::unclickable), till the level changes
     bool questdone_sound = false;                  // the quest log's done animation began (draw → update)
     bool quest_log_was_open = false;               // UI 0xf last frame: shutting it marks the animations seen (FUN_004a28d0)
-    int replay_speech = 0;                         // questlast: a quest message to play again
     d2d::rules::Rain rain;                         // the weather (its state lasts the session, like game.exe's)
     auto rain_join() -> void;
     std::uint32_t thunder_at = 0;                  // the thunder queued by a strike (FUN_004b9a00's delay)
