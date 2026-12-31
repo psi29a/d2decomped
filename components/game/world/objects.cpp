@@ -341,8 +341,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (hosted_quests) return;
             each_player([&](Player&) {                         // a part for each player who wants one (LAB_00599700 ..)
                 if (const auto part = staff.chest(operate_id, quests(), staff_items()); !part.empty()) {
-                    loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms);
-                    if (part == "msf") loot.ground.back().item.identified = true;
+                    if (loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms) && part == "msf") loot.ground.back().item.identified = true;
                 }
             });
             const auto [low, high] = d2d::rules::kChestLevels[1];
@@ -372,8 +371,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             const int amulets = use.amulets + sun_altar_walks(now_ms, took_part);
             if (took_part) music_cue("music_quest_tainted");
             for (int amulet = 0; amulet < amulets; ++amulet) {
-                loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms);
-                loot.ground.back().item.identified = true;
+                if (loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms)) loot.ground.back().item.identified = true;
             }
             const auto [low, high] = d2d::rules::kChestLevels[1];
             std::vector<d2d::rules::Drop> drops;
@@ -546,11 +544,13 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         }
         // The orifice (OperateFn 25, FUN_0059dc70): in mode 0 with the Horadric Staff carried (FUN_00558110 'hst ')
         // the player's busy with it (FUN_00554120(player, 2, it)), it opens (mode 1) and S->C 0x58 kind 0 opens
-        // the client's item panel (0x59dd6e); without, "I can't" (FUN_00553380). The staff goes in by C->S 0x44
+        // the client's item panel (0x59dd6e); without, "I can't" (0x59dd18: unit event 0x13). A busy player gets
+        // neither (FUN_00535060, 0x59dcf4). The staff goes in by C->S 0x44
         // (object_item).
         if (object.operate_fn == d2d::rules::operate_fn::kOrifice) {
             if (operated.contains({ level, npc_index }) || hosted_quests) return;
-            if (!carries("hst")) { d2d::log::info("I can't use this yet."); return; }
+            if (player_busy(*actor)) return;
+            if (!carries("hst")) { class_cue("impossible_1", now_ms); return; }
             operated[{ level, npc_index }] = now_ms;
             actor->orifice = { level, npc_index };
             to_mode(1);
@@ -827,11 +827,12 @@ auto World::object_item(const cmd::ObjectItem& given, std::uint32_t now_ms) -> v
         set_footprint(*level, object, object.collision >> 2 & 1);
         const auto staff_missile = game_data->missiles.find("horadricstaff");   // Missiles.txt 338
         tombs.staff_in(quests(), d2d::rules::SevenTombsQuest::staff_ticks(staff_missile != game_data->missiles.end() ? staff_missile->second.range : 440));
-        // The party in act 2 not done (FUN_0059dbd0): bits 0 and 13, their staff and parts gone.
+        // The party in Act 2, on any level of it, not done (FUN_0059dbd0): bits 0 and 13, their staff and parts gone.
+        // ponytail: one trading with a player keeps theirs (FUN_005678a0); a World has no such trade.
         const Player& placer = *actor;
-        each_player([&](Player& player) {
+        each_in_game([&](Player& player, int their_act) {
             auto& bits = quests();
-            if (&player == &placer || !same_party(player, placer) || act() != 1 || d2d::rules::quest::bit(bits, 10, 0)) return;
+            if (&player == &placer || !same_party(player, placer) || their_act != 1 || d2d::rules::quest::bit(bits, 10, 0)) return;
             d2d::rules::quest::set(bits, 10, 0); d2d::rules::quest::set(bits, 10, 13);
             for (const char* code : { "hst", "vip", "msf" }) while (carries(code)) take_carried(code);
         });

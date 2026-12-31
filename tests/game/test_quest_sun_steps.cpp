@@ -130,11 +130,34 @@ Numbers enter(std::span<const int> fields) {
     return { sun.state, fields[4] ? 0 : std::max(sun.dark_in, 0), sun.rewarded.has(player), seed.low, seed.high };
 }
 
+// What everyone gets as one hears Drognan's 348, or as the sun goes out.
+Numbers marks(const std::string& kind, std::span<const int> fields) {
+    d2d::test::QuestParty party(Sun::kQuest, { ids::kLutGholein, ids::kLutGholein, ids::kLostCity });
+    auto& world = party.world;
+    auto& sun = world.tainted;
+    for (std::size_t index = 0; index < 3; ++index) party.set(index, fields[2 + index], -1);
+    sun.state = fields[0];
+    Numbers out;
+    if (kind == "told") {
+        sun.open = fields[1] != 0;
+        world.act2_said(Sun::kDrognan, Sun::kTold);
+        out = { sun.state };
+    } else {
+        sun.dark = fields[1] != 0;
+        sun.dark_in = 0;
+        world.act2_quest_step();
+        out = { sun.state, sun.log, sun.dark };
+    }
+    for (std::size_t index = 0; index < 3; ++index) out.push_back(party.word(index));
+    return out;
+}
+
 Numbers answer(const std::string& kind, std::span<const int> fields) {
     const auto want = [&](std::size_t count) { if (fields.size() != count) throw std::invalid_argument("a case of " + kind); };
     if (kind == "init") return init();
     if (kind == "block") { want(1); return d2d::test::block_row(Sun::kBlocks, fields[0]); }
     if (kind == "altar") { want(22); return altar(fields); }
+    if (kind == "told" || kind == "dark") { want(5); return marks(kind, fields); }
     if (kind == "sky") { want(2); return sky(fields[0] != 0, fields[1]); }
     if (kind == "enter") { want(8); return enter(fields); }
     Sun sun;
