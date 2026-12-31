@@ -963,6 +963,27 @@ Path: `FUN_005a6600` → `FUN_0055afa0` → `FUN_0055a6d0`.
 - The q-column order (Magic / Rare / Set / Unique) is **inferred**, not verified.
 - Source: tools/emu/.cache/data_global_excel_treasureclassex.bin.
 
+## Quests 3, 5 and 6 run as oracles
+
+`tools/emu/quest_act1_talk.py` and `quest_act1_events.py` run game.exe's
+own talk, balloon, log, chain, heard, level and operate functions of quests
+3, 5 and 6 (and quest 4's talk) on records their set-ups made. What they
+read that is easy to miss:
+
+- **rec+9 (closed by the first join)** gates quest 5's talk
+  (`FUN_00594c50`), its moves into the Tower and cellar 5 (`FUN_00595010`),
+  and quest 6's into the Catacombs (`FUN_00596010`). A closed record's
+  chain goes on at once (`FUN_00595240`, as `FUN_00591e40`).
+- **The Countess's balloon** (`FUN_005952c0`) is over every NPC asked but
+  Warriv and Gheed.
+- **Marks run over every player** (`FUN_005537d0`): quest 6 at Cain's 166
+  (`FUN_00595c60`) and at a level change, quest 5 at the Moldy Tome's 127
+  (`FUN_00594960`), quest 3 leaving town (`LAB_00591810`). Each only when
+  the state or the log moved; the malus stand (`FUN_00591ac0`) only as the
+  state goes to 4.
+- **Leaving town** takes the player off quest 6's paid list (`rec+0x1c`,
+  `FUN_00545310` from `FUN_00596010`), so the payee's lines end there.
+
 ## Quest log records (Act 1 quests 2, 4, 5)
 
 **Table 0x723f30** (16 bytes a log entry, index = log position):
