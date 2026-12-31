@@ -211,4 +211,92 @@ auto chat(const ChatLine& line) -> std::optional<Bytes>;
 // record is short.
 auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes>;
 
+// The id and a dword: 0x5f's shape.
+auto id_dword(std::uint8_t id, std::uint32_t word) -> Bytes;
+// 0x0e object state: the object's mode.
+auto object_state(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t byte_7,
+                  std::uint32_t mode) -> Bytes;
+// 0x20 another player's stat; nullopt as stat().
+auto player_stat(std::uint8_t id, std::uint32_t player_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes>;
+// 0x11 an overlay on a unit: its Overlay.txt row.
+auto unit_overlay(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t overlay) -> Bytes;
+// 0x3f a stackable used: the cursor to show (0xff when `cleared`), its item (0 none) and skill.
+auto stackable_used(std::uint8_t cursor, bool cleared, std::uint32_t item_id, std::uint16_t skill) -> Bytes;
+// 0x47 and 0x48: the unit's equipment checked again (kNoUnitType / kNoUnitId for none).
+auto check_equipment(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes;
+auto check_equipment_48(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t byte_2) -> Bytes;
+// 0x57 a monster turned boss: its name seed, first three mods and whether it is a champion.
+struct MonsterEnchant { std::uint16_t name_seed = 0, mods_0_1 = 0, mod_2 = 0, champion = 0; };
+auto monster_enchants(std::uint32_t unit_id, std::uint8_t unit_type, const MonsterEnchant& enchant) -> Bytes;
+// 0x60 a portal's state and the area it leads to.
+auto portal_state(std::uint8_t state, std::uint8_t area, std::uint32_t object_id) -> Bytes;
+// 0x74 a corpse's items: 0 leaves them on it.
+auto assign_corpse(std::uint8_t flag, std::uint32_t player_id, std::uint32_t corpse_id) -> Bytes;
+// 0x7b a skill hotkey: the skill keeps 12 bits.
+auto skill_hotkey(std::uint8_t slot, std::uint32_t skill, bool left, std::uint32_t item_id) -> Bytes;
+// 0x97 the weapon switch.
+auto weapon_switch() -> Bytes;
+// 0x98 the class an Evil Hut spawns.
+auto hut_spawn(std::uint32_t unit_id, std::uint16_t monster_class) -> Bytes;
+// 0x9b a dead merc's name and what it costs to raise.
+auto merc_revive_cost(std::uint16_t name, std::uint32_t cost) -> Bytes;
+
+// The clients of a game's players, a null one for a player without: one packet to each.
+auto send_to_all(std::span<PacketQueue* const> clients, std::span<const std::uint8_t> packet) -> void;
+// 0x16 where the players near this client stand, nearest first; empty for nobody. Nine zero bytes trail it (game.exe's
+// are its queue's), which its length counts.
+struct UnitPlace {
+    std::uint8_t unit_type = 0;
+    std::uint32_t unit_id = 0;
+    Place place;
+};
+auto unit_places(std::span<const UnitPlace> units) -> Bytes;
+
+// What 0x9c (up to OntoCursor, but the four of a body) and 0x9d say became of an item; the values are the packets'.
+enum class ItemEvent : std::uint8_t {
+    New = 0x00, PickedUp = 0x01, Dropped = 0x02, InView = 0x03, IntoGrid = 0x04,
+    Equipped = 0x06, HandsSwapped = 0x07, Unequipped = 0x08, BodySwapped = 0x09,
+    Updated = 0x0a, IntoStore = 0x0b, OutOfStore = 0x0c, GridSwapped = 0x0d,
+    IntoBelt = 0x0e, OutOfBelt = 0x0f, BeltSwapped = 0x10, UnequippedIntoGrid = 0x11, OntoCursor = 0x12,
+    Contained = 0x13, Placed14 = 0x14, Placed15 = 0x15, OneOntoCursor = 0x16, WeaponsSwitched = 0x17
+};
+// An item as both packets carry it: `bits` is its network bitstream (net-packets.md), the caller's to write.
+struct ItemPiece {
+    std::uint8_t category = 0;
+    std::uint32_t item_id = kNoUnitId;
+    std::span<const std::uint8_t> bits;
+};
+// 0x9c an item in the world; nullopt where game.exe stops on a fatal error (a packet past 0xfc bytes).
+auto item_in_world(ItemEvent event, const ItemPiece& item) -> std::optional<Bytes>;
+// 0x9d an item a unit has (kNoUnitType / kNoUnitId for nobody); nullopt as item_in_world.
+auto item_owned(ItemEvent event, const ItemPiece& item, std::uint8_t owner_type, std::uint32_t owner_id) -> std::optional<Bytes>;
+// What follows an item's own packet: a 0x9d for each thing inside it. `sealed` is the item's flag 0x20 as sent, which
+// keeps them back. nullopt as item_in_world.
+auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece> inside) -> std::optional<std::vector<Bytes>>;
+
+// 0xac a monster, an NPC, a merc or a summons comes into view.
+struct MonsterAssign {
+    struct Component { std::uint8_t value = 0; int choices = 0; };   // of MonStats2's `choices`
+    struct Boss {
+        bool champion = false, unique = false, superunique = false, minion = false, ghostly = false;
+        std::uint16_t super_row = 0;               // SuperUniques.txt's, sent for a superunique
+        std::span<const std::uint8_t> mods;        // up to nine, to the first 0
+        std::uint16_t name_seed = 0;
+        std::optional<std::uint32_t> hirer;        // whose merc it is
+    };
+    // A stat and what ItemStatCost sends of it: no value bits, not sent.
+    struct Stat { std::uint16_t stat = 0, param = 0; std::int32_t value = 0; int value_bits = 0, param_bits = 0; };
+
+    std::uint32_t unit_id = 0;
+    std::uint16_t monster_class = 0;
+    Place place;
+    std::uint8_t life = 0;                         // of 128
+    std::uint32_t mode = 1;                        // dead, dying and 0xc are sent, all else as 1
+    std::span<const Component> components;         // sixteen, or none when all are 0
+    std::optional<Boss> boss;
+    std::optional<std::uint32_t> owner;            // a player's id
+    std::optional<std::span<const Stat>> stats;    // its stat list's first sixteen
+};
+auto assign_monster(const MonsterAssign& monster) -> Bytes;
+
 } // namespace d2d::net::d2gs::scmd
