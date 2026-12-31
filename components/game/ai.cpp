@@ -2555,6 +2555,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl, cast);
                 if (missiles.size() > sent) {
                     auto& flame = missiles.back();
+                    flame.unseen = client_lays_its_own(*cast);
                     flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
                 }
                 file_breath_run(monster, now_ms + 3 * 40);   // FUN_005d1350

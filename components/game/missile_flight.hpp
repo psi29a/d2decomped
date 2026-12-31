@@ -389,21 +389,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
         }
     };
-    // The client's do 60 (FUN_004d8400, Hurricane's debris; do 63, FUN_004d7880, Nihlathak's bones, every frame): on an even frame of its age (FUN_0064a3b0) re-aimed a
-    // quarter turn on round its centre (data +0x28 / +0x2c: target_x / target_y), at its subtile plus (y - centre y,
-    // centre x - x) (FUN_00648ad0, FUN_00649970), then do 1's step (FUN_004d30c0): it goes round. d2d turns its
-    // drawn facing with it, as the guided turn above does (not traced in FUN_00649970).
-    const auto circle = [&](Missile& missile) {
-        if (!missile.visual_only || !missile.info || (missile.info->clt_do != 63 && (missile.info->clt_do != 60 || int(now_ms - missile.born) / 40 % 2 != 0))) return;
-        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
-        const int centre_x = int(std::floor(missile.target_x * 5)), centre_y = int(std::floor(missile.target_y * 5));
-        missile.retarget = std::pair{ (float(at_x + at_y - centre_y) + 0.5f) / 5, (float(at_y - at_x + centre_x) + 0.5f) / 5 };
-        missile.dir = missile_facing(missile.x, missile.y, float(at_y - centre_y), float(centre_x - at_x));
-    };
     bool laid_control = false;                           // do 34 laid a submissile this run: it hits at once
     const auto spent = [&](Missile& missile) {
+        client_missile_start(client, missile);           // on what its last step crossed
         missile.flight.crossed.clear();
-        circle(missile);
         guide(missile);
         const bool moving = missile.velocity_x != 0 || missile.velocity_y != 0;
         // Its flight over, no unit is asked that frame (FUN_005ae1f0 returns after
@@ -593,58 +582,6 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                     missile.clt_count[1] = missile.info->clt_params[1];
                 }
                 --missile.clt_count[1];
-            }
-        }
-        // The client's do 27 (FUN_004d5090, mephistofirewallmaker): on a frame it entered a new subtile its
-        // CltSubMissile1 there (mephistofirewall); every CltParam1 frames of its age a client seed step turns
-        // its way: & 3 == 0 to ((x - y) x 3 / 4, (y + x) x 3 / 4), == 2 to ((x + y) x 3 / 4, (y - x) x 3 / 4)
-        // (each truncated toward 0), else on; either way the flight re-aimed at its subtile plus the way
-        // (FUN_00648ad0, FUN_00649970: `retarget`).
-        if (missile.info && missile.info->clt_do == 27 && missile.frame != frame) {
-            missile.frame = frame;
-            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
-            if (const auto* fire = missile.info->clt_sub_info; fire && (at_x != missile.subtile_x || at_y != missile.subtile_y)) {
-                missile.subtile_x = at_x; missile.subtile_y = at_y;
-                Missile flame = missile_from(missile, *fire, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, now_ms);
-                flame.visual_only = true;
-                laid.push_back(std::move(flame));
-            }
-            if (int(now_ms - missile.born) / 40 % std::max(missile.info->clt_params[0], 1) == 0) {
-                const std::uint32_t pick = client_seed().next() & 3;
-                const int way_x = missile.way_x, way_y = missile.way_y;
-                if (pick == 0) { missile.way_x = (way_x - way_y) * 3 / 4; missile.way_y = (way_y + way_x) * 3 / 4; }
-                else if (pick == 2) { missile.way_x = (way_x + way_y) * 3 / 4; missile.way_y = (way_y - way_x) * 3 / 4; }
-                missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };   // FUN_00648ad0, FUN_00649970
-            }
-        }
-        // The client's do 51 (FUN_004d5dd0, table 0x72a398: the recycler delays). At its age (FUN_0064a3b0)
-        // CltParam1 (row +0x58) its CltSubMissile1 (+0x1e, the recycler vine, flags 0x2001) where it is, then
-        // CltParam3 (+0x60) more each at x / y less CltParam4 (+0x64) plus a draw below 2 x CltParam4 + 1 (x's
-        // first) on its client seed (+0x20, FUN_0045c390); at age CltParam2 (+0x5c) its CltSubMissile2 (+0x20,
-        // recycler explosion, flags 0x2000 on its unit) with its own ProgSound (+0x34) on that, and that
-        // unit's +0xc8 gains 0x40000: the corpse hidden (Monster::corpse_hide_at, set as the cast makes it).
-        if (missile.info && missile.info->clt_do == 51 && missile.frame != frame) {
-            missile.frame = frame;
-            const int age = int(now_ms - missile.born) / 40;
-            if (const auto* vine = missile.info->clt_sub_info; vine && age == missile.info->clt_params[0]) {
-                Missile first = missile_from(missile, *vine, missile.x, missile.y, 0, 0, now_ms);
-                first.visual_only = true;
-                laid.push_back(std::move(first));
-                const int spread = missile.info->clt_params[3];
-                const int from_x = int(std::floor(missile.x * 5)) - spread, from_y = int(std::floor(missile.y * 5)) - spread;
-                for (int more = 0; more < missile.info->clt_params[2]; ++more) {
-                    auto& seed = client_seed();
-                    const int at_x = from_x + int(seed(2 * spread + 1)), at_y = from_y + int(seed(2 * spread + 1));
-                    Missile next = missile_from(missile, *vine, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, now_ms);
-                    next.visual_only = true;
-                    laid.push_back(std::move(next));
-                }
-            }
-            if (const auto* blast = missile.info->clt_sub2_info; blast && age == missile.info->clt_params[1]) {
-                Missile guts = missile_from(missile, *blast, missile.x, missile.y, 0, 0, now_ms);
-                guts.visual_only = true;
-                guts.birth_sound = missile.info->prog_sound;
-                laid.push_back(std::move(guts));
             }
         }
         if (missile.clt_frame != frame && missile.info && missile.info->clt_do != 9) {

@@ -25,6 +25,8 @@ inline constexpr int kStatHealAfterKill = 86, kStatRestInPeace = 108, kStatHowl 
                      kStatSkillOnGetHit = 201;
 // item_aura: not an item event, but the stat callback's (FUN_0055b800 case 0x97) unit event 9.
 inline constexpr int kStatItemAura = 151;
+// state: the callback's case 0x62, the layer a States.txt row (Fight::gear_states_worn).
+inline constexpr int kStatState = 98;
 
 // One skill an event stat casts: the layer's skill and level, its chance
 // summed over every item with that same layer.
