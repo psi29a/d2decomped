@@ -20,6 +20,7 @@
 #include <spawning.hpp>
 #include <test_data.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
@@ -252,9 +253,10 @@ std::string cry(std::istream& args) {
     scene.update(kStart);
     assert(scene.pack[2].ai_command == 0);                     // another group's
     const auto& member = scene.pack[1];
-    if (member.ai_command == 0) return "0 0";
-    assert(member.command_foe == 22 && scene.pack[0].ai_command == 1);
-    return std::to_string(member.command_until - kFrame) + ' ' + std::to_string(scene.foes[0].flashed > 0 ? scene.foes[0].flashed : 0);
+    const bool sent = member.ai_command != 0;
+    assert((scene.pack[0].ai_command != 0) == sent);           // the caster's goes with its group's
+    assert(!sent || (member.command_foe == 22 && member.ai_command == 1 && scene.pack[0].ai_command == 1));
+    return std::to_string(sent ? member.command_until - kFrame : 0) + ' ' + std::to_string(std::max(int(scene.foes[0].flashed), 0));
 }
 
 // FUN_005d2250: whether the unit is impregnated.
