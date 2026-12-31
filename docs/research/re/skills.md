@@ -602,6 +602,9 @@ flag 0x2000, set by what isn't traced.
   it hit. The put runs before the strike, on both hands, so a blow's
   charge goes on at the next do (the second hand's, or the next swing's
   first), hit or miss, and the flag stays over the state's end.
+  A target out of reach, or no foe any more, is a miss (FUN_0057ec10
+  answers 0) and clears the flag; only a second hand with no target at
+  all leaves it.
   `tools/emu/frenzy_do.py` runs the do against the real Fight
   (`tests/game/test_frenzy_do.cpp`). Not traced: whether a block or dodge
   clears the record's hit bit before the flag is written. **Double Swing** do 70 (FUN_005d8470): the odd frame retargets,

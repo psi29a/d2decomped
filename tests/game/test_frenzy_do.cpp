@@ -3,18 +3,20 @@
 // When Frenzy's charge goes on (do 9, FUN_005d8e00): at the do after a landed blow (FUN_005d8c70 reads the
 // flag the last FUN_005d8b10 left), hit or miss. Two-axe swings through the real Fight, each event's blow made
 // to land or miss by the monster's defense (a swing that doesn't come out as the row says is retried with
-// another seed), against game.exe's charges (tools/emu/frenzy_do.py). Needs the game data.
+// another seed), against game.exe's charges (tools/emu/frenzy_do.py). On made-up rows: runs without the MPQs.
 
-#include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
-#include <character_store.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
-#include <gamedata.hpp>
-#include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <player_relations.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
+#include <test_data.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -23,16 +25,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
+#include <iterator>
 #include <utility>
 
 using namespace d2d::game;
+using d2d::rules::ServerDoFunction;
 
 namespace {
 
-constexpr int kEvents = 6, kBarbarian = d2d::d2s::kBarbarian, kLife = 50000, kTries = 200;
+constexpr int kEvents = 6, kFrenzy = 147, kLife = 50000, kTries = 200;
 
 struct Case { int level, hits, alone; std::array<int, kEvents> charges; };
 constexpr Case kCases[] = {
@@ -41,47 +43,36 @@ constexpr Case kCases[] = {
 
 }  // namespace
 
+// A swing of the row's sequence, the state's length far past the test.
 int main() try {
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    const char* home = std::getenv("HOME");
-    const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
-    assert(data);
-    if (!data->patched) { std::printf("SKIP: 1.14d's tables: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
-    d2d::rules::Rng made_rng{ 7 };
-    auto made_character = new_character(*data, kBarbarian, "Headless", false, true, made_rng);
+    d2d::test::TestData test;
+    test.monster(0, "fallen");
+    test.skill(0, "Attack").srvdofunc = ServerDoFunction::kAttack;
+    auto& row_of = test.skill(kFrenzy, "Frenzy");
+    row_of.srvdofunc = ServerDoFunction::kFrenzy;
+    row_of.anim = "SQ";
+    row_of.seqnum = 11;                                          // two events, one a hand (sequences.hpp)
+    row_of.weapsel = 3;
+    row_of.auralen.code = { { d2d::rules::Calc::Const, 100000 } };
     Character character;
-    character.character_class = kBarbarian;
-    character.name = "Headless";
-    character.header = made_character.header;
-    character.stats = made_character.stats;
-    character.items = made_character.items;
-    // A hand axe in each hand.
-    const auto in_arm = [](const d2d::d2s::Item& item) {
-        return item.location == d2d::d2s::item_location::kEquipped
-            && (item.slot == d2d::d2s::body_location::kRightArm || item.slot == d2d::d2s::body_location::kLeftArm);
-    };
-    const auto axe = std::ranges::find_if(character.items, [&](const auto& item) { return in_arm(item) && item.slot == d2d::d2s::body_location::kRightArm; });
-    assert(axe != character.items.end());
-    auto second = *axe;
-    second.slot = d2d::d2s::body_location::kLeftArm;
-    std::erase_if(character.items, [&](const auto& item) { return in_arm(item) && item.slot == d2d::d2s::body_location::kLeftArm; });
-    character.items.push_back(std::move(second));
-    character.panel = panel_stats(*data, character.header, character.items, character.stats);
-    World world(&*data, -1, -1);
+    character.character_class = d2d::d2s::kBarbarian;
+    character.name = "Barbarian";
+    World world(&test.data, -1, -1);
     world.enter(character);
-    world.level = data->level(2);                                 // the Blood Moor
-    assert(world.level);
+    Level moor;
+    moor.id = d2d::rules::level_ids::kBloodMoor;
+    moor.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+    moor.walk.assign(80 * 80, 0);
+    world.level = &moor;
     auto& fight = world.fight;
+    fight.enter(&moor);
     auto& actor = *world.actor;
-    const int frenzy = data->skills.by_name.at("Frenzy");
-    const auto fallen = data->monsters.by_id.find("fallen1");
-    assert(fallen != data->monsters.by_id.end());
-    d2d::rules::Rng rng{ 3 };
+    actor.player.x = actor.player.y = 4.1f;
+    actor.character.stats.values[d2d::d2s::kLevel] = 20;          // to hit: the levels' share past the 5 % floor
     int level = 1;
     fight.skill_level = [&level](int) { return level; };
+    fight.skill_base = fight.skill_level;
+    const int frenzy = kFrenzy;
 
     const auto charges = [&] {
         const auto held = std::ranges::find(actor.self_states, frenzy, &Fight::SelfState::skill);
@@ -89,15 +80,18 @@ int main() try {
     };
     const auto place = [&](int life) {
         fight.monsters.clear();
-        Monster made = make_monster(*data, fallen->second, 10, 10, rng, 0);
-        made.stats.hit_points = life; made.hit_points = life;
-        made.unit.x = actor.player.x + 0.6f; made.unit.y = actor.player.y;
+        Monster made;
+        made.type = 0; made.id = 90;
+        made.stats.level = 1;
+        made.stats.hit_points = made.hit_points = life;
+        made.set_life_fine(life << 8);
+        made.unit.x = actor.player.x + 0.4f; made.unit.y = actor.player.y;
         fight.add_monster(std::move(made));
     };
     std::uint32_t now = 1000;
     // Starts a swing at monster 0 and returns it ready to tick.
     const auto start = [&] {
-        actor.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+        actor.character.stats.values[d2d::d2s::kLife] = actor.character.stats.values[d2d::d2s::kMana] = 100 << 8;
         actor.attack_skill = frenzy; actor.attack_mon = 0; actor.pmode = -1;
         now += 40;
         const bool started = fight.start_swing(now);
@@ -118,7 +112,11 @@ int main() try {
         assert(actor.pmode < 0);
     };
     // Life left alone by a miss, taken by a hit.
-    const auto defend = [&](bool hit) { fight.monsters[0].stats.armor_class = hit ? 0 : 1'000'000; };
+    const auto defend = [&](bool hit) {
+        fight.monsters[0].stats.armor_class = hit ? 0 : 1'000'000;
+        actor.player_combat.ar_base = actor.player_combat.attack_rating = 10'000;
+        actor.player_combat.phys_lo = actor.player_combat.phys_hi = 10 << 8;
+    };
 
     // One try of a row: false when a blow didn't come out as the row's bit says (to-hit is 5..95 %).
     const auto attempt = [&](const Case& row, std::uint32_t seed) {
@@ -156,6 +154,42 @@ int main() try {
         for (int retry = 0; retry < kTries && !reached; ++retry)
             reached = attempt(kCases[index], std::uint32_t(index * kTries + std::size_t(retry)) * 7919U + 1U);
         if (!reached) std::printf("row %zu never came out\n", index);
+        assert(reached);
+    }
+
+    // A swing at a target gone out of reach, or no foe any more, when the first hand strikes: the charge of the blow
+    // before goes on, and the flag goes off (FUN_0057ec10 answers 0), so the second hand's do puts none on.
+    level = 20;
+    for (const bool converted : { false, true }) {
+        bool reached = false;
+        for (std::uint32_t seed = 1; seed < kTries && !reached; ++seed) {
+            fight.new_game(0);
+            actor.self_states.clear();
+            actor.hit_records = {};
+            actor.seed = d2d::rules::Rng{ seed };
+            place(kLife);
+            start();
+            defend(true);
+            const bool first = next_event(), second = next_event();
+            assert(first && second);
+            finish();
+            if (!actor.frenzy_landed) continue;
+            const int before = std::max(charges(), 0);
+            start();
+            auto& target = fight.monsters[0];
+            const float near_x = target.unit.x;
+            const auto align = target.align;
+            if (converted) target.align = 2;
+            else target.unit.x = near_x + 30.f;
+            const bool lost = next_event();
+            assert(lost && charges() == before + 1 && !actor.frenzy_landed);
+            target.unit.x = near_x;
+            target.align = align;
+            const bool back = next_event();
+            assert(back && charges() == before + 1);
+            finish();
+            reached = true;
+        }
         assert(reached);
     }
 
@@ -202,6 +236,28 @@ int main() try {
     const bool fresh = next_event();
     assert(fresh);
     assert(charges() == -1);
+    finish();
+
+    // The same at a hostile player out of reach.
+    fight.monsters.clear();
+    auto& struck = world.add_player();
+    struck.own_screen = true;
+    world.act_as(struck);
+    character.name = "Struck";
+    world.take_character(character);
+    struck.player.x = actor.player.x + 30.f;
+    struck.player.y = actor.player.y;
+    world.act_as(actor);
+    actor.relations.add(actor.id, struck.id, false);
+    struck.relations.add(struck.id, actor.id, false);
+    actor.relations.set(actor.id, struck.id, d2d::rules::kRelationHostile, true);
+    assert(fight.may_strike(struck));
+    actor.swing_skill = frenzy;
+    actor.attack_mon = -1;
+    actor.attack_player = struck.id;
+    actor.frenzy_landed = true;
+    fight.hit(now);
+    assert(!actor.frenzy_landed && struck.player_blows.empty());
     std::printf("OK: %zu rows of FUN_005d8e00\n", std::size(kCases));
     return 0;
 } catch (const std::exception& error) {

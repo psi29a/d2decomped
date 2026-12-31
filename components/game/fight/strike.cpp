@@ -1751,6 +1751,8 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         }
         auto& target_monster = monsters[std::size_t(actor->attack_mon)];
         const auto* skill = game_data->skills.get(actor->swing_skill);
+        // FUN_005d8b10 writes the flag for any target it's given: one out of reach or no foe is a miss (FUN_0057ec10 0).
+        if (skill && skill->srvdofunc == ServerDoFunction::kFrenzy) actor->frenzy_landed = false;
         std::optional<Hero::BuiltBlow> built;
         if (skill && actor->swing_skill != 0 && (skill->srvdofunc == ServerDoFunction::kResolveHit || skill->srvdofunc == ServerDoFunction::kStackingStrike)) {
             const d2d::rules::UnitKey struck{ 1, target_monster.id };
@@ -1893,10 +1895,11 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
 // Tail's blast round them, Frenzy's stack, Impale's wear, Charged / Lightning Strike's bolts from them.
 auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         Hero* struck = hero_of(actor->attack_player);
+        const auto* skill = actor->swing_skill != 0 ? game_data->skills.get(actor->swing_skill) : nullptr;
+        if (struck && skill && skill->srvdofunc == ServerDoFunction::kFrenzy) actor->frenzy_landed = false;   // as at a monster
         if (!struck || !may_strike(*struck)) { actor->attack_player = -1; return; }
         const bool in_reach = reach < 0.f ? melee_reach_to(*struck, true)
                                           : std::hypot(struck->player.x - actor->player.x, struck->player.y - actor->player.y) <= reach;
-        const auto* skill = actor->swing_skill != 0 ? game_data->skills.get(actor->swing_skill) : nullptr;
         std::optional<Hero::BuiltBlow> built;
         if (skill && (skill->srvdofunc == ServerDoFunction::kResolveHit || skill->srvdofunc == ServerDoFunction::kConversion || skill->srvdofunc == ServerDoFunction::kStackingStrike
                       || skill->srvdofunc == ServerDoFunction::kSacrifice)) {
