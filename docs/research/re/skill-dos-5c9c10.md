@@ -20,3 +20,10 @@ Run whole on one damage record (`tools/emu/energy_shield.py`;
 
 d2d: `rules::energy_shield_blows` and `rules::EnergyShield::spent`, from
 `Fight::absorb`.
+
+## Andariel's spray, FUN_005cb580, and the monster curse, FUN_005ce2b0
+
+`tools/emu/mon_skill_dos.py` runs both; `tests/mon_skill_dos_cases.inc`,
+`test_mon_skill_dos`. d2d agrees: `rules::andariel_spray_aim` over
+`rules::direction64`, and `rules::kMonsterCurses` /
+`rules::monster_curse_stats` on the caster's seed (bugs.md 43).
