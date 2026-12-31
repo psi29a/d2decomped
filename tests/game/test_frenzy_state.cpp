@@ -58,7 +58,7 @@ void player(d2d::test::TestData& test, World& world, const Case& row) {
     assert(states.front().until == kNow + std::uint32_t(row.frames) * 40);
 }
 
-// A monster's: MonFrenzy's strike in A2, the same, on a hit.
+// A monster's: MonFrenzy's strike in A2, the same, on a hit; false on a miss, with nothing checked.
 bool monster(d2d::test::TestData& test, const Level& level, const Case& row, std::uint32_t seed) {
     auto& frenzy = test.skill(kMonFrenzy, "MonFrenzy");
     frenzy.srvdofunc = d2d::rules::ServerDoFunction::kMonFrenzy;
@@ -116,10 +116,15 @@ int main() try {
     int landed = 0;
     for (std::size_t i = 0; i < std::size(kCases); ++i) {
         player(test, world, kCases[i]);
-        if (monster(test, open, kCases[i], std::uint32_t(i) * 7919u + 1u)) ++landed;
+        // The to-hit roll can miss: other seeds, until this case's strike lands.
+        bool hit = false;
+        for (std::uint32_t attempt = 0; attempt < 64 && !hit; ++attempt)
+            hit = monster(test, open, kCases[i], std::uint32_t(i) * 7919u + 1u + attempt * 104'729u);
+        assert(hit);
+        ++landed;
     }
     std::printf("frenzy state: %zu cases, %d by a monster's strike\n", std::size(kCases), landed);
-    assert(landed > int(std::size(kCases)) / 2);
+    assert(landed == int(std::size(kCases)));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
