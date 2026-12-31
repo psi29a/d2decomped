@@ -223,17 +223,8 @@ Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint
     return speech;
 }
 
-void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms,
-                  bool touch_layout) {
-    if (speech.npc < 0) return;
+static void draw_speech_lines(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms, int box_x, int top, int box_h) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    constexpr int kBoxW = 0x145;
-    const int box_x = touch_layout ? int(touch::safe_inset.left + (touch::band_width - touch::safe_inset.left - touch::safe_inset.right - kBoxW) * .5f)
-                                  : (ui_width() - kBoxW) / 2;
-    const int line_count = int(speech.lines.size());
-    const int box_h = touch_layout ? touch_speech_box_height(line_count, touch::safe_inset.top, touch::safe_inset.bottom) : 0x7a;
-    const int top = touch_layout ? touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom) : 12;
-    framebuffer.darken(box_x, top - 5, box_x + kBoxW, top - 5 + box_h, 1, 2);
     const auto& font = scene.font_formal11.line_height() > 0 ? scene.font_formal11 : scene.font;
     const int cell = font.sheet().frames_per_direction() > 0 ? int(font.sheet().frame(0, 0).height) : 16;
     const int clip_top = top - 5;
@@ -245,6 +236,25 @@ void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& sp
         font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, box_x + 16, base - cell + 1, speech.lines[i], 255, 255, 255,
                       clip_top, clip_bottom);
     }
+}
+
+// FUN_004a1320 with EDX 1 (0x4a1356): x the panel's, top 0x105 below the panel's; FUN_0049d5a0 then
+// leaves out the dark box and its frame (DAT_007bf236).
+void draw_quest_replay(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms) {
+    draw_speech_lines(framebuffer, scene, speech, now_ms, panel_at_x(0), panel_at_y(0x105), 0x7a);
+}
+
+void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms,
+                  bool touch_layout) {
+    if (speech.npc < 0) return;
+    constexpr int kBoxW = 0x145;
+    const int box_x = touch_layout ? int(touch::safe_inset.left + (touch::band_width - touch::safe_inset.left - touch::safe_inset.right - kBoxW) * .5f)
+                                  : (ui_width() - kBoxW) / 2;
+    const int line_count = int(speech.lines.size());
+    const int box_h = touch_layout ? touch_speech_box_height(line_count, touch::safe_inset.top, touch::safe_inset.bottom) : 0x7a;
+    const int top = touch_layout ? touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom) : 12;
+    framebuffer.darken(box_x, top - 5, box_x + kBoxW, top - 5 + box_h, 1, 2);
+    draw_speech_lines(framebuffer, scene, speech, now_ms, box_x, top, box_h);
 }
 
 void draw_npc_menu(const Canvas& framebuffer, const Scene& scene, const NpcMenuState& menu,

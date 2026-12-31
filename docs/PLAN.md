@@ -27,7 +27,7 @@ reading ("Reference projects" below).
 
 ## Phases
 
-Status as of 2026-12-30.
+Status as of 2026-12-31.
 
 1. **Bootstrap** — repo skeleton, CMake root, docs seeded. *Done.*
 2. **Launcher (install path)** — one Qt6 app (`apps/launcher/`, target
@@ -42,8 +42,8 @@ Status as of 2026-12-30.
    (the old D2Common/D2Game/D2Client/… DLLs are linked into it; no CD
    checks; most modding work targets it). *Ongoing,* notes per subsystem
    under `docs/research/re/`. The gap map counts it (`tools/gaps.py`): on
-   2026-12-30, 4,998 functions verified, 1,057 ported, 504 with an oracle but
-   no port, 246 cited, none untouched. Workflow: "Ghidra workflow" below.
+   2026-12-31, 5,183 functions verified, 981 ported, 422 with an oracle but
+   no port, 155 cited, none untouched. Workflow: "Ghidra workflow" below.
 
    The launcher's install step drops the PEs into `<dest>/bin/` when it
    sees them in a source (GOG install → v1.14d; disc `crack/` → v1.00), and
@@ -57,16 +57,16 @@ Status as of 2026-12-30.
 5. **Core loop**: main menu, character select, load act 1 rogue camp,
    render tiles. *Done for Acts 1–5:* frontend, the five towns, NPCs,
    panels, trade, hiring, waypoints across acts, all 39 + 35 + 28 + 6 + 28
-   levels (maps, monsters, objects and drops match game.exe, but for the uber
-   levels 133–136; monsters and objects on all three difficulties), the twenty-seven quests, both
-   endings, saving. Left: the uber levels' monsters and object groups.
+   levels (maps, monsters, objects and drops match game.exe, the uber
+   levels 133–136 included; monsters and objects on all three difficulties), the twenty-seven quests, both
+   endings, saving. Left: a test that plays them through by input alone (#83).
 6. **Combat + AI**: actor state machine, packet-equivalent events,
    monster AI from game.exe. *Implemented:* monsters and their fights,
    gear in combat, drops, experience, the merc, and the skills (phases 0–6
    in `docs/research/re/skills.md`); Acts 1–4's MonAI thinks, Diablo's
    included, run against game.exe's own (`tools/emu/mon_ais.py`, `npcs.py`,
    `jarjar.py`, `diablo_score.py`), and Act 5's, Baal and the ubers
-   included. Left: the unique mods still untraced (thief, the act
+   included. Left: the unique mods still untraced (the act
    bosses' deaths), the gaps each skill section lists.
 7. **Cross-platform polish** — Linux/macOS/Windows CI, controller and
    rebindable keys and pad (game.exe's Configure Controls), the Steam Deck,
@@ -1036,7 +1036,8 @@ helpers), each waiting on a rebase or a decision.
 Next:
 
 1. The ponytail sweep's group 1 down to zero, Blocking list first.
-2. The uber levels' monsters and object groups (phase 5's last gap).
+2. The uber levels' monsters and object groups (phase 5's last gap; they
+   already matched, see "Checkpoint 2026-10-24").
 3. Live checks against the game.exe host: Act 5, the Cow Portal, co-op on
    the Deck (`docs/design/net-host.md`).
 4. Separating engine from content, small boundary-proving steps first (a
@@ -1049,7 +1050,7 @@ Branch `act5`:
 - Levels: Act 5's layout and all 28 levels (Harrogath to the Worldstone
   Chamber) match game.exe room for room, tile for tile, in units, object
   groups and monsters (docs/research/re/drlg.md "Act 5's layout"); the
-  uber levels 133..136 build but their monsters / object groups differ.
+  uber levels 133..136 too ("the uber levels' presets" below).
 - Harrogath's NPCs as game.exe places them; its town portals open at its
   start tile (no index-11 tile: `FUN_0066ac40` takes the first).
 - Thinks: 22 Act 5 MonAIs verified against game.exe in tools/emu
