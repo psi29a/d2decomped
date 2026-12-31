@@ -239,9 +239,32 @@ Checked: `tools/emu/talon_kick.py` (1000 kicks, every hooked call's arguments)
 and `tests/game/test_talon_kick.cpp` (`Fight::skill_swing`: a kick, ED and
 SrcDam at levels 1, 2, 20, 25 and 60). No difference in those.
 
-Not covered: the roll, FUN_005d54b0, the stat 0x145 to-hit in d2d (added with
+Not covered: the roll, FUN_005d54b0 (below), the stat 0x145 to-hit in d2d (added with
 the charges), the knockback roll (FUN_005d5a30). What FUN_0057dbf0 makes of
 record +0x60 is not traced; d2d's swing carries the row's HitClass.
+
+## A kick's damage and Dragon Talon's start (FUN_005d54b0, FUN_005d5970)
+
+The damage: with the record's ED and the kick's percent added to it
+(FUN_00646280), each end is the skill's own physical (FUN_00647bc0 /
+FUN_00647d00, 256ths) plus that times ED / 100, plus the kick's points x 256
+plus that times the percent / 100, each division toward zero. One draw on the
+unit's seed below maximum minus minimum, none when that isn't above 0.
+
+The start: no target (FUN_00553540) writes 0 to the skill node's count; out of
+reach (FUN_00622c40) does nothing; else the count is calc1 - 1 and the first
+kick's record is made (FUN_005d5880), the last one when the count is 0.
+
+Difference found and fixed: `rules::player_blow` scaled a kick's points by
+100 + percent in one division, which rounds a percent below 0 the other way: a
+256th of a point at times.
+
+Checked: `tools/emu/kick_damage.py` against `tests/test_kick_damage.cpp`
+(`player_blow`) and `tests/game/test_talon_start.cpp` (`Fight::start_swing`).
+
+Not covered: a unit with an inventory (the weapon's share and FUN_005d3ba0,
+above), what FUN_00646280 sums. d2d's client never starts Dragon Talon without
+a target; that case is the oracle's alone.
 
 ## The traps' do (FUN_005d6170, FUN_005d5e10)
 
