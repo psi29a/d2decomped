@@ -538,7 +538,7 @@ def answers(game):
 
 
 def mutation_check():
-    """Each patched game.exe must answer some case differently."""
+    """Each patched game.exe must answer some case differently; a case it can't finish doesn't count."""
     truth = answers(Game())
     mutants = {
         "Imp Inferno re-files 4 frames on": [(0x5D150F, b"\x04")],
@@ -551,11 +551,8 @@ def mutation_check():
     }
     missed = []
     for name, patch in mutants.items():
-        try:
-            if answers(Game(patch)) == truth:
-                missed.append(name)
-        except (Unexpected, emu.UcError, RuntimeError):
-            pass
+        if not any(got != want and "| fault" not in got for got, want in zip(answers(Game(patch)), truth, strict=True)):
+            missed.append(name)
     print(f"{len(mutants) - len(missed)} of {len(mutants)} mutations caught" + "".join(f"\n  missed: {m}" for m in missed))
     return int(bool(missed))
 
