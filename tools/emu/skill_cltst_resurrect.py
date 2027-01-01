@@ -157,7 +157,7 @@ FIXED = [
 def random_case(rng):
     """Any flags; a unit or none, any target answer."""
     return {"unit_idx": rng.getrandbits(32),
-            "unit": bool(rng.getrandbits(1)),
+            "unit": rng.choice((True, None)),
             "target_answer": rng.choice((0, 0, rng.getrandbits(32))),
             "flags": rng.getrandbits(32)}
 
