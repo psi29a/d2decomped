@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Oracle for client cast sight functions (components/game/fight/client_casts.cpp)
+"""Oracle for client cast sight functions (components/game/client/casts.cpp)
 against Game.exe 1.14d:
 - KIND_MIND_RING   (0): FUN_004f2790 (cltdo 8: cltmissilea + sub b + aurarange)
 - KIND_CURSE_RING  (1): FUN_004f3530 (cltdo 30: 0xbf + sub a + max(aurarange-3, 2))

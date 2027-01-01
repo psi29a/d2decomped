@@ -11,7 +11,7 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
-#include <client_sparks.hpp>
+#include <client/sparks.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level_ids.hpp>

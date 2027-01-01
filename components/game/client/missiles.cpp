@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "client_missiles.hpp"
+#include "client/missiles.hpp"
 
 #include "ai.hpp"
 #include "ai/units.hpp"
-#include "client_shows.hpp"
+#include "client/shows.hpp"
 #include "level.hpp"
 
 #include <gamedata.hpp>
@@ -461,7 +461,7 @@ void recycles(const ClientMissiles& client, Missile& missile, int age) {
 // (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. The client's unit tick (FUN_00480810) steps that
 // motion every frame before the do (FUN_004da350), so the shard falls to the ground over its life.
 // Its frames out, FUN_004d2d70 runs with no unit: the row's AlwaysExplode is 1, so its client hit 19 breaks it on
-// the ground (client_missiles.cpp).
+// the ground (client/missiles.cpp).
 std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms) {
     if (!centre.client_seeded) {
         centre.client_seed = client_unit_seed(level, room_of(level, centre.x, centre.y));

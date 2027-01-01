@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The client's missile functions d2d ports (components/game/client_missiles.cpp), side by side with game.exe's.
+"""The client's missile functions d2d ports (components/game/client/missiles.cpp), side by side with game.exe's.
 
     python client_missiles.py gen N SEED > cases       # N cases of each kind
     python client_missiles.py game cases > game.txt    # game.exe's own functions, under the emulator
@@ -35,7 +35,7 @@ A case is `id kind seed_lo seed_hi time way_x way_y`. Kinds:
     hit57   FUN_004d11d0 with FUN_004cef50 (row 591, radius 10, odds 20)
     hit60   FUN_004d1240 (rows 604, 621); its height
 A hit from hit14 on struck a unit when way_x is odd.
-And of the casts (components/game/fight/client_casts.cpp), at the target the caster's spot + (way_x, way_y):
+And of the casts (components/game/client/casts.cpp), at the target the caster's spot + (way_x, way_y):
     bone    FUN_004f3680 (row 218)
     blood   FUN_004c9490 (rows 18..20), its caster standing
     gore    FUN_004f3a60 (rows 115, 42, 151; subs 20 and 21), the corpse at the target; time % 3: small, large, neither
