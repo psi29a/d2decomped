@@ -920,8 +920,11 @@ The ids apps/d2proxy flagged in a real game.exe client's session (table
 `0x7114d0`: handler, size):
 
 - **0x47 / 0x48 check equipment** (11; `0x45e2a0` / `0x45e2d0` →
-  `FUN_004c1bc0` / `FUN_004c1bf0`): +1 u8 unit type, +3 u32 unit id; both
-  run `FUN_004c1350` on that player: each of the 11 body slots' items is
+  `FUN_004c1bc0` / `FUN_004c1bf0`): +1 u8 unit type, +3 u32 unit id. The
+  0x48 handler's copy is verified against a model (2026-12-29):
+  `tools/emu/pkt48_check_equipment_handler.py` pins the eleven bytes and the
+  pointer handed over. Both
+  run `FUN_004c1350` on that player: each of the 11 body slots' items are
   checked against its requirements (`FUN_004c10e0`), item flag 0x4000 set
   or cleared (the red "can't use"), then the look is refreshed
   (`FUN_0046f950` / `FUN_00470610` for the own player, `FUN_004aff60` for
