@@ -7,7 +7,7 @@ r"""clt_active_88_follow_owner against game.exe (FUN_004f0ef0).
 
 # gaps-runs: 004f0ef0
 
-FUN_004f0ef0 (0x4f0ef0..0x4f0f10, 32 bytes) is States.txt's cltactivefunc 88
+FUN_004f0ef0 (0x4f0ef0..0x4f0f0f, 32 bytes) is States.txt's cltactivefunc 88
 (skill-functions.md lists it among the cltactivefuncs; frontier-ring.md names
 it as one of path_follow_unit's callers). Thiscall with ECX a unit and one
 stack word the function never reads (`RET 4`):
