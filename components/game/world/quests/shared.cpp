@@ -356,6 +356,7 @@ auto World::blood_raven_died(const Fight::Kill& kill, std::uint32_t now_ms) -> v
         each_player([&](Player& player) { if (level->id == d2d::rules::BurialQuest::kBurial && near_room(kill.x, kill.y, player.player.x, player.player.y)) burial.killed(quests(), true); });
         party_bits_all(d2d::rules::BurialQuest::kQuest, { 13, 1 });
         each_in_game([&](Player&, int) { burial.killed(quests(), false); });
+        d2d::rules::quest::set(game_bits, d2d::rules::BurialQuest::kQuest, 13);   // FUN_00590ec0 (0x590f8f)
         bool any = false;
         each_in_game([&](Player&, int) { if (d2d::rules::quest::bit(quests(), d2d::rules::BurialQuest::kQuest, 13)) { class_cue("act1_complete_burial", d2d::rules::quest_line_due(0x22, now_ms)); any = true; } });
         if (!any) return;
@@ -1073,6 +1074,7 @@ auto World::den_count(std::uint32_t now_ms) -> void {
         // Each death in turn (FUN_00590260): its killer takes part, then the count with the ones dying after it
         // this frame still up.
         int dying = int(std::ranges::count_if(fight.kills, [&](const Fight::Kill& death) { return counts(death.type, death.align); }));
+        const bool den_was_open = den.active && den.state < 4;
         for (const auto& death : fight.kills) {
             if (death.killer > 0) den.took_part(death.killer);
             if (counts(death.type, death.align)) --dying;
@@ -1083,17 +1085,29 @@ auto World::den_count(std::uint32_t now_ms) -> void {
                 d2d::log::info("Den of Evil: cleared");
                 music_cue("music_quest_den");
                 den_log_in = d2d::rules::quest_timer_steps(8);   // the log's "Return to Akara" 8 ticks on (0x5903d9 -> LAB_00590230)
-                // FUN_00590260 at 0x590387..0x5903bd, as Blood Raven's (kill_credit):
-                // the participants (FUN_005455f0); each player with bit 13 brings
-                // their party in Act 1 (LAB_00590190 → FUN_00540510 → LAB_00590120;
-                // local co-op is one party); the rest bit 14 (LAB_00590080); each
-                // with bit 13 says the line (LAB_005900e0).
+                // FUN_00590260 at 0x590375..0x5903bd: game bit 13 (FUN_00544720);
+                // participants on any level (FUN_005455f0); each player with bit 13
+                // brings their party in Act 1 (LAB_00590190 -> FUN_00540510 -> LAB_00590120);
+                // the rest bit 14 (FUN_00590080); each with bit 13 in the game says
+                // the line (LAB_005900e0).
                 using Den = d2d::rules::DenQuest;
-                kill_credit(Den::kQuest, 0, { 13, 1 }, [&](const Player& player) { return den.participants.has(player.id); }, [&](Player&) { Den::credit(quests(), true); }, [&](Player&) { Den::credit(quests(), false); });
-                each_player([&](Player&) { if (d2d::rules::quest::bit(quests(), Den::kQuest, 13)) class_cue("act1_complete_den", d2d::rules::quest_line_due(0x23, now_ms)); });   // unit event 0x23
+                d2d::rules::quest::set(game_bits, Den::kQuest, 13);
+                each_in_game([&](Player& player, int) { if (den.participants.has(player.id)) Den::credit(quests(), true); });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) {
+                    if (player.party >= 0 && d2d::rules::quest::bit(quests(), Den::kQuest, 13)) credited.push_back(player.party);
+                });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act != 0 || !std::ranges::contains(credited, player.party)) return;
+                    if (d2d::rules::quest::bit(quests(), Den::kQuest, 0) || d2d::rules::quest::bit(quests(), Den::kQuest, 1)) return;
+                    d2d::rules::quest::set(quests(), Den::kQuest, 13);
+                    d2d::rules::quest::set(quests(), Den::kQuest, 1);
+                });
+                each_in_game([&](Player&, int) { Den::credit(quests(), false); });
+                each_in_game([&](Player&, int) { if (d2d::rules::quest::bit(quests(), Den::kQuest, 13)) class_cue("act1_complete_den", d2d::rules::quest_line_due(0x23, now_ms)); });   // unit event 0x23
             }
         }
-        den_left = left;
+        if (den_was_open) den_left = left;
     }
 
 }  // namespace d2d::game

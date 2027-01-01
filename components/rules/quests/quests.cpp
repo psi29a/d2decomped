@@ -302,20 +302,26 @@ auto DenQuest::join(const QuestBits& quest_bits) -> void {
 }
 
 // Into the Den (FUN_00590470, level 8).
-auto DenQuest::enter_den(QuestBits& quest_bits) -> void {
+auto DenQuest::enter_den(QuestBits& quest_bits) -> bool {
+    if (!active) return false;
     const bool bumped = state == 1 || state == 2;
     if (bumped) quest::state_to(state, 3);
     if (log < 2) { log = 2; news = true; closing = false; }   // flag 1 (0x5904d3), +0xa8 cleared
-    else if (!bumped) return;
+    else if (!bumped) return false;
     mark(quest_bits);
+    return true;
 }
 
-auto DenQuest::talk(const QuestBits& quest_bits, int npc) const -> std::vector<QuestMsg> {
+auto DenQuest::talk(const QuestBits& quest_bits, int npc, int player) const -> std::vector<QuestMsg> {
     int block = 3;
     if (!quest::bit(quest_bits, kQuest, 1)) {
-        if (quest::bit(quest_bits, kQuest, 0) || (state > 3 && !quest::bit(quest_bits, kQuest, 13))) return {};
-        block = state - 1;                    // 0x736cd0: -1, 0, 1, 2, 3, 4
-        if (block < 0 || block > 4) return {};
+        if (rewarded.has(player)) {
+            block = 4;
+        } else {
+            if (quest::bit(quest_bits, kQuest, 0) || (state >= 4 && !quest::bit(quest_bits, kQuest, 13)) || !active) return {};
+            block = state - 1;                // 0x736cd0: -1, 0, 1, 2, 3, 4
+            if (block < 0 || block > 4) return {};
+        }
     }
     std::vector<QuestMsg> out;
     for (const auto& entry : kBlocks[block]) if (entry.npc == npc) out.push_back({ entry.string, entry.greet });
@@ -327,12 +333,12 @@ auto DenQuest::talk(const QuestBits& quest_bits, int npc) const -> std::vector<Q
 // she's given it or while the reward is due.
 auto DenQuest::alert(const QuestBits& quest_bits, int npc) const -> bool {
     if (npc != kAkara || quest::bit(quest_bits, kQuest, 0)) return false;
-    return (state == 1 && !quest::bit(quest_bits, kQuest, 1)) || quest::bit(quest_bits, kQuest, 1);
+    return (active && state == 1 && !quest::bit(quest_bits, kQuest, 1)) || quest::bit(quest_bits, kQuest, 1);
 }
 
 // A Den monster died (FUN_00590260): its log 4 sends are flag 1.
 auto DenQuest::killed(int remaining, bool all_up) -> Kill {
-    if (state >= 4) return Kill::none;                   // its callback's gone once cleared
+    if (!active || state >= 4) return Kill::none;        // +9 clear (0x59026a), or callback gone once cleared
     if (all_up && remaining == 0) {
         quest::state_to(state, 4);
         closing = false;                                 // +0xa8 cleared
@@ -363,7 +369,7 @@ auto DenQuest::credit(QuestBits& quest_bits, bool listed) -> bool {
 // True: Akara's reward — a skill point (stat 5 + 1), done; quest 41
 // (her respec) opens; bits 2..11 cleared (FUN_0065c3e0). The state
 // going to 5 runs the chain (+0xf0), then log 13 (FUN_0058fbe0).
-auto DenQuest::said(QuestBits& quest_bits, int npc, int string) -> bool {
+auto DenQuest::said(QuestBits& quest_bits, int npc, int string, int player) -> bool {
     if (npc != kAkara) return false;
     if (string == 64) { told = true; quest::state_to(state, 2); mark(quest_bits); return false; }   // data +0x86
     if (string != 76 || !quest::bit(quest_bits, kQuest, 1)) return false;
@@ -376,6 +382,7 @@ auto DenQuest::said(QuestBits& quest_bits, int npc, int string) -> bool {
     quest::set(quest_bits, kRespecQuest, 13);
     quest::set(quest_bits, kRespecQuest, 1);
     for (int bit = 2; bit < 12; ++bit) quest::set(quest_bits, kQuest, bit, false);
+    rewarded.add(player);                                // +0x1c list (0x58ff73)
     return true;
 }
 
@@ -387,16 +394,19 @@ auto DenQuest::talk_closed(int npc) -> void {
     told = closing = false;
 }
 
-// The player went from town (level 1) to a level other than the Den (FUN_00590470): at state 2, one
-// neither done nor due puts it under way (state 3, every player's bits by the log as it stands), then
-// log 1 unless it is (flag 1, 0x590595; +0xa8 cleared).
-auto DenQuest::left_town(QuestBits& quest_bits) -> void {
-    if (state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return;
+// The player went from town (level 1) to a level other than the Den (FUN_00590470): removes them from
+// `rewarded` (0x59050a); at state 2, one neither done nor due puts it under way (state 3, every player's
+// bits by the log as it stands), then log 1 unless it is (flag 1, 0x590595; +0xa8 cleared).
+auto DenQuest::left_town(QuestBits& quest_bits, int player) -> bool {
+    rewarded.remove(player);
+    if (state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
     quest::state_to(state, 3);
     mark(quest_bits);
-    if (log == 1) return;
-    log = 1; news = true;
-    closing = false;
+    if (log != 1) {
+        log = 1; news = true;
+        closing = false;
+    }
+    return true;
 }
 
 const std::vector<BurialQuest::E> BurialQuest::kBlocks[5] = {
@@ -455,23 +465,29 @@ auto BurialQuest::said(QuestBits& quest_bits, int npc, int string, int player) -
 }
 
 // The talk with `npc` closed (LAB_00590920).
-auto BurialQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
-    if (npc != kKashya || !pending) return;
-    log = 1; pending = false; news = true;               // flag 1 (0x59094c)
+auto BurialQuest::talk_closed(QuestBits& quest_bits, int npc) -> bool {
+    if (npc != kKashya || !closing || !pending) return false;
+    log = 1; pending = closing = false; news = true;     // flag 1 (0x59094c), +0xa8 cleared
     mark(quest_bits);
+    return true;
 }
 
 // The player went from level `from` to `dest` (FUN_00590fa0).
-auto BurialQuest::enter(QuestBits& quest_bits, int from, int dest, int player) -> void {
+auto BurialQuest::enter(QuestBits& quest_bits, int from, int dest, int player) -> bool {
     if (dest == kBurial && open) {
         const bool bumped = state < 3;
         if (bumped) quest::state_to(state, 3);
-        if (log <= 1) { log = 2; news = true; mark(quest_bits); return; }   // flag 1 (0x590ff4)
-        if (bumped) { mark(quest_bits); return; }
+        if (log <= 1) { log = 2; news = true; mark(quest_bits); return true; }   // flag 1 (0x590ff4)
+        if (bumped) { mark(quest_bits); return true; }
     }
-    if (from != 1) return;
+    if (from != 1) return false;
     rewarded.remove(player);                         // FUN_00545310
-    if (state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) { quest::state_to(state, 3); mark(quest_bits); }
+    if (state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
+        quest::state_to(state, 3);
+        mark(quest_bits);
+        return true;
+    }
+    return false;
 }
 
 // Blood Raven died (FUN_00590ec0). True: the player's kill for it
@@ -484,7 +500,7 @@ auto BurialQuest::killed(QuestBits& quest_bits, bool nearby) -> bool {
     if (first && nearby) { quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1); }
     else if (first) quest::set(quest_bits, kQuest, 14);             // LAB_00590dd0
     log_in = quest_timer_steps(0xf);
-    pending = false;                          // +0xa8 = 0
+    pending = closing = false;                // +0xa8 = 0
     return first && nearby;
 }
 
