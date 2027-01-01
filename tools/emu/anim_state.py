@@ -25,8 +25,10 @@ FUN_00500310 is a thiscall with no stack argument and a plain `ret`:
 So a control whose `+0` is not 2 takes the internal-error path of the codebase
 (`assert_caller_address` with the line 0x50, `FUN_00408a60` with the empty
 string at 0x6cc837, that caller address and the line, then `FUN_00681e09` with
--1; runtime-support.md "The internal-error path"), and the field at `+0x50` is
-handed back either way.
+-1; runtime-support.md "The internal-error path"), which does not return in the
+stock game.exe. The accepted kind hands back the field at `+0x50`; in the
+rejected runs that load and the `ret` run only because the oracle's
+`FUN_00681e09` hook returns `FATAL_RETURN` (a synthetic continuation).
 
 The only caller is `FUN_00433bf0` (XrefsTo one entry), which reads the animation
 state of a kind-2 control.
