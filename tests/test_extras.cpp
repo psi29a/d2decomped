@@ -37,7 +37,11 @@ int main() try {
         assert(kChoices[choice_index(choice.name)].name == choice.name);
         assert(choice.values.size() > 1 && choice.values.size() < 32 && choice.fallback < choice.values.size());
         std::set<std::string_view> saved, shown;
-        for (const auto& each : choice.values) assert(!each.saved.empty() && !each.label.empty() && saved.insert(each.saved).second && shown.insert(each.label).second);
+        for (const auto& each : choice.values) {
+            const bool new_saved = saved.insert(each.saved).second, new_shown = shown.insert(each.label).second;
+            assert(new_saved && new_shown);
+            assert(!each.saved.empty() && !each.label.empty());
+        }
         ++in_group[std::size_t(choice.group)];
     }
     assert(choice_index("no_such_option") == kChoiceCount);

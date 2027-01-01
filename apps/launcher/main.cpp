@@ -23,6 +23,7 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -40,6 +41,7 @@
 #include <QProgressBar>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSpinBox>
@@ -55,11 +57,9 @@
 #ifdef Q_OS_ANDROID
 #include <QDirIterator>
 #include <QEventLoop>
-#include <QGuiApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
 #include <QPalette>
-#include <QScreen>
 #include <QTimer>
 #include <QtCore/qcoreapplication_platform.h>
 #endif
@@ -902,6 +902,20 @@ private:
         return box;
     }
 
+    // Greys out the window sizes this screen has no room for, as the game does (d2d's scales_that_fit); one saved still shows.
+    void allowSizes(QComboBox* sizes) {
+        // SDL sizes a window in pixels on Windows and X11, in the desktop's own units elsewhere.
+        const QString platform = QGuiApplication::platformName();
+        const bool in_pixels = platform == "windows" || platform == "xcb";
+        const QSize room = screen()->availableSize() * (in_pixels ? screen()->devicePixelRatio() : 1.0);
+        const int width = widescreen_->isChecked() ? d2d::extras::kWideWindow : 800;
+        auto* rows = qobject_cast<QStandardItemModel*>(sizes->model());
+        for (int row = 0; rows && row < sizes->count(); ++row) {
+            const int scale = sizes->itemData(row).toInt();
+            rows->item(row)->setEnabled(scale == 1 || (width * scale <= room.width() && 600 * scale <= room.height()));
+        }
+    }
+
     // Greys out the renderers this computer can't use; Software always stays.
     void allowRenderers(const QStringList& usable) {
         auto* rows = qobject_cast<QStandardItemModel*>(renderer_->model());
@@ -980,7 +994,9 @@ private:
 #endif
             auto* row = new QHBoxLayout;
             row->addWidget(new QLabel(QString::fromUtf8(choice.label.data(), qsizetype(choice.label.size())), page));
-            row->addWidget(cfgChoiceBox(choice, d2d::extras::value(cfg, choice), page));
+            auto* values = cfgChoiceBox(choice, d2d::extras::value(cfg, choice), page);
+            if (choice.name == "scale") allowSizes(values);
+            row->addWidget(values);
             row->addStretch();
             auto* tip = new QLabel(QString::fromUtf8(choice.tip.data(), qsizetype(choice.tip.size())), page);
             tip->setWordWrap(true);

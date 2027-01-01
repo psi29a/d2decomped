@@ -59,6 +59,7 @@ struct Value {
 };
 inline constexpr Value kOffOn[] = { { "0", "Off" }, { "1", "On" } };
 inline constexpr Value kScales[] = { { "1", "1x" }, { "2", "2x" }, { "3", "3x" }, { "4", "4x" }, { "5", "5x" }, { "6", "6x" }, { "7", "7x" }, { "8", "8x" } };
+inline constexpr int kWideWindow = 1066;        // a widescreen window's width at scale 1: 16:9
 inline constexpr Value kViewWidths[] = { { "0", "Fit window" }, { "960", "960" }, { "1066", "1066" }, { "1200", "1200" }, { "1400", "1400" } };
 inline constexpr Value kScaleModes[] = { { "pixelart", "Pixel art" }, { "nearest", "Nearest" }, { "linear", "Smooth" } };
 inline constexpr Value kFrameCaps[] = { { "0", "Display" }, { "30", "30" }, { "60", "60" }, { "90", "90" }, { "120", "120" }, { "144", "144" }, { "165", "165" }, { "240", "240" } };

@@ -541,10 +541,9 @@ static bool        g_touch_controls = false;
 static bool        g_fullscreen = false; // d2d.cfg fullscreen = 1 (Alt+Enter flips and saves it)
 static bool        g_widescreen = false; // d2d.cfg widescreen = 1 / --widescreen: the game view widens to the window
 static int         g_forced_view_w = 0;  // --view-width / d2d.cfg view_width: the widescreen width, else the window's aspect
-constexpr int kWideWindow = 1066;        // a widescreen window's width at scale 1: 16:9
 
 // The window at `scale`, before the display's own scaling.
-static int window_width(int scale) { return (g_widescreen ? kWideWindow : int(kScreenWidth)) * scale; }
+static int window_width(int scale) { return (g_widescreen ? d2d::extras::kWideWindow : int(kScreenWidth)) * scale; }
 
 // The window as Window size and Widescreen have it now; one that fills the screen takes it when it's a window again.
 static void resize_window(SDL_Window* window) {
@@ -711,7 +710,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     win.scale_mode = g_scale_mode;
     win.renderer_name = g_renderer;
     win.vsync = g_fps_cap <= 0;   // a set cap is the sleep's alone: a present held to the next refresh after it would miss the rate
-    if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? kWideWindow : 0)) { win.close(); SDL_Quit(); return 1; }
+    if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? d2d::extras::kWideWindow : 0)) { win.close(); SDL_Quit(); return 1; }
     apply_safe_inset(win);
     SentryFrameAttachment crash_frame;
 #ifdef D2D_WITH_SENTRY
@@ -1086,7 +1085,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     session.on_choice = [&](std::size_t index, const std::string& picked) {
         const auto name = d2d::extras::kChoices[index].name;
         if (name == "fullscreen") {
-            if (!SDL_SetWindowFullscreen(win.window, picked == "1")) d2d::log::warn("fullscreen: {}", SDL_GetError());
+            if (!SDL_SetWindowFullscreen(win.window, picked == "1")) {   // refused: the row (and d2d.cfg) say what the window is
+                d2d::log::warn("fullscreen: {}", SDL_GetError());
+                choice_now[index] = off_on((SDL_GetWindowFlags(win.window) & SDL_WINDOW_FULLSCREEN) != 0);
+            }
         } else if (name == "scale") {
             g_scale = std::clamp(std::atoi(picked.c_str()), 1, 8);
             resize_window(win.window);
@@ -3034,7 +3036,6 @@ int main(int argc, char** argv) try {
     if (cfg["widescreen"] != "0") g_widescreen = true;
 #endif
     g_forced_view_w  = std::clamp(view_width > 0 || !cfg.contains("view_width") ? view_width : std::atoi(cfg["view_width"].c_str()), 0, kMaxViewWidth);
-    g_ladder_runewords = cfg["ladder_runewords"] != "0";
     if (cfg.contains("npc_speech")) g_npc_speech = std::clamp(std::atoi(cfg["npc_speech"].c_str()), 0, 2);
     if (cfg.contains("resolution")) g_resolution_setting = std::atoi(cfg["resolution"].c_str());
     if (cfg.contains("master_volume")) g_master_volume = std::clamp(std::atoi(cfg["master_volume"].c_str()), 0, 100);

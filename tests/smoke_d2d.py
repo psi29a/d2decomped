@@ -76,7 +76,7 @@ env.pop("D2_MPQ_DIR", None)   # --data wins anyway; keep the env honest
 # --scale 2: every click below is in 800x600 game pixels, so the whole run
 # also checks window<->game coordinate conversion.
 proc = subprocess.Popen([d2d, "--headless", "--seed", "3", "--data", data, "--devctl", sock_path,
-                         "--start-screen", "charselect", "--scale", "2"], env=env)
+                         "--start-screen", "charselect", "--scale", "2", "--toggle", "ladder_runewords=off"], env=env)
 
 def cmd(line):
     # Replies end with a line starting "ok" (maybe "ok <payload>") or "err".
@@ -493,6 +493,7 @@ try:
         return kept() == want
     assert not {"wasd_move", "autoloot"} & want.keys(), want
     assert running() == "0,1,0,0,0", running()
+    assert state()["ladder"] == "0", state()        # --toggle's, which d2d.cfg's default doesn't undo
     cmd("key Escape"); frames()
     keys("Up", "Up", "Return", "Up", "Up", "Return")
     assert state()["gamemenu"] == "6:7", state()

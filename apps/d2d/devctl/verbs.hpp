@@ -417,6 +417,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " picker=" + std::to_string(session.skillbar.picking) + " hover=" + std::to_string(session.hovered_npc) + " hireling=" + std::to_string(int(session.hireling.open)) + " help=" + std::to_string(int(session.help.open)) + " wset=" + std::to_string(character.header.weapon_set)
              + " extras=" + std::to_string(int(session.wasd_move)) + "," + std::to_string(int(session.world.autoloot_gold))   // some of D2D Options, as they run
              + "," + std::to_string(int(g_coloured_light)) + "," + std::to_string(int(g_hit_flash)) + "," + std::to_string(int(g_smooth_floors))
+             + " ladder=" + std::to_string(int(session.world.ladder_runewords))
              + " choices=" + [&]() -> std::string {        // D2D Options' values, in extras::kChoices' order
                    std::string list;
                    for (const auto& now : session.game_menu.choice_now) list += (list.empty() ? "" : ",") + now;
