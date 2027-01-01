@@ -29,6 +29,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -51,7 +52,9 @@ auto World::seal_boss(const Level& where, int superunique, int x, int y) -> void
         if (std::size_t(superunique) >= game_data->superuniques.size()) return;
         const int diff = actor->character.header.active_difficulty();
         const auto& row = game_data->superuniques[std::size_t(superunique)];
-        const auto [at_x, at_y] = where.nearest_free((float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5);
+        const auto stands = spawn_near(where, row.type, x, y, { -1, 5 }, row.autopos);   // FUN_005a09e0: at the spot (AutoPos: a random one of its room), else within 5
+        if (!stands) { d2d::log::info("{}: nowhere to stand", row.name); return; }
+        const auto [at_x, at_y] = *stands;
         auto boss = make_monster(*game_data, row.type, at_x, at_y, fight.rng, diff, false, fight.game_players(), where.id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(where.id));
         // An ancient's gear (rules::ancient_gear), made in FUN_005b2a00 before FUN_005a49b0's superunique
         // setup: at its start level.
@@ -75,9 +78,12 @@ auto World::seal_boss(const Level& where, int superunique, int x, int y) -> void
         finish_unit_seed(*game_data, boss);   // its life on its unit seed, then the rest of the stat init's draws
         boss.aware = true;
         const int minion = game_data->monsters.types[std::size_t(row.type)].minion[0] >= 0 ? game_data->monsters.types[std::size_t(row.type)].minion[0] : row.type;
+        const int lead_x = boss.unit.x.subtile(), lead_y = boss.unit.y.subtile();
         const int leader = fight.add_monster(std::move(boss), &where);
         for (int i = 0; i < count; ++i) {
-            const auto [minion_x, minion_y] = where.nearest_free(at_x + float(i % 3 - 1) * 0.6f, at_y + float(i / 3 - 1) * 0.6f);
+            const auto spot = spawn_near(where, minion, lead_x, lead_y, { 3 });   // FUN_005b23c0 within 3 of it: none where nowhere fits
+            if (!spot) continue;
+            const auto [minion_x, minion_y] = *spot;
             auto follower = make_monster(*game_data, minion, minion_x, minion_y, fight.rng, diff, false, fight.game_players(), where.id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(where.id));
             make_boss(*game_data, follower, d2d::rules::Boss::minion, mods, -1, 0, diff, follower.seed, fight.game_players());   // its mods' inits (FUN_0058f380)
             finish_unit_seed(*game_data, follower);

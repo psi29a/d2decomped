@@ -37,9 +37,13 @@ int main() try {
     open.id = 108;                                                // the Chaos Sanctuary
     open.ds1 = d2d::ds1::Map(16, 16, 1, 1);
     open.walk.assign(80 * 80, 0);
+    open.rooms.push_back({ .x = 0, .y = 0, .width = 16, .height = 16 });
     world.level = &open;
     world.fight.enter(&open);
     world.fight.monsters.clear();
+    auto& in_play = world.fight.spawning.levels[&open];                // its room is up: no room, no monster (FUN_00463740)
+    in_play.rooms_up = { true };
+    in_play.room_seeds = { d2d::rules::Rng{ 1 } };
     const auto rng_before = world.fight.rng;
     world.seal_boss(open, 0x26, 40, 40);
     const auto& monsters = world.fight.monsters;

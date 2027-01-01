@@ -70,7 +70,10 @@ Npc& marker(Level& level, int object_id) {
 // The level's one room, up.
 void room_up(World& world, Level& level) {
     level.rooms.push_back({ .x = 0, .y = 0, .width = 20, .height = 20 });
-    world.fight.spawning.levels[&level].order.push_back(0);
+    auto& in_play = world.fight.spawning.levels[&level];
+    in_play.order.push_back(0);
+    in_play.rooms_up = { true };
+    in_play.room_seeds = { d2d::rules::Rng{ 1 } };
 }
 
 // Frozen Anya's object (fana) by the Frozen River's marker.

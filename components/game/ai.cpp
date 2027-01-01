@@ -1420,6 +1420,8 @@ void charge_swing(const GameData& game_data, Monster& monster, const Foe& foe, i
     attack_starts(game_data, monster, mode);
 }
 
+}  // namespace
+
 // Teleportation (mod 26: MonTeleport, AI flag 0x20; FUN_005b11f0, the
 // driver's step 3, FUN_005b13e0, with a target): under 40 on its seed
 // (% 100), then - under 30 % life, or not isMelee (MonStats flag 1; BaseIds
@@ -1447,6 +1449,8 @@ std::optional<std::pair<int, int>> room_free_spot(const GameData& game_data, con
     }
     return std::nullopt;
 }
+
+namespace {
 
 bool teleport_mod(const GameData& game_data, const Level& level, Monster& monster, int distance, const Crowd& crowd, Spawning::LevelState* rooms_in_play, std::uint32_t now_ms) {
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique) || !std::ranges::contains(monster.mods, d2d::rules::umod::teleport)

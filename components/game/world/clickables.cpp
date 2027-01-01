@@ -26,7 +26,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -223,6 +226,33 @@ auto World::lone_pack(int row, int room) -> int {
     }
     d2d::log::info("a pack: {} x{}", game_data->monsters.types[std::size_t(row)].id, made.size());
     return leader;
+}
+
+// FUN_005b2a00 (spawn_spot) for a monster a quest makes: the room holding the point (FUN_00463740), the units standing on
+// the level now. None (nowhere fits, no room up there): game.exe makes no monster. `anywhere`: FUN_0054dc40 picks the
+// point first, as FUN_005a09e0 does for a superunique with AutoPos (x and y 0).
+auto World::spawn_near(const Level& where, int type, int x, int y, std::initializer_list<int> radii, bool anywhere) -> std::optional<std::pair<float, float>> {
+    Crowd crowd;
+    for (const auto& player : players) {
+        if (level_of(*player) == &where) {
+            crowd.units.push_back(&player->player);
+            if (player->merc) crowd.units.push_back(&player->merc->unit);
+        }
+        for (const auto& pet : player->pets)
+            if (pet.monster.alive() && pet.where == &where) crowd.units.push_back(&pet.monster.unit);
+    }
+    for (const auto& monster : fight.mon_level == &where ? fight.monsters : fight.kept[&where])
+        if (monster.targetable()) crowd.units.push_back(&monster.unit);
+    const int room = room_of(where, (float(x) + 0.5f) / 5, (float(y) + 0.5f) / 5);
+    auto& in_play = fight.spawning.levels[&where];
+    if (anywhere) {
+        const auto picked = room_free_spot(*game_data, where, crowd, &in_play, type, room);
+        if (!picked) return std::nullopt;
+        std::tie(x, y) = *picked;
+    }
+    int at_x = 0, at_y = 0;
+    if (!std::ranges::any_of(radii, [&](int radius) { return spawn_spot(*game_data, where, crowd, &in_play, type, x, y, radius, room, at_x, at_y); })) return std::nullopt;
+    return std::pair{ (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5 };
 }
 
 }  // namespace d2d::game

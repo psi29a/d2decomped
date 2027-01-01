@@ -449,6 +449,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
 // places nothing (game.exe has no room there, FUN_00463740). `any_ground`: spawn flag 0x80, FUN_0064d9b0 not asked.
 bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play, int type, int x, int y, int radius,
                 int room, int& out_x, int& out_y, bool any_ground = false);
+// A random spot of `room` where one fits (FUN_0054dc40, 20 tries on the room's seed).
+std::optional<std::pair<int, int>> room_free_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play,
+                                                  int type, int room);
 
 // FUN_0064e7b0: the subtile nearest (x, y) where something `size` across
 // (FUN_00620510: a player 2, a monster its MonStats2 SizeX) has no bit of
