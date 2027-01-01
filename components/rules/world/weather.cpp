@@ -80,10 +80,11 @@ auto Rain::join(Rng& roll, int level, int act) -> void {
 }
 
 // The player reassigned (S->C 0x15, FUN_004654c0 -> FUN_00472c20): the
-// drops and splashes go, and snow or not again.
+// splashes and bubbles go, and snow or not again (decide clears the drops
+// when snow changes or is forced on).
 auto Rain::reassign(Rng& roll, int level, int act) -> void {
-    drops.clear();
     splashes.clear();
+    bubbles.clear();
     decide(roll, level, act, true);
 }
 
