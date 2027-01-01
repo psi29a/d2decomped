@@ -31,8 +31,8 @@ at its base: this function's RET 8 consumes its two words and each hooked
 callee emulates its own ret N cleanup.
 
 Eight mutants - the expiry slot read from +8, the record word read from +0xb0,
-the comparison turned to jbe, the free's second argument changed to the record
-word, the cleared node slot moved up a word, the flag bit widened to 0x200,
+the comparison turned to jbe, the free's word read from +0x18 instead of the
+record's +0x1c, the cleared node slot moved up a word, the flag bit widened to 0x200,
 the event type bumped to 7 and the dispatch's container taken from +0xa8 -
 each diverge on one of the five fixed cases (the self-check below proves it)
 and are caught at the default count and at `--count 1`.
@@ -77,7 +77,7 @@ MUTATIONS = [
     ("node_slot_moved", 0x5A7F0D, 0xA4, 0xA8),           # reads [container+0xa8]
     ("record_word_slot_down", 0x5A7F1D, 0xA8, 0xB0),     # reads [record+0xb0]
     ("comparison_inverted", 0x5A7F21, 0x77, 0x76),       # jbe instead of ja
-    ("free_arg_is_record_word", 0x5A7F25, 0x1C, 0xA8),   # pushes [record+0xa8]
+    ("free_word_from_plus_eighteen", 0x5A7F25, 0x1C, 0x18),   # reads [record+0x18]
     ("cleared_slot_up", 0x5A7F30, 0xA4, 0xA8),           # clears [container+0xa8]
     ("flag_bit_widened", 0x5A7F44, 0x01, 0x02),          # ors 0x200 instead of 0x100
     ("event_type_bumped", 0x5A7F53, 0x06, 0x07),         # dispatches type 7
@@ -278,11 +278,12 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     pe_check = PeCheck(exe)
+    rig = Rig(exe)
 
     made = 0
     for case in FIXED:
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"fixed case failed: {err}") from None
         made += 1
@@ -290,7 +291,7 @@ def main():
     while made < args.count:
         case = make_case(rng)
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed}): {err}") from None
         made += 1
