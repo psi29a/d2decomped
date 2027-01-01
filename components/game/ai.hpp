@@ -310,9 +310,9 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
 void morph_monster(const GameData& game_data, Monster& unit, int type, d2d::rules::Rng& rng, int players, d2d::rules::Region* region = nullptr);
 // Baal's Vile Effigy: baalclone +- 12 subtiles (two draws of his seed) about (at_x, at_y), its unit seed a step of
 // `rng` (the game seed), a third of his life,
-// no regen; none without the row.
+// no regen; none without the row, or where `fits` (type, subtile x, y; empty: anywhere) refuses the spot.
 std::optional<Monster> vile_effigy(const GameData& game_data, const Level& level, Monster& baal, int at_x, int at_y, d2d::rules::Rng& rng, int players,
-                                   d2d::rules::Region* region = nullptr);
+                                   d2d::rules::Region* region = nullptr, const std::function<bool(int, int, int)>& fits = {});
 // A monster's missile made at its target, (dx, dy) cells away, heading a subtile on at (+1, +1).
 void missile_at_target(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                        std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried = nullptr);

@@ -1094,12 +1094,12 @@ void morph_monster(const GameData& game_data, Monster& unit, int type, d2d::rule
 // Baal's Vile Effigy (FUN_005fc860): baalclone +- 12 subtiles (two draws of his seed) about
 // (at_x, at_y), a third of his life, no regen (stat 0x4a 0); none without the row.
 std::optional<Monster> vile_effigy(const GameData& game_data, const Level& level, Monster& baal, int at_x, int at_y, d2d::rules::Rng& rng, int players,
-                                   d2d::rules::Region* region) {
+                                   d2d::rules::Region* region, const std::function<bool(int, int, int)>& fits) {
     const auto made = game_data.monsters.by_id.find("baalclone");
     if (made == game_data.monsters.by_id.end()) return std::nullopt;
     const int clone_x = at_x + int(baal.seed.next() % 24) - 12, clone_y = at_y + int(baal.seed.next() % 24) - 12;
+    if (fits && !fits(made->second, clone_x, clone_y)) return std::nullopt;   // FUN_005b2f20 radius -1 (0x5fca5f): there or not at all
     auto clone = make_monster(game_data, made->second, (float(clone_x) + 0.5f) / 5, (float(clone_y) + 0.5f) / 5, rng, baal.difficulty, true, players, level.id, std::nullopt, region);
-    std::tie(clone.unit.x, clone.unit.y) = level.nearest_free(clone.unit.x, clone.unit.y);
     clone.stats.hit_points = std::max(baal.stats.hit_points / 3, 1);
     clone.hit_points = std::max(baal.hit_points / 3, 1);
     clone.stats.regen = 0;
@@ -1978,7 +1978,9 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         // at the free spot nearest, FUN_00554ea0; pattern 1 by FUN_00649190, mask 0x3c01).
         if (effect.kind == d2d::rules::ThinkEffect::take_off) { monster.aloft = true; unit.shape.pattern = 5; unit.shape.mask = 0; }
         if (effect.kind == d2d::rules::ThinkEffect::land) {
-            std::tie(unit.x, unit.y) = level.nearest_free(unit.x, unit.y);
+            if (const auto spot = free_spot_near(level, crowd, &unit, subtile(unit.x), subtile(unit.y), game_data.mon_npc[std::size_t(monster.type)].size_x, 0x1c09)) {
+                unit.x = Fine::centre(spot->first); unit.y = Fine::centre(spot->second);
+            }
             monster.aloft = false; unit.shape.pattern = 1; unit.shape.mask = 0x3c01;
         }
         // The fetish shaman's command to its group (FUN_0058f730: 1 at the
@@ -2008,7 +2010,10 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
         // on (005fca71 .. 005fca7f: FUN_005de0f0(15) with EDX the clone).
         if (effect.kind == d2d::rules::ThinkEffect::clone && born
             && std::ranges::none_of(pack, [&](const Monster& other) { return other.alive() && game_data.monsters.types[std::size_t(other.type)].ai_name == "BaalCrabClone"; }))
-            if (auto clone = vile_effigy(game_data, level, monster, target ? target_x : x, target ? target_y : y, game_seed, d2d::rules::game_players(players_in(foes), players_counted), level_region)) {
+            if (auto clone = vile_effigy(game_data, level, monster, target ? target_x : x, target ? target_y : y, game_seed, d2d::rules::game_players(players_in(foes), players_counted), level_region, [&](int type, int at_x, int at_y) {
+                    int put_x = 0, put_y = 0;
+                    return spawn_spot(game_data, level, crowd, rooms_in_play, type, at_x, at_y, -1, room_of(level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5), put_x, put_y);
+                })) {
                 clone->next_act = now_ms + 15 * 40;
                 born->push_back(std::move(*clone));
                 ++monster.ai_state2;
@@ -2076,7 +2081,9 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             return true;
         case MonAct::move_to: ctx.walk_to(act.x - x, act.y - y, false); return true;   // FUN_005de490: to the point
         case MonAct::warp:                                         // FUN_00554ea0: at once to the free spot nearest the point
-            std::tie(unit.x, unit.y) = level.nearest_free((float(act.x) + 0.5f) / 5, (float(act.y) + 0.5f) / 5);
+            if (const auto spot = free_spot_near(level, crowd, &unit, act.x, act.y, game_data.mon_npc[std::size_t(monster.type)].size_x, 0x1c09)) {
+                unit.x = Fine::centre(spot->first); unit.y = Fine::centre(spot->second);
+            }
             ctx.idle(25);
             return true;
         case MonAct::gone:
