@@ -321,7 +321,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         actor->warp_spot = { int(std::floor(free_x * 5)), int(std::floor(free_y * 5)) };
         fight.enter(level);
         fight.rooms_up(*level, actor->player.x, actor->player.y, true);
-        make_client_players();
+        make_client_player(*actor);                // the others' once they've landed (below)
         act3_bind_new_bosses();
         init_new_objects();
         drop_new_gold();
@@ -332,10 +332,8 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         // they stayed inside what the rooms then made, and no path led out.
         fight.pets_relocate(from, level, actor->player.x, actor->player.y, now);
         bring_party(from, level, actor->player.x, actor->player.y, true);
-        if (new_act) {                             // the others' client units are made where they land, not where they were
-            each_player([&, mover = actor](Player& player) { if (&player != mover) player.player.client_seeded = false; });
-            make_client_players();
-        }
+        if (new_act) each_player([&, mover = actor](Player& player) { if (&player != mover) player.player.client_seeded = false; });
+        make_client_players();                     // the others' client units are made where they land, not where they were
         loot.enter(level);
         ground_rooms_up();                         // before the arrival can pick up a kept item past its time
         swap_npcs(from);

@@ -1086,6 +1086,7 @@ struct World {
     void replenish_ground_frame();         // the same for the items on the floors
     void ground_expiry_frame(std::uint32_t frame, bool rooms_came_up = false);   // the floors' items' time, after the rooms' sweep: game frame `frame` (game +0xa8)
     void ground_rooms_up();                // the same right after rooms come up (fight.rooms_up): stamp and wake only
+    void make_client_player(Player& player);   // one without a seed, where it stands
     void make_client_players();            // the players here without a client unit seed take theirs (after fight.rooms_up)
     void life_update_frame(std::uint32_t tick_ms);   // a 40 ms frame's life update to the client (FUN_0052d980; rules::life_update_frame)
     [[nodiscard]] int walk_percent(const Player& player, std::uint32_t now_ms) const;   // a player's walk % (FUN_00623f50)
