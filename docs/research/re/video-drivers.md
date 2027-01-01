@@ -212,7 +212,7 @@ those are what the 3D modes add.
 | `+0x74` | `FUN_004f6410` | Install the PL2 tables (0x48 pointers; tools/emu/cof_effects.py) | `0x5102d0` |
 | `+0x78` | `FUN_004f6430` | The environment's RGB (`FUN_0061c0b0`), each frame from `FUN_0044c990` while the window is active (`FUN_004f6070` 0). 3D only | `0x510320` `ret 4` |
 | `+0x7c` | `FUN_004f68e0` | Floor / roof tile (gdi-driver.md) | `0x5132c0` |
-| `+0x80` | `FUN_004f6450` | A unit's cel, from `FUN_00470ec0` | `0x512410` |
+| `+0x80` | `FUN_004f6450` | A unit's cel, from `FUN_00470ec0`. **Verified**: `tools/emu/renderer_unit_cel.py` runs that thunk's forwarding of the seven dwords — the first in ECX, the second in EDX, five on the stack in order, the driver cleaning them (`ret 0x14`) — into the slot | `0x512410` |
 | `+0x84` | `FUN_004f6480` | A cel in a draw mode | `0x511fb0` |
 | `+0x88` | `FUN_004f64b0` | A cel through a colour table (the fonts) | `0x5120a0` |
 | `+0x8c` | `FUN_004f64e0` | A cel through a draw mode's table, only when arg 5 isn't 0 (callers `FUN_00496f80`, `FUN_00497110`, `FUN_00501df0`) | `0x5121a0` |
