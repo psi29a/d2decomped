@@ -11,16 +11,19 @@ on:
 permissions:
   contents: read
 
-# A newer push to a PR cancels the run it makes obsolete. main finishes the run
-# it's on and keeps only the newest one waiting, so a batch of merges is one
-# run: "Anything that builds?" compares with the last commit that passed, not
-# with the push before. Tags keep every run.
+# A newer push to a PR cancels the run it makes obsolete. On main each job
+# queues by itself: it finishes the commit it's on and keeps only the newest
+# one waiting, so a batch of merges is one build ("Anything that builds?"
+# compares with the last commit that passed, not with the push before). Linux
+# so doesn't wait hours for the last commit's Windows, and pull requests get
+# its ccache sooner. A run that lost a job to a newer one ends as cancelled.
+# Tags keep every run.
 #
 # Cheap checks go first, and a stage starts only when the one before passed:
 # changes, tidy (pull requests), linux, then build and ports (and flatpak).
 # A tag's packages don't wait for linux to pass, only to finish.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -31,6 +34,9 @@ jobs:
   changes:
     name: Changed files
     runs-on: ubuntu-latest
+    # In the order they were pushed, so an older commit never replaces a newer one below.
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-changes
     permissions:
       contents: read
       actions: read
@@ -146,6 +152,8 @@ jobs:
       (needs.tidy.result == 'success' || needs.tidy.result == 'skipped')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-${{ matrix.os }}
     env: &build-env
       # Hash relative paths so ccache hits survive a moved workspace
       # (as ../opendf).
@@ -590,6 +598,8 @@ jobs:
       (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-${{ matrix.os }}
     env: *build-env
     strategy:
       fail-fast: false
@@ -727,6 +737,8 @@ jobs:
       (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-flatpak-${{ matrix.arch }}
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
       # The anonymous volume takes a copy of the image's runtimes: updating
@@ -804,6 +816,8 @@ jobs:
       (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-${{ matrix.target }}
     container: ${{ matrix.image }}
     env:
       SDL3_VERSION: "3.4.16"     # as the Windows build's
@@ -1078,7 +1092,8 @@ jobs:
     needs: [changes, tidy, linux, build, flatpak, ports, appimage]
     # Not always(): a run that a newer push cancelled would still queue for a
     # runner here (28 min at the median, 2026-12-31), and hold up the new run.
-    if: ${{ !cancelled() }}
+    # On main a cancelled job is one a newer commit replaced, not a failure.
+    if: ${{ !cancelled() && !(github.ref == 'refs/heads/main' && contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or skipped
