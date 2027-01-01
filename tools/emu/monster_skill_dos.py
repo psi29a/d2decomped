@@ -537,9 +537,19 @@ def answers(game):
     return out
 
 
+def report_faults(rows):
+    """Prints the cases game.exe didn't finish; whether there are any."""
+    faults = [row for row in rows if "| fault" in row]
+    if faults:
+        print("\n".join(faults[:20]), file=sys.stderr)
+    return bool(faults)
+
+
 def mutation_check():
     """Each patched game.exe must answer some case differently; a case it can't finish doesn't count."""
     truth = answers(Game())
+    if report_faults(truth):
+        return 1
     mutants = {
         "Imp Inferno re-files 4 frames on": [(0x5D150F, b"\x04")],
         "Imp Inferno thinks 14 frames after": [(0x5D1543, b"\x0e")],
@@ -562,9 +572,7 @@ def main():
     if "--mutation-check" in sys.argv:
         return mutation_check()
     rows = answers(Game())
-    faults = [r for r in rows if "fault" in r]
-    if faults:
-        print("\n".join(faults[:20]), file=sys.stderr)
+    if report_faults(rows):
         return 1
     if "inc" not in sys.argv:
         print(f"ok: {len(rows)} cases ran; `inc` writes them for test_monster_skill_dos")
