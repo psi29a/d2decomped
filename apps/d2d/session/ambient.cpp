@@ -18,6 +18,7 @@
 #include <monsters.hpp>
 #include <object_ids.hpp>
 #include <outdoor.hpp>
+#include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>

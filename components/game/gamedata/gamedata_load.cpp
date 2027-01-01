@@ -21,6 +21,7 @@
 #include <font_map.hpp>
 #include <install.hpp>
 #include <item_gen.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <mon_equip.hpp>
 #include <monster_ids.hpp>

@@ -6,7 +6,7 @@
 #include "../case_input.hpp"
 
 #include <ai/units.hpp>
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <missile_flight.hpp>

@@ -439,7 +439,7 @@ void put_player(Stream& out, const game::World::Player& player) {
     for (const auto& mark : player.marks) put_curse(out, mark);
     put_curse(out, player.rabies);
     out.i(player.boss_aura.skill); out.i(player.boss_aura.level); out.i(player.boss_aura.monster_level); out.t(player.boss_aura.until);
-    out.d(player.regen_acc_life); out.d(player.regen_acc_mana); out.d(player.merc_heal_rate); out.d(player.merc_heal_acc);
+    out.d(player.regen_acc_life); out.d(player.regen_acc_mana); out.d(player.merc_heal_rate);
     out.d(player.merc_poison_rate); out.d(player.merc_poison_acc);
     out.count(player.gear_auras.size());
     for (const auto& aura : player.gear_auras) { out.i(aura.skill); out.i(aura.level); out.b(aura.merc); out.b(aura.cast); out.t(aura.next); }

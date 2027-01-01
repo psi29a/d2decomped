@@ -35,6 +35,8 @@ for the portal. `game` prints `id opened spent kept`: the tick after the use
 the new pair stood (0: the use's own, -1: none), the charge or the scroll
 spent, the player's old pair still there.
 """
+# gaps-runs: 0054b1e0, 0054d750, 0055e050, 0055e170, 005678a0, 0057eec0, 005be1c0, 005be290
+# gaps-runs: 005bf240
 import random
 import sys
 

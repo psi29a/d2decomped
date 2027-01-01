@@ -5,7 +5,7 @@
 // turns any status 0 into 8, and AttackNoMana asks Attack in its place; before that the click passes the gate on the
 // client's own copy of the mode (FUN_00464600). Synthetic rows: no game data.
 #include <character.hpp>
-#include <client_ask.hpp>
+#include <client/ask.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>

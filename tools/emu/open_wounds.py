@@ -19,6 +19,7 @@ stat (0x4a, life regeneration), its value (negative: 256ths of life a frame), th
 `d2d.tsv` is `id applied life` as d2d takes it: the life, in 256ths, the wound takes over its whole length (a player struck: `id -`).
 The chance draw (`rand % 100` under the stat) is the one the crush handler makes; not run here.
 """
+# gaps-runs: 005a0180, 005bfda0, 005bfe60
 import os
 import random
 import sys

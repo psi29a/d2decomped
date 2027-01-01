@@ -13,6 +13,7 @@
 #include "spawning.hpp"
 #include <drlg.hpp>
 #include <drops.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <mon_equip.hpp>
 #include <monster_ids.hpp>
