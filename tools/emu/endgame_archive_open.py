@@ -149,7 +149,7 @@ class Rig:
         machine.call(func,
                      regs={"esi": block + esi_off, "ebx": FMT,
                            "edi": block + 0x100 + edi_off},
-                     limit=CALL_LIMIT)
+                     limit=CALL_LIMIT, require_return=True)
         return {
             "eax": machine.mu.reg_read(UC_X86_REG_EAX),
             "calls": list(self.calls),
