@@ -19,16 +19,17 @@ the copy:
     FUN_004B3240(ECX)             ; plain RET; its answer is dropped
     returns
 
-The observables are the call log (the seven bytes read at the pointer the
-copy leaves) and the frame: the run returns to the sentinel with ESP at its
-base. Neither the packet's meaning nor the callee's body is checked here -
-only that those exact bytes travel together.
+The observables are the call log (the stack copy's address and the seven
+bytes read there) and the frame: the run returns to the sentinel with ESP at
+its base. Neither the packet's meaning nor the callee's body is checked here
+- only that those exact bytes are handed over at the stack copy, not at the
+packet.
 
-Six mutants - the dword written below its slot, the word read one byte
-early, the byte read one early, the pointer handed one byte up, the word
-written one byte late and the byte written one past its slot - each diverges
-on a fixed case (the self-check below proves it) and are caught at the
-default count and at `--count 1`.
+Seven mutants - the dword written below its slot, the word read one byte
+early, the byte read one early, the pointer handed one byte up, the pointer
+handed the packet itself, the word written one byte late and the byte
+written one past its slot - each diverges on a fixed case (the self-check
+below proves it) and are caught at the default count and at `--count 1`.
 """
 import argparse
 import hashlib
@@ -49,17 +50,19 @@ COPY_F = 0x4B3240                  # the routine; ECX the copy, plain RET
 PACKET_LEN = 7                     # net-packets.md's table size for id 0x4e
 
 BASE = emu.STACK + emu.STACK_SIZE - 0x1000   # machine.call's stack base
+BUFFER = BASE - 0x10               # push ebp (EBP = BASE-8), then the copy at EBP-8
 
-# (name, address, original byte, broken byte) — every original is checked
+# (name, address, original bytes, broken bytes) — every original is checked
 # against game.exe's bytes with pefile before it is applied to a fresh
 # emulator; the addresses were read from that file, not from memory.
 MUTATIONS = [
-    ("dword_written_below_slot", 0x45E3DE, 0xF8, 0xF7),  # the frame's copy misses its start
-    ("word_read_one_early", 0x45E3DB, 0x04, 0x03),      # DX comes from +3
-    ("byte_read_one_early", 0x45E3E1, 0x06, 0x05),      # AL comes from +5
-    ("copy_ptr_shifted_up", 0x45E3E4, 0xF8, 0xF9),      # the callee is handed one byte up
-    ("word_written_one_late", 0x45E3E8, 0xFC, 0xFB),    # DX lands over the byte's slot
-    ("byte_written_past_slot", 0x45E3EB, 0xFE, 0xFD),   # AL lands in the padding
+    ("dword_written_below_slot", 0x45E3DE, b"\xF8", b"\xF7"),  # the frame's copy misses its start
+    ("word_read_one_early", 0x45E3DB, b"\x04", b"\x03"),      # DX comes from +3
+    ("byte_read_one_early", 0x45E3E1, b"\x06", b"\x05"),      # AL comes from +5
+    ("copy_ptr_shifted_up", 0x45E3E4, b"\xF8", b"\xF9"),      # the callee is handed one byte up
+    ("copy_ptr_is_the_packet", 0x45E3E3, b"\x4D", b"\x09"),   # lea ecx,[ecx] keeps the packet
+    ("word_written_one_late", 0x45E3E8, b"\xFC", b"\xFB"),    # DX lands over the byte's slot
+    ("byte_written_past_slot", 0x45E3EB, b"\xFE", b"\xFD"),   # AL lands in the padding
 ]
 
 
@@ -68,8 +71,8 @@ class CaseFailure(Exception):
 
 
 def plan(cfg):
-    """The call log: the routine is handed exactly the packet's bytes."""
-    return {"log": [("copy", cfg["packet"])]}
+    """The call log: the routine is handed the packet's bytes at the stack copy."""
+    return {"log": [("copy", BUFFER, cfg["packet"])]}
 
 
 class Rig:
@@ -83,7 +86,8 @@ class Rig:
 
     def _copy(self, machine):
         pointer = machine.mu.reg_read(UC_X86_REG_ECX)   # the copy comes in ECX
-        self.log.append(("copy", bytes(machine.read(pointer, PACKET_LEN))))
+        self.log.append(("copy", pointer,
+                         bytes(machine.read(pointer, PACKET_LEN))))
         return 0
 
 
@@ -117,10 +121,10 @@ class PeCheck:
         self.pe = pe
 
     def check(self, address, original):
-        got = self.pe.get_data(address - self.base, 1)
-        if bytes(got) != bytes([original]):
+        got = bytes(self.pe.get_data(address - self.base, len(original)))
+        if got != original:
             raise SystemExit(f"game.exe has {got.hex()} at {address:08x}, want "
-                             f"{original:02x} — the mutation table is stale")
+                             f"{original.hex()} — the mutation table is stale")
 
 
 # One run with a recognisable packet (the id byte and six distinct field
@@ -141,10 +145,10 @@ def random_case(rng):
 
 
 def probe(exe, address, broken, case):
-    """One fresh emulator bent at a mutation's byte, run one case against the
+    """One fresh emulator bent at a mutation's bytes, run one case against the
     stock model. A mutant that faults has diverged too."""
     mrig = Rig(exe)
-    mrig.machine.mu.mem_write(address, bytes([broken]))
+    mrig.machine.mu.mem_write(address, broken)
     try:
         verify(mrig, case)
         return False
