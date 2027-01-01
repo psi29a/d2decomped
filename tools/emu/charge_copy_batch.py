@@ -255,9 +255,9 @@ class Rig:
 
 def model(case, mutation=None):
     """The drawn copies and the final +0x44 word, per the disassembly."""
-    node = 0 if mutation == "null_node_still_draws" else case["node"]
+    node = case["node"]
     frame_in = case["frame"]
-    if not node:
+    if not node and mutation != "null_node_still_draws":
         return [], _s32(frame_in)
 
     a, b = case["pair"]
@@ -328,8 +328,8 @@ def _project(x, y):
     reachable from here."""
     dx = _s32(_u32(x) - _u32(_camera_x))
     dy = _s32(_u32(y) - _u32(_camera_y))
-    a = _s32(_s32(dx * 24) >> 16)          # EDX: the y term, LEA *3 then ADD *2 thrice
-    b = _s32(_s32(dy * 24) >> 16)          # ECX: the x term
+    a = _s32(_s32(dx * 24) >> 16)          # EDX: the x term, LEA *3 then ADD *2 thrice
+    b = _s32(_s32(dy * 24) >> 16)          # ECX: the y term
     prev = _s32((a + b) * 0x2D4)
     depth = _s32(_s32(prev * 0x376) >> 20)
     neg = _s32(prev * -0x200)
