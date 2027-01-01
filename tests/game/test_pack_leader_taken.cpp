@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -127,6 +128,19 @@ int main() try {
         const auto& crossed = pack.fight.kept.at(&next);
         assert(crossed.size() == 2);
         for (const auto& monster : crossed) assert(monster.party_owner == heir && monster.leader == 1);
+    }
+    {   // a pack that crossed and came back has a `gone` copy of each before it: the heir still frees the others
+        Pack pack;
+        auto& monsters = pack.fight.monsters;
+        for (std::size_t index = 0; index < 3; ++index) {
+            auto back = monsters[index];
+            back.leader = 3;
+            monsters[index].gone = true;
+            monsters.push_back(std::move(back));
+        }
+        pack.die(3);
+        pack.fight.turn_good(monsters[5], 40);
+        assert(monsters[3].party_owner == -1 && monsters[4].party_owner == -1 && monsters[5].party_owner == monsters[5].id);
     }
     {   // a leader killed since the last frame: the heir thinks as a leader in this one (a Fallen's taunt, the group charging)
         Pack pack(kLeaderRow, kFallenRow);

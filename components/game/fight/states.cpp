@@ -122,17 +122,16 @@ bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState 
 // monster). When that owner is the unit itself, FUN_0058f260 walks its member list (+0x34): each member's
 // +0x2c becomes -1 (+0x30 1, +0x28 the owner's), and the list empties. Otherwise FUN_0058f160 finds the unit
 // in its owner's list by id, resets it the same way and unlinks it. No owner found: nothing.
-// d2d's party is Monster::party_owner (the owner's Monster::id); the owner's own stays.
+// d2d's party is Monster::party_owner (the owner's Monster::id); the owner's own stays. By id, not by place: a unit
+// that left the level and came back has a `gone` copy of the same id before it.
 void leave_party(std::span<Monster> monsters, Monster& unit) {
     if (unit.party_owner < 0) return;
-    const auto owner = std::ranges::find(monsters, unit.party_owner, &Monster::id);
-    if (owner == monsters.end()) return;
-    if (&*owner != &unit) {
-        unit.party_owner = -1;
+    if (unit.party_owner != unit.id) {
+        if (std::ranges::contains(monsters, unit.party_owner, &Monster::id)) unit.party_owner = -1;
         return;
     }
     for (auto& member : monsters)
-        if (&member != &unit && member.party_owner == unit.id) member.party_owner = -1;
+        if (member.id != unit.id && member.party_owner == unit.id) member.party_owner = -1;
 }
 
 // DT's start (FUN_005a6520 -> FUN_0058f6c0). The unit's AI control +8 bit 1 says it leads a list: a MonStats
