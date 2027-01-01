@@ -7,7 +7,7 @@ r"""baal_corpse_explode_unit against game.exe (FUN_005D2E50).
 
 # gaps-runs: 005d2e50
 
-FUN_005D2E50 (0x5d2e50..0x5d2e7b, 43 bytes) is the per-corpse callback of
+FUN_005D2E50 (0x5d2e50..0x5d2e7a, 43 bytes) is the per-corpse callback of
 srvdo 141, Baal Corpse Explode (skill 285; quests-act5.md "Baal Corpse
 Explode", bugs.md #27). The area search FUN_0056DCC0 is handed it by its
 caller FUN_005D2E80, which stores the pointer at [EBP-4] (0x5d2f1f) before
