@@ -4799,7 +4799,7 @@ bool crowd_blocks(const Crowd& crowd, float x, float y, const UnitShape& mover, 
         const int other_x = int(std::floor(other->x * 5)), other_y = int(std::floor(other->y * 5));
         return stands(other_x, other_y) || (other->shape.box() && std::ranges::any_of(kBeside, [&](const auto& step) { return stands(other_x + step.first, other_y + step.second); }));
     };
-    return std::ranges::any_of(crowd.units, blocks) || std::ranges::any_of(crowd.held, [&](const auto& mark) { return *mark.second && blocks(mark.first); });
+    return std::ranges::any_of(crowd.units, blocks) || (crowd.any_pet && crowd.any_pet(std::cref(blocks))) || std::ranges::any_of(crowd.held, [&](const auto& mark) { return *mark.second && blocks(mark.first); });
 }
 }  // namespace
 

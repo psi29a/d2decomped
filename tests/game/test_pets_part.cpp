@@ -67,6 +67,7 @@ int main() try {
             for (int count = 0; count < 6; ++count) world->fight.summon_one(raise, data.monsters.row(raise.summon), 20, env, owner.player.x + 1, owner.player.y, now);
             world->fight.summon_one(golem, data.monsters.row(golem.summon), 1, env, owner.player.x, owner.player.y + 1, now);
             const auto hireling = std::ranges::find(data.mercs, "act2hire", [](const auto& row) { return row.second.npc.id; });
+            if (hireling == data.mercs.end()) { std::puts("FAIL: no Act 2 hireling"); return 1; }
             owner.character.header.merc_type = std::uint16_t(hireling->first);
             owner.character.header.merc_seed = 7;
             owner.character.header.merc_dead = false;
@@ -85,6 +86,20 @@ int main() try {
             const auto run = [&](int ticks) {
                 for (int tick = 0; tick < ticks; ++tick, now += kTickMs) { world->fight.monsters.clear(); world->tick({}, now + kTickMs, now); }
             };
+            {   // A crowd in hand follows the list: one summoned since is in the way, one gone isn't (Fight::crowd_pets).
+                Crowd crowd;
+                world->fight.crowd_pets(crowd);
+                const auto stands = [&](const UnitState& unit) { return crowd.at(unit.x, unit.y, unit.shape, nullptr); };
+                owner.pets.shrink_to_fit();
+                auto late = owner.pets.back();
+                late.monster.unit.x += 2;
+                const auto unit = late.monster.unit;
+                const bool before = stands(unit);
+                owner.pets.push_back(std::move(late));
+                const bool with_it = stands(unit);
+                owner.pets.pop_back();
+                if (before || !with_it || stands(unit)) { std::puts("FAIL: the crowd doesn't follow the pets' list"); return 1; }
+            }
             run(25);
             world->split_levels = alone;
             const auto* into = data.level(level_id);
