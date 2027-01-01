@@ -127,6 +127,9 @@ struct Unit {
     bool door = false, door_open = false, door_on_y = false;
     bool dim = false;                    // not drawn bright under the cursor (rules::stays_dim)
 };
+// An object lying flat (OrderFlag 1 in its mode: a river's water): FUN_004dd7c0 puts it with the shadows, under
+// every wall and unit, and lists no shadow for it.
+[[nodiscard]] inline bool lies_flat(const Unit& unit) { return unit.order == 1; }
 // A player's unit: our own (npc -1) or another player's (-4000 - i); not a monster with a player's overlay_class.
 [[nodiscard]] inline bool is_player_unit(const Unit& unit) { return unit.overlay_class == 1 && (unit.npc == -1 || (unit.npc <= -4000 && unit.npc > kOwnPetNpc)); }
 

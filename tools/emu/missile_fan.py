@@ -16,6 +16,7 @@ Hooked (inputs and side effects, not the claim): the point FUN_0056d2c0, the cal
 calc1 / calc2 / calc3 words: Teeth's row of game.exe's own table, drlg.boot), the path's subtile FUN_006488c0 /
 FUN_00648900, the missile maker FUN_0059fa30 (recorded: the aim at the request's +0x1c / +0x20, its flags at +0).
 """
+# gaps-runs: 0056d370, 0056d3b0, 005db410
 import random
 import sys
 

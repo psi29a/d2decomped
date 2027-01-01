@@ -10,7 +10,6 @@
 
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "character_store.hpp"
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
@@ -65,6 +64,8 @@
 
 namespace d2d::game {
 
+struct CharacterStore;
+
 // The waypoint (Levels.txt Waypoint) of level `level_id`, -1 none.
 int waypoint_index(const GameData& game_data, int level_id);
 
@@ -87,7 +88,7 @@ struct Reassigned {};
 struct Lightning {};
 // Client control missile effects, started once on receipt (FUN_0046ba50,
 // FUN_0046b290); carried by the native view codec too.
-struct Quake { d2d::rules::Quake quake; };                 // the screen shakes (FUN_00476a80): a show's (client_shows.cpp)
+struct Quake { d2d::rules::Quake quake; };                 // the screen shakes (FUN_00476a80): a show's (client/shows.cpp)
 struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::andariel; };
 // Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
 // UI" and the NPC interaction).
@@ -212,7 +213,7 @@ struct View {
     std::vector<Pet> pets;                 // the player's summons on this level
     std::vector<Pet> party_pets;           // the other players' mercs ("hireable") and summons on it (local co-op; life unused)
     std::vector<Monster> monsters;         // the level's
-    // motion_z: in pixels, negative up (gfx.md "The motion record": draw z = -z); a client spark's (client_sparks.hpp).
+    // motion_z: in pixels, negative up (gfx.md "The motion record": draw z = -z); a client spark's (client/sparks.hpp).
     struct Shot { const GameData::MissileInfo* info = nullptr; float x = 0, y = 0; int dir = 0; std::uint32_t born = 0; int sound = 0; int anim_rate = 0; int motion_z = 0;
                   std::uint32_t dies = 0;      // when its Range runs out (a ground fire's frames left, rules::ground_fire_frame), 0 unknown
                   std::optional<d2d::rules::Rng> client_seed;   // its client unit's seed as made (Missile::client_seed), none yet
@@ -791,6 +792,7 @@ struct World {
     // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
     void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);
     bool act4_operate(int npc_index, std::uint32_t now_ms);   // the forge, the seals, Tyrael's portal
+    void forge_share();                                       // the last blow's, for the others (FUN_005b5b00)
     void cloak_dips();                     // Fight::cloaks: each player's ev::AmbientDip (FUN_004d87e0)
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due
     void seal_boss(const Level& where, int superunique, int x, int y);   // a seal's flash's event 7
@@ -1086,6 +1088,7 @@ struct World {
     void replenish_ground_frame();         // the same for the items on the floors
     void ground_expiry_frame(std::uint32_t frame, bool rooms_came_up = false);   // the floors' items' time, after the rooms' sweep: game frame `frame` (game +0xa8)
     void ground_rooms_up();                // the same right after rooms come up (fight.rooms_up): stamp and wake only
+    void make_client_player(Player& player);   // one without a seed, where it stands
     void make_client_players();            // the players here without a client unit seed take theirs (after fight.rooms_up)
     void life_update_frame(std::uint32_t tick_ms);   // a 40 ms frame's life update to the client (FUN_0052d980; rules::life_update_frame)
     [[nodiscard]] int walk_percent(const Player& player, std::uint32_t now_ms) const;   // a player's walk % (FUN_00623f50)
@@ -1140,12 +1143,12 @@ struct World {
     // FUN_00562e00, FUN_005600a0; not the belt or a stack) or into the hand
     // (FUN_0055cf50 at 0x55d0ad, gold apart), taking one's corpse
     // (FUN_00562f30, FUN_005600a0), the death putting what was worn and held on
-    // the corpse (FUN_0057f700) and a save's corpse made as it loads
-    // (FUN_005335e0 mode 1 -> FUN_00531520); not by a quest's gift
+    // the corpse (FUN_0057f700); not by a save's corpse as it loads (FUN_0056a830
+    // places it through FUN_00531210), by a quest's gift
     // (FUN_005466b0 places with FUN_00560200) nor a move from the cursor into a
     // grid. FUN_00543d80's seventh caller, FUN_00531390 (0x53149c), isn't read
     // here. `corpse`: the event's player
-    // is the corpse (EDX at 0x57f9c1 / 0x531625), a player unit whose quest
+    // is the corpse (EDX at 0x57f9c1), a player unit whose quest
     // records are new and clear (0x55536f -> FUN_005348c0 -> FUN_00621f90 ->
     // FUN_0065c430).
     void item_event(std::string_view code, std::uint32_t now_ms, bool corpse = false);

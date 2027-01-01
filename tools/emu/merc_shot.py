@@ -16,6 +16,7 @@ row with no Skill (FUN_0064b860 0x64b8ce..0x64b8e7): magicarrow's damage is its 
 Hooked (inputs and side effects, not the claim): the stat getter FUN_00625500 (the case's 157 / 158), the caster
 check FUN_00553540 (passes), the missile makers FUN_0056ecb0 / FUN_0056ee90 (recorded: the row in EDX, the level).
 """
+# gaps-runs: 005ce1b0 00644b70 00645f00 0064af20 0064aff0
 import random
 import sys
 

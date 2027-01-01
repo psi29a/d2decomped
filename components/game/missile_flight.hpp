@@ -5,7 +5,7 @@
 #pragma once
 
 #include "ai.hpp"
-#include "client_missiles.hpp"
+#include "client/missiles.hpp"
 #include "level.hpp"
 
 #include <combat.hpp>
@@ -613,7 +613,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         }
         // MonBlizzard's centre (do 8, FUN_005ae8a0 -> FUN_005a9820): SubMissile1 at a random spot round it, on a seed of
         // {its subtile x + its age, 666}, none where a wall or mask 1 is. It hurts no one itself (CollideType 0).
-        // The client lays its own (do 10, client_missiles.cpp monster_shards): these go unseen.
+        // The client lays its own (do 10, client/missiles.cpp monster_shards): these go unseen.
         if (missile.info && missile.info->srv_do == 8 && missile.info->subs[0]) {
             const int age = int(now_ms - missile.born) / 40;
             if (missile.frame == frame) return false;

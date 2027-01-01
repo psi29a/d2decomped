@@ -758,7 +758,10 @@ slot (`+0`), the bumped sound's `+0x41` = `stream_samples_left` of it
 (`0x4dfbec`); the bumped sound goes to state 2 (`+0x30`), its `+0x2c`
 and the slot's `+8` = 0, and the slot is returned to `FUN_004e01b0`
 (not read here). No candidate, or a new sound that doesn't rank above
-it, returns 0. `FUN_00515710` takes part only in the first pass.
+it, returns 0. `FUN_00515710` takes part only in the first pass. Oracle
+`tools/emu/sample_slot_pick.py` verifies the pick: the rank comparator, the
+key getter, the samples-left getter and the stop hook, with the record
+fields and the 512-byte slot region read back after the run.
 
 No call, jump or pointer reaches four helpers here (byte scan for the
 address and E8 / E9):
@@ -880,7 +883,7 @@ execution under Unicorn with stubbed clock, random offsets, unit lookup and
 audio backend; it does not establish live visual or by-ear parity.
 
 Andariel's columns, floor fires and roof (`andycontrol0`, with
-andycolumnfirebase's ProgSound at age `0x13b`) are `client_shows.cpp`'s
+andycolumnfirebase's ProgSound at age `0x13b`) are `client/shows.cpp`'s
 `andariel_burns` (`test_client_shows`, `test_andariel_control`).
 
 Not done: the other control missiles' fire/debris visuals, horadricstaff (31),

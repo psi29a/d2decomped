@@ -34,6 +34,7 @@
 #include <npc.hpp>
 #include <npc_talkers.hpp>
 #include <object_ids.hpp>
+#include <price_case.hpp>
 #include <protocol.hpp>
 #include <quests.hpp>
 #include <replication.hpp>
@@ -74,6 +75,7 @@
 
 using namespace d2d::game;
 
+// The game-data checks, or one of the case modes an oracle diffs against.
 int main(int argc, char** argv) try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
@@ -173,8 +175,8 @@ int main(int argc, char** argv) try {
     // `--price CASES`: rules::item_price (buy, sell) and rules::repair_cost of
     // each case's item, as tools/emu/price_oracle.py prints game.exe's
     // (FUN_0062efb0 modes 0, 1, 3). A case is `id code quality p0 s0 p1 s1
-    // p2 s2 uid identified ethereal dur maxdur qty ac npc diff mods` (mods
-    // `stat:param:value,...` or `-`); the line is
+    // p2 s2 uid identified ethereal dur maxdur qty ac npc diff mods [sockets]`
+    // (price_case.hpp); the line is
     // `id buy sell repair`. `--price-tables` prints the affix cost rows.
     if (argc > 1 && std::string_view(argv[1]) == "--price-tables") {
         for (const auto* costs : { &data->rules.prefix_cost, &data->rules.suffix_cost, &data->rules.unique_cost, &data->rules.set_cost }) {
@@ -187,25 +189,8 @@ int main(int argc, char** argv) try {
         std::ifstream cases(argv[2]);
         std::string line;
         while (std::getline(cases, line)) {
-            std::istringstream fields(line);
-            std::string case_id, npc;
-            d2d::d2s::Item item;
-            int ident = 0, eth = 0, uid = -1, diff = 0, defense = 0;
-            fields >> case_id >> item.code >> item.quality;
-            for (auto& affix : item.affixes) fields >> affix;
-            fields >> uid >> ident >> eth >> item.durability >> item.max_durability >> item.quantity >> defense >> npc >> diff;
-            if (!fields) continue;
-            if (std::string mods; fields >> mods && mods != "-")
-                for (std::istringstream list(mods); std::getline(list, mods, ',');) {
-                    d2d::d2s::ItemProp prop;
-                    if (std::sscanf(mods.c_str(), "%d:%d:%d", &prop.stat, &prop.param, &prop.value) == 3) item.props.push_back(prop);
-                }
-            item.prefix = item.affixes[0]; item.suffix = item.affixes[1];
-            if (item.quality == 5) item.set_id = uid;
-            if (item.quality == 7) item.unique_id = uid;
-            item.identified = ident != 0; item.ethereal = eth != 0; item.defense = defense;
-            d2d::d2s::Header header;
-            header.difficulty[std::size_t(diff)] |= 0x80;
+            const auto [case_id, npc, item, header, parsed] = d2d::test::price_case(line);
+            if (!parsed) continue;
             std::printf("%s %d %d %d\n", case_id.c_str(), d2d::rules::item_price(data->rules, item, npc, false, header),
                         d2d::rules::item_price(data->rules, item, npc, true, header), d2d::rules::repair_cost(data->rules, item, npc, header));
         }

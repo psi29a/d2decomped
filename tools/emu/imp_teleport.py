@@ -9,6 +9,8 @@ FUN_005ccc80 (MonTeleport fallback), FUN_00621f20 (whole-HP life %),
 FUN_005541b0 (dead check), FUN_00552fd0 (bound unit lookup), FUN_00541860,
 FUN_00648a00, FUN_00648a10, and FUN_00463860 (BaseId lookup) unhooked.
 """
+# gaps-runs: 00463860, 00541860, 00552fd0, 005541b0, 005ccc80, 005d18e0, 005d19d0, 005d1ab0
+# gaps-runs: 00621f20, 00648a00, 00648a10
 import random
 import sys
 from pathlib import Path

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The end of Mind Blast's conversion (FUN_005d7310), by game.exe's own code.
+"""The end of Mind Blast's conversion (FUN_005d7310) and of Conversion's (FUN_005d01a0), by game.exe's own code.
 
     export D2_MPQ_DIR=/path/to/d2 D2_PATCH_INSTALLER=/path/to/LODPatch_114d.exe
     uv run python mind_blast_end.py --mutation-check
@@ -17,11 +17,15 @@ Checked: the product in 32 bits (bugs.md 61); the state comes off; with list 0x6
 at least 1 and **no more than the converted max**, then the old max; that list
 and every list with flag 8 removed. Not covered: what the hooked calls do.
 
+Conversion's end (FUN_005d01a0) runs on the same cases and hooks: the same calls but no floor at 1, no clamp
+to the converted max, the old max written to stat 7 as stored, with no `<< 8`, and with no list 0x6d the flag 8
+lists stay.
+
 A case line is `level old cur life listed flagged`: the stored level and max,
 the converted max and life (whole points), list 0x6d there or not, and lists
 with flag 8. An answer is the calls in order.
 """
-# gaps-runs: 0x5d7310
+# gaps-runs: 0x483360 0x5d01a0 0x5d7310
 import random
 import sys
 
@@ -30,7 +34,9 @@ from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 import drlg
 
 END = 0x5D7310
+CONVERSION_END = 0x5D01A0
 MUTANTS = ("no_clamp", "no_floor", "old_max_kept_off", "lists_stay", "stats_without_list", "wide_product")
+CONVERSION_MUTANTS = ("floor_at_one", "max_shifted", "lists_stay", "stats_without_list", "wide_product")
 
 
 def need(cond, what):
@@ -121,11 +127,11 @@ class Game:
         e.hook(0x626CD0, free, 1)
         e.hook(0x625760, flagged, 2)
 
-    def answer(self, line):
-        """One FUN_005d7310 on a case line."""
+    def answer(self, line, end=END):
+        """One end callback (FUN_005d7310, or FUN_005d01a0) on a case line."""
         level, old, cur, life, listed, flagged = map(int, line.split())
         self.now = {"level": level, "old": old, "cur": cur, "life": life, "listed": listed, "flagged": flagged, "calls": []}
-        self.e.call(END, 0, ecx=self.unit, edx=0x35)
+        self.e.call(end, 0, ecx=self.unit, edx=0x35)
         return " ".join(self.now["calls"])
 
 
@@ -156,6 +162,21 @@ def model(line, mutant=None):
     return " ".join(calls)
 
 
+def conversion_model(line, mutant=None):
+    """The reading of FUN_005d01a0: as Mind Blast's, with no floor, no clamp and the old max as stored."""
+    level, old, cur, life, listed, flagged = map(int, line.split())
+    calls = ["off"]
+    if listed or mutant == "stats_without_list":
+        new = life * old // cur if mutant == "wide_product" else mul_div(old, life, cur)
+        if mutant == "floor_at_one":
+            new = max(new, 1)
+        max_life = old << 8 if mutant == "max_shifted" else old
+        calls += [f"stat:12={level}", f"stat:6={(new << 8) & 0xFFFFFFFF}", f"stat:7={max_life}", "detach:6d"]
+        if mutant != "lists_stay":                                # only with list 0x6d, unlike Mind Blast's end
+            calls += ["detach:8"] * flagged
+    return " ".join(calls)
+
+
 def gen(count, seed):
     """Converted maxima below the old, life from 1 to full, now and then no list."""
     rng = random.Random(seed)
@@ -177,6 +198,16 @@ def inc(count, seed):
         stats = dict(word[5:].split("=") for word in game.answer(f"{level} {old} {cur} {life} 1 0").split() if word.startswith("stat:"))
         print(f"    {{ {level}, {old}, {cur}, {life}, {stats['12']}, {int(stats['7']) >> 8}, {int(stats['6']) >> 8} }},")
     print("};")
+    print("// Conversion's end (FUN_005d01a0) on the same cases: its max is stat 7 as written, its life stat 6 >> 8.")
+    print("constexpr EndCase kConversionEnds[] = {")
+    for line in gen(count, seed):
+        level, old, cur, life = map(int, line.split()[:4])
+        answer = game.answer(f"{level} {old} {cur} {life} 1 0", CONVERSION_END)
+        stats = dict(word[5:].split("=") for word in answer.split() if word.startswith("stat:"))
+        value = int(stats["6"])
+        value -= (1 << 32) if value >= 1 << 31 else 0
+        print(f"    {{ {level}, {old}, {cur}, {life}, {stats['12']}, {stats['7']}, {value >> 8} }},")
+    print("};")
 
 
 def mutation_check():
@@ -184,13 +215,21 @@ def mutation_check():
     game = Game()
     cases = list(gen(1000, 3))
     got = [game.answer(case) for case in cases]
-    wrong = [(c, g, model(c)) for c, g in zip(cases, got) if g != model(c)]
+    wrong = [(c, g, model(c)) for c, g in zip(cases, got, strict=True) if g != model(c)]
     need(not wrong, f"game.exe differs from the reading: {wrong[:3]}")
     print(f"ok: {len(cases)} Mind Blast conversion ends")
     for mutant in MUTANTS:
-        caught = sum(g != model(c, mutant) for g, c in zip(got, cases))
+        caught = sum(g != model(c, mutant) for g, c in zip(got, cases, strict=True))
         need(caught, f"mutant {mutant} was not caught")
         print(f"caught: {mutant}: {caught} cases")
+    got = [game.answer(case, CONVERSION_END) for case in cases]
+    wrong = [(c, g, conversion_model(c)) for c, g in zip(cases, got, strict=True) if g != conversion_model(c)]
+    need(not wrong, f"game.exe differs from the reading of FUN_005d01a0: {wrong[:3]}")
+    print(f"ok: {len(cases)} Conversion ends")
+    for mutant in CONVERSION_MUTANTS:
+        caught = sum(g != conversion_model(c, mutant) for g, c in zip(got, cases, strict=True))
+        need(caught, f"mutant {mutant} was not caught")
+        print(f"caught: Conversion {mutant}: {caught} cases")
 
 
 def main():

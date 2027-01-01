@@ -5,7 +5,7 @@
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "client_missiles.hpp"
+#include "client/missiles.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
 #include "inventory.hpp"
@@ -272,7 +272,8 @@ auto Fight::reequip() -> bool {
     }
 
 // One item's wear (FUN_00559e30): armour 10 %, a throwable 10 %, any
-// other weapon 4 % to lose 1 durability.
+// other weapon 4 % to lose 1 durability. A classic game's throwable doesn't
+// wear (0x559e88).
 
 // At 0 armour breaks; a stack loses one of its quantity and comes back
 // whole (its last: out of ammo); any other weapon stays at 0.
@@ -283,8 +284,10 @@ auto Fight::wear(std::size_t index, std::uint32_t now_ms) -> void {
         const auto info = tables.item_info.find(item.code);
         if (info == tables.item_info.end()) return;
         const bool armor = d2d::rules::type_is(tables, info->second.type, "armo"), weapon = d2d::rules::type_is(tables, info->second.type, "weap");
-        if ((!armor && !weapon) || item.max_durability <= 0 || d2d::rules::indestructible(game_data->rules, item) || d2d::rules::broken(item)) return;
-        const int chance = armor || throwable(*game_data, item.code) ? 10 : 4;
+        if ((!armor && !weapon) || !d2d::rules::has_durability(tables, item) || d2d::rules::broken(item)) return;   // FUN_00629930
+        const bool thrown = throwable(*game_data, item.code);
+        if (!armor && thrown && !game_expansion) return;   // 0x559e88: a classic game's, no draw
+        const int chance = armor || thrown ? 10 : 4;
         if (int(actor->seed(100)) >= chance) return;
         if (item.durability - 1 >= 1) {
             item.durability = std::min(item.durability - 1, d2d::rules::max_durability(item));

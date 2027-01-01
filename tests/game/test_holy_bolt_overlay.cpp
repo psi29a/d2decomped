@@ -8,7 +8,7 @@
 // ClientCol, doesn't.
 
 #include <ai/units.hpp>
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>

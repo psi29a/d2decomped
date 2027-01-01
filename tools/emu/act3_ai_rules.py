@@ -32,6 +32,7 @@ observers are hooked:
   check), 0x5de080 (idle), 0x5ded90 (walk spot), 0x5ddfc0 (collapse),
   0x5bd4a0 (a3q7 quest mark).
 """
+# gaps-runs: 005e1250, 005e9e60, 005ea130, 0058ee80, 005a6260, 005bd0d0, 005dc5c0, 005de190, 006488c0, 00648900
 
 import struct
 import sys

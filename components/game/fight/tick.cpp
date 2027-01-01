@@ -6,7 +6,7 @@
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "client_ask.hpp"
+#include "client/ask.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
 #include "internal.hpp"
@@ -300,8 +300,8 @@ auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float,
         return true;
     }
 
-// Frenzy's state (FUN_005d8c70): each hit that lands raises it a level,
-// up to the skill's (Feral Rage's and Maul's, FUN_005c77c0: up to their
+// Frenzy's state (FUN_005d8c70): each call raises it a level (Frenzy: at the do
+// after a landed blow, Fight::strike; Feral Rage and Maul: on the hit), up to the skill's (Feral Rage's and Maul's, FUN_005c77c0: up to their
 // calc2, level / 2 + 3), for auralencalc ticks; its aurastats (velocitypercent
 // dm34, attackrate dm56) are taken at that level.
 auto Fight::frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {

@@ -8,6 +8,7 @@ Runs real Game.exe FUN_005cb300, FUN_005cc840, FUN_00483360 (MulDiv), and FUN_00
 Hooks only stat accessors (FUN_00625480, FUN_00625d10, FUN_00627260), calc evaluation (FUN_00646ca0),
 MagottDown's sequence-frame check (FUN_00621810), and unit target lookup (FUN_00553540).
 """
+# gaps-runs: 0045c3e0, 00483360, 005cb300, 005cc840
 import random
 import sys
 from pathlib import Path

@@ -72,14 +72,20 @@ auto SiegeQuest::talk_closed(int npc) -> void {
 
 // A level change (FUN_005873e0): into the barricades (110..112) at 1 / 2
 // → 3; out of Harrogath at 2 → 3 (the log 1 if 0).
-auto SiegeQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
+auto SiegeQuest::enter(QuestBits& quest_bits, int from, int into) -> bool {
     if (into >= act5_detail::kBloodyFoothills && into <= act5_detail::kArreatPlateau) {
-        if (open && (state == 1 || state == 2)) { quest::state_to(state, 3); act5_detail::mark(quest_bits, kQuest, state, log == 2); }
+        if (open && (state == 1 || state == 2)) {
+            quest::state_to(state, 3);
+            act5_detail::mark(quest_bits, kQuest, state, log == 2);
+            return true;
+        }
     } else if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
         quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; }
         act5_detail::mark(quest_bits, kQuest, state, log == 2);
+        return true;
     }
+    return false;
 }
 
 // Shenk died (FUN_00587330): about him (his room or one near it) bits 1

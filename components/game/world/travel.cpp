@@ -20,6 +20,7 @@
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drlg.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
@@ -295,19 +296,22 @@ auto World::travel_warp(const LevelWarp& warp) -> void {
         }
     }
 
+// The players put in `destination` at the free spot nearest (arrive_x, arrive_y): the level brought up, then the
+// pets and the party moved to where the player ends up (FUN_00554ea0, FUN_005754b0).
 auto World::arrive(const Level* destination, float arrive_x, float arrive_y, const char* how) -> void {
         if (split_levels) { go_alone(destination, arrive_x, arrive_y, how); return; }
         const auto [free_x, free_y] = destination->nearest_free(arrive_x, arrive_y);
         if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(level->id)) each_player([&](Player&) { act_change(); });
-        fight.pets_relocate(level, destination, free_x, free_y, now);
         actor->events.push_back(ev::LevelChanged{ level, true, true, current_skill_warps(*game_data, fight) });
         const Level* from = level;
         const int from_act = act();
         level = destination;
         leave_town(from);
-        if (act() != from_act) {                      // a new act (the caravan, a waypoint): its vendors stock anew; each save starts there
+        const bool new_act = act() != from_act;
+        if (new_act) {                                // a new act (the caravan, a waypoint): its vendors stock anew; each save starts there
             stocks.clear();
-            each_player([&](Player& player) { set_act(act()); player.player.client_seeded = false; });   // the party crosses with the mover (bring_party below)
+            each_player([&](Player&) { set_act(act()); });   // the party crosses with the mover (bring_party below)
+            actor->player.client_seeded = false;
         }
         if (from != level) each_player([&](Player&) { owe_returns(*level); });
         actor->player.x = free_x; actor->player.y = free_y;
@@ -316,15 +320,21 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         actor->player.goal_x = actor->target_x; actor->player.goal_y = actor->target_y;   // the path's SP3 with it (Hero::target_x)
         fight.footstep(int(std::floor(free_x * 5)), int(std::floor(free_y * 5)), now);   // an arrival is a footstep (FUN_00554ea0)
         actor->warp_spot = { int(std::floor(free_x * 5)), int(std::floor(free_y * 5)) };
-        bring_party(from, level, free_x, free_y, true);
         fight.enter(level);
         fight.rooms_up(*level, actor->player.x, actor->player.y, true);
-        make_client_players();
+        make_client_player(*actor);                // the others' once they've landed (below)
         act3_bind_new_bosses();
         init_new_objects();
         drop_new_gold();
         reopen_doors();
         std::tie(actor->player.x, actor->player.y) = level->nearest_free(actor->player.x, actor->player.y);   // off what the room just made
+        // The pets and the party come to where the player ends up: FUN_00554ea0 finds its spot among the rooms'
+        // objects, puts it there, then moves the pets (FUN_005754b0 with that spot). Moved before the rooms were up
+        // they stayed inside what the rooms then made, and no path led out.
+        fight.pets_relocate(from, level, actor->player.x, actor->player.y, now);
+        bring_party(from, level, actor->player.x, actor->player.y, true);
+        if (new_act) each_player([&, mover = actor](Player& player) { if (&player != mover) player.player.client_seeded = false; });
+        make_client_players();                     // the others' client units are made where they land, not where they were
         loot.enter(level);
         ground_rooms_up();                         // before the arrival can pick up a kept item past its time
         swap_npcs(from);

@@ -11,16 +11,19 @@ on:
 permissions:
   contents: read
 
-# A newer push to a PR cancels the run it makes obsolete. main finishes the run
-# it's on and keeps only the newest one waiting, so a batch of merges is one
-# run: "Anything that builds?" compares with the last commit that passed, not
-# with the push before. Tags keep every run.
+# A newer push to a PR cancels the run it makes obsolete. On main each job
+# queues by itself: it finishes the commit it's on and keeps only the newest
+# one waiting, so a batch of merges is one build ("Anything that builds?"
+# compares with the last commit that passed, not with the push before). Linux
+# so doesn't wait hours for the last commit's Windows, and pull requests get
+# its ccache sooner. A run that lost a job to a newer one ends as cancelled.
+# Tags keep every run.
 #
 # Cheap checks go first, and a stage starts only when the one before passed:
 # changes, tidy (pull requests), linux, then build and ports (and flatpak).
 # A tag's packages don't wait for linux to pass, only to finish.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -31,6 +34,9 @@ jobs:
   changes:
     name: Changed files
     runs-on: ubuntu-latest
+    # In the order they were pushed, so an older commit never replaces a newer one below.
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-changes
     permissions:
       contents: read
       actions: read
@@ -38,6 +44,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       linux: ${{ steps.builds.outputs.linux }}
       builds: ${{ steps.builds.outputs.builds }}
+      tidy: ${{ steps.tidy.outputs.shards }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -90,6 +97,27 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # clang-tidy takes ~4 s a file on a runner, and a runner ~1 min to set up:
+      # up to 60 files go to one, more to three. A wrong guess costs time, not
+      # files: each runner takes its share of the list it makes itself.
+      - name: How many lint runners?
+        id: tidy
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          shards='[1,2,3]'
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && changed=$(git diff --name-only "$BASE...$HEAD") \
+              && (( $(grep -c . <<<"$changed") < 100 )); then
+            grep -E '\.(cpp|hpp|h|inc)$' <<<"$changed" > changed.txt || true
+            if picked=$(python3 tools/tidy-pr-select.py --no-build --base "$BASE"); then
+              count=$(grep -c . <<<"$picked" || true)
+              echo "About $count files to tidy"
+              if (( count <= 60 )); then shards='[1]'; fi
+            fi
+          fi
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
       # The build matrix. Intel Macs only build a release (a tag): pull requests and pushes to main skip them.
       # GitHub's exclude can't drop an include-only entry, so the list is made here.
       - name: Which builds?
@@ -124,6 +152,8 @@ jobs:
       (needs.tidy.result == 'success' || needs.tidy.result == 'skipped')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-${{ matrix.os }}
     env: &build-env
       # Hash relative paths so ccache hits survive a moved workspace
       # (as ../opendf).
@@ -287,11 +317,8 @@ jobs:
 
       # ccache 4.x handles MSVC too; CMake picks it up via
       # CMAKE_*_COMPILER_LAUNCHER. StormLib and CLI11 (FetchContent) share it.
-      # Sized to hold one whole build, so main's copy is all of it: GCC's
-      # RelWithDebInfo objects came to ~1.65 GB (1 GB held 456 of ~750
-      # compiles, 2026-11-23), MSVC's /Z7 ones ~0.9 GB (a cold ARM64 run).
-      # 3 x 1750M + 2 x 1250M stays inside the repo's 10 GB with room for
-      # the FFmpeg, Windows deps and Qt caches.
+      # max-size is room to build in, more than one whole build (GCC's is
+      # 0.7 GB, 2027-01-01). What main saves is less: see "Trim ccache".
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@v1.2.24
         with:
@@ -361,6 +388,11 @@ jobs:
             build/.ninja_deps
           key: sentry-${{ runner.os }}-${{ runner.arch }}-${{ steps.sentry-key.outputs.key }}
 
+      - name: Note the start for "Trim ccache"
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Configure (Linux/macOS)
         if: runner.os != 'Windows'
         shell: bash
@@ -412,6 +444,15 @@ jobs:
       - name: Build
         # -k 0: keep going past the first failure so one run shows every error.
         run: cmake --build build --config RelWithDebInfo -- -k 0
+
+      # Main saves only what this build used. Filled to max-size, the four
+      # ccaches and their next copies passed the repo's 10 GB, GitHub evicted
+      # Linux's, and pull requests built cold (50 min, not 2). Only after a
+      # build that passed: a part of one would trim the rest away.
+      - name: Trim ccache
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: ccache --evict-older-than "$(( $(date +%s) - BUILD_START + 1 ))s"
 
       # No game data on the runners: tests that need MPQs print SKIP and pass.
       - name: Test (Linux/macOS)
@@ -557,6 +598,8 @@ jobs:
       (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-${{ matrix.os }}
     env: *build-env
     strategy:
       fail-fast: false
@@ -568,10 +611,11 @@ jobs:
   # clang-tidy reads compile_commands.json, not objects: it runs before
   # anything is compiled. Only FFmpeg's
   # headers (cached) and the launcher's main.moc need building first.
-  # Three runners, each a third of the list (every third line): a full sweep
-  # takes ~10 min a runner instead of ~30 on one. CI ok needs all three.
+  # One runner for a short list, else three, each with every third line of it
+  # ("How many lint runners?"): a full sweep takes ~10 min a runner instead
+  # of ~30 on one. CI ok needs them all.
   tidy:
-    name: Names and includes (${{ matrix.shard }}/3)
+    name: Names and includes (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     # Pull requests only: a tag or a push to main has no changed list, so it would tidy
     # every file, and a release shouldn't wait on (or go red for) the style checks.
@@ -581,7 +625,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.changes.outputs.tidy) }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -677,7 +721,7 @@ jobs:
             if [ ! -s tidy_files.txt ]; then echo "Nothing to tidy" && exit 0; fi
             echo "Changed-files mode: $(wc -l < tidy_files.txt) files to tidy"
           fi
-          awk -v shard=${{ matrix.shard }} '(NR - 1) % 3 == shard - 1' tidy_files.txt > shard_files.txt
+          awk -v shard=${{ matrix.shard }} -v shards=${{ strategy.job-total }} '(NR - 1) % shards == shard - 1' tidy_files.txt > shard_files.txt
           echo "This runner: $(wc -l < shard_files.txt) of $(wc -l < tidy_files.txt)"
           cat shard_files.txt
           if [ ! -s shard_files.txt ]; then exit 0; fi
@@ -693,6 +737,8 @@ jobs:
       (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-flatpak-${{ matrix.arch }}
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
       # The anonymous volume takes a copy of the image's runtimes: updating
@@ -770,6 +816,8 @@ jobs:
       (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    concurrency:
+      group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}-${{ matrix.target }}
     container: ${{ matrix.image }}
     env:
       SDL3_VERSION: "3.4.16"     # as the Windows build's
@@ -1042,7 +1090,10 @@ jobs:
   ci-ok:
     name: CI ok
     needs: [changes, tidy, linux, build, flatpak, ports, appimage]
-    if: always()
+    # Not always(): a run that a newer push cancelled would still queue for a
+    # runner here (28 min at the median, 2026-12-31), and hold up the new run.
+    # On main a cancelled job is one a newer commit replaced, not a failure.
+    if: ${{ !cancelled() && !(github.ref == 'refs/heads/main' && contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or skipped

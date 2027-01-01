@@ -27,6 +27,7 @@ operand), MulDiv (FUN_00483360) and the mastery (FUN_00644c90).
 `gen N SEED` writes every skill with an element at levels 1..40 (alone,
 with its neighbours at 20, with masteries 100), then N random cases.
 """
+# gaps-runs: 00483360 00644b70 00644c90 00644d50 00644e40 00644f20 00646460 00646c00 006c0bc0
 import random
 import sys
 

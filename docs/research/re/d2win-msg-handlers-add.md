@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22:
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00506da0` | `d2win_msg_handlers_add` | 82 bytes (0x00506da0..0x00506df1), fastcall ECX owner, EDX table, stack count (RET 4): asserts line 0x4d when owner==0; loops count times over 12-byte entries calling FUN_00506c40(ecx=owner, edx=entry[0], entry[1], entry[2]). Verified by `tools/emu/d2win_msg_handlers_add.py --mutation-check` | not ported |
+| `FUN_00506da0` | `d2win_msg_handlers_add` | 82 bytes (0x00506da0..0x00506df1), fastcall ECX owner, EDX table, stack count (RET 4): asserts line 0x4d when owner==0; loops count times over 12-byte entries calling FUN_00506c40 (`d2win_msg_handler_add`, d2win-msg-handler-add.md) with ecx=owner, edx=entry[0], entry[1], entry[2]. Verified by `tools/emu/d2win_msg_handlers_add.py --mutation-check` | not ported |
 
 ## `FUN_00506da0` (`d2win_msg_handlers_add`)
 

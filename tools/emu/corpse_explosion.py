@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 005c4df0 005c50b0
+# gaps-runs: 006538a0 00483360 0045c3e0
 """Corpse Explosion's blow in game.exe as the oracle: its do (FUN_005c4df0, do 55), up to the walk (FUN_0056b7e0) that
 hits what's round the corpse.
 

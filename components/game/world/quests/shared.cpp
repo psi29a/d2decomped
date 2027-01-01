@@ -19,6 +19,7 @@
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <hire.hpp>
+#include <level_builder.hpp>  // IWYU pragma: keep (GameData::builder's type)
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>
@@ -115,11 +116,12 @@ auto World::malus_party() const -> bool {
 // mode 2 (InitFn 15, FUN_00544950: World::act1_enter).
 auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
         const auto& object = level->npcs[std::size_t(npc_index)];
+        const bool unmoved = tools.state != 4;
         const auto stand = tools.operate(quests(), int(actor->character.stats.get(d2d::d2s::kLevel)));
         if (stand == d2d::rules::ToolsQuest::Stand::refuse) class_cue("impossible_1", now_ms);
         if (stand == d2d::rules::ToolsQuest::Stand::drop || !tools.active) operated.try_emplace({ level, npc_index }, now_ms);
         if (stand != d2d::rules::ToolsQuest::Stand::drop) return;
-        each_in_game([&](Player&, int) { tools.mark(quests()); });   // every player's flags for state 4 (FUN_005537d0 -> 0x591340)
+        if (unmoved) each_in_game([&](Player&, int) { tools.mark(quests()); });   // FUN_00591ac0: only as the state goes to 4 (0x591340)
         const auto& area_levels = game_data->area_level;
         const int alvl = std::size_t(level->id) < area_levels.size() ? area_levels[std::size_t(level->id)][std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))] : 1;
         loot.put({ .code = "hdm" }, object.x, object.y, alvl, fight.spawning.game, now_ms);
@@ -419,7 +421,7 @@ auto World::transmute(std::uint32_t now_ms) -> void {
         for (auto& item : made.items) {
             if (item.code == "hst") {             // FUN_0059e5c0 -> FUN_0059b660 (its jingle is the orifice's)
                 d2d::rules::quest::set(quests(), d2d::rules::HoradricStaffQuest::kQuest, 11);
-                staff.staff_made = true;
+                staff.made();
                 arcane.staff_made(quests());
             }
             std::vector<const Item*> placed;
@@ -934,7 +936,8 @@ auto World::music_cue_near(std::string_view sound, float x, float y) -> void {
 auto World::join_more() -> void {
         if (hosted_quests) return;
         tools.join_more(carries("hdm"));          // a1q3 LAB_005919d0 (a1q4's FUN_00592b90: CainQuest)
-        d2d::rules::SevenTombsQuest::join_more(quests());   // a2q6 LAB_0059d4d0 (a2q2's FUN_0059e970: HoradricStaffQuest)
+        staff.count(staff_items());                         // a2q2 FUN_0059e970
+        d2d::rules::SevenTombsQuest::join_more(quests());   // a2q6 LAB_0059d4d0
         lam_esen.join_more(carries(d2d::rules::LamEsenQuest::kTome));   // a3q1 LAB_005b7bc0 (a3q3 / a3q4's: BladeQuest, GoldenBirdQuest)
         using Bird = d2d::rules::GoldenBirdQuest;
         if (golden_bird.join_more(carries(Bird::kFigurine), carries(Bird::kBird))) send_golden_bird_recovery(*this, actor->id);

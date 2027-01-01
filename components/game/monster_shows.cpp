@@ -209,7 +209,7 @@ void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, 
         case 71: imp_flame(sights, skill, cast, kBreathPace, seed); break;
         case 73: static_cast<void>(sights.lay(rows[1], 1, cast.x, cast.y)); break;                                   // 0x4f03c0
         // ponytail: not lifted onto its mount. FUN_004f0430 takes the mount's S7 cel offset in the frame it shows (FUN_004706e0,
-        // layer 0xe) as the motion record's (x, 0, -y). Missing: the mount's id in MonsterCast (fight/client_casts.cpp) and
+        // layer 0xe) as the motion record's (x, 0, -y). Missing: the mount's id in MonsterCast (client/casts.cpp) and
         // the drawer reading that cel for this sight, as world_view's ball_place does for a catapult's ball.
         case 74: static_cast<void>(sights.lay(rows[1], 1, centre(cast.to_x), centre(cast.to_y))); break;
         case 75: quakes.push_back({ 8, 200, 800, 600 }); break;                                                      // FUN_004f0710

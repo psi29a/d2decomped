@@ -25,6 +25,7 @@
 #include <d2s_items.hpp>
 #include <ground_expiry.hpp>
 #include <hud_globe.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <melee_reach.hpp>
@@ -342,12 +343,16 @@ auto World::ground_expiry_frame(std::uint32_t frame, bool rooms_came_up) -> void
 // and units (FUN_0053a2f0): at a game's start (a joiner's on its join) and in
 // each new act, the old act freed (FUN_0044e100). Its unit seed is any client
 // unit's (FUN_00465fd0): {1, 666}, then its room's seed stepped once.
+auto World::make_client_player(Player& player) -> void {
+        if (player.player.client_seeded) return;
+        player.player.client_seed = client_unit_seed(*level, room_of(*level, player.player.x, player.player.y));
+        player.player.client_seeded = true;
+    }
+
+// Every player's here (make_client_player).
 auto World::make_client_players() -> void {
         for (const auto& player : players)
-            if (here(*player) && !player->player.client_seeded) {
-                player->player.client_seed = client_unit_seed(*level, room_of(*level, player->player.x, player->player.y));
-                player->player.client_seeded = true;
-            }
+            if (here(*player)) make_client_player(*player);
     }
 
 // game.exe brings rooms up inside a server frame (FUN_0052d870 -> FUN_0052d160),

@@ -33,6 +33,7 @@ Hooked (external world inputs and stat accessors only):
 - 0x625d10 / 0x625d60 (max life/mana), 0x625480 / 0x627260 (get/set life/mana), 0x639db0 (set_state)
 - 0x63e990 / 0x63e9f0 / 0x63edc0 / 0x451f80 / 0x554010 / 0x554de0 / 0x554200
 """
+# gaps-runs: 0045c390 0056b3e0 0056b770 0056b7e0 005d0d70 005d0e90 006456d0 006492a0
 import sys
 from dataclasses import dataclass
 
