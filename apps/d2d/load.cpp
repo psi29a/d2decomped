@@ -392,8 +392,10 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
 
 void load_monster_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     std::vector<std::pair<d2d::dcc::Sprite*, std::vector<std::byte>>> cels;
-    for (const auto& [name, missile] : scene.missiles)
-        if (auto bytes = mpqs.try_read(R"(data\global\missiles\)" + missile.cel_file + ".dcc")) cels.emplace_back(&scene.missile_cels[name], std::move(*bytes));
+    for (const auto& [name, missile] : scene.missiles) {
+        if (scene.missile_cels.contains(missile.cel_file)) continue;
+        if (auto bytes = mpqs.try_read(R"(data\global\missiles\)" + missile.cel_file + ".dcc")) cels.emplace_back(&scene.missile_cels[missile.cel_file], std::move(*bytes));
+    }
     if (auto bytes = mpqs.try_read(R"(data\global\overlays\NPCSpeechBalloon.dcc)")) cels.emplace_back(&scene.npc_alert, std::move(*bytes));
     for (std::size_t i = 0; i < 4; ++i) {              // the rain's splashes and the mud's bubbles (FUN_00472890)
         if (auto bytes = mpqs.try_read(R"(data\global\UncompOverlays\Rain)" + std::to_string(i + 1) + ".dc6")) scene.rain_splash[i] = d2d::dc6::Sprite(*bytes);
