@@ -73,7 +73,7 @@ MUTATIONS = [
     ("block_missile_from_owner", 0x4D184A, 0x75, 0x7D),    # block+8 takes the owner, not the unit
     ("id_high_byte", 0x4D1850, 0x01, 0x02),                # the id becomes 0x277
     ("skill_arg_is_owner", 0x4D1845, 0x56, 0x57),          # pushes EDI to the skill getter
-    ("target_setter_args_swapped", 0x4D1879, 0x57, 0x56),  # the x goes where the missile does
+    ("setter_gets_hit_missile", 0x4D1879, 0x57, 0x56),     # the setter is handed the hit missile, not the made one
 ]
 
 
@@ -255,11 +255,12 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     pe_check = PeCheck(exe)
+    rig = Rig(exe)
 
     made = 0
     for case in FIXED:
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"fixed case failed: {err}") from None
         made += 1
@@ -267,7 +268,7 @@ def main():
     while made < args.count:
         case = make_case(rng)
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed}): {err}") from None
         made += 1
