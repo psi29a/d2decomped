@@ -7,7 +7,7 @@ r"""object_assign_create against game.exe (FUN_00466300).
 
 # gaps-runs: 00466300
 
-FUN_00466300 (0x466300..0x46635d, 96 bytes; the assign-object creator
+FUN_00466300 (0x466300..0x46635f, 96 bytes; the assign-object creator
 collision.md batch 23 reads, reached from the packet 0x51 handler at
 0x45cbd0). Fastcall: ECX is a unit id, EDX a class id; six stack words x, y,
 type, unused, state and a byte, RET 0x18. It:
@@ -268,11 +268,12 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     pe_check = PeCheck(exe)
+    rig = Rig(exe)
 
     made = 0
     for case in FIXED:
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"fixed case failed: {err}") from None
         made += 1
@@ -280,7 +281,7 @@ def main():
     while made < args.count:
         case = make_case(rng)
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed}): {err}") from None
         made += 1
