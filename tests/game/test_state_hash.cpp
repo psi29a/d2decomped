@@ -521,6 +521,7 @@ int main() try {
     add("monster.wussie.left", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).wussie.left; return set(flag, !flag); });
     add("monster.hands_on", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).hands_on; return set(flag, !flag); });
     add("monster.list_seq", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).list_seq); });
+    add("monster.party_rank", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).party_rank); });
     add("monster.death_seq", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).death_seq); });
     add("monster.element_on", "monsters", [mon](auto& wld, auto&) { auto& flag = mon(wld).element_on[1]; return set(flag, !flag); });
     add("monster.rand_kind", "monsters", [mon](auto& wld, auto&) { return bump(mon(wld).rand_kind[2]); });

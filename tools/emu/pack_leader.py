@@ -7,7 +7,7 @@ attaching itself), and at each death FUN_0058f6c0 with FUN_0058f530, LAB_0058f66
 005dd230. Hooked: the party's placement FUN_005b23c0 (answers the next made unit), its count draw
 FUN_004cc790, FUN_006510c0, the base class FUN_00463830, the pool FUN_0040b430 and the unit lookup
 FUN_00552f60 (a unit of the case, or none for one no longer about). A unique's minions are attached and
-listed by two calls with FUN_005a0c00's arguments (0x5a0ca6). d2d's side is tests/game/test_pack_leader_death.cpp
+listed by two calls with FUN_005a0c00's arguments (0x5a0ca6). d2d's side is tests/game/test_pack_leader_cases.cpp
 (leader_died) on the same cases.
 
     uv run python pack_leader.py inc 600 1 > ../../tests/pack_leader_cases.inc
