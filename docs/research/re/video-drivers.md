@@ -207,7 +207,7 @@ those are what the 3D modes add.
 | `+0x60` | `FUN_004f6670` | Perspective: the view's centre, from `FUN_00476bc0` (the player's spot plus the screen shake). 3D only | `0x510330` `ret` |
 | `+0x64` | `FUN_004f6760` | Perspective: project a point (10 callers, among them the unit draw `FUN_00471620`, overlays `FUN_0046e300`, the Alt labels `FUN_004c0810` and the 3D floor path). 3D only | `0x510340` `ret 0xc` |
 | `+0x68` | `FUN_004f67c0` | Perspective: project, and set the size of the next sprites (Glide `DAT_00880b64`, 0x100 full size), from `FUN_004c9060`, `FUN_004c9990`, `FUN_004dc7b0`. 3D only | `0x510350` `ret 0x10` |
-| `+0x6c` | `FUN_004f6830` | Perspective: size back to 0x100, from `FUN_004dc7b0`. 3D only | `0x510360` `ret` |
+| `+0x6c` | `FUN_004f6830` | Perspective: size back to 0x100, from `FUN_004dc7b0`. 3D only: the renderer id at `0x7c8cb0` outside 4..7 raises the internal error on line 0xa8, a zero at `0x72da48` raises it on 0xa9, and then the driver object's `+0x6c` pointer is tail-jumped with that pointer in ECX (renderer_scale_reset.py) | `0x510360` `ret` |
 | `+0x70` | `FUN_004f63d0` | Set the palette (256 entries, kept at `0x7c9378`) | `0x510160` |
 | `+0x74` | `FUN_004f6410` | Install the PL2 tables (0x48 pointers; tools/emu/cof_effects.py) | `0x5102d0` |
 | `+0x78` | `FUN_004f6430` | The environment's RGB (`FUN_0061c0b0`), each frame from `FUN_0044c990` while the window is active (`FUN_004f6070` 0). 3D only | `0x510320` `ret 4` |
