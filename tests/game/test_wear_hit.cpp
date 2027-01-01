@@ -72,8 +72,10 @@ int main() try {
         const int quantity = gone ? expected.left : items.front().quantity;
         const int broke = !gone && (items.front().flags & 0x100U) != 0 ? 1 : 0;
         // A spent stack's last one: d2d takes it off (out_of_ammo), game.exe
-        // leaves it at 0 for FUN_00580310 to take.
-        const bool spent = gone && expected.left == 0 && expected.after == 0;
+        // leaves it at 0 for FUN_00580310 to take. Anything else stays, broken or not.
+        const auto base = data->rules.item_base.find(expected.code);
+        const bool stack = base != data->rules.item_base.end() && base->second.stackable && expected.quantity > 0;
+        const bool spent = gone && stack && expected.left == 0 && expected.after == 0;
         if (seed.low == expected.low && seed.high == expected.high
             && (spent || (!gone && durability == expected.after && quantity == expected.left && broke == expected.broke)))
             continue;
