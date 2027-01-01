@@ -50,14 +50,21 @@ def wrap32(value):
 
 
 class Rig:
-    """Hooks the two callees so the stat-list walk stays out of the picture."""
+    """Hooks the two callees so the stat-list walk stays out of the picture,
+    installed once per emulator."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
+        self.log = []
+        self.find_answer = 0
+        self.clear_answer = 0
+        machine.hook(FIND, self.on_find, 2)
+        machine.hook(CLEAR, self.on_clear, 1)
+
+    def reset(self, case):
+        """Point the hooks at this case's scripted answers and clear the log."""
         self.log = []
         self.find_answer = case["find_answer"]
         self.clear_answer = case["clear_answer"]
-        machine.hook(FIND, self.on_find, 2)
-        machine.hook(CLEAR, self.on_clear, 1)
 
     def on_find(self, e):
         self.log.append(("find", wrap32(e.arg(0)), wrap32(e.arg(1))))
@@ -68,8 +75,9 @@ class Rig:
         return self.clear_answer
 
 
-def prepare(machine, case):
-    """Script the blocks and answer the placeholder sub-list; returns the rig."""
+def prepare(machine, rig, case):
+    """Script the blocks, aim the hooks at this case and answer the
+    placeholder sub-list."""
     unit = machine.alloc(UNIT_SIZE)
     machine.mu.mem_write(unit, bytes([FILL]) * UNIT_SIZE)
     case["unit"] = unit
@@ -86,7 +94,7 @@ def prepare(machine, case):
         case["find_answer"] = machine.alloc(0x20)
     case["before"] = [(base, machine.read(base, size))
                       for base, size in ((unit, UNIT_SIZE), (case["stat"], LIST_SIZE)) if base]
-    return Rig(machine, case)
+    rig.reset(case)
 
 
 def run(machine, case, rig):
@@ -210,17 +218,17 @@ def compare(machine, case, want, got):
     return diffs
 
 
-def check_case(machine, case):
-    rig = prepare(machine, case)
+def check_case(machine, rig, case):
+    prepare(machine, rig, case)
     want = predict(case)
     diffs = compare(machine, case, want, run(machine, case, rig))
     if diffs:
         raise SystemExit(f"case FAIL: {'; '.join(diffs)}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
-    rig = prepare(machine, case)
+    prepare(machine, rig, case)
     bent = mutated_predict(name, case)
     got = run(machine, case, rig)
     if got == bent:
@@ -245,6 +253,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -252,7 +261,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} stat_block_clear_100")
@@ -264,7 +273,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
