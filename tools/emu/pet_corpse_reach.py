@@ -29,6 +29,7 @@ coordinates (path +0 x, +4 y: subtiles in the high word). The answer: 1 when the
 So the corpse is seen when its whole subtile is within 10 (Fenris) or the clamped calc (the vines) of the pet's whole
 subtile; where the owner stands plays no part.
 """
+# gaps-runs: 0x5d2f80 0x65a950 0x65ac70 0x65aa00 0x65a6b0 0x619730 0x65aa40 0x6488c0 0x648900
 import random
 import sys
 

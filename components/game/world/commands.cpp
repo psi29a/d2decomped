@@ -107,6 +107,22 @@ void right_skill_set(Fight& fight, Fight::Hero& hero, int skill, std::uint32_t n
     if (row && row->aura && lvl > 0) hero.aura_next = fight.aura_due(*row, lvl, now_ms);
 }
 
+// Where a waypoint brings a player on `destination`, cells: its waypoint preset's tile + 3 subtiles (FUN_0066ad80,
+// for spawn index 0xd and 0 alike, FUN_0066b2b0); the map's centre if d2d found none.
+auto waypoint_arrival(const GameData& game_data, const Level& destination) -> std::pair<float, float> {
+    const auto on_preset = [](float cells_x, float cells_y) { return std::pair{ std::floor(cells_x) + 0.6f, std::floor(cells_y) + 0.6f }; };
+    const auto& subclass = game_data.obj_subclass;
+    const auto unit = std::ranges::find_if(destination.units, [&](const auto& preset) {
+        return preset.type == d2d::rules::unit_type::kObject && preset.id >= 0 && std::size_t(preset.id) < subclass.size()
+            && (subclass[std::size_t(preset.id)] & d2d::rules::object_ids::kSubclassWaypoint);
+    });
+    if (unit != destination.units.end()) return on_preset((float(unit->x) + 0.5f) / 5, (float(unit->y) + 0.5f) / 5);
+    // The camp keeps no preset units: its objects stand from the load (load_npcs).
+    const auto made = std::ranges::find(destination.npcs, d2d::rules::operate_fn::kWaypoint, &Npc::operate_fn);
+    if (made != destination.npcs.end()) return on_preset(made->x, made->y);
+    return { float(destination.ds1.width()) / 2, float(destination.ds1.height()) / 2 };
+}
+
 }  // namespace
 
 // FUN_005a5e50 after C->S 0x5d action 4 has resolved both player units.
@@ -668,14 +684,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (host_warps) return true;                       // joined: the host's 0x49 moves us, its reassign brings us
             const Level* destination = game_data->level(travel->level);
             if (!destination || destination->ds1.width() == 0) { d2d::log::info("not implemented: level {} (a waypoint)", travel->level); return true; }
-            // Its preset (objects.txt SubClass 0x40): its room makes it as the player lands.
-            const auto& subclass = game_data->obj_subclass;
-            const auto unit = std::ranges::find_if(destination->units, [&](const auto& preset) {
-                return preset.type == d2d::rules::unit_type::kObject && preset.id >= 0 && std::size_t(preset.id) < subclass.size() && (subclass[std::size_t(preset.id)] & d2d::rules::object_ids::kSubclassWaypoint);
-            });
-            const bool known = unit != destination->units.end();
-            const float arrive_x = known ? std::floor((float(unit->x) + 0.5f) / 5) + 0.6f : float(destination->ds1.width()) / 2;
-            const float arrive_y = known ? std::floor((float(unit->y) + 0.5f) / 5) + 0.6f : float(destination->ds1.height()) / 2;
+            const auto [arrive_x, arrive_y] = waypoint_arrival(*game_data, *destination);
             arrive(destination, arrive_x, arrive_y, "a waypoint");
             if (const auto found = std::ranges::find(destination->npcs, 23, &Npc::operate_fn); found != destination->npcs.end() && found->mode == "NU")
                 // 0x547170, 0x547210: queued, and lit as its room comes up.
@@ -699,7 +708,10 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 return true;
             }
             if (level->npcs[std::size_t(message->npc)].operate_fn == d2d::rules::operate_fn::kMoldyTome) {   // the tome's 127 (FUN_00594960: no NPC check)
-                if (message->string == d2d::rules::TowerQuest::kTome && !closed_at_join[std::size_t(d2d::rules::TowerQuest::kQuest)]) { tower.read_tome(quests(), actor->id); d2d::log::info("The Forgotten Tower: read the Moldy Tome"); }
+                if (message->string == d2d::rules::TowerQuest::kTome && !closed_at_join[std::size_t(d2d::rules::TowerQuest::kQuest)]) {
+                    if (tower.read_tome(quests(), actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });   // FUN_00594960
+                    d2d::log::info("The Forgotten Tower: read the Moldy Tome");
+                }
                 return true;
             }
             const int hc_idx = level->npcs[std::size_t(message->npc)].hc_idx;

@@ -29,6 +29,7 @@ NAME = "guid_list_remove"
 
 FUNC = 0x00594740
 MAXN = 8
+FILL = b"\xa5"  # unused block bytes, so a stray or wider write shows
 
 
 class Rig:
@@ -48,30 +49,30 @@ def setup(machine):
     RIG = Rig(machine)
 
 
-def lists(case):
-    return {"a": list(case["a"]), "b": list(case["b"])}
+def block_image(a, b, na, nb):
+    buf = bytearray(FILL * 0x80)
+    for i in range(MAXN):
+        buf[4 * i:4 * i + 4] = (a[i] & 0xFFFFFFFF).to_bytes(4, "little")
+        buf[0x34 + 4 * i:0x38 + 4 * i] = (b[i] & 0xFFFFFFFF).to_bytes(4, "little")
+    buf[0x30:0x32] = (na & 0xFFFF).to_bytes(2, "little")
+    buf[0x64:0x66] = (nb & 0xFFFF).to_bytes(2, "little")
+    return bytes(buf)
 
 
 def run_case(machine, case):
     rig = RIG
     rig.reset(case)
     m = machine
-    snapshot = lists(case)
-    expected_input = (list(snapshot["a"]), list(snapshot["b"]))
-    m.mu.mem_write(rig.block, bytes(0x80))
-    for i, v in enumerate(case["a"]):
+    m.mu.mem_write(rig.block, FILL * 0x80)
+    for i, v in enumerate(list(case["a"]) + [0] * (MAXN - len(case["a"]))):
         m.w32(rig.block + 4 * i, v)
-    for i, v in enumerate(case["b"]):
+    for i, v in enumerate(list(case["b"]) + [0] * (MAXN - len(case["b"]))):
         m.w32(rig.block + 0x34 + 4 * i, v)
     m.mu.mem_write(rig.block + 0x30, (case["na"] & 0xFFFF).to_bytes(2, "little"))
     m.mu.mem_write(rig.block + 0x64, (case["nb"] & 0xFFFF).to_bytes(2, "little"))
     answer = m.call(FUNC, case["sel"], regs={"eax": rig.block, "edi": case["guid"]},
                     limit=LIMIT, require_return=True)
-    a = [m.r32(rig.block + 4 * i) for i in range(MAXN)]
-    b = [m.r32(rig.block + 0x34 + 4 * i) for i in range(MAXN)]
-    na = int.from_bytes(m.read(rig.block + 0x30, 2), "little")
-    nb = int.from_bytes(m.read(rig.block + 0x64, 2), "little")
-    return answer, a, b, na, nb, expected_input == (list(case["a"]), list(case["b"]))
+    return answer, m.read(rig.block, 0x80)
 
 
 def signed16(v):
@@ -79,7 +80,7 @@ def signed16(v):
     return v - 0x10000 if v >= 0x8000 else v
 
 
-def model(case, no_move=False, other_list=False):
+def model(case, no_move=False, other_list=False, keep_count=False):
     a = list(case["a"]) + [0] * (MAXN - len(case["a"]))
     b = list(case["b"]) + [0] * (MAXN - len(case["b"]))
     na, nb = case["na"] & 0xFFFF, case["nb"] & 0xFFFF
@@ -92,14 +93,15 @@ def model(case, no_move=False, other_list=False):
             if entries[i] == case["guid"]:
                 if i != n - 1 and not no_move:
                     entries[i] = entries[n - 1]
-                count = (count - 1) & 0xFFFF
+                if not keep_count:
+                    count = (count - 1) & 0xFFFF
                 answer = 1
                 break
     if use_b:
         nb = count
     else:
         na = count
-    return answer, a, b, na, nb, True
+    return answer, block_image(a, b, na, nb)
 
 
 def predict(case):
@@ -112,13 +114,10 @@ def mutated_predict(name, case):
     if name == "lists_swapped":
         return model(case, other_list=True)
     if name == "count_kept":
-        answer, a, b, na, nb, ok = model(case)
-        if answer == 1:
-            na, nb = case["na"] & 0xFFFF, case["nb"] & 0xFFFF
-        return answer, a, b, na, nb, ok
+        return model(case, keep_count=True)
     if name == "absent_answers_1":
-        answer, a, b, na, nb, ok = model(case)
-        return (1 if answer == 0 else answer), a, b, na, nb, ok
+        answer, image = model(case)
+        return (1 if answer == 0 else answer), image
     raise ValueError(name)
 
 

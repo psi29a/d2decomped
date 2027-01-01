@@ -197,7 +197,9 @@ Widescreen is an opt-in quality-of-life improvement (`--widescreen`, or
 (up to 1400 pixels wide, 600 high), revealing more of the world horizontally
 while preserving the familiar 800×600 HUD and panel layout in the centre.
 Menus and cinematics stay 800×600. The launcher has a Widescreen checkbox for
-this setting. `--view-width N` pins the width (for scripts).
+this setting; Esc, Options, D2D Options, Window has it too, with the width
+(`view_width =`) and the window's size (`scale =`). `--view-width N` and `--scale N`
+set them for one run.
 
 d2d looks for the game data in this order, and the first hit wins:
 1. `--data` (or `$D2_MPQ_DIR`).

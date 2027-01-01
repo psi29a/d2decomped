@@ -216,9 +216,11 @@ hammers about, +0x14 gems per round, +0x1c the soulstone given.
   taken; without it the player's unit event; mode 2 with `hfh ` in hand
   (`FUN_0063bef0` on the player's +0x60, item code +0x80): +0xc += 1; the
   third → mode 3, +0 = 3, `hfh ` taken, bits 13 + 1, +4 / +3 = 1, +8 = 4,
-  +0x14 = 1, every player in act 4 (`FUN_005b5b00`: not done: `hfh ` /
-  `mss ` taken, bits 13 + 1, +0x14 count), state (0x125), event 7 at its
-  anim end, the player's `LAB_005b5bb0` (bit 14). 
+  +0x14 = 1, the striker's party (`FUN_00540510`, only with a party) in act 4
+  (`FUN_005b5b00`: not done: `hfh ` / `mss ` taken, bits 13 + 1, 2..11
+  cleared by `FUN_0065c3e0`, +0x14 count), state (0x125), event 7 at its
+  anim end, then every player not done
+  `LAB_005b5bb0` (bit 14). `tools/emu/quest_forge_share.py` checks the blow.
 - **The gems** (event 7 at the strike + FrameCnt3 (+0xe4 >> 8: 22 frames),
   `FUN_005449e0` object 0x178 → `FUN_005b6710`):
   mode 4 once; each round +0x14 drops at the forge (`FUN_00559a30(2)`; 1

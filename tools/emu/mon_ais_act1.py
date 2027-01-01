@@ -5,6 +5,8 @@
 Same scene, hooks and case format as upstream tools/emu/mon_ais.py (imported, not copied): only the think addresses are added
 (MonAI table 0x73ca18, row + 8; mon_ais.py prints it). The new AIs are appended to ORDER, so the existing indices keep their
 numbers; the names file written next to the dump holds the whole ORDER. Never runs a game."""
+# gaps-runs: 005e3890 005e5ac0 005e6320 005e7d60 005ea130 005efb80 005efcf0 005efe20 005f00e0 005f02c0 005f0a20 005f0b00 005f1140 005f12a0 005f1440
+# gaps-runs: 005f4510 005f53e0 005f5830 005f5d50 005f6070 005f6650 005f6b70 005f6ca0 005f9490 005fb2a0
 import os
 import random
 import sys

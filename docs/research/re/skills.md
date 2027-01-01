@@ -2297,7 +2297,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   hp2 mp2 rvs; hp3 mp3 rvs ×2; hp4 mp4 rvl ×3; hp4 mp5 rvl; hp5 mp5 rvl ×8);
   the caster's rand(100) below Param3 (+0x150, 30) the mana one, below
   Param3 + Param4 (+0x154, 10) the rejuvenation, else the healing one.
-  d2d: `rules::find_potion`.
+  d2d: `rules::find_potion`, checked on every level and difficulty by
+  `tools/emu/find_potion.py`.
 - Curse lengths (FUN_005c37a0): auralen / DifficultyLevels AiCurseDivisor
   (+0x1c; 1, 2, 4) for Confuse (FUN_005c3f20), Attract (FUN_005c3bcc), and
   do 30's curses whose auratargetstate is 23 dimvision or 56 terror
