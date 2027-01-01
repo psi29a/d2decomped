@@ -94,8 +94,10 @@ class Exited(Exception):
 
 
 def pat(offset, seed):
-    """The table's byte pattern at an offset from the base."""
-    return (offset * 37 + seed * 11) & 0xFF
+    """The table's byte pattern at an offset from the base. The upper offset
+    bits go in too: 37 alone repeats every 256 bytes, which is shorter than the
+    0xf00-byte step of sixteen rows."""
+    return (offset * 37 + (offset >> 8) * 53 + seed * 11) & 0xFF
 
 
 def prepat(offset, seed):
@@ -154,7 +156,7 @@ class Rig:
         answer = None
         try:
             answer = machine.call(FUNC, arg1, arg2, self.out, box,
-                                  limit=CALL_LIMIT)
+                                  limit=CALL_LIMIT, require_return=True)
         except Exited:
             returned = False
         return {
@@ -215,6 +217,8 @@ def model(case, mutation=None):
                     "calls": fatal_calls(line, seed),
                     "out": bytes(prepat(i, seed) for i in range(OUT_SIZE))}
     offset = (row * ROW_STRIDE + box_part) & MASK
+    if mutation == "row_sixteen_off":
+        offset = (offset + 16 * ROW_STRIDE) & MASK
     count = 4 if mutation == "copy_four_dwords" else 5
     data = bytearray(prepat(i, seed) for i in range(OUT_SIZE))
     for i in range(count):
@@ -233,7 +237,7 @@ MUTATIONS = ("null_base_line_wrong", "row_bound_off_by_one",
              "rect_null_check_dropped", "rect_null_line_wrong",
              "box_offset_nine", "box_stride_four", "copy_four_dwords",
              "return_is_first_dword", "args_swapped", "row_stride_eight",
-             "exit_code_zero", "report_word_wrong")
+             "row_sixteen_off", "exit_code_zero", "report_word_wrong")
 
 OBSERVABLES = ("returned", "eax", "calls", "out")
 
