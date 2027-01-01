@@ -29,6 +29,7 @@ NAME = "guid_list_remove"
 
 FUNC = 0x00594740
 MAXN = 8
+FILL = b"\xa5"  # unused block bytes, so a stray or wider write shows
 
 
 class Rig:
@@ -49,7 +50,7 @@ def setup(machine):
 
 
 def block_image(a, b, na, nb):
-    buf = bytearray(0x80)
+    buf = bytearray(FILL * 0x80)
     for i in range(MAXN):
         buf[4 * i:4 * i + 4] = (a[i] & 0xFFFFFFFF).to_bytes(4, "little")
         buf[0x34 + 4 * i:0x38 + 4 * i] = (b[i] & 0xFFFFFFFF).to_bytes(4, "little")
@@ -62,10 +63,10 @@ def run_case(machine, case):
     rig = RIG
     rig.reset(case)
     m = machine
-    m.mu.mem_write(rig.block, bytes(0x80))
-    for i, v in enumerate(case["a"]):
+    m.mu.mem_write(rig.block, FILL * 0x80)
+    for i, v in enumerate(list(case["a"]) + [0] * (MAXN - len(case["a"]))):
         m.w32(rig.block + 4 * i, v)
-    for i, v in enumerate(case["b"]):
+    for i, v in enumerate(list(case["b"]) + [0] * (MAXN - len(case["b"]))):
         m.w32(rig.block + 0x34 + 4 * i, v)
     m.mu.mem_write(rig.block + 0x30, (case["na"] & 0xFFFF).to_bytes(2, "little"))
     m.mu.mem_write(rig.block + 0x64, (case["nb"] & 0xFFFF).to_bytes(2, "little"))
