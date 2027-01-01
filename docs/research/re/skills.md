@@ -1903,7 +1903,9 @@ Read in the disassembly (`Disasm 005c8c10 005c9000`) and run where marked
   (0x5c8d22), then +0x18 = 1. So a fresh start's first do makes none. For a
   player (unit type not 1) it then calls `FUN_00553c70(game, unit, 1)` and
   returns. A monster's sets +0x44 = 0xb00, files the next do two ticks on
-  while now < +0x18 and state 0xc is on, else ends (`FUN_005c8c10`).
+  while now < +0x18 and state 0xc is on, else ends (`FUN_005c8c10`). The do
+  has just written 1 to +0x18 (`FUN_00644560`), so it ends at once whatever
+  the start left there (`tools/emu/skill_do_bolts.py`).
 - **`FUN_00553c70(.., 1)`** takes the queued type-0 and type-1 events off,
   moves the mode's start (+0x44 >> 8) one tick later and files the
   animation's events again from there. Run: 6 ticks into a 14-frame mode

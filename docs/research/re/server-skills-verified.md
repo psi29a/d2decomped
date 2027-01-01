@@ -32,6 +32,9 @@ from the caster. Not ported. The change, not yet tried: before
 
 ## Still missing around these
 
+- Telekinesis's do on a monster matches (`tools/emu/telekinesis_do.py`): a
+  corpse cast at still takes the knockback and damage rolls, as the do asks
+  only that it's hostile.
 - Telekinesis's do (`FUN_005c98f0`, skill-functions.md) also operates an
   object and picks up or uses an item, and hits a hostile player. d2d's does
   monsters only, so a cast at anything else is left as it was.
