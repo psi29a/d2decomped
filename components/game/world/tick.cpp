@@ -873,10 +873,14 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         // FUN_00584e30: touching activates this level's waypoint
                         // (the town's, index 0, always is); an unlit one lights
                         // up (mode 1 → 2) and the panel waits for the next touch.
+                        // lit_waypoints: one the player had looks lit, so it opens at once too.
+                        const int index = waypoint_index(*game_data, level->id);
+                        const bool shown_lit = lit_waypoints && has_waypoint(index);
                         set_waypoint(0);
-                        set_waypoint(waypoint_index(*game_data, level->id));
-                        if (npc.mode == "NU" && !operated.contains({ level, actor->interact_npc })) operated[{ level, actor->interact_npc }] = now_ms;
-                        else if (!player_busy(*actor)) {   // 0x584e30: busy, no panel
+                        set_waypoint(index);
+                        const bool unlit = npc.mode == "NU" && !operated.contains({ level, actor->interact_npc });
+                        if (unlit) operated[{ level, actor->interact_npc }] = now_ms;
+                        if ((!unlit || shown_lit) && !player_busy(*actor)) {   // 0x584e30: busy, no panel
                             actor->waypoint_open = true;   // FUN_00554120(player, 2, id), till C->S 0x49
                             actor->events.push_back(ev::OpenUI{ ev::OpenUI::waypoint, actor->interact_npc });
                         }

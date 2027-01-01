@@ -28,6 +28,7 @@ one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kE
 `coloured_light` (improvement 30, off by default),
 `smooth_floors` (improvement 32, off by default),
 `look_3d` (improvement 33, off by default),
+`lit_waypoints` (improvement 40, off by default),
 `ladder_runewords` (improvement 38).
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
@@ -74,6 +75,7 @@ one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kE
 | 37 | The name fields of S->C 0x82 and 0x5b | `FUN_0053db90` never writes the bytes after the owner's name, so its stack's go out; `FUN_0053c940` copies the player's name with no bound, so 16 characters or more run over the level and the fields after it | `scmd::portal_owner` sends zeros there, `scmd::player_joined` keeps the name's first 15 bytes. No toggle: stack bytes and a memory overrun | Names are at most 15 characters, so the overrun is latent | no | net/d2gs/scmd.cpp `portal_owner`, `player_joined`; test_scmd_builders |
 | 38 | The ladder's runewords | A Runes.txt row with `server` set (+0x81) makes its runeword only in a ladder game (game +0x74; `FUN_00562660`, 0x56280b): never in single player or TCP/IP | They're made as any other, in single player and in a game d2d hosts (the host's setting counts; a game.exe host takes the runes and makes none). `ladder_runewords = 0` (D2D Options, Gameplay) refuses them, as game.exe. Only the last filler going in makes one: an item already filled stays as it was | d2d hosts no ladder games, so making them took a data mod | yes | rules.cpp `runeword_row`, world/commands.cpp `cmd::Socket`; test_runeword, test_ladder_content |
 | 39 | The last nine bytes of S->C 0x16 | `FUN_0053e130` counts nine bytes more than it writes: what its queue block held goes out (bugs.md 173) | `scmd::unit_places` sends them as zero. No toggle: game.exe's bytes are whatever the block held | The client (`FUN_0045d2e0`) reads the counted records alone | no | net/d2gs/scmd.cpp `unit_places`; test_scmd_builders |
+| 40 | Waypoints you already have | A waypoint outside a town is made unlit in each game, whoever has it (`FUN_00547210`, mode 0). A touch (`FUN_00584e30`) lights it for everyone in that game, and the panel waits for the next one; an arrival by waypoint (`FUN_00584f60`, `FUN_00547170`) lights it too | One the screen's player had on coming onto the level is drawn lit, with its light, and its first click opens the panel. The picture is each screen's own (local co-op: the player whose panels are up) and the object's mode stays the game's: that click lights it for the others. The one click is the host's setting, for every player who has the waypoint; with it off there, or a game.exe host, the first click only lights it on the host. Off by default; on: `--toggle lit_waypoints=on` (D2D Options, Display) | After a reload a waypoint you can travel to looks as if you can't (#1459) | yes | session/waypoint_lit.cpp `KnownWaypoints`, world/tick.cpp; test_waypoint_lit |
 
 ## Approximations
 

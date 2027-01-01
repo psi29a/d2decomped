@@ -61,6 +61,7 @@
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
+#include "session/waypoint_lit.hpp"
 #include "ui.hpp"
 #include "watchdog.hpp"
 #include "window.hpp"
@@ -480,6 +481,7 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
     { "trans_roof", &g_roof_cutout },
     { "unit_slide", &g_unit_slide },
     { "hwcursor", &g_hw_cursor },
+    { "lit_waypoints", &g_lit_waypoints },
     { "look_3d", &g_look_3d },
     { "light_grid", &g_light_grid },
     { "coloured_light", &g_coloured_light },
@@ -501,6 +503,7 @@ static void give_extras(ClientSession& session) {
     session.world.direct_casts = g_direct_casts;
     session.world.dismiss_effects = g_dismiss_effects;
     session.world.ladder_runewords = g_ladder_runewords;
+    session.world.lit_waypoints = g_lit_waypoints;
     session.pad_controls_page = g_pad_controls;
     session.wasd_move = g_wasd_move;
     if (g_click_keys != session.click_keys_on) {   // off: the keys click nothing, and are kept for on again

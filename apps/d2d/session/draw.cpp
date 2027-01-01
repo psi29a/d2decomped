@@ -326,7 +326,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // Which text is a string id: overhead_string (FUN_004a0d20 /
         // FUN_004a0b30); a monster's or object's other text isn't drawn, a
         // player's is as it is when FUN_0049e280 lets it (overhead_text_shown).
-        std::vector<UnitState> said_npcs;                    // the NPC states drawn, with the host's objects' messages: a copy (the View's are replicated by change)
+        std::vector<UnitState> said_npcs = drawn_waypoints();    // the NPC states drawn, with the host's objects' messages: a copy (the View's are replicated by change)
         if (net_game) {
             for (const auto& said : std::exchange(net_game->overheads, {})) {
                 const auto number = overhead_string(said.type, said.text);
@@ -468,7 +468,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         }
         player_look.anim = scene->disguise_anim(look_states, mode);   // a Druid's wolf or bear (FUN_00645270), else null: its class's own
         const auto light = frame_light(*scene, view, cam_x, cam_y, client_effects, event_ambient(), extra, &player_look, frame_ms, &hero_at,
-                                       light_quality.frame(game_menu.value[3][2], wall_ms));   // LightQuality, the video menu's third row
+                                       light_quality.frame(game_menu.value[3][2], wall_ms), said_npcs);   // LightQuality, the video menu's third row
         // A pad in the field shows no cursor. The highlight is the same PadPick the
         // press uses, by id. A screen point would let a sprite in front take it.
         int hover_x = held ? -1 : mouse.x, hover_y = held ? -1 : mouse.y;
