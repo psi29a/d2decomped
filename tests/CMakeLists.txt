@@ -51,8 +51,8 @@ file(GLOB_RECURSE d2d_test_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}
 # The oracle-mode tests: run alone they skip; ctest runs each through
 # tools/emu/oracle_test.py, game.exe's own code on the same cases (it skips
 # without the emu .venv or game.exe). A new one: its tools/emu recipe and name.
-set(d2d_oracle_tests armor_hit boss_level cold_length freeze_resume freeze_rules hammer_hit light_pierce missile_hit next_hit
-    sk_resist static_field umod_stats walk_velocity)
+set(d2d_oracle_tests armor_hit boss_level cold_length freeze_resume freeze_rules grim_ward_row hammer_hit light_pierce missile_hit
+    next_hit sk_resist static_field umod_stats walk_velocity)
 find_package(Python3 COMPONENTS Interpreter)
 set(d2d_cpp_tests "")
 foreach(test_source ${d2d_test_sources})
