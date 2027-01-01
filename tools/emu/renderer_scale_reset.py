@@ -65,30 +65,38 @@ def free_stub(machine):
 
 
 class Rig:
-    """One case: the fake driver table, the guards, and the call log."""
+    """The fake driver table, the guards and the call log, built once per
+    emulator; each case only rewrites the two globals and clears the log."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
+        self.machine = machine
         self.log = []
         self.text = machine.alloc(16)
         machine.mu.mem_write(self.text, b"scale reset\x00")
-        case["text"] = self.text
         table = machine.alloc(TABLE_SIZE)
         machine.mu.mem_write(table, bytes(TABLE_SIZE))
         self.table = table
-        case["table"] = table
-        case["slots"] = {}
+        self.slots = {}
         for offset in range(0, TABLE_SIZE, 4):
             address = free_stub(machine)
             machine.slots[address] = (f"slot_{offset:x}",
                                       lambda e, slot=offset: self.on_entry(e, slot))
             machine.w32(table + offset, address)
-            case["slots"][offset] = address
+            self.slots[offset] = address
         machine.w32(DRIVER_TABLE, table)
-        machine.w32(RENDERER_ID, case["renderer"])
-        machine.w32(THREE_D, case["three_d"])
         machine.hook(LINE_TEXT, self.on_line, 0)
         machine.hook(ASSERT_REPORT, self.on_report, 0)
         machine.hook(FATAL, self.on_fatal, 0)
+
+    def reset(self, case):
+        """Aim the guards at this case's globals and clear the call log."""
+        self.log = []
+        case["text"] = self.text
+        case["table"] = self.table
+        case["slots"] = self.slots
+        self.machine.w32(DRIVER_TABLE, self.table)
+        self.machine.w32(RENDERER_ID, case["renderer"])
+        self.machine.w32(THREE_D, case["three_d"])
 
     def on_entry(self, e, offset):
         self.log.append(("entry", offset, e.mu.reg_read(UC_X86_REG_ECX),
@@ -121,25 +129,34 @@ def entry_log(case, offset):
     return [("entry", offset, case["slots"][offset], case["table"], 0)]
 
 
+def guard_log(line, case):
+    """What the internal-error path logs: the line helper's line, then the
+    report with its text."""
+    return [("line", line), ("report", TEXT, case["text"])]
+
+
 def mutated_predict(name, case):
     """What a bent model would expect; each bend must diverge somewhere."""
     end, answer, log = predict(case)
     if name == "renderer_set_is_wrong":
+        # the accepted renderer ids are the low ones: 0..3 accepted, 4..7 fatal
+        if case["renderer"] in ACCEPTED_IDS:
+            return ("fatal", None, guard_log(0xA8, case))
         if case["renderer"] in (0, 1, 2, 3):
-            return ("fatal", None, [("line", 0xA8), ("report", TEXT, case["text"])])
-        if case["renderer"] not in ACCEPTED_IDS:
-            return ("call", case["answer"], log)
+            if not case["three_d"]:
+                return ("fatal", None, guard_log(0xA9, case))
+            return ("call", case["answer"], entry_log(case, ENTRY_OFFSET))
     elif name == "renderer_check_is_missing":
-        if case["renderer"] not in ACCEPTED_IDS:
-            if case["three_d"]:
-                return ("call", case["answer"], log)
+        if case["renderer"] not in ACCEPTED_IDS and case["three_d"]:
+            return ("call", case["answer"], entry_log(case, ENTRY_OFFSET))
     elif name == "three_d_test_is_inverted":
-        if case["three_d"]:
-            return ("fatal", None, [("line", 0xA9), ("report", TEXT, case["text"])])
-        return ("call", case["answer"], log)
+        if case["renderer"] in ACCEPTED_IDS:
+            if case["three_d"]:
+                return ("fatal", None, guard_log(0xA9, case))
+            return ("call", case["answer"], entry_log(case, ENTRY_OFFSET))
     elif name == "three_d_check_is_missing":
-        if not case["three_d"]:
-            return ("call", case["answer"], log)
+        if case["renderer"] in ACCEPTED_IDS and not case["three_d"]:
+            return ("call", case["answer"], entry_log(case, ENTRY_OFFSET))
     elif name == "entry_offset_is_wrong":
         return ("call", answer, entry_log(case, ENTRY_OFFSET - 4))
     elif name == "entry_ecx_is_the_object":
@@ -147,8 +164,8 @@ def mutated_predict(name, case):
     elif name == "answer_is_zero":
         return (end, 0 if end == "call" else None, log)
     elif name == "line_number_is_the_other":
-        log = [("line", 0xA9), ("report", TEXT, case["text"])] if end == "fatal" else log
-        return ("fatal", None, log)
+        if end == "fatal":
+            return ("fatal", None, guard_log(0xA9, case))
     return (end, answer, log)
 
 
@@ -204,8 +221,8 @@ def run(machine, case, rig):
     return ("call", wrap32(value), list(rig.log))
 
 
-def check_case(machine, case):
-    rig = Rig(machine, case)
+def check_case(machine, rig, case):
+    rig.reset(case)
     machine.current_answer = case["answer"]
     want = predict(case)
     diffs = compare(case, want, run(machine, case, rig))
@@ -214,9 +231,9 @@ def check_case(machine, case):
                          f"{'; '.join(diffs)}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
-    rig = Rig(machine, case)
+    rig.reset(case)
     machine.current_answer = case["answer"]
     bent = mutated_predict(name, case)
     got = run(machine, case, rig)
@@ -243,6 +260,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -250,7 +268,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} renderer_scale_reset")
@@ -262,7 +280,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
