@@ -691,7 +691,7 @@ void list_world(DrawList& list, int screen_w,
             draw_overs(true);
             std::array<int, 4> bounds{};
             if (unit.missile) {
-                const auto cel = scene.missile_cels.find(unit.missile->name);
+                const auto cel = scene.missile_cels.find(unit.missile->cel_file);
                 if (cel == scene.missile_cels.end()) continue;
                 const auto& spr = cel->second;
                 const std::uint32_t dirs = spr.directions(), fpd = std::uint32_t(spr.frames_per_direction());
@@ -771,7 +771,7 @@ void list_world(DrawList& list, int screen_w,
                 if (!blank && unit.spirit) list_composite(list, screen_w, *unit.anim, list.palettes.emplace_back(tinted(upal, 205, 230, 255)), unit.dir, elapsed, anchor_x, anchor_y, 4, true, tint);   // half, pale
                 else if (!blank) list_composite(list, screen_w, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y, -1, true, tint, unit.effect, hovered);
                 if (!blank) draw_copies(false);
-                if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->name) : scene.missile_cels.end(); unit.ball && cel != scene.missile_cels.end()) {
+                if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->cel_file) : scene.missile_cels.end(); unit.ball && cel != scene.missile_cels.end()) {
                     const auto& spr = cel->second;
                     if (const int frames = std::min(unit.ball->anim_len, int(spr.frames_per_direction())); spr.directions() && frames > 0) {
                         const auto [off_x, off_y] = ball_place(*unit.anim, unit.dir, elapsed);

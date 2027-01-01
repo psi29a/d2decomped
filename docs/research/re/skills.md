@@ -796,6 +796,10 @@ flag 0x2000, set by what isn't traced.
   `& 0x80000001`): +0x38 steps by the rate from 0 a frame (FUN_00623e00) and
   an event is read at the step's row, so the kick comes at row 9 and the
   flight at 14 at the plain rate (bugs.md 131).
+- Its reach is its start's alone (srvstfunc 12, FUN_005c9030: whole
+  subtiles, the range squared; server-skills-verified.md): the do has no
+  range test, so the flight goes wherever the target has gone since
+  (`tools/emu/dragon_flight_reach.py`, `test_dragon_flight_reach`).
 - d2d: the player's on its sequence's events (`Fight::strike`,
   `rules::seq_step_row`, `test_dragon_flight_events`); `Fight::spot` alone
   does both (no sequence). A Shadow Warrior's or Master's plays its
@@ -1402,9 +1406,9 @@ Not traced here: Fade's stat 109 (`curse_resistance`) and stat 162
   (`test_fan_owner_events`). Do 17 (**FUN_005c9300**,
   Charged Bolt): calc1 missiles at the target, each with FUN_005c9290
   steering it. Do 22 (**FUN_005c9b50** → FUN_0056d400, the novas): 64
-  missiles toward the offsets in 0x6e1288 / 0x6e1388, lasting
-  FUN_00663270 (Vel + VelLev x level / 8, a velocity: see the note below) +
-  calc1. A row with no Skill (Multiple
+  missiles toward the offsets in 0x6e1288 / 0x6e1388, at velocity
+  FUN_00663270 (Vel + VelLev x level / 8) + calc1 (Howl's "velocity adder"),
+  lasting their row's Range + LevRange x level. A row with no Skill (Multiple
   Shot's) carries the weapon's damage at its SrcDamage (96).
   Built as `skill_missile` / `fire` (fight.hpp); a nova's missiles share
   their struck list, so a monster takes one hit from it. Not yet: calc2's
@@ -1648,8 +1652,8 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
 - **38** (FUN_005d3e80): the skill's physical (FUN_0056e170) and element
   (FUN_0056e0c0) on everything within prgcalc n subtiles of the target
   (FUN_0056b7e0, aurafilter). **36** (FUN_005d4db0): a nova of the
-  count's missile round the target (FUN_0056d400), FUN_00663270 (Vel +
-  VelLev x level / 8, a velocity) + calc1. **39** (FUN_005d3f90): prgcalc n² tries at random points within
+  count's missile round the target (FUN_0056d400), at velocity
+  FUN_00663270 (Vel + VelLev x level / 8) + calc1. **39** (FUN_005d3f90): prgcalc n² tries at random points within
   prgcalc n subtiles of the target, a missile at each that lands on the
   map; each try is r - rand(2r) on x then y (0x5d4080..0x5d409c), on a
   stepped copy of the caster's seed (`rules::release_scatter_offset`). **37** and **143** launch the ring below. **40** (FUN_005d5010)
@@ -2163,7 +2167,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   at calc1 % (calc2 a champion or a plain unique, calc3 a MonStats boss,
   calc4 a player or a hireling: as Talon's last kick), its rand(100) on
   the caster's seed after the damage record, only for a chance above 0. **51**
-  (FUN_005d76e0, Mind Blast): physical and stun within aurarange (or
+  (FUN_005d76e0, Mind Blast): physical and stun, rolled once for all, knocked
+  back (ResultFlags 9), within aurarange (or
   prgcalc), conversion through FUN_005d7680: FUN_005d7430 first, and a
   unit it turns takes no blow. FUN_005d72b0 lets a monster (type 1) that
   isn't a hireling (FUN_0063ee90), is evil (FUN_006259b0) and swaps its AI
