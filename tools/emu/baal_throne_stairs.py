@@ -6,6 +6,7 @@ Game.exe 1.14d.
     uv run python baal_throne_stairs.py          # run all cases against Game.exe
     uv run python baal_throne_stairs.py --dump   # emit tests/baal_throne_stairs_cases.inc
     uv run python baal_throne_stairs.py --break  # prove the check bites (exits non-zero)
+    uv run python baal_throne_stairs.py --mutation-check  # the wave cast's spot one off is caught
 
 Runs unhooked in Unicorn:
 - FUN_005ef320 (BaalThrone), FUN_005ef210 (wave cast), FUN_005de080 (idle),
@@ -20,6 +21,8 @@ Only external engine/world list helpers are hooked (event allocator, state check
 near-unit list driver invoking stock FUN_005ef5e0, cast/taunt/morph/walk/enter
 sinks, and unit coordinate accessors).
 """
+# gaps-runs: FUN_005ef210 FUN_005ef320 FUN_005ef5e0 FUN_005ef620
+# gaps-runs: FUN_0045c390 FUN_0045c4b0 FUN_005416b0 FUN_005417d0 FUN_00586b30 FUN_005de080 FUN_00620510 FUN_006416d0 FUN_006556e0 FUN_00659b80 FUN_00451fe0
 import struct
 import sys
 from dataclasses import dataclass
@@ -27,6 +30,7 @@ from pathlib import Path
 
 from unicorn.x86_const import UC_X86_REG_EDX
 
+import branch_mutants
 import emu
 
 ADDR_TABLES = 0x744304
@@ -243,8 +247,9 @@ def w8(e, addr, val):
     e.mu.mem_write(addr, bytes([val & 0xFF]))
 
 
-def run_oracle(cases):
-    e = open_emu()
+def run_oracle(cases, e=None):
+    """Each case's answer from game.exe's own FUN_005ef320 / FUN_005ef620."""
+    e = e or open_emu()
     # Verify MonAI table search types for Wussie (131), BaalThrone (134), BaalToStairs (138).
     assert e.r32(ADDR_MONAI + 131 * 16) == 2
     assert e.r32(ADDR_MONAI + 134 * 16) == 2
@@ -321,8 +326,12 @@ def run_oracle(cases):
         return 0
 
     def on_cast(ev):
+        """FUN_005dead0 hooked: record which cast it was."""
         skill_id = ev.arg(1)
         if skill_id == SKILL_BAAL_WAVE:
+            # FUN_005ef210: mode 10 (S3) at no unit, 13 subtiles south of him.
+            if (ev.arg(0), ev.arg(2), ev.arg(3), ev.arg(4)) != (10, 0, BAAL_X, BAAL_Y + 13):
+                rec["bad_wave"] = 1
             rec["act"] = ACT_WAVE
             rec["val"] = rec["wave_arg"]
         else:
@@ -450,6 +459,8 @@ def run_oracle(cases):
             e.call(FUNC_BAAL_THRONE, ctx, ecx=game, edx=baal)
             ev_frame = e.r32(event_buf + 4)
             act, val = rec["act"], rec["val"]
+            if rec.get("bad_wave"):
+                val = -1
             if act == ACT_NONE and ev_frame != 0:
                 act = ACT_IDLE
                 val = ev_frame - BASE_FRAME
@@ -491,11 +502,28 @@ def run_oracle(cases):
     return results
 
 
+def mutation_check(cases):
+    """The wave cast's 13 (LAB_005ef2c8, FUN_005ef210) one off must change a case."""
+    want = [ref_eval(case, False) for case in cases]
+    e = open_emu()
+    mark = e.brk
+
+    def differs(_):
+        """Whether the mutant's answers differ."""
+        e.brk = mark
+        return run_oracle(cases, e) != want
+
+    return 1 if branch_mutants.check(e, ((0x5EF210, 249),), differs, {0x5EF210: 0x5EF2CA}) else 0
+
+
 def main():
+    """Check, dump, break or mutation-check."""
     args = sys.argv[1:]
     dump = "--dump" in args
     broken = "--break" in args
     cases = build_cases()
+    if "--mutation-check" in args:
+        sys.exit(mutation_check(cases))
     results = run_oracle(cases)
     differ = 0
     for case, got in zip(cases, results):

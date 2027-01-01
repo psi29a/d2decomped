@@ -17,7 +17,7 @@ namespace d2d::game {
 // patch_installer or next to the MPQs, else patch_d2.mpq),
 // every table and string, and Act 1 for map_seed. nullopt: no d2data.mpq
 // there, or a file failed to load (logged).
-// tile_pixels: decode the levels' tile graphics (GameData::tile_pixels).
+// tile_pixels: decode the levels' tile graphics (GameData::tile_files).
 std::optional<GameData> load_game_data(const fs::path& data_dir, const fs::path& patch_installer, std::uint32_t map_seed,
                                        bool tile_pixels = false);
 // load_game_data in steps, so the menus can come up first: the MPQs and the

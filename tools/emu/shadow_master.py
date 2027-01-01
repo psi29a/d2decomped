@@ -2,6 +2,7 @@
 """The Shadow Master's think (FUN_005eb970, docs/research/re/pet-ai.md) against a port.
 
     uv run python shadow_master.py [cases] [seed] [--dump out.inc]
+    uv run python shadow_master.py --mutation-check
 
 The think runs natively in game.exe on random setups, with its cast
 (FUN_005eb8b0), its state-group test (FUN_005eb7f0), the walk away
@@ -18,12 +19,15 @@ walks, follow-or-fight (FUN_005e45d0, answered from the setup) and left
 skills set are logged. The port must give the same log, AI control and
 seed. Prints `ok`.
 """
+# gaps-runs: FUN_005eb6d0 FUN_005eb7f0 FUN_005eb8b0 FUN_005eb970
+# gaps-runs: FUN_005b0bd0 FUN_005df140
 import random
 import struct
 import sys
 
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
+import branch_mutants
 import emu
 from merc import Seed
 
@@ -532,10 +536,44 @@ def scan_check(e, cases, rng, dumped=None):
     return bad
 
 
+# The mutation check's targets (entry, size); FUN_005eb6d0 is the scan's, the rest the think's.
+MUTATED = ((0x5eb6d0, 262), (0x5eb7f0, 187), (0x5eb8b0, 180), (0x5eb970, 3265))
+
+
+def think_differs(e, cases, seed):
+    """Whether the port and game.exe disagree on one of `cases` thinks."""
+    rng, mark = random.Random(seed), e.brk
+    for _ in range(cases):
+        e.brk = mark
+        s = setup(rng)
+        got = run_game(e, s)
+        port = Port(s)
+        port.think()
+        if got != (port.out, [v & MASK for v in port.ctrl], (port.seed.lo, port.seed.hi)): return True
+    return False
+
+
+def mutation_check():
+    """A flipped branch in each listed body must make the think or the scan differ."""
+    e, scans = emu.Emu(), emu.Emu()
+    install(e)
+
+    def differs(start):
+        """Whether the mutant's answers differ."""
+        if start != 0x5eb6d0: return think_differs(e, 600, 1)
+        return scan_check(scans, 300, random.Random(1)) != 0
+
+    missed = branch_mutants.check(e, [t for t in MUTATED if t[0] != 0x5eb6d0], differs)
+    return missed + branch_mutants.check(scans, [t for t in MUTATED if t[0] == 0x5eb6d0], differs)
+
+
 def main():
+    """Check, dump or mutation-check."""
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
     cases = int(args[0]) if args else 2000
     rng = random.Random(int(args[1]) if len(args) > 1 else 1)
+    if "--mutation-check" in sys.argv:
+        return 1 if mutation_check() else 0
     e = emu.Emu()
     install(e)
     mark, bad, kinds = e.brk, 0, {}
