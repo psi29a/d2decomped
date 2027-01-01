@@ -7,10 +7,12 @@
 // and prints each with `| raise blast revive`: rules::raise_takes,
 // blast_takes and revive_takes.
 // Without arguments, on synthetic rows: Fight::corpse_near by each start
-// (corpseSel, the champion, a shatter) and swaps_ai on a live champion.
+// (corpseSel, the champion, a shatter), swaps_ai on a live champion, and
+// which corpses a Find Potion or Find Item cast starts on.
 
 #include <ai.hpp>
 #include <cues.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -23,7 +25,9 @@
 #include <test_data.hpp>
 #include <uniques.hpp>
 
+#include <array>
 #include <cassert>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -120,11 +124,65 @@ int pick_check() {
     return 0;
 }
 
+// Find Potion's start (33, 0x5d80c0) takes a soft corpseSel corpse, Find Item's (34, 0x5d8760) any corpseSel one. A cast on
+// another corpse, or on none, is refused before its cost.
+void find_check() {
+    d2d::test::TestData fixture;
+    for (const auto& [row, id] : { std::pair{ 0, "zombie" }, std::pair{ 1, "skeleton" }, std::pair{ 2, "nocorpse" } }) {
+        auto& type = fixture.monster(row, id);
+        type.corpse_sel = row != 2; type.soft = row != 1;
+    }
+    auto& data = fixture.data;
+    using Start = d2d::rules::ServerStartFunction;
+    using Do = d2d::rules::ServerDoFunction;
+    struct Find { int id; const char* name; Start start; Do action; std::array<bool, 3> takes; };
+    const std::array finds{ Find{ .id = 131, .name = "Find Potion", .start = Start::kTargetCorpse, .action = Do::kFindPotion, .takes = { true, false, false } },
+                            Find{ .id = 142, .name = "Find Item", .start = Start::kFindItem, .action = Do::kFindItem, .takes = { true, true, false } } };
+    for (const auto& find : finds) {
+        auto& skill = fixture.skill(find.id, find.name);
+        skill.srvstfunc = find.start; skill.srvdofunc = find.action; skill.mana = 2; skill.manashift = 8;
+    }
+    Level arena;
+    arena.id = 2;
+    arena.ds1 = d2d::ds1::Map(30, 30, 0, 1);
+    arena.walk.resize(150 * 150);
+    const Level* level = &arena;
+    for (const auto& find : finds)
+        for (int type = -1; type < 3; ++type) {                 // -1: no corpse at all
+            d2d::rules::Rng random{ 7 };
+            Cues cues;
+            cues.game_data = &data;
+            Loot loot{ &data, level, random, cues };
+            loot.ground_level = level;
+            Fight fight{ &data, level, random, loot, cues };
+            Fight::Hero hero;
+            fight.act_as(hero);
+            hero.player.x = hero.player.y = 10;
+            constexpr int kFull = 50 * 256;
+            auto& mana = hero.character.stats.values[d2d::d2s::kMana];
+            mana = kFull;
+            fight.skill_level = [](int) { return 1; };
+            fight.skill_base = fight.skill_level;
+            if (type >= 0) {
+                auto& made = fight.monsters.emplace_back();
+                made.type = type; made.mode = "DD"; made.hit_points = 0;
+                made.unit.x = 11; made.unit.y = 10;
+            }
+            const bool taken = type >= 0 && find.takes[std::size_t(type)];
+            const bool cast = fight.cast_missile(find.id, 11, 10, 1000);
+            assert(cast == taken && (int(mana) < kFull) == taken);
+        }
+    std::puts("OK: Find Potion takes a soft corpse, Find Item any corpseSel one; a refused cast costs nothing");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
     const bool cases = argc > 1 && std::string_view(argv[1]) == "--corpse-tests";
-    if (!cases) return pick_check();
+    if (!cases) {
+        find_check();
+        return pick_check();
+    }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) {

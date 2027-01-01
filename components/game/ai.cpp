@@ -1010,6 +1010,16 @@ int trail_loops_of(const GameData& game_data, const GameData::MissileInfo& info,
     return trail->loop_frames(lvl * 2 - 2);
 }
 
+// FUN_005cb0c0 adds the caster's TransLvl to srvmissilea's row number (FUN_006510c0, 0x5cb125), not to the
+// number in its name: unraveler5's (TransLvl 4) is the row after unholybolt4, sanctuarycenter.
+std::string missile_row_after(const GameData& game_data, const std::string& base, int steps) {
+    const auto first = game_data.missiles.find(base);
+    if (first == game_data.missiles.end()) return {};
+    for (const auto& [name, info] : game_data.missiles)
+        if (info.id == first->second.id + steps) return name;
+    return {};
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -2833,10 +2843,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                        fired_skill && fired_skill->srvdofunc == d2d::rules::ServerDoFunction::kTransMissile) {
                 // srvdofunc 85 (FUN_005cb0c0; ShamanFire, UnHolyBolt): its
                 // srvmissilea's row + TransLvl at the target, once (flag 0x40).
-                const auto& base = fired_skill->srvmissilea;
-                const auto stem = base.substr(0, base.find_last_not_of("0123456789") + 1);
-                const int first = base.size() > stem.size() ? std::atoi(base.c_str() + stem.size()) : 1;
-                andariel_missile(game_data, monster, stem + std::to_string(first + type_info.trans_lvl), dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
+                andariel_missile(game_data, monster, missile_row_after(game_data, fired_skill->srvmissilea, type_info.trans_lvl), dx, dy, now_ms, missiles,
+                                 skill_level(game_data, monster, monster.skill));
                 monster.seq_once = true;
             } else if (skill("DesertTurret")) {                               // srvdofunc 105 (FUN_005cd6a0; the client's own do 60, FUN_004e1ff0): calc1 desertfireballs fanned at its point
                 const int lvl = skill_level(game_data, monster, monster.skill);
@@ -2947,20 +2955,24 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 monster.seq_once = true;
             } else if (const auto* done = seq ? game_data.skills.get(monster.skill) : nullptr; done && done->srvdofunc == d2d::rules::ServerDoFunction::kMaggotLay) {
                 // MagottLay (srvdofunc 87, FUN_005cb3c0): its MonStats spawn (an
-                // egg) in spawnmode two subtiles toward the target: the 64-way
-                // direction (FUN_0064fdc0) in 8 (DAT_00745600), the ring-2 step
-                // (DAT_006e3138 into DAT_006ea998 / DAT_006ea978).
+                // egg) in spawnmode two subtiles off, placed by the way to the
+                // unit it's at, dead or not, where that stands now (FUN_00553540
+                // at 0x5cb420, not the cast's point; none, no egg): the 64-way direction (FUN_0064fdc0) in 8
+                // (DAT_00745600), the ring-2 step (DAT_006e3138 into
+                // DAT_006ea998 / DAT_006ea978).
                 // Made exactly there (FUN_005b2f20 radius -1, none where it won't
                 // fit), flag 0x4000000 (no experience).
                 static constexpr std::array<int, 8> kRing{ 10, 8, 22, 20, 18, 16, 14, 12 };
                 static constexpr std::array<int, 24> kStepX{ 0, -1, -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1 };
                 static constexpr std::array<int, 24> kStepY{ -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2 };
+                const Foe* const at_foe = chased_foe(monster, foes);
+                const bool has_foe = at_foe && at_foe->monster != &monster;
                 const int at_x = subtile(unit.x), at_y = subtile(unit.y);
-                const int ring = kRing[std::size_t(((d2d::rules::direction64(at_x, at_y, monster.skill_x, monster.skill_y) + 4) >> 3) & 7)];
+                const int ring = has_foe ? kRing[std::size_t(((d2d::rules::direction64(at_x, at_y, subtile(at_foe->x), subtile(at_foe->y)) + 4) >> 3) & 7)] : 0;
                 const int egg_x = at_x + kStepX[std::size_t(ring)], egg_y = at_y + kStepY[std::size_t(ring)];
                 const int room = room_of(level, (float(egg_x) + 0.5f) / 5, (float(egg_y) + 0.5f) / 5);
                 const auto young = game_data.monsters.by_id.find(type_info.spawn);
-                if (int put_x = 0, put_y = 0; born && young != game_data.monsters.by_id.end()
+                if (int put_x = 0, put_y = 0; born && has_foe && young != game_data.monsters.by_id.end()
                     && spawn_spot(game_data, level, crowd, rooms_in_play, young->second, egg_x, egg_y, -1, room, put_x, put_y)) {
                     auto laid = make_monster(game_data, young->second, (float(put_x) + 0.5f) / 5, (float(put_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
                     laid.aware = true; laid.no_exp = true;

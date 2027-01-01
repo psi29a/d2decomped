@@ -238,6 +238,8 @@ monstats_spawn	0x16a	u8	coldeffect_h	signed coldeffect byte for Hell difficulty 
 monstats_spawn	0x170	u16	skill	first monster skill ID	docs/research/re/ai-control.md:122
 monstats_spawn	0x180	u8	skill_mode	mode for the first monster skill	docs/research/re/ai-control.md:122
 monster_data	0x00	ptr	monstats_row	cached MonStats row (class * 0x1a8 + table base), 0 out of range	docs/research/re/collision.md:1448
+monster_data	0x0e	u8	look_s3	the look's S3 byte, the variant FUN_005cdfb0 adds to srvmissilea	docs/research/re/monsters.md:199
+monster_data	0x0f	u8	look_s4	the look's S4 byte, the variant FUN_005ce0b0 adds to srvmissilea	docs/research/re/monsters.md:199
 monster_data	0x16	u16	flags	1 | 8 unique, 1 | 4 | 8 champion, 2 | 8 superunique, 0x10 minion (FUN_005a0180 tests a mask)	docs/research/re/monsters.md:77
 monster_data	0x26	u16	superunique	superunique id, 0xffff none (FUN_005a01e0)	tools/emu/council_rounds.py:37
 monster_data	0x28	ptr	ai_control	AI control pointer	docs/research/re/ai-control.md:3
