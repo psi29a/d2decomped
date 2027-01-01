@@ -469,7 +469,7 @@ struct Fight {
         // A shrine's boost (Shrines.txt booster: its stats, FUN_00583b30), one
         // at a time, until when.
         struct Boost { int shrine = 0; std::vector<std::pair<int, int>> stats; std::uint32_t until = 0; std::uint64_t instance = 0; } boost;
-        double merc_heal_rate = 0, merc_heal_acc = 0;  // the merc's healthpot: life per ms, its fraction
+        double merc_heal_rate = 0;                     // the merc's healthpot: life per ms
         std::uint32_t merc_heal_until = 0;
         double merc_poison_rate = 0, merc_poison_acc = 0;  // the merc's poison (FUN_0057ac50, as the player's): life per ms, its fraction
         std::uint32_t merc_poison_until = 0;
