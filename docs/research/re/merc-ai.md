@@ -111,16 +111,17 @@ the arrival.
 `FUN_005e5050(ECX game, EDX merc, class, owner, target, seed, params)`.
 Port: `rules::merc_attack` (with the skill pick), checked by
 `tools/emu/merc_attack.py` (FUN_005e5050 and FUN_005e4d30 natively on
-game.exe's own tables: 15,000 cases equal, every outcome, +0x14 and the
-seed); `tests/monsters/test_monster_ai.cpp` replays 16.
+game.exe's own tables, both unit sizes and the owner's spot varied);
+`tests/monsters/test_merc_attack.cpp` runs its cases through d2d.
 
 - The skill chance: 98 for the melee mercs (0x152, 0x230, 0x231); else the
   AI control's +0x14 + 40 + 2 × the merc's level, at most 95 (0x5f). A
   rand(100) on its seed at or over the chance: +0x14 += 10, no skill; under:
   +0x14 = 0, a skill.
 - aip1 (MonStats +0x56 by difficulty) 0 — the shooters: under 4 off, half
-  the time (rand(100) < 50) it backs off 4 from the foe (`FUN_005df530`,
-  else `FUN_005defe0`); else, with the skill, `FUN_005e4d30`.
+  the time (rand(100) < 50) it steps to a spot 4 about its **owner**
+  (`FUN_005df530`, the call's `owner` argument), else backs off 4 from the
+  foe (`FUN_005defe0`); else, with the skill, `FUN_005e4d30`.
 - aip1 not 0: over 2 off or not in melee (`FUN_00622c40`) it walks at the
   foe, stopping MonStats2 +0xe off (`FUN_005ded00`); in melee with the
   skill, `FUN_005e4d30`.
@@ -132,7 +133,7 @@ The merc's hireling.txt row at its level (`FUN_006562f0`, row +0x1c Level).
 A table: DefaultChance, then per Skill1..6 it has (`FUN_006442a0` > 0) that
 isn't an aura already on (+0x230 1 and its state set) the running sum of
 Chance + ChancePerLvl × (level − Level) / 4 (skill 0x29 only within its
-level / 2 + 4 of the foe). A rand(sum + 1) on its seed: at DefaultChance or
+level / 2 + 4 of the foe, FUN_006416d0: each axis less both half sizes). A rand(sum + 1) on its seed: at DefaultChance or
 over, the first skill whose sum covers it — an aura (Skills.txt +4 & flag)
 starts (`FUN_005701b0`), else `FUN_005dead0(Mode, skill, foe)`. Under:
 roguehire fires MonStats Skill1 in Sk1mode; act2hire (and act3hire, the
@@ -246,7 +247,11 @@ ToBlock, ResDm, ResMa are blank for all five.
 
 `Fight::merc_turn` runs the think, then on an attack the attack think: a
 move (WL, or RN at the foe), a skill in its hireling Mode (or MonStats
-Sk1mode for roguehire's Skill1), a swing, a stand. On the mode's action
+Sk1mode for roguehire's Skill1), a swing, a stand. The
+melee attack think runs at the foe (`FUN_005ded00`) while the gap is over 2
+or `FUN_00622c40` says it isn't in melee, and d2d ends the run early only
+once both pass (`tests/game/test_merc_chase_reach.cpp`); how game.exe's path
+ends a run short of that is not traced. On the mode's action
 frame the skill goes through `Fight::fire` / `spot` with a merc
 `Caster`: its missiles strike with the merc's weapon damage, attack rating
 and level and no synergies (Fire Arrow, Cold Arrow, the Act 3 bolts and
