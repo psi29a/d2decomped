@@ -380,6 +380,11 @@ jobs:
             build/.ninja_deps
           key: sentry-${{ runner.os }}-${{ runner.arch }}-${{ steps.sentry-key.outputs.key }}
 
+      - name: Note the start for "Trim ccache"
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Configure (Linux/macOS)
         if: runner.os != 'Windows'
         shell: bash
@@ -434,13 +439,12 @@ jobs:
 
       # Main saves only what this build used. Filled to max-size, the four
       # ccaches and their next copies passed the repo's 10 GB, GitHub evicted
-      # Linux's, and pull requests built cold (50 min, not 2). 7200 s is the
-      # job's timeout, so nothing this build touched is older. Only after a
+      # Linux's, and pull requests built cold (50 min, not 2). Only after a
       # build that passed: a part of one would trim the rest away.
       - name: Trim ccache
         if: github.ref == 'refs/heads/main'
         shell: bash
-        run: ccache --evict-older-than 7200s
+        run: ccache --evict-older-than "$(( $(date +%s) - BUILD_START + 1 ))s"
 
       # No game data on the runners: tests that need MPQs print SKIP and pass.
       - name: Test (Linux/macOS)
