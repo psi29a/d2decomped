@@ -7,7 +7,7 @@ r"""menu_key_enter against game.exe (FUN_0047db80).
 
 # gaps-runs: 0047db80
 
-FUN_0047DB80 (0x47db80..0x47dba5, 37 bytes) is the game menu's Enter key
+FUN_0047DB80 (0x47db80..0x47dba4, 37 bytes) is the game menu's Enter key
 (menu.md: "Enter (`0x47db80`) activates"; d2d's counterpart apps/d2d/panels/
 gamemenu.cpp). One stack word, `RET 4`, the message record; ECX and EDX are
 not read. The body:
