@@ -309,11 +309,8 @@ jobs:
 
       # ccache 4.x handles MSVC too; CMake picks it up via
       # CMAKE_*_COMPILER_LAUNCHER. StormLib and CLI11 (FetchContent) share it.
-      # Sized to hold one whole build, so main's copy is all of it: GCC's
-      # RelWithDebInfo objects came to ~1.65 GB (1 GB held 456 of ~750
-      # compiles, 2026-11-23), MSVC's /Z7 ones ~0.9 GB (a cold ARM64 run).
-      # 3 x 1750M + 2 x 1250M stays inside the repo's 10 GB with room for
-      # the FFmpeg, Windows deps and Qt caches.
+      # max-size is room to build in, more than one whole build (GCC's is
+      # 0.7 GB, 2027-01-01). What main saves is less: see "Trim ccache".
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@v1.2.24
         with:
@@ -383,6 +380,11 @@ jobs:
             build/.ninja_deps
           key: sentry-${{ runner.os }}-${{ runner.arch }}-${{ steps.sentry-key.outputs.key }}
 
+      - name: Note the start for "Trim ccache"
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Configure (Linux/macOS)
         if: runner.os != 'Windows'
         shell: bash
@@ -434,6 +436,15 @@ jobs:
       - name: Build
         # -k 0: keep going past the first failure so one run shows every error.
         run: cmake --build build --config RelWithDebInfo -- -k 0
+
+      # Main saves only what this build used. Filled to max-size, the four
+      # ccaches and their next copies passed the repo's 10 GB, GitHub evicted
+      # Linux's, and pull requests built cold (50 min, not 2). Only after a
+      # build that passed: a part of one would trim the rest away.
+      - name: Trim ccache
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: ccache --evict-older-than "$(( $(date +%s) - BUILD_START + 1 ))s"
 
       # No game data on the runners: tests that need MPQs print SKIP and pass.
       - name: Test (Linux/macOS)
