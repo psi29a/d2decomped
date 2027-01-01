@@ -60,9 +60,9 @@ def r8(machine, addr):
 
 
 class Rig:
-    """One case: the two assert-path hooks."""
+    """The two assert-path hooks, installed once per emulator."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
         machine.hook(ASSERT_CALLER, lambda e: 0, 0)
         machine.hook(ASSERT_REPORT, self.on_report, 0)
 
@@ -237,7 +237,6 @@ def first_diff(want, got):
 
 def run_case(machine, case):
     build_case(machine, case)
-    Rig(machine, case)
     ecx = 0 if case["null_composite"] else case["composite"]
     try:
         ret = machine.call(FUNC, edx=case["mode_in"], ecx=ecx, limit=LIMIT)
@@ -281,6 +280,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    Rig(machine)                       # the assert-path hooks, installed once
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
