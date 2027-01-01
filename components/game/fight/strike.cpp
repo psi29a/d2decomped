@@ -2890,7 +2890,8 @@ auto Fight::charge_do(std::uint32_t at_ms, bool path_ended) -> void {
 // A moving skill's event frame (its srvdofunc):
 // Whirlwind (FUN_005d9580): when its hit timer allows (FUN_005d9320:
 // every 4..16 frames by the attack's speed), one hit (two with two
-// weapons) on the next enemy within 5 subtiles (round by id), a hostile player too;
+// weapons) on the next enemy within 5 subtiles (round by id), a hostile player too,
+// landing only in the weapon's melee reach (FUN_00622c40, `extra` 1);
 // Charge (FUN_005cf900): its do comes by frame, not by event (charge_do);
 // Leap Attack (FUN_005da7e0): takeoff, landing beside the monster, the
 // strike (FUN_005da660: knockback, a stun on it ends).
@@ -2955,7 +2956,10 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
                     else { actor->attack_mon = -1; actor->attack_player = players_near.front(); }
                     const auto* weapon = picked();                              // weapsel 2 by the flag
                     actor->blow_hand = weapon ? (weapon->slot == d2d::d2s::body_location::kLeftArm ? 1 : 0) : -1;
-                    hit(now_ms, 5.f);
+                    // The roll (FUN_0057ec10, 0x5d96ee) and the resolve (FUN_0057d4f0, 0x5d9781) each ask
+                    // FUN_00622c40(whirler, unit, 1) (0x57eca6, 0x57d584): a unit the pick found past the
+                    // weapon's melee reach, or behind a wall, is not struck (tools/emu/whirlwind_melee_gate.py).
+                    hit(now_ms);
                     actor->blow_hand = -1;
                 }
                 actor->whirl_left = !actor->whirl_left;
