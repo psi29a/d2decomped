@@ -118,7 +118,7 @@ class Rig:
     def load(self, kind, forced, difficulty, seed, played, map_id):
         """FUN_0056a090: (map seed, act)."""
         self.set_game(kind, forced, difficulty, seed)
-        for at, word in zip((0xD0, 0xD4, 0x80), OWN): self.e.w32(self.game + at, word)
+        for at, word in zip((0xD0, 0xD4, 0x80), OWN, strict=True): self.e.w32(self.game + at, word)
         save = bytearray(HEADER)
         struct.pack_into("<4I", save, 0, 0xAA55AA55, 0x60, HEADER, 0x1234)
         save[0x14:0x1A] = b"Tester"
