@@ -48,14 +48,21 @@ LIMIT = 2000
 
 
 class Rig:
-    """One case: the cursor getter and setter hooks and their logs."""
+    """The cursor getter and setter hooks and their logs, installed once per
+    emulator."""
 
-    def __init__(self, machine, cursor_item):
+    def __init__(self, machine):
+        self.get_log = []
+        self.set_log = []
+        self.cursor_item = 0
+        machine.hook(CURSOR_GET, self.on_get, 1)
+        machine.hook(CURSOR_SET, self.on_set, 0)
+
+    def reset(self, cursor_item):
+        """Aim the getter at this case's cursor item and clear both logs."""
         self.get_log = []
         self.set_log = []
         self.cursor_item = cursor_item
-        machine.hook(CURSOR_GET, self.on_get, 1)
-        machine.hook(CURSOR_SET, self.on_set, 0)
 
     def on_get(self, e):
         sp = e.mu.reg_read(UC_X86_REG_ESP)
@@ -160,10 +167,10 @@ FIXED_CASES = [
 ]
 
 
-def check_case(machine, case):
+def check_case(machine, rig, case):
     build_case(machine, case)
     want_tab, want_mode, want_slots, want_get, want_set, want_ret = predict(case)
-    rig = Rig(machine, case["cursor_item"])
+    rig.reset(case["cursor_item"])
     got_ret = machine.call(FUNC, regs={"esi": case["esi_in"]}, limit=LIMIT)
     got_tab = machine.r32(TAB_RESULT)
     got_mode = machine.r32(PANEL_MODE)
@@ -182,11 +189,11 @@ def check_case(machine, case):
         raise SystemExit(f"case {case}: return {got_ret:#x}, the model says {want_ret:#x}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     build_case(machine, case)
     bent_tab, bent_mode, bent_slots, bent_get, bent_set, bent_ret = mutated_predict(name, case)
-    rig = Rig(machine, case["cursor_item"])
+    rig.reset(case["cursor_item"])
     got_ret = machine.call(FUNC, regs={"esi": case["esi_in"]}, limit=LIMIT)
     got_tab = machine.r32(TAB_RESULT)
     got_mode = machine.r32(PANEL_MODE)
@@ -223,6 +230,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -230,7 +238,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} inv_tab_last_used")
@@ -242,7 +250,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
