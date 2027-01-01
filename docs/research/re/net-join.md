@@ -163,6 +163,8 @@ config +0x19) is the only write to the word in the code.
   (2026-12-29): `tools/emu/net_server_on_connect.py` pins the send's four arguments.
 - **On disconnect** (`FUN_0052b750`) injects a 1-byte C->S packet `[70]` for that client
   through the local path. `FUN_0053f100` handles 0x70 by setting the flag at client +0x504 (`FUN_005377a0`).
+  The injection is verified against a model (2026-12-29): `tools/emu/net_server_on_disconnect.py`
+  pins the handle read from `DAT_00882d08`, the length and the client handed to `FUN_006bf370`.
 - **Frame parser** (`FUN_0052b100`) sizes each packet with `FUN_0052bc20` (the table at `DAT_00730dc0`). The special cases:
   - 0xff is 16 bytes;
   - 0x14 and 0x15 are sized by their strings;
