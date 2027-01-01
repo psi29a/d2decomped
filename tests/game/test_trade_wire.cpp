@@ -102,7 +102,7 @@ void trade(const GameData& data, bool items) {
     if (items) {
         const auto stored = std::ranges::find_if(one.character.items, [](const auto& item) { return item.location == 0 && item.panel == d2d::d2s::item_panel::kInventory; });
         assert(stored != one.character.items.end());
-        const int id = stored->id;
+        const int id = stored->id, column = stored->column, row = stored->row;   // the lift takes `stored` out of the list
         send(one, cmd::ToCursor{ id });
         send(one, cmd::ToGrid{ d2d::d2s::item_panel::kTrade, 3, 1 });
         show();
@@ -114,7 +114,7 @@ void trade(const GameData& data, bool items) {
         show();
         assert(first.view.trade.locked && second.view.trade.locked && second.view.trade.theirs.empty());
         world.now += 10000;
-        send(one, cmd::ToGrid{ d2d::d2s::item_panel::kInventory, stored->column, stored->row });
+        send(one, cmd::ToGrid{ d2d::d2s::item_panel::kInventory, column, row });
         if (one.held) world.tick({}, world.now + kTickMs, world.now);
     }
     // The accept carries the revision the View showed.
@@ -132,7 +132,8 @@ void trade(const GameData& data, bool items) {
     // Each cut of the message is refused, and so is a state past the last.
     for (std::size_t length = 0; length < second.bytes.size(); ++length) {
         View torn;
-        assert(!apply_view(data, std::span(second.bytes).first(length), torn));
+        const bool applied = apply_view(data, std::span(second.bytes).first(length), torn);
+        assert(!applied);
     }
     send(two, Button{ Button::cancel });
     show();
