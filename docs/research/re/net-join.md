@@ -159,7 +159,8 @@ config +0x19) is the only write to the word in the code.
   - `bind(INADDR_ANY:4000)` and `listen(backlog 25)`;
   - the select thread `FUN_006c3470`, which handles 64 sockets per `select` and reads 1460-byte chunks.
 - **On connect** (`FUN_0052b720`) sends `[AF 01]` with `FUN_0052b330(0, client, buf, 2)`. Mode 0
-  with an 0xAF id is sent **raw**: 2 bytes, no header, no compression.
+  with an 0xAF id is sent **raw**: 2 bytes, no header, no compression. Verified against a model
+  (2026-12-29): `tools/emu/net_server_on_connect.py` pins the send's four arguments.
 - **On disconnect** (`FUN_0052b750`) injects a 1-byte C->S packet `[70]` for that client
   through the local path. `FUN_0053f100` handles 0x70 by setting the flag at client +0x504 (`FUN_005377a0`).
 - **Frame parser** (`FUN_0052b100`) sizes each packet with `FUN_0052bc20` (the table at `DAT_00730dc0`). The special cases:
