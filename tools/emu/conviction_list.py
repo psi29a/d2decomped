@@ -30,6 +30,7 @@ d2d's side: the bosses as Fight::monsters beside the player, one Fight::monster_
 next on the player's foe, its defense as update_fighters gives it for `armor` and `pct`; its res_total less the
 foe's own, and its defense.
 """
+# gaps-runs: 0056cd50 0056e970 005cedc0 005cf2a0 005cf3a0 006223f0 00625480 00625500 00626d40 00627260 00627460 00644b10 00646f20
 import contextlib
 import io
 import random

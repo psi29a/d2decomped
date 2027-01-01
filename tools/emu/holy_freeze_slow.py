@@ -31,6 +31,7 @@ from the frame after until its next pulse.
 d2d's side: the bosses as Fight::monsters beside the player, one Fight::monster_auras and update_fighters at the
 pulse's frame and the next; the player's velocity_pct, sias and other_rate less their values with no boss.
 """
+# gaps-runs: 0056cd50 0056e970 0057af30 005cedc0 005d07c0 005d0920 00625480 006256b0 00626d40 00627150 00627460 00644b10 00644b70 00644c90 00645bc0 00646c00 00646f20
 import random
 import sys
 

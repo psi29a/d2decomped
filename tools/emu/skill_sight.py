@@ -20,6 +20,7 @@ unit's room FUN_00620bb0 (the room), the target FUN_00553540 (the case's unit or
 path's subtile FUN_006488c0 / FUN_00648900 and its point FUN_00648a00 / FUN_00648a10 (by the
 path pointer), the event FUN_00540e60. Output `id | started`.
 """
+# gaps-runs: 0056d2c0 0056f640 00645950 0064e260
 import random
 import sys
 
