@@ -28,7 +28,9 @@ a LAN of d2d machines lacks is only the transport.
    sends its commands; the save comes back from the host on leave.
    The View's timestamps (modes' starts, states' ends, missiles' times)
    are on the host's World clock; the joiner moves them onto its own
-   frame clock as it reads them (`rules::HostClock`).
+   frame clock as it reads them (`rules::HostClock`). When the two drift
+   apart and the map moves, it asks for a whole View, so the times it had
+   already move too.
 4. Disconnects, rejoins, saves, latency under impairment (`tc netem`), a
    30 minute four-player soak with devctl-driven clients.
 5. Host cost with players on different levels: profile, then thread.
