@@ -19,16 +19,17 @@ dwords and a word - then calls the routine with ECX = the copy:
                                    ; own, so the stub's bookkeeping cannot leak
     returns
 
-The observables are the call log (the ten bytes read at the pointer the copy
-leaves) and the frame: the run returns to the sentinel with ESP at its base.
-Neither the packet's meaning nor the routine's body is checked here - only
-that those exact bytes travel together.
+The observables are the call log (the stack copy's address and the ten bytes
+read there) and the frame: the run returns to the sentinel with ESP at its
+base. Neither the packet's meaning nor the routine's body is checked here -
+only that those exact bytes are handed over at the stack copy, not at the
+packet.
 
-Six mutants - either dword written below or over its slot, the second dword
-or the word read from the wrong offset, the pointer handed one byte up and
-the word written one byte late - each diverges on a fixed case (the
-self-check below proves it) and are caught at the default count and at
-`--count 1`.
+Seven mutants - either dword written below or over its slot, the second dword
+or the word read from the wrong offset, the pointer handed one byte up, the
+pointer handed the packet itself and the word written one byte late - each
+diverges on a fixed case (the self-check below proves it) and are caught at
+the default count and at `--count 1`.
 """
 import argparse
 import hashlib
@@ -49,17 +50,19 @@ ASSIGN_F = 0x462F60                # the assign routine; ECX the copy
 PACKET_LEN = 10                    # net-packets.md's size for id 0x74
 
 BASE = emu.STACK + emu.STACK_SIZE - 0x1000   # machine.call's stack base
+BUFFER = BASE - 0x14               # push ebp (EBP = BASE-8), then the copy at EBP-0xc
 
-# (name, address, original byte, broken byte) — every original is checked
+# (name, address, original bytes, broken bytes) — every original is checked
 # against game.exe's bytes with pefile before it is applied to a fresh
 # emulator; the addresses were read from that file, not from memory.
 MUTATIONS = [
-    ("first_dword_below_slot", 0x45E7BD, 0xF4, 0xF3),   # EAX misses the copy's start
-    ("second_dword_from_word", 0x45E7BA, 0x04, 0x08),  # EDX read from +8
-    ("copy_ptr_shifted_up", 0x45E7C4, 0xF4, 0xF5),     # the routine is handed one byte up
-    ("second_dword_over_slot", 0x45E7C7, 0xF8, 0xF7),  # EDX lands over the first dword's tail
-    ("word_source_from_two", 0x45E7C1, 0x08, 0x02),    # AX read from +2
-    ("word_written_one_late", 0x45E7CB, 0xFC, 0xFB),   # AX lands one byte below its slot
+    ("first_dword_below_slot", 0x45E7BD, b"\xF4", b"\xF3"),   # EAX misses the copy's start
+    ("second_dword_from_word", 0x45E7BA, b"\x04", b"\x08"),  # EDX read from +8
+    ("copy_ptr_shifted_up", 0x45E7C4, b"\xF4", b"\xF5"),     # the routine is handed one byte up
+    ("copy_ptr_is_the_packet", 0x45E7C2, b"\x8D", b"\x89"),   # lea becomes a store: ECX stays the packet
+    ("second_dword_over_slot", 0x45E7C7, b"\xF8", b"\xF7"),  # EDX lands over the first dword's tail
+    ("word_source_from_two", 0x45E7C1, b"\x08", b"\x02"),    # AX read from +2
+    ("word_written_one_late", 0x45E7CB, b"\xFC", b"\xFB"),   # AX lands one byte below its slot
 ]
 
 
@@ -68,8 +71,8 @@ class CaseFailure(Exception):
 
 
 def plan(cfg):
-    """The call log: the routine is handed exactly the packet's bytes."""
-    return {"log": [("assign", cfg["packet"])]}
+    """The call log: the routine is handed the packet's bytes at the stack copy."""
+    return {"log": [("assign", BUFFER, cfg["packet"])]}
 
 
 class Rig:
@@ -83,7 +86,8 @@ class Rig:
 
     def _assign(self, machine):
         pointer = machine.mu.reg_read(UC_X86_REG_ECX)   # the copy comes in ECX
-        self.log.append(("assign", bytes(machine.read(pointer, PACKET_LEN))))
+        self.log.append(("assign", pointer,
+                         bytes(machine.read(pointer, PACKET_LEN))))
         return 0
 
 
@@ -117,10 +121,10 @@ class PeCheck:
         self.pe = pe
 
     def check(self, address, original):
-        got = self.pe.get_data(address - self.base, 1)
-        if bytes(got) != bytes([original]):
+        got = bytes(self.pe.get_data(address - self.base, len(original)))
+        if got != original:
             raise SystemExit(f"game.exe has {got.hex()} at {address:08x}, want "
-                             f"{original:02x} — the mutation table is stale")
+                             f"{original.hex()} — the mutation table is stale")
 
 
 # One run with a recognisable packet (the id byte and nine distinct field
@@ -141,10 +145,10 @@ def random_case(rng):
 
 
 def probe(exe, address, broken, case):
-    """One fresh emulator bent at a mutation's byte, run one case against the
+    """One fresh emulator bent at a mutation's bytes, run one case against the
     stock model. A mutant that faults has diverged too."""
     mrig = Rig(exe)
-    mrig.machine.mu.mem_write(address, bytes([broken]))
+    mrig.machine.mu.mem_write(address, broken)
     try:
         verify(mrig, case)
         return False
