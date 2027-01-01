@@ -7,7 +7,7 @@ r"""plrmode_block_start against game.exe (FUN_0057FDC0).
 
 # gaps-runs: 0057fdc0
 
-FUN_0057FDC0 (0x57fdc0..0x5fe1c, 92 bytes; player-frontier.md's `plrmode_block_start`,
+FUN_0057FDC0 (0x57fdc0..0x57fe1b, 92 bytes; player-frontier.md's `plrmode_block_start`,
 the at-a-spot entry for mode 9 - Block - in the 20-mode table at 0x6e1740,
 read by FUN_005809D0). Fastcall: ECX is the first argument (the player), EDX
 is a unit; three stack words and RET 0xc. The unit is fatal when null - the
