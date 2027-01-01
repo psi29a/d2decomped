@@ -89,7 +89,7 @@ def plan(case):
     log = []
     if case["held"]:
         log.append(("hit", case["ecx"], case["ebx"]))
-        if case["hit_answer"] == case["selected"]:
+        if (case["hit_answer"] & M32) == (case["selected"] & M32):
             log.append(("activate",))
     log.append(("reset",))
     log.append(("break_cmd", case["record"]))
