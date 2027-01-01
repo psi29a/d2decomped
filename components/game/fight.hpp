@@ -84,8 +84,6 @@ int skill_base_level(const GameData& game_data, const Character& character, int 
 int skill_level(const GameData& game_data, const Character& character, int id, const std::vector<d2d::d2s::ItemProp>& extra);
 
 struct Fight {
-    ~Fight();
-
     const GameData* game_data;
     const Level* const& level;             // ClientSession's: where the player is
     d2d::rules::Rng& rng;

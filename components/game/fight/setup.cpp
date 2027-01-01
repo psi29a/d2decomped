@@ -61,7 +61,6 @@ Fight::Hero::Hero(Hero&&) noexcept = default;
 Fight::Hero& Fight::Hero::operator=(const Hero&) = default;
 Fight::Hero& Fight::Hero::operator=(Hero&&) noexcept = default;
 Fight::Hero::~Hero() = default;
-Fight::~Fight() = default;
 
 namespace {
 
