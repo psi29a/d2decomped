@@ -4938,6 +4938,7 @@ address	name	evidence
 00676fc0	act2_placement_validate	ECX list, EDX n: rect n (list + 8 + 16 n) against each earlier rect except the previous id (table 0x6f0a28) by FUN_0066b860; 0 on the first overlap
 00678df0	goal_dir_bytes	thiscall (out, a, b): out[0..2] = bytes 0x6f1648 + 3 * FUN_00678c10(a, b), widened (collision.md "Is a subtile blocked for a unit")
 00679b30	path_smooth_points	step packed source to destination (limit +0x18) by FUN_00678d70 triplet + path +0x98, FUN_006793e0, table 0x6f1798; stores turn points at path +0x9c, count at +0x28
+0067a9f0	path_corner_points	the path's corner points, ECX the path struct ([+0x30]+0x9c the destination), EAX the first node: steps are zero-extended word pairs at +8/+0xa of a node minus its successor (+0x14 link), kept only where the step changes (the (-2,-2) sentinel can swallow the first); up to 78 points on a stack block; below 2 or above 77 keeps answers 0, else FUN_006829c0 copies the block root end first and the count is the answer (drlg.md:2376). Only caller FUN_0067aaa0 at 0x67ace2. tools/emu/path_corner_points.py --mutation-check
 0067db00	outroom_spawn_preset_if_flagged	grid flags (FUN_0067c570, wild +0x2c) bit 0x400: FUN_006743c0 with preset, direction +1 for level 0x6e else -1; returns 1
 0067f6f0	outdoor_presets_a	FUN_0067f470 with seven preset ids (0x18b, 0x19b, 0x191, 0x192, 0x18f, 0x18e, 0x193), mode 0. Only caller FUN_0067f980 (unnamed-frontier.md)
 0067f740	outdoor_presets_b	0x18b, 0x19b, 0x190, 0x18e (mode 0) and 0x194..0x197 (mode 1). Same caller (unnamed-frontier.md)
