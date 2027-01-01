@@ -203,8 +203,9 @@ auto World::raise_pack(const Npc& urn) -> void {
     if (row < 0) return;
     const Crowd crowd = crowd_now();
     const auto spawns = room_pack(*game_data, fight.spawning, *level, std::size_t(room), row, [&](int type, int at_x, int at_y) {
-        const UnitState probe{ .x = Fine::centre(at_x), .y = Fine::centre(at_y), .shape = game_data->mon_npc[std::size_t(type)].shape };
-        return !level->unit_blocked(probe.x, probe.y, probe.shape) && !crowd.at(probe.x, probe.y, &probe);
+        const auto& shape = game_data->mon_npc[std::size_t(type)].shape;
+        const float cell_x = (float(at_x) + 0.5f) / 5, cell_y = (float(at_y) + 0.5f) / 5;
+        return !level->unit_blocked(cell_x, cell_y, shape) && !crowd.at(cell_x, cell_y, shape, nullptr);
     });
     const int difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
     auto made = spawn_monsters(*game_data, std::span{ spawns }, *region, rng, difficulty, fight.game_players(), level->id);

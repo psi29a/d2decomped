@@ -141,6 +141,7 @@ struct Crowd {
     // Marks that count while their flag is on: a monster's leap landing (Monster::landing_mark while
     // `leaping`), so one taken mid-frame holds for the monsters that think after it.
     std::vector<std::pair<const UnitState*, const bool*>> held;
+    // As `self`, its stamp lifted, would step there: nobody on its own subtiles blocks it.
     [[nodiscard]] bool at(float x, float y, const UnitState* self) const;
     // As something of shape `mover` would stand there, `self` not counted.
     [[nodiscard]] bool at(float x, float y, const UnitShape& mover, const UnitState* self) const;

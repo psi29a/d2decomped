@@ -367,6 +367,13 @@ Read from the code; `objdump -d -M intel --start-address=0x64eda0
   `tools/emu/collisn_point.py`'s "move" cases do this for real (a cross-pattern
   player stamp, the real 0x1c09 mask), checking the stamp's new position with
   FUN_0064d870 after: 20000 random free/blocked pairs, no disagreement.
+- **Two units on one spot.** The stamp comes off by bit, not by owner
+  (FUN_0064da40, FUN_0064db70 and FUN_0064dbc0 AND the word with the bit's
+  complement), so lifting the mover's clears any other unit of its bit on
+  those subtiles and the two don't hold each other: pets put on their owner's
+  subtile (FUN_00574cc0) walk apart. d2d: `Crowd::at`. **Verified**:
+  `tools/emu/collisn_point.py shared 20000 1`, a second unit on the mover's
+  own or a next subtile, both patterns, both bits.
 - **Who.** Player, monster and merc share this stop; the merc differs only in
   what it stamps (0x2000, "The grid" above). What follows differs: FUN_00554ca0
   turns the stop into 2, a player's FUN_00580c20 then goes idle or takes its
