@@ -82,7 +82,8 @@ class Budget(Exception):
 
 def sentinel(seed, size):
     """Non-zero filler, so a write anywhere in a table shows up."""
-    return bytes(((i * 31 + seed) % 251) or 0x5B for i in range(size))
+    return bytes((((i * 2654435761 + seed * 40503) >> 16) & 0xFF) or 0x5B
+                 for i in range(size))
 
 
 def model(case, mutation):
