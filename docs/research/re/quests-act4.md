@@ -255,7 +255,10 @@ helper internals are outside the check.
 ## Hadriel (record 0x1d, not a journal quest)
 
 `FUN_005b6a70` sets up record 0x1d (word 0x21) for hcIdx 408 (malachai: Hadriel, on the bridge to the Sanctuary;
-Tyrael is 251). On a talk `FUN_005b6940` sends 668 while the player's word 0x1b (the Hellforge) has none of bits 0, 1
+Tyrael is 251). Init traced (fastcall ECX = record, plain RET): CRT `FUN_00681EF0` zeroes record +0xa0 for 0x3c bytes,
+then it stores talk `0x5b6940` at +0xa0, block `0x73e5c0` at +0xdc, byte 1/+0xa then 0/+0xb and 0/+0xc, dword 0/+0x18,
+word 0x21 at +0xe0 (the record id), hearing `0x5b69e0` at +0xe8 and "!" `0x5b69f0` at +0xec; EAX carries memset's answer.
+**Verified**: `tools/emu/hadriel_npc_init.py --mutation-check`. On a talk `FUN_005b6940` sends 668 while the player's word 0x1b (the Hellforge) has none of bits 0, 1
 and 0xd, else 669 unless Terror's End's data +0x14 (Diablo dead this game) is set (block 0x73e5c0, kind 1: a greeting).
 The "!" (`FUN_005b69f0`) has the same first test, else asks the player's word 0x1a for bits 0xd and 0, so it can show
 with no line left. Hearing one does nothing (`0x5b69e0`). d2d: `rules::Hadriel`, `tests/test_hadriel.cpp`.

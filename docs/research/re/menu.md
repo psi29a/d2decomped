@@ -321,7 +321,10 @@ them times master/100.
 - LMB down `0x47d7f0`: select the hit row unless it's -1, call
   `0x47d670`, held = 1.
 - LMB up `0x47d840`: if held and the hit row is the selected one,
-  activate (`0x47d5c0`). Then held = drag = 0.
+  activate (`0x47d5c0`). Then held = drag = 0; the record's +0x18 := 1 and
+  +0x1c := 0 and it is pushed to `FUN_00420290` (break_cmd_add), whose
+  answer comes back (**Verified**:
+  `tools/emu/menu_mouse_release.py --mutation-check`).
 - Activate `0x47d5c0`, enabled rows only:
   - type 0: the select fn, sound 2;
   - type 1: val+1, wrapping to 0 past count-1, then the select fn,

@@ -678,6 +678,10 @@ a new game's Den is dark again).
   function 23 (`FUN_004d4b80`) tops its life back to 500 below 100: they
   stay. The Den's ambient goes back to its own (0).
 
+`FUN_004d4b80` is verified against a model (2026-12-29):
+`tools/emu/missile_left_top_up.py` hooks the getter, the setter and the
+flight step, and diffs the log, EAX and the frame.
+
 d2d: `ClientSession::den_tick` / `den_ambient` (the View's `den_cleared`, the
 DenQuest state ≥ 4); the beams are client missiles drawn and lit like the
 World's.
