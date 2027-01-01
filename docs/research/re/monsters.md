@@ -531,6 +531,8 @@ handlers do nothing without it, so a unique's minions don't explode.
 | 26 teleport | spawn `FUN_005a1600`: skill 184 MonTeleport level 1, AI-control flag 0x20 (`FUN_005dd250`); AI `FUN_005b11f0` | at a think: rand(100) < 40 (its seed), then — life under 30 % (`FUN_00621f20`), or not flagged by `FUN_00457490(class, 1)` (monsters 10 / 0x159 / 0x22d count as flagged) and AI param +0x14 < 10 — rand(100) < 15: a free spot in its room (`FUN_0054dc40`), not in town; under 30 %, rand(100) < 25 and no state 0x34: life + mlvl (stat 6 + mlvl × 256); then cast 184 there |
 | 30 aura | spawn `FUN_005a1650` | the table at 0x73bf68 {min mlvl, add, mul, div, skill}: Might 98 /6, Holy Fire 102 /6, Blessed Aim 108 /5, Holy Freeze 114 /7, Conviction 123 /8, Fanaticism 122 /8, Holy Shock 118 /8 from mlvl 20; pick = rand(rows reached) on {name seed (monster data +0x14), 666}; superunique 37 → Fanaticism; class 0x2c0 → Conviction 20; level = (add + mlvl) × mul / div, 1..99 |
 
+Row 27's mode-5 hook (`FUN_005a30b0`) is verified against a model (2026-12-29): `tools/emu/mod27_spectral_hit_gate.py` pins its three gates - a null arg1, a null EDX or the object's first word not reading 3 returns arg1 untouched, otherwise the mode-0 roll runs.
+
 Mod 26's **client** mirror, `FUN_004acd70` (ECX unit, EDX modifier id — unused
 in the body, Stack bApply): a 44-entry client dispatch table
 (`MONUNIQUE_ApplyModifierEffects`, LAB_004ad097, reads it at index-by-mod-id
