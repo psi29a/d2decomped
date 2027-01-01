@@ -30,7 +30,7 @@
 // What the other panels of panels.cpp call, in files that need the window and the sound: no picture, and none drawn here.
 namespace d2d::client {
 const d2d::dc6::Sprite* Scene::item_sprite(const d2d::d2s::Item& /*item*/) const { return nullptr; }
-int fitting_size(const Scene& /*scene*/, std::string_view /*text*/, int size, int /*width*/) { return size; }
+int fitting_size(const Scene& /*scene*/, std::string_view /*text*/, int /*width*/, int /*height*/) { return 0; }
 int prompt_height(int /*size*/) { return 0; }
 int prompt_width(const Scene& /*scene*/, std::string_view /*text*/, int /*size*/) { return 0; }
 int draw_prompt(const Canvas& /*framebuffer*/, const Scene& /*scene*/, int /*x*/, int /*y*/, std::string_view /*text*/,
