@@ -1573,7 +1573,10 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
 - **Leaving** (the old room2): FUN_0061b5b0 lowers each counter it raised
   and runs 0x744394's callbacks. These set the status to the shallowest
   set counter (FUN_0061b4f0). At status 4, FUN_0061b560 frees the tiles
-  (FUN_0066f1a0) only when DRLG act +0x8c & 1 (FUN_00642a00). That bit is
+  (FUN_0066f1a0) only when DRLG act +0x8c & 1 (FUN_00642a00); read from
+  its bytes, a room already at status 4 returns untouched and the tiles
+  are freed when FUN_0061b4f0 brings an under-4 room up to 4
+  (**Verified**: `tools/emu/room_release_tiles_when_status4.py --mutation-check`). That bit is
   1 on the client (FUN_006194a0's client branch passes 1) and 0 on the
   server. The client's frame (FUN_0044c790 → FUN_0061b920) also brings
   up one status-2 room every 5 frames (`+0x45c` counts down from 5 on the
