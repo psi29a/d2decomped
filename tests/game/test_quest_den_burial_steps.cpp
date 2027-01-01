@@ -245,6 +245,7 @@ Numbers den_killed(std::span<const int> fields) {
         const int word_val = fields[8 + 3 * idx];
         const int lvl_id = fields[9 + 3 * idx];
         const int party_id = fields[10 + 3 * idx];
+        if (party_id < -1 || party_id > 100) throw std::invalid_argument("den_killed party_id");
         player_ids[idx] = plr.id;
         level_ids[idx] = lvl_id;
         heroes[idx] = &plr;
@@ -346,6 +347,7 @@ Numbers burial_killed(std::span<const int> fields) {
         const int pos = fields[3 + 3 * idx];
         const int party_id = fields[4 + 3 * idx];
         if (pos < 0 || pos > 4) throw std::invalid_argument("burial_killed pos");
+        if (party_id < -1 || party_id > 100) throw std::invalid_argument("burial_killed party_id");
         player_ids[idx] = plr.id;
         positions[idx] = pos;
         heroes[idx] = &plr;
