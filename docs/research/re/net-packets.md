@@ -983,7 +983,9 @@ The ids apps/d2proxy flagged in a real game.exe client's session (table
   +2 u32 player id, +6 u32 corpse id. With the flag 0 (every one of the
   49 logged) the client does nothing; set, it moves the corpse's items
   (`FUN_00462ee0`, type 3 entries) to the player and revives it as 0x8e
-  does. d2d: corpses by 0x8e.
+  does. d2d: corpses by 0x8e. The handler's copy is verified against a
+  model (2026-12-29): `tools/emu/pkt_0x74_assign_corpse_copy.py` pins the
+  ten bytes and the pointer handed over.
 - **0x90 party member at** (13; `0x45e9c0` → `FUN_0047a100`): +1 u32
   player id, +5 u32 x, +9 u32 y (act subtiles): kept in the roster
   entry (`FUN_004792e0`, +0x28 / +0x2c) for the automap's party marks.
