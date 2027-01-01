@@ -34,6 +34,8 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
+from unicorn.x86_const import UC_X86_REG_ESP
+
 import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -41,7 +43,9 @@ ADDR = 0x67A9F0
 COPY_F = 0x6829C0               # the block copy: three pushed words
 
 M32 = 0xFFFFFFFF
+POINT_LIMIT = 77                # the longest chain that is copied
 TOP = emu.STACK + emu.STACK_SIZE - 0x1000   # machine.call places its words just below here
+AREA_WORDS = POINT_LIMIT + 4    # the destination area: the longest copy and a few words past it
 NODE_SIZE = 0x18                # x word at +8, y word at +0xa, next link at +0x14
 POINT_MAX = 78                  # the loop guard stops at count >= 0x4e
 SENTINEL = 0xABCD_ABCD          # fills the destination area before every run
@@ -114,7 +118,7 @@ def simulate(case, mutation=None):
     elif mutation == "the_low_end_of_the_range_is_wrong":
         passes = count >= 1
     else:
-        passes = 2 <= count <= 77
+        passes = 2 <= count <= POINT_LIMIT
     log = []
     if passes and count:
         log.append(("copy", case.dst, FIRST_SLOT - 4 * (count - 1), 4 * count))
@@ -140,8 +144,8 @@ class Rig:
 
 def prepare(machine, case):
     """Plant the destination area and the node chain; fill in the pointers."""
-    obj = bytearray(0xE0)
-    for offset in range(0x9C, 0xE0, 4):
+    obj = bytearray(0x9C + 4 * AREA_WORDS)
+    for offset in range(0x9C, len(obj), 4):
         struct.pack_into("<I", obj, offset, SENTINEL)
     case.obj = machine.put(obj)
     case.dst = case.obj + 0x9C
@@ -165,18 +169,21 @@ def prepare(machine, case):
 def run_case(machine, rig, case, mutation=None):
     want_log, want_eax, want_words = simulate(case, mutation)
 
-    for offset in range(0x9C, 0xE0, 4):              # the destination area starts as sentinel
-        machine.w32(case.obj + offset, SENTINEL)
+    machine.mu.mem_write(case.dst, struct.pack("<I", SENTINEL) * AREA_WORDS)
     rig.log.clear()
 
-    eax = machine.call(ADDR, ecx=case.path, limit=100_000, regs={"eax": case.head})
+    eax = machine.call(ADDR, ecx=case.path, limit=100_000, regs={"eax": case.head},
+                       require_return=True)
 
     if rig.log != list(want_log):
         raise CaseFailure(f"log differs:\n  got  {rig.log}\n  want {want_log}")
     if eax & M32 != want_eax:
         raise CaseFailure(f"EAX differs: got {eax:#x}, want {want_eax:#x}")
-    area = struct.unpack("<16I", machine.read(case.dst, 64))
-    expected_area = list(want_words) + [SENTINEL] * (16 - len(want_words))
+    esp = machine.mu.reg_read(UC_X86_REG_ESP)
+    if esp != TOP:
+        raise CaseFailure(f"stack after return: ESP = {esp:#x}, want {TOP:#x}")
+    area = struct.unpack(f"<{AREA_WORDS}I", machine.read(case.dst, 4 * AREA_WORDS))
+    expected_area = list(want_words) + [SENTINEL] * (AREA_WORDS - len(want_words))
     if list(area) != expected_area:
         raise CaseFailure(f"destination differs:\n  got  {area}\n  want {expected_area}")
 
@@ -209,6 +216,8 @@ def fixed_cases():
         Case(((40000, 5), (0, 5), (25536, 5))),
         # A repeated tile: a zero first step is kept by the (-2, -2) sentinel.
         Case(((5, 5), (5, 5), (9, 9))),
+        # 78 nodes collect 77 points: the longest copy.
+        Case(zigzag(78)),
         # 79 nodes collect 78 points: past the range, so no copy and 0.
         Case(zigzag(79)),
         # 100 nodes stop at the 78-point guard: no copy and 0.
