@@ -13,7 +13,7 @@ the direct trade/transfer branch") is __fastcall on ECX a record whose +1
 byte is a subtype, whose +2 byte is a size and whose +4 dword is a unit id;
 plain RET. Its sole caller is FUN_0045eb10 (game-calls.tsv).
 
-Flow from the disassembly (0x4c3c00..0x4c3dff):
+Flow from the disassembly (0x4c3c00..0x4c3df3):
 
 - saved_item_header_60 FUN_0062e410 parses the +8 data block into a frame
   buffer (the +8 pointer, the size byte minus 8 as a 32-bit value, 0 and the
@@ -593,7 +593,7 @@ def main():
         try:
             verify(machine, rig, cfg)
         except CaseFailure as err:
-            raise SystemExit(f"random case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(f"random case {made} failed (seed {args.seed}): {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} packet_item_transfer")
 
