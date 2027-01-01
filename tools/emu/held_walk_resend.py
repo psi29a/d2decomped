@@ -45,12 +45,16 @@ def wrap32(value):
 
 
 class Rig:
-    """One case: the record and unit blocks, the helper answers, the call log."""
+    """The two helper hooks and their call log, installed once per emulator."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
         self.log = []
         machine.hook(UNIT_TARGET, self.on_target, 0)
         machine.hook(WALK, self.on_walk, 1)
+
+    def reset(self):
+        """Clear the call log before one run."""
+        self.log = []
 
     def on_target(self, e):
         self.log.append(("target", e.mu.reg_read(UC_X86_REG_ECX)))
@@ -69,8 +73,9 @@ def scenario(machine, case):
     machine.mu.mem_write(record, struct.pack("<H", FILL) * (RECORD_SIZE // 2))
     unit = machine.alloc(UNIT_SIZE) if case["has_unit"] else 0
     if unit:
-        machine.mu.mem_write(unit, struct.pack("<I", case["type"]) + bytes(UNIT_SIZE - 4))
-        machine.mu.mem_write(unit + 0x10, struct.pack("<I", case["mode"]))
+        view = machine.view("unit", unit)
+        view.type = case["type"]
+        view.mode = case["mode"]
     machine.w32(record + 4, unit)
     machine.w32(record + 0xc, case["x"])
     machine.w32(record + 0x10, case["y"])
@@ -215,9 +220,9 @@ def run(machine, case, rig):
     return (wrap32(value), list(rig.log), machine.read(case["record"], RECORD_SIZE))
 
 
-def check_case(machine, case):
+def check_case(machine, rig, case):
     scenario(machine, case)
-    rig = Rig(machine, case)
+    rig.reset()
     want = predict(case)
     diffs = compare(case, want, run(machine, case, rig))
     if diffs:
@@ -225,10 +230,10 @@ def check_case(machine, case):
                          f"mode={case['mode']}: {'; '.join(diffs)}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     scenario(machine, case)
-    rig = Rig(machine, case)
+    rig.reset()
     bent = mutated_predict(name, case)
     got = run(machine, case, rig)
     if got == bent:
@@ -255,6 +260,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -262,7 +268,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} held_walk_resend")
@@ -274,7 +280,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
