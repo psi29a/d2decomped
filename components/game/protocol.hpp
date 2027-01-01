@@ -5,6 +5,8 @@
 // client touches the world. docs/design/multiplayer.md.
 #pragma once
 
+#include <game_clock.hpp>
+
 #include <cstdint>
 #include <cstring>
 #include <deque>
@@ -205,6 +207,13 @@ struct In {
     std::span<const std::uint8_t> bytes;
     std::size_t offset = 1;
     bool ok = true;
+    d2d::rules::HostClock clock{};       // a LAN joiner's: the host's clock onto ours (unset: times as sent)
+    std::uint32_t host_ms = 0, our_ms = 0;
+    // A timestamp on the sender's World clock, on the reader's.
+    std::uint32_t time() {
+        const auto sent = get<std::uint32_t>();
+        return clock.set ? clock.at(sent, host_ms, our_ms) : sent;
+    }
     std::string str() {
         const std::size_t length = get<std::uint16_t>();
         if (!ok || offset + length > bytes.size()) { ok = false; return {}; }

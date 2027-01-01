@@ -50,6 +50,14 @@ struct HostClock {
         const std::uint32_t mapped = host_born + to_ours;
         return std::int32_t(mapped - our_ms) > 0 && std::int32_t(host_born - host_ms) <= 0 ? our_ms : mapped;
     }
+
+    // A unit's timestamp (a mode's start, a state's end) on our clock, as born(): 0 stays "none", and a time
+    // from before our clock began is long ago (1), not one wrapped round into the future.
+    [[nodiscard]] constexpr std::uint32_t at(std::uint32_t host_at, std::uint32_t host_ms, std::uint32_t our_ms) const noexcept {
+        if (host_at == 0) return 0;
+        const std::uint32_t mapped = born(host_at, host_ms, our_ms);
+        return std::int32_t(mapped) > 0 ? mapped : 1;
+    }
 };
 
 }  // namespace d2d::rules

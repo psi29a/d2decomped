@@ -26,6 +26,9 @@ a LAN of d2d machines lacks is only the transport.
    player, and sends it its own View each tick.
 3. **`d2d --connect <ip>`**: the client renders from the host's View and
    sends its commands; the save comes back from the host on leave.
+   The View's timestamps (modes' starts, states' ends, missiles' times)
+   are on the host's World clock; the joiner moves them onto its own
+   frame clock as it reads them (`rules::HostClock`).
 4. Disconnects, rejoins, saves, latency under impairment (`tc netem`), a
    30 minute four-player soak with devctl-driven clients.
 5. Host cost with players on different levels: profile, then thread.

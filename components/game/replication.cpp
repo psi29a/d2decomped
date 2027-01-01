@@ -14,6 +14,7 @@
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
+#include <game_clock.hpp>
 #include <hire.hpp>
 #include <light.hpp>
 #include <log.hpp>
@@ -325,10 +326,38 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     return out.bytes;
 }
 
-// encode_view's inverse onto `view`: false on malformed bytes.
-static bool read_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
+// The host's World clock in a View message: it heads the missiles' section, the third, so the two before it are
+// stepped over. Nothing when that section is unchanged or the message is cut short.
+static std::optional<std::uint32_t> sent_clock(std::span<const std::uint8_t> bytes) {
+    wire::In input{ bytes };
+    static_cast<void>(input.get<std::uint8_t>());   // keyframe
+    static_cast<void>(input.get<std::int32_t>());   // level
+    for (int skipped = 0; skipped < 2; ++skipped) {
+        if (!input.get<std::uint8_t>()) continue;
+        const std::size_t length = input.get<std::uint32_t>();
+        if (!input.ok || length > bytes.size() - input.offset) return std::nullopt;
+        input.offset += length;
+    }
+    if (!input.get<std::uint8_t>()) return std::nullopt;
+    static_cast<void>(input.get<std::uint32_t>());   // its length
+    const auto clock = input.get<std::uint32_t>();
+    if (!input.ok) return std::nullopt;
+    return clock;
+}
+
+// encode_view's inverse onto `view`: false on malformed bytes. With `host_clock`, the times the View carries are
+// read onto the reader's clock, at `our_ms` (missiles are left to the caller).
+static bool read_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view,
+                      d2d::rules::HostClock* host_clock, std::uint32_t our_ms) {
     if (bytes.empty() || bytes[0] != kViewMessage) return false;
     wire::In input{ bytes };
+    if (host_clock) {
+        const auto clock = sent_clock(bytes);
+        if (clock) static_cast<void>(host_clock->follow(*clock, our_ms));   // an unchanged one says nothing new
+        input.host_ms = clock.value_or(view.clock_ms);
+        input.clock = *host_clock;
+        input.our_ms = our_ms;
+    }
     auto byte = [&] { return int(input.get<std::uint8_t>()); };
     auto u16 = [&] { return int(input.get<std::uint16_t>()); };
     auto i32 = [&] { return int(input.get<std::int32_t>()); };
@@ -354,7 +383,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
         view.path_target_x = f32(); view.path_target_y = f32();
         view.running = byte(); view.dead = byte(); view.poisoned = byte(); view.chilled = byte(); view.stamina_blue = byte(); view.stamina_shrine = byte(); view.life_preview = i32(); view.mana_preview = i32(); view.curse = i32(); view.stunned = byte(); view.pmode = i32(); view.prate = f32(); view.walk_percent = i32(); view.stance_rate = i32(); view.armor_pool = i32(); view.armor_max = i32(); view.hostile_to_us = byte() != 0; view.seq_frame_ms = u32(); view.seq_loop = byte(); view.uninterruptable = byte(); view.stacks.count = i32(); view.stacks.max = i32();
         view.one_shots = wire::one_shots(input);
-        view.pmode_until = u32(); view.knocked = byte() != 0; view.fhr = i32();
+        view.pmode_until = input.time(); view.knocked = byte() != 0; view.fhr = i32();
         view.seq.clear();
         for (int count = u16(); count > 0 && input.ok; --count) {
             const auto mode = std::uint8_t(byte()), frame = std::uint8_t(byte()), event = std::uint8_t(byte());
@@ -511,7 +540,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             Loot::GroundItem ground_item;
             ground_item.id = i32(); ground_item.item.quality = byte();
             (ground_item.item.quality == 5 ? ground_item.item.set_id : ground_item.item.unique_id) = i32();
-            ground_item.item.code = input.str(); ground_item.gold = i32(); ground_item.x = f32(); ground_item.y = f32(); ground_item.now_ms = u32(); ground_item.label = input.str();
+            ground_item.item.code = input.str(); ground_item.gold = i32(); ground_item.x = f32(); ground_item.y = f32(); ground_item.now_ms = input.time(); ground_item.label = input.str();
             for (auto& channel : ground_item.rgb) channel = std::uint8_t(byte());
             view.ground.push_back(std::move(ground_item));
         }
@@ -521,12 +550,12 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
         for (int count = u16(); count > 0 && input.ok; --count) {
             const float x = f32(), y = f32();
             const int which = byte();
-            view.fires.push_back({ x, y, which == 2 ? &game_data.afterglow : &game_data.trap_fires[which ? 1 : 0], u32() });
+            view.fires.push_back({ x, y, which == 2 ? &game_data.afterglow : &game_data.trap_fires[which ? 1 : 0], input.time() });
         }
         view.portals.clear();
         for (int count = u16(); count > 0 && input.ok; --count) {
             View::Portal portal{};
-            portal.x = f32(); portal.y = f32(); portal.destination = i32(); portal.born = u32(); portal.which = byte();
+            portal.x = f32(); portal.y = f32(); portal.destination = i32(); portal.born = input.time(); portal.which = byte();
             view.portals.push_back(portal);
         }
         view.corpses.clear();
@@ -700,9 +729,11 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
     return true;
 }
 
-bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
+// read_view, dropping the last level's missiles when a View fails past a level change.
+bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view,
+                d2d::rules::HostClock* host_clock, std::uint32_t our_ms) {
     const auto* const shown_level = view.level;
-    if (read_view(game_data, bytes, view)) return true;
+    if (read_view(game_data, bytes, view, host_clock, our_ms)) return true;
     if (view.level != shown_level) view.missiles.clear();   // they were the last level's
     return false;
 }
