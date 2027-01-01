@@ -104,7 +104,9 @@ void reloaded() {
         d2d::client::g_lit_waypoints = toggle;
         auto first = game_on(fixture.data, here, fresh);
         first->lit_waypoints = toggle;
-        assert(!click(*first, kNow) && click(*first, kNow + kTickMs));   // never touched: lit, then opened, either way
+        const bool untouched_opens = click(*first, kNow);
+        const bool second_opens = click(*first, kNow + kTickMs);
+        assert(!untouched_opens && second_opens);          // never touched: lit, then opened, either way
         const auto saved = first->save_bytes({});
         assert(saved);
         const auto loaded = d2d::d2s::parse_header(*saved);
@@ -117,10 +119,12 @@ void reloaded() {
         const auto shown = [&] { return modes(known, fixture.data, again->npc_states)[1]; };
         again->npc_states.assign(here.npcs.size(), {});
         assert(shown() == (toggle ? "ON" : "") && again->npc_states[1].mode.empty());
-        assert(click(*again, kNow) == toggle);                 // lit as it looks: one click
+        const bool had_opens = click(*again, kNow);
+        assert(had_opens == toggle);                       // lit as it looks: one click
         assert(again->operated.size() == 1);               // and lit for everyone now, as by any touch
         again->actor->waypoint_open = false;
-        assert(click(*again, kNow + kTickMs));
+        const bool lit_opens = click(*again, kNow + kTickMs);
+        assert(lit_opens);
         assert(shown() == "ON");
     }
 }
