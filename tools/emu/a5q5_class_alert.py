@@ -177,7 +177,7 @@ FIXED_CASES = [
     dict(BASE, cls=0x203, bits={"0": 1, "8": 1}),
     dict(BASE, cls=0x208, bits={"0": 1}),
     dict(BASE, cls=0x208, bits={"0": 1, "5": 1}),
-    dict(BASE, cls=0x208, bits={"0": 1, "0xa": 1}),
+    dict(BASE, cls=0x208, bits={"0": 1, "10": 1}),
     dict(BASE, cls=0x209, bits={"0": 1}),
     dict(BASE, cls=0x202, bits={"0": 1}),
     dict(BASE, cls=0x204, bits={"0": 1}),
