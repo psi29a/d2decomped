@@ -663,7 +663,8 @@ menu again from FUN_004b6dd0) plays the kind 0 greeting under the same
 +0x15 gate.
 
 +0x12 comes from S→C 0x91 (26 bytes, handler FUN_0045e580 →
-FUN_004b3510): up to 12 u16 classes at +2 (0xffff unused); each one under
+FUN_004b3510; the handler's copy is verified against a model, 2026-12-29:
+`tools/emu/npc_returns_list_copy.py` pins the 26 bytes handed over): up to 12 u16 classes at +2 (0xffff unused); each one under
 MonStats' count marks its record. FUN_004b32f0 clears +0x11 / +0x12 at a
 game's start. The host sends 0x91 from FUN_00545100 (in FUN_00537340, the
 level change, for acts 1, 2, 3, 5: the town NPC lists 0x7318b0 (6),
