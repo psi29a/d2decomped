@@ -1198,10 +1198,10 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
         } else if (skill->srvdofunc == ServerDoFunction::kSmite) {                    // Smite (FUN_005ce9f0): calc1 ED, calc2 stun
             swing.ar_pct = 0;
             swing.smite = true;
-            // With Holy Shield up (state 0x65), its damage (MinDam..MaxDam
-            // by level) joins the shield's.
+            // With Holy Shield up (state 0x65), its damage (MinDam..MaxDam by level) joins the shield's; no other
+            // state's skill is asked (FUN_00639df0(unit, 0x65), 0x5ceabc).
             for (const auto& state : actor->self_states)
-                if (const auto* self_skill = skill_tables.get(state.skill); by_player && self_skill && self_cast(*self_skill)) {
+                if (const auto* self_skill = skill_tables.get(state.skill); by_player && self_skill && self_skill->aurastate == "holyshield") {
                     swing.skill_lo = d2d::rules::skill_phys(skill_tables, *self_skill, env, state.level, false);
                     swing.skill_hi = d2d::rules::skill_phys(skill_tables, *self_skill, env, state.level, true);
                 }
@@ -2641,7 +2641,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // table always names one), placed from the corpse's spot (FUN_00555da0, none free: nothing),
             // quality 2 (+0x30), its level the corpse's (FUN_00558200: stat 0xc, at least 1): loot.put's.
             case ServerDoFunction::kFindPotion: case ServerDoFunction::kFindItem: {
-                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y);
+                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);   // the do's test is the start's
                 if (corpse_index < 0) break;
                 auto& corpse = monsters[std::size_t(corpse_index)];
                 corpse.corpse_used = true;

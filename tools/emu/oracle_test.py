@@ -41,6 +41,7 @@ RECIPES = {
     "freeze_rules": (["{py} freeze_rules.py gen " + CASES + " 1 >cases", "{py} freeze_rules.py game {dir}/cases >game",
                       "{d2d} --freeze-rules {dir}/cases >d2d", "{py} freeze_rules.py compare {dir}/cases {dir}/game {dir}/d2d >out"],
                      ("line", r"mismatches 0 resfail 0")),
+    "grim_ward_row": (["{py} grim_ward_row.py >game", "{d2d} --cases {dir}/game >out"], ("exit",)),
     "hammer_hit": (["{py} hammer_hit.py gen " + CASES + " 1 >cases", "{py} hammer_hit.py game {dir}/cases >game",
                     "{d2d} --hammer-hit {dir}/cases >d2d"],
                    ("diff", "game", "d2d", r"[0-9]+ ")),
