@@ -122,9 +122,8 @@ def until(what, test, seconds=20):
 
 def play_on(seconds):
     """Let `seconds` of the game's clock pass."""
-    passed = game_deadline(seconds)
-    while not passed():
-        time.sleep(POLL)
+    end = game_clock() + seconds * 1000
+    until(f"{seconds} s of the game's clock", lambda: game_clock() >= end, seconds * 2)
 
 
 def level():
