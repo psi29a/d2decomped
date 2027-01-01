@@ -10,7 +10,6 @@
 
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "character_store.hpp"
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
@@ -64,6 +63,8 @@
 #include <vector>
 
 namespace d2d::game {
+
+struct CharacterStore;
 
 // The waypoint (Levels.txt Waypoint) of level `level_id`, -1 none.
 int waypoint_index(const GameData& game_data, int level_id);
