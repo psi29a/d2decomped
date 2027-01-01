@@ -1932,7 +1932,7 @@ Recheck:
 
 | Address | Observed operation |
 | --- | --- |
-| `FUN_004d1fa0` | Resolves a target coordinate, creates a record at a seed-selected offset of roughly 10 cells around the current path point, then validates that the row at `+0x96` equals `0x19`; it sets the new missile's position to height 400, velocity from the target vector, and applies `FUN_004da350`. Mismatch uses an assert at source line `0x1861`. |
+| `FUN_004d1fa0` | Resolves a target coordinate, creates a record at a seed-selected offset of roughly 10 cells around the current path point, then validates that the row at `+0x96` equals `0x19`; it sets the new missile's position to height 400, velocity from the target vector, and applies `FUN_004da350`. Mismatch uses an assert at source line `0x1861`. Verified against a model (2026-12-28). Run: `tools/emu/missile_spawn_toward_target.py --mutation-check` |
 | `FUN_004d2190` | Creates a type-3 missile at one of four adjacent cells, choosing its row id from `0x25f`–`0x263` (the default is `0x25f`) and setting a random height modulo `0x7d`; it writes the source path coordinates into the created missile's data fields. |
 | `FUN_004d2400` | Creates missile id `0x11d` at two seeded offsets in `[-19,20]`; if both offsets are zero, another seed draw replaces the x offset with a value from 1 through 19. It stores the offsets and sets z to `-10`. |
 | `FUN_004d2520` | Checks a row-appropriate collision at the requested location, then creates missile id `0x27b`–`0x27d` with a random selector; initializes z 250, downward velocity 10, duration/range 25, and flag `0x80`. |
