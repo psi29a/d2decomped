@@ -78,6 +78,7 @@ enum class ServerStartFunction : int {
     kFend = 9,                     // FUN_005dae30
     kLightningStrike = 10,
     kCheckMana = 11,               // FUN_005c8fa0: Inferno, Arctic Blast
+    kUnitInReach = 12,             // FUN_005c9030: Telekinesis, Dragon Flight; the named unit within aurarange subtiles
     kThunderStorm = 13,
     kHydra = 14,                   // FUN_005c9220: the point in a near room that isn't a town's
     kRaiseSkeleton = 15,          // LAB_005c3070: a corpse rules::raise_takes passes
