@@ -62,6 +62,11 @@ Hooked, not the claim: the row, owner, skill, level, age, frames, position and d
 `id kind | row dx dy extra ... | seed_lo seed_hi`: every request in order, its subtile (or its target's) off the
 missile's, `extra` the flag, start frame, Range or throw the kind sets, and the seed after.
 """
+# gaps-runs: 004c7700, 004c9490, 004cc910, 004cdc30, 004cddb0, 004ce050, 004ce140, 004ced20, 004ced60, 004cef50, 004cefe0, 004cf250
+# gaps-runs: 004cf2b0, 004cf300, 004cf500, 004cf640, 004cf800, 004cfc80, 004cfd70, 004cfe30, 004d01d0, 004d02e0, 004d0380, 004d04d0
+# gaps-runs: 004d06f0, 004d0a80, 004d0b90, 004d0e00, 004d1040, 004d1110, 004d11d0, 004d1240, 004d1300, 004d14a0, 004d1ec0, 004d1f50
+# gaps-runs: 004d2760, 004d2af0, 004d3460, 004d34e0, 004d3630, 004d43a0, 004d44b0, 004d46d0, 004d47f0, 004d48b0, 004d49f0, 004d5200
+# gaps-runs: 004d5ba0, 004d5c10, 004d5f80, 004d6130, 004d66e0, 004d72c0, 004d7400, 004f28a0, 004f3680, 004f3a60, 006492a0
 import sys
 
 MASK = 0xFFFFFFFF
