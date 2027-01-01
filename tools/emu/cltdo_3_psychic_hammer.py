@@ -7,7 +7,7 @@ r"""cltdo_3_psychic_hammer against game.exe (FUN_004F2060).
 
 # gaps-runs: 004f2060
 
-FUN_004F2060 (0x4f2060..0x4f20bc, 93 bytes; skill-functions.md's cltdo 3,
+FUN_004F2060 (0x4f2060..0x4f20be, 95 bytes; skill-functions.md's cltdo 3,
 Psychic Hammer). Fastcall: ECX is a unit; one stack word it never reads and
 RET 4. It:
 
@@ -261,11 +261,12 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     pe_check = PeCheck(exe)
+    rig = Rig(exe)
 
     made = 0
     for case in FIXED:
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"fixed case failed: {err}") from None
         made += 1
@@ -273,7 +274,7 @@ def main():
     while made < args.count:
         case = make_case(rng)
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed}): {err}") from None
         made += 1
