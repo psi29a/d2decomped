@@ -104,6 +104,7 @@ caller of `app_mode_run`) reads it.
 | `FUN_0049da50` | `hover_unit_clear` | `DAT_007bf23a` = 0. Same callers. Run | not compared |
 | `FUN_0049e8b0` | `text_hover_unit` | When `DAT_007bf20a`, `d2d_client_unit_find(DAT_007bf202, 1)`; else when `DAT_007bf1c0`, `d2d_client_unit_find(DAT_007bf206, 2)`; else 0 (tail calls, read from the disassembly). Same callers. Run | not compared |
 | `FUN_0049ff00` | `nop_49ff00` | Returns at once. Caller `FUN_00455ae0` (`0x455d0c`, the screen-0x10 arm). Verified by `tools/emu/nop_49ff00.py --mutation-check`, 2026-12-30 | n/a |
+| `FUN_004a7ad0` | `nop_4a7ad0` | Returns at once. Caller `FUN_00453de0` (`0x453de5`, the UI/ui.cpp panel free). Verified by `tools/emu/nop_4a7ad0.py --mutation-check`, 2026-12-30 | n/a |
 | `FUN_004b2640` | `set_7bcc0c` | `DAT_007bcc0c` = 1 (Ghidra's `thunk_FUN_00487b70`). Caller `FUN_004c3c00` (items.md). Run | not compared |
 | `FUN_004b2900` | `npc_menu_state3` | Destroys the box `DAT_007c0d67` when up (`FUN_004b8020`), sets `DAT_007c0c6b` = 3, then `d2d_inv_tab_last_used`, `FUN_00488f10`, `FUN_00466fe0`. Caller `FUN_004b4380` (net-join.md) | not compared |
 | `FUN_004b2a00` | `npc_item_watch_a` | When `DAT_007c0d96`, byte `DAT_007c0d89` is 1 and ECX is `DAT_007c0d8e`, tail-calls `FUN_004b2940`. Caller `FUN_004c2c80` (items.md). Run | not compared |
