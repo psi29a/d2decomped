@@ -162,6 +162,13 @@ int main() try {
                 d2d::rules::Rng tentacle_rng{ seed };
                 Level here{};
                 here.id = d2d::rules::level_ids::kBloodMoor;
+                // Each is made on open ground in a room, or not at all.
+                here.ds1 = d2d::ds1::Map(32, 32, 1, 1);
+                here.walk.assign(160 * 160, 0);
+                here.rooms.push_back({ .x = 0, .y = 0, .width = 32, .height = 32 });
+                Spawning::LevelState rooms;
+                rooms.rooms_up.assign(1, true);
+                rooms.room_seeds.assign(1, d2d::rules::Rng{ 1 });
                 std::vector<Monster> pack{ make_monster(*data, int(baal_row->second), 10.f, 10.f, tentacle_rng, difficulty) };
                 pack[0].skill = tentacle_skill->second;
                 pack[0].seed = d2d::rules::Rng{ seed };
@@ -172,7 +179,7 @@ int main() try {
                 std::vector<Missile> missiles;
                 std::vector<Monster> born;
                 for (std::uint32_t frame = 1; frame <= 100 && born.empty(); ++frame)
-                    monster_update(*data, here, pack[0], foes, tentacle_rng, frame * 40, 0.04f, crowd, missiles, pack, &born);
+                    monster_update(*data, here, pack[0], foes, tentacle_rng, frame * 40, 0.04f, crowd, missiles, pack, &born, nullptr, nullptr, &rooms);
                 assert(born.size() >= std::size_t(2 + difficulty) && born.size() <= std::size_t(4 + difficulty));
                 const int step = born[0].type - int(first->second);
                 assert(step == difficulty || step == difficulty + 1);

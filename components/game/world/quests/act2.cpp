@@ -66,6 +66,7 @@ auto World::act2_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBit
         log[d2d::rules::SevenTombsQuest::kQuest] = std::uint8_t(tombs.log_state(bits));
     }
 
+// Act 2's records' +0xd4 for the first player, the chains after (FUN_00546270).
 auto World::act2_join() -> void {
         opening2 = {};
         d2d::rules::ActTwoOpening::join(quests(), game_bits);
@@ -81,7 +82,7 @@ auto World::act2_join() -> void {
         { auto act = d2d::drlg::act_seed(game_data->map_seed); tombs.true_tomb = d2d::drlg::roll_act2_tombs(act).boss; }   // FUN_0061aeb0 -> FUN_00642230: act +0x94
         tombs.join(quests());
         staff = {};
-        staff.join(quests(), staff_items(), false);
+        staff.join(quests(), staff_items(), !tombs.open || tombs.staff_placed);   // FUN_0059e850 asks record 0xe
         d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);   // Act 2's root (FUN_00546270 at 0x546455)
     }
 

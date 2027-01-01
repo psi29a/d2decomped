@@ -768,13 +768,14 @@ Think high_priest_other_think(int cooldown_frame, int current_frame) {
     return { MonAct::idle, 15 };
 }
 
-// Act 5 minion melee think (FUN_005e2610): out of melee, walk at target (89%);
-// in melee, A2 attack at target (95%); else stand 10 frames.
+// Act 5 minion melee think (FUN_005e2610, special AI 14's): out of melee, walk
+// at target (89%); in melee, A2 at target (95%), the seed stepped once more
+// (0x5e265a); else stand 10 frames.
 Think minion_melee_think(bool in_melee, Rng& rng) {
     if (!in_melee) {
         if (rng(100) < 89) return { MonAct::walk };
     } else {
-        if (rng(100) < 95) return { MonAct::a2 };
+        if (rng(100) < 95) { (void)rng.next(); return { MonAct::a2 }; }
     }
     return { MonAct::idle, 10 };
 }

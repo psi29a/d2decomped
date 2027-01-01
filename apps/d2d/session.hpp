@@ -1034,6 +1034,7 @@ struct ClientSession {
     GameMenu game_menu;                    // Esc's menu (UI 9)
     d2d::rules::LightQuality light_quality;    // the Video Options row and the frame rate (FUN_00475780)
     MiniPanel mini;                        // the mini-panel (UI 0x15) and the HUD's button for it
+    std::function<void(std::size_t choice, const std::string& value)> on_choice;   // likewise one of extras::kChoices
     std::function<void(std::size_t extra, bool enabled)> on_extra;   // main applies one of the menu's D2D Options (extras::kExtras)
     bool auto_party = true;                // the "autoparty" option, the World's from the next game (enter)
     std::filesystem::path cfg_file;        // where the menu's volumes are kept (d2d.cfg; empty: not kept)

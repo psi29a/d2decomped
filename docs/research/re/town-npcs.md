@@ -197,6 +197,10 @@ frames on (monster-ai.md "When it thinks").
 
 ## The visitor — FUN_005e68f0 (ECX game, EDX unit, stack the block)
 
+Checked: `tools/emu/npc_visitor.py` runs it and the first think
+(FUN_005e6800) natively; `tests/monsters/test_npc_visitor.cpp` runs d2d on
+its cases.
+
 Only for an NPC with an interact holder (monster data +0x30, whose first
 word heads the list FUN_00572c10 adds a talking player to).
 

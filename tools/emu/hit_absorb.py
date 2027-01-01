@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 0057c1e0 0057ce30 005c6370 005c87a0 005c8780
+# gaps-runs: 005c0c30
 """An armor's pool over a frame's damage records, then the element mark: the oracle for `test_combat --get-hit-absorb`.
 
     uv run python hit_absorb.py gen 100000 1 > cases.tsv

@@ -29,6 +29,7 @@ FUN_0058eef0 (no kept point).
 d2d's side: rules::ai_toggle and rules::other_think with its effects as game::think applies them (a toggle keeping the
 third word when the effect says so, state 0xc off).
 """
+# gaps-runs: 005b0e00 005b15d0 005f1750 005f4fd0 005e8480 005f81d0 005e5280 005f9950 005fcf30
 import random
 import sys
 

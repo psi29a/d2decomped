@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 005c5d00 005c5bc0
+# gaps-runs: 0056d940 0064fdc0
 """Bone Prison's cast (srvdofunc 62, FUN_005c5d00) as the oracle: which of its twelve pieces are made, where, and the
 way each one faces.
 
