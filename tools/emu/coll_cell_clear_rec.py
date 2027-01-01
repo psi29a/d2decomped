@@ -49,10 +49,11 @@ LIMIT = 2000
 
 
 class Rig:
-    """One case: the lookup, splitter and clear hooks and their logs."""
+    """The lookup, splitter and clear hooks and their logs, installed once per
+    emulator."""
 
-    def __init__(self, machine, case):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
         self.lookup_log = []
         self.piece_log = []   # [the input record, the count answered]; deeper levels
         self.clear_log = []   # carry the record's offset from the piece buffer
@@ -60,6 +61,14 @@ class Rig:
         machine.hook(POINT_LOOKUP, self.on_lookup, 1)
         machine.hook(PIECE_SPLIT, self.on_piece, 1)
         machine.hook(PIECE_CLEAR, self.on_clear, 1)
+
+    def reset(self, case):
+        """Point the hooks at this case and clear the three logs."""
+        self.case = case
+        self.lookup_log = []
+        self.piece_log = []
+        self.clear_log = []
+        self.bases = []
 
     def on_lookup(self, e):
         self.lookup_log.append([
@@ -201,10 +210,11 @@ def first_diff(want, got):
     return None
 
 
-def check_case(machine, case):
+def check_case(machine, rig, case):
     build_case(machine, case)
-    rig = Rig(machine, case)
-    machine.call(FUNC, case["a1"], ecx=case["room_in"], edx=case["record"], limit=LIMIT)
+    rig.reset(case)
+    machine.call(FUNC, case["a1"], ecx=case["room_in"], edx=case["record"],
+                 limit=LIMIT, require_return=True)
     got = observe(case, rig)
     want = dict(zip(("lookup_log", "piece_log", "clear_log"), predict(case)))
     diff = first_diff(want, got)
@@ -212,11 +222,12 @@ def check_case(machine, case):
         raise SystemExit(f"case {case}: {diff}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     build_case(machine, case)
-    rig = Rig(machine, case)
-    machine.call(FUNC, case["a1"], ecx=case["room_in"], edx=case["record"], limit=LIMIT)
+    rig.reset(case)
+    machine.call(FUNC, case["a1"], ecx=case["room_in"], edx=case["record"],
+                 limit=LIMIT, require_return=True)
     got = observe(case, rig)
     want = dict(zip(("lookup_log", "piece_log", "clear_log"), predict(case, bend=name)))
     diff = first_diff(want, got)
@@ -242,6 +253,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -249,7 +261,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} coll_cell_clear_rec")
@@ -261,7 +273,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
