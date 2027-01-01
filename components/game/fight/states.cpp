@@ -354,14 +354,19 @@ auto Fight::start_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t n
             });
             if (active) return false;
         }
-        const int len = calc(skill, skill.auralen, lvl);
+        // Do 124 (FUN_005c8190) holds its length at 1 or more; every other 0 is no end.
+        const bool storm = skill.srvdofunc == ServerDoFunction::kStormAroundCaster;
+        const int len = storm ? std::max(calc(skill, skill.auralen, lvl), 1) : calc(skill, skill.auralen, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
         add_state(skill, lvl, until);
-        // Armageddon / Hurricane's first strike: Param4 frames on (FUN_005c8190 -> FUN_004efc80).
-        if (skill.srvdofunc == ServerDoFunction::kStormAroundCaster)
+        // Armageddon / Hurricane's first strike: Param4 frames on (FUN_005c8190 -> FUN_004efc80). Every cast of the two
+        // draws rand(0x10000) on the caster's seed first (0x5c8225) into the skill record's +0x18 (FUN_00644560), which
+        // only Armageddon's pulse reads. tools/emu/druid_state_dos.py runs it.
+        if (storm) {
             (skill.aurastate == "armageddon" ? actor->armageddon_next : actor->hurricane_next) = now_ms + std::uint32_t(skill.par[3]) * 40;
-        // Armageddon's: rand(0x10000) on the caster's seed into the skill record's +0x18 (0x5c8225, FUN_00644560).
-        if (skill.srvdofunc == ServerDoFunction::kStormAroundCaster && skill.aurastate == "armageddon") actor->armageddon_word = std::uint32_t(actor->seed(0x10000));
+            const int word = actor->seed(0x10000);
+            if (skill.aurastate == "armageddon") actor->armageddon_word = std::uint32_t(word);
+        }
         for (std::size_t k = 0; k < skill.aurastat.size(); ++k)
             if (skill.aurastat[k] == d2d::d2s::kBoneArmor) actor->absorb_pool = calc(skill, skill.aura_calc[k], lvl) >> 8, actor->absorb_frac = std::max(calc(skill, skill.aura_calc[k], lvl), 0) & 255, actor->absorb_skill = skill.id;
             else if (skill.aurastat[k] == d2d::d2s::kBoneArmorMax) actor->absorb_max = calc(skill, skill.aura_calc[k], lvl);
@@ -1162,7 +1167,9 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
 // auratargetstate (rabies) on the unit till the game frame plus length (FUN_006251f0, end FUN_006260b0) with its
 // aurastats, only when it isn't on already (FUN_006256b0); when it went on, FUN_005c7ce0 makes srvmissilea
 // (rabiesplague, FUN_005d3cf0) through FUN_0059fa30 with flags 0x8000: owner and source the infected unit, its
-// data (+0x28 / +0x2c, FUN_0064a710 / FUN_0064a760) the caster's type and id, at the skill and level.
+// data (+0x28 / +0x2c, FUN_0064a710 / FUN_0064a760) the caster's type and id, at the skill and level, and its
+// frames the request's +0x4c (flag 0x8000 at 0x59fa30): the length, not the row's Range + LevRange (0x5c7d3f).
+// tools/emu/druid_state_dos.py runs the three.
 // A contagion's hit (hit 53) calls it too, with its frames left for the length.
 auto Fight::rabies_infect(int struck, int length, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> void {
         if (lvl < 1) return;
@@ -1187,7 +1194,7 @@ auto Fight::rabies_infect(int struck, int length, const d2d::rules::Skill& skill
         }
         if (found == game_data->missiles.end()) return;
         const auto& plague_info = found->second;
-        auto& plague = launch(plague_info, skill, lvl, x, y, 0, 0, plague_info.range + plague_info.lev_range * lvl, now_ms);
+        auto& plague = launch(plague_info, skill, lvl, x, y, 0, 0, length, now_ms);
         plague.infected = struck >= 0 ? monsters[std::size_t(struck)].id : struck;
     }
 

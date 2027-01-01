@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 005d8570 005b0e00 005c35c0 005c34b0
+# gaps-runs: 005b15d0 00620c10 00648b90
 """What Taunt (srvdofunc 71, FUN_005d8570) leaves on the monster it takes in stock game.exe 1.14d: its AI (special 12 when
 the put takes it), its next think and its path target.
 

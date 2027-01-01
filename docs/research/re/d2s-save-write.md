@@ -125,6 +125,31 @@ same ends.
 
 Run: `cd tools/emu && uv run python d2s_whole_file.py --mutation-check`
 
+### Loading the corpse list
+
+A save of version 0x5c or up reads it in `FUN_0056a830` (from `FUN_0056b180`,
+after the player's own list):
+
+- "JM" and a word count, 0 or 1. Its refusals all answer 0x15, with an error
+  word: 0x66 the list cut before the count, 0x67 another tag, 0x68 a count past
+  1, 0x69 a corpse's 12 bytes cut short.
+- Per corpse, the 12 bytes (stepped over) and its own item list, read by
+  `FUN_0056a7e0` -> `FUN_005337f0` with mode 0, as the player's: `FUN_005335e0`
+  -> `FUN_00531210`, each item placed by its mode (a worn one through
+  `FUN_005606b0`, requirements skipped). An item with no place is deleted and
+  its socketed items with it.
+- **No event 4.** `FUN_00531520`, which places a corpse's items and raises
+  `0x543d80` for them, is `FUN_00533850`'s: the saves before 1.09
+  (`FUN_00534020`). d2d loads only later ones, so a save's corpse moves no
+  quest as it loads.
+
+`tools/emu/d2s_corpse_load.py` runs these on made-up bytes and
+`tests/test_d2s_corpse_load.cpp` holds `parse_corpse` to the same reads. d2d's
+reader takes two things game.exe refuses: a file that ends without the list,
+and a count past 1 (the lists are read one after another).
+
+Run: `cd tools/emu && uv run python d2s_corpse_load.py --mutation-check`
+
 ## Plumbing d2d does its own way
 
 Nothing to port: `replaced.tsv` has a row for each.
