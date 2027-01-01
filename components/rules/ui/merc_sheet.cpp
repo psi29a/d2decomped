@@ -22,8 +22,9 @@ namespace d2d::rules {
 // with an armblue state (FUN_0063a550). A resistance blue with its blue
 // state (rfblue FUN_0063a570, rlblue 0063a5b0, rcblue 0063a590, rpblue
 // 0063a5d0), red with its red one (0063a610, 0063a650, 0063a630,
-// 0063a670); gold (4) at its cap, 75 + its max stat at most 95, red below
-// 0. Life blue above its stat 7. Experience, level and next have no bonus.
+// 0063a670); gold (4) when clamped at -100 it meets its cap, 75 + its max
+// stat at most 95, red below 0. Life blue above its stat 7. Experience,
+// level and next have no bonus.
 std::array<int, 12> merc_sheet_colours(const MercSheetUnit& unit) {
     const auto stat = [&](int id) { return unit.gear ? (*unit.gear)[std::size_t(id)] : std::int64_t{ 0 }; };
     const auto above = [](std::int64_t added) { return added > 0 ? 3 : added < 0 ? 1 : 0; };
@@ -43,7 +44,7 @@ std::array<int, 12> merc_sheet_colours(const MercSheetUnit& unit) {
         int shown = above(stat(res_stat));
         if (unit.blue & bit) shown = 3;
         if (unit.red & bit) shown = 1;
-        const int value = unit.res[index];
+        const int value = std::max(unit.res[index], -100);
         if (value >= std::min<std::int64_t>(75 + stat(res_stat + 1), 95)) shown = 4;
         else if (value < 0) shown = 1;
         colour[kResistBox[index]] = shown;
