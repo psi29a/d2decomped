@@ -1261,7 +1261,7 @@ Minions and Leader election:
 
 ## Additional think helpers and inits
 
-- **Minion melee think (`FUN_005e2610`, `AI/?`)**: When not in melee, walks at target with 89 % chance (`seed(100) < 89`); in melee, attacks with A2 with 95 % chance (`seed(100) < 95`); otherwise stands 10 frames (`FUN_005de080(10)`).
+- **Minion melee think (`FUN_005e2610`, `AI/?`)**: When not in melee, walks at target with 89 % chance (`seed(100) < 89`); in melee, attacks with A2 with 95 % chance (`seed(100) < 95`), stepping the seed once more before it (`0x5e265a`; `tools/emu/minion_trap_think.py`); otherwise stands 10 frames (`FUN_005de080(10)`).
 - **Generic Spawner init (`FUN_005e6190`, `AI/?`)**: Runs nest/sarcophagus init `FUN_005f6630` and resets spawn class `+0x3c = 0xffffffff`.
 - **Ancient AI flag (`FUN_005ef1f0`, `AiThink4.cpp`)**: Sets (`mask`) or clears (`~mask`) bits in Ancient scratch word `+0x18`.
 - **HighPriest other think (`FUN_005e0400`, `AI/?`)**: If cooldown frame `+0x14 < current_frame` yields/waits (event 0); once reached, stands 15 frames.

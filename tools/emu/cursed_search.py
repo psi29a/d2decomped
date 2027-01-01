@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 005b1650 005b15d0 005de890 005de9d0
 """The AI driver's target search (FUN_005b1650) in stock game.exe 1.14d for a monster on a special AI: which search runs,
 what a miss does and whether the think runs after it.
 
@@ -7,7 +8,7 @@ what a miss does and whether the think runs after it.
     uv run python cursed_search.py game < cases.txt > game.txt          # each case and `| searched thinks target act`
     ../../build/tests/test_cursed_search --cursed-search < cases.txt > d2d.txt
     uv run python cursed_search.py compare game.txt d2d.txt             # `N cases, M differ`; exit 1 on a difference
-    uv run python cursed_search.py inc 160 7 > ../../tests/cursed_search_cases.inc
+    uv run python cursed_search.py inc 400 7 > ../../tests/cursed_search_cases.inc
 
 A case is one monster: its MonAI row (MonStats +0x1e, below 0x94; `name` its MonAI.txt name, which d2d's AI is keyed by),
 its AI control's special (ctrl[0]: 10 Dim Vision / Cloak, 11 Terror / Howl, 12 Taunt, any other special 1..17, or 0 on a
