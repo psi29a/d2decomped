@@ -26,7 +26,7 @@ namespace {
 
 // The floor.dt1 index of the floor picked at (x, y), -1 none.
 long floor_at(const Level& town, int x, int y) {
-    const auto floor_tiles = town.dt1s[0].tiles();      // the camp's list starts with floor.dt1
+    const auto floor_tiles = town.dt1s[0]->tiles();      // the camp's list starts with floor.dt1
     for (const auto& pick : town.picks[std::size_t(y) * std::size_t(town.ds1.width()) + std::size_t(x)])
         if (pick.layer == 1 && pick.tile >= floor_tiles.data() && pick.tile < floor_tiles.data() + floor_tiles.size()) return long(pick.tile - floor_tiles.data());
     return -1;
