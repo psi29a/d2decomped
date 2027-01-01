@@ -14,6 +14,7 @@ the attack think (FUN_005e5050). The rolls are game.exe's own on the merc's
 seed (+0x20). `merc_think` below is components/rules/ai/merc.hpp line for line;
 the effects and the seed after must agree. Prints `ok` or each mismatch.
 """
+# gaps-runs: 005e52d0 005e3930 005dede0 005dee50 005ded90 005df400
 import random
 import struct
 import sys

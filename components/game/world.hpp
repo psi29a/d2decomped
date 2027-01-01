@@ -791,6 +791,7 @@ struct World {
     // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
     void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);
     bool act4_operate(int npc_index, std::uint32_t now_ms);   // the forge, the seals, Tyrael's portal
+    void forge_share();                                       // the last blow's, for the others (FUN_005b5b00)
     void cloak_dips();                     // Fight::cloaks: each player's ev::AmbientDip (FUN_004d87e0)
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due
     void seal_boss(const Level& where, int superunique, int x, int y);   // a seal's flash's event 7
@@ -1140,12 +1141,12 @@ struct World {
     // FUN_00562e00, FUN_005600a0; not the belt or a stack) or into the hand
     // (FUN_0055cf50 at 0x55d0ad, gold apart), taking one's corpse
     // (FUN_00562f30, FUN_005600a0), the death putting what was worn and held on
-    // the corpse (FUN_0057f700) and a save's corpse made as it loads
-    // (FUN_005335e0 mode 1 -> FUN_00531520); not by a quest's gift
+    // the corpse (FUN_0057f700); not by a save's corpse as it loads (FUN_0056a830
+    // places it through FUN_00531210), by a quest's gift
     // (FUN_005466b0 places with FUN_00560200) nor a move from the cursor into a
     // grid. FUN_00543d80's seventh caller, FUN_00531390 (0x53149c), isn't read
     // here. `corpse`: the event's player
-    // is the corpse (EDX at 0x57f9c1 / 0x531625), a player unit whose quest
+    // is the corpse (EDX at 0x57f9c1), a player unit whose quest
     // records are new and clear (0x55536f -> FUN_005348c0 -> FUN_00621f90 ->
     // FUN_0065c430).
     void item_event(std::string_view code, std::uint32_t now_ms, bool corpse = false);

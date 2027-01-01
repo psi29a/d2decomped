@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -38,7 +39,7 @@ struct GameMenu {
     int last_x = -1, last_y = -1;          // where the mouse was (0x7bc980 / 0x7bc984)
     int pent = 0;                          // pentspin's frame (0x7bc944)
     std::uint32_t pent_ms = 0;
-    std::array<std::array<int, 8>, 10> value{};   // each row's value, by its LoD row
+    std::array<std::array<int, 8>, 12> value{};   // each row's value, by its LoD row
     bool restore_automap = false, restore_mini = false;   // reopened after it (0x713058 b = 1)
     bool volume_changed = false;           // the sound sliders moved: the caller keeps them
     bool three_d = false;                  // a 3D mixer on: the 3D Bias row takes input (0x47ce50: FUN_004df980)
@@ -50,6 +51,9 @@ struct GameMenu {
     std::array<bool, d2d::extras::kCount> extra_on{};   // d2d's on/off options as they are now, by extras::kExtras
     std::array<bool, d2d::extras::kCount> extra_changed{};   // those switched this frame: the caller applies and keeps them
     std::array<bool, d2d::extras::kCount> extra_unsaved{};   // those d2d.cfg doesn't have yet: the tip says so, the caller tries again
+    std::array<std::string, d2d::extras::kChoiceCount> choice_now;       // extras::kChoices' values as d2d.cfg would have them
+    std::array<unsigned, d2d::extras::kChoiceCount> choice_offered{};    // the values this machine can take, a bit each; one or none: greyed
+    std::array<bool, d2d::extras::kChoiceCount> choice_changed{}, choice_unsaved{};   // as extra_changed and extra_unsaved
     bool perspective_picked = false, contrast_picked = false;   // the player's own: look_3d leaves them
 
     GameMenu();
@@ -64,10 +68,12 @@ struct GameMenu {
     [[nodiscard]] int step() const;
     [[nodiscard]] int hit(int mouse_y) const;      // FUN_0047d520
     [[nodiscard]] bool enabled(int row) const;
+    [[nodiscard]] bool in_extras() const { return menu >= 5; }   // D2D Options or one of its pages
 private:
     Action activate(const Scene& scene, Audio& audio);                  // FUN_0047d5c0
     void slide(const Scene& scene, Audio& audio, int mouse_x, int mouse_y);   // FUN_0047d670
     void changed(Audio& audio, int row);           // a row's select function
+    bool choose(int row, int steps);               // a kChoices row a value on or back; false: it has no other
 };
 
 // The mini-panel and the HUD's menu button (FUN_0047f710 / FUN_004977c0).

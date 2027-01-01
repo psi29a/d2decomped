@@ -198,7 +198,7 @@ int main() try {
     assert(tower.log == 2);
     tower.tick();
     assert(tower.log == 13);
-    assert(tower.alert(tower_bits, 150, 1) && !tower.alert(tower_bits, TowerQuest::kQuest, 1) && !tower.alert(tower_bits, 155, 1));
+    assert(tower.alert(tower_bits, 150, 1) && !tower.alert(tower_bits, 147, 1) && !tower.alert(tower_bits, 155, 1));
     assert(tower.talk(tower_bits, 155, 1)[0].string == 141 && tower.talk(tower_bits, 155, 1)[0].greet);
     assert(tower.said(tower_bits, 155, 141, 1) && !tower.due.has(1) && tower.told.has(1));
     assert(!tower.said(tower_bits, 150, 140, 1) && tower.talk(tower_bits, 150, 1)[0].string == 140 && !tower.talk(tower_bits, 150, 1)[0].greet);
