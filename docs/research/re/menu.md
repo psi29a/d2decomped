@@ -340,7 +340,7 @@ them times master/100.
   - Up / Down (`0x47d920` / `0x47d8a0`) skip titles and disabled rows.
   - Left / Right (`0x47d9a0` / `0x47da90`): a choice wraps, a slider
     clamps.
-  - Enter (`0x47db80`) activates.
+  - Enter (`0x47db80`) activates. Verified against a model (2026-12-29): `tools/emu/menu_key_enter.py` pins the order, the record's words and the returned answer.
 
 ## Mini-panel — FUN_0047f710
 
