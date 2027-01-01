@@ -434,13 +434,14 @@ it has no row there. "Local" is the local player (`FUN_00463dd0`, `names.tsv`
 `mine` in a relation query is that id. `FUN_004dc440(ECX, EDX, mask)` is the
 relation read from party.md, with ECX the first record's id and EDX the second.
 Some callers pass the two ids the other way round: those rows say "swapped".
-Rows run in address order.
+Rows run in address order. `FUN_00479c20` has since run in the emulator
+(`tools/emu/roster_relation_1.py`); the other rows stay as read.
 
 | Function | Operation | Callers |
 |---|---|---|
 | `FUN_00479b80` | ECX record: returns the dword at `+0x18`; null gives 0. `FUN_004796d0` sorts by this key | `FUN_00453b30`, `FUN_00453bb0` |
 | `FUN_00479bb0` | ECX id: `mov edx, ecx` and `jmp FUN_004792e0`, so it is `roster_find` (the record whose `+0x10` or `+0x38` list holds the id) | `FUN_00453b30`, `FUN_00478d90`, `FUN_0049e8f0` |
-| `FUN_00479c20` | ECX record: null gives 0. Else `FUN_004dc440(mine, record id, 1)`: the relation bit 1 (loot) from the local player to the record | `FUN_0049a090`, `FUN_0049b330`, `FUN_0049b990` |
+| `FUN_00479c20` | ECX record: null gives 0. Else `FUN_004dc440(mine, record id, 1)`: the relation bit 1 (loot) from the local player to the record. **Verified**: `tools/emu/roster_relation_1.py` (1000 cases, 12 mutants) | `FUN_0049a090`, `FUN_0049b330`, `FUN_0049b990` |
 | `FUN_00479c60` | as `FUN_00479c20` with mask 2 (not heard) | the same three |
 | `FUN_00479ca0` | as `FUN_00479c20` with mask 4 (squelched) | the same three |
 | `FUN_00479ce0` | ECX record: null gives 0; else 1 when the relation bit 8 (hostile) from the local player to the record is set | the same three |

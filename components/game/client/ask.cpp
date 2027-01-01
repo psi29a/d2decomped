@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "client_ask.hpp"
+#include "client/ask.hpp"
 
 #include "fight.hpp"
 #include "gamedata.hpp"

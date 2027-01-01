@@ -12,6 +12,7 @@
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <quest_case.hpp>

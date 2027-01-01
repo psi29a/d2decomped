@@ -20,6 +20,7 @@ Hooked: FUN_00620250 (the node), FUN_00646ca0 (calc2 / calc3 by the field asked)
 Each line: the case, then ` | ` the flames' frames (comma separated, `-` none) and the first mode end event left
 (-1 none).
 """
+# gaps-runs: 005cc240, 005cc3b0, 005cc4e0, 005cc690, 006444a0, 00644560
 import random
 import sys
 
