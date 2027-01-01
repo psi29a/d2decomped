@@ -248,6 +248,11 @@ vine_beast) and 90 (`FUN_004f1c80`, with its callee `FUN_004f1a30`:
 hurricane), through `FUN_004c72f0`. Re-check: the States.txt rows, and the
 field table's `cltactivefunc` entry (`0x6e7a00`, offset `0x34`, at `0x618b1b`).
 
+FUN_004f0ef0 is verified against a model (2026-12-29): `tools/emu/clt_active_88_follow_owner.py`
+hooks both callees and diffs the log, EAX and the frame - with no owner it
+answers 0 and touches nothing; with one it runs path_follow_unit(unit, owner)
+and answers 1.
+
 Slot 82 reads Skills row 285, Baal Corpse Explode. That row's cltstfunc is
 82, past the 70-entry cltstfunc table, so `FUN_004c6140` runs nothing, and
 its cltdofunc is blank. The client's corpse bursts never play (bugs.md 138).
