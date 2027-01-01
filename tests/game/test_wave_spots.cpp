@@ -102,6 +102,21 @@ int main() try {
         made += count;
         asked += kSeeds * (1 + row.min_grp);
     }
+    // Baal sends a wave from his own think's mark: the wave joins the list he's in once the list is walked (eve_update).
+    const auto* throne = data->level(kThrone);
+    const auto [hall_x, hall_y] = throne->nearest_free(float(throne->ds1.width()) / 2, float(throne->ds1.height()) / 2);
+    world->arrive(throne, hall_x, hall_y, "a test");
+    world->fight.monsters.clear();
+    world->seal_boss(*throne, 61, world->actor->player.x.subtile(), world->actor->player.y.subtile());
+    world->fight.monsters.shrink_to_fit();
+    const std::size_t before_wave = world->fight.monsters.size();
+    for (auto& monster : world->fight.monsters) monster.baal_wave = 65;
+    world->eve_update(1000);
+    std::size_t unsent = 0;
+    for (const auto& monster : world->fight.monsters) unsent += monster.baal_wave >= 0;
+    const std::size_t sent = world->fight.monsters.size() - before_wave;
+    std::printf("%zu marks: %zu units sent, %zu marks left, %d overlap\n", before_wave, sent, unsent, packed(*throne, world->fight.monsters).overlaps);
+    if (!before_wave || unsent || sent < before_wave || packed(*throne, world->fight.monsters).overlaps) { std::puts("FAIL: a wave sent from the walk"); return 1; }
     if (made < asked * 9 / 10) { std::printf("FAIL: %d made of at least %d\n", made, asked); return 1; }
     if (total.overlaps || total.same_spot) { std::puts("FAIL: units in each other"); return 1; }
     std::puts("OK: a quest's boss and its minions each stand clear of the others (FUN_005b2a00)");

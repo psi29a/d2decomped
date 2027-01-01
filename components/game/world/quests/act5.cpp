@@ -10,6 +10,7 @@
 #include "npc.hpp"
 #include "world.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <combat.hpp>
 #include <cstddef>
@@ -657,9 +658,10 @@ auto World::rite_put_back(std::uint32_t now_ms) -> void {
 auto World::eve_update(std::uint32_t now_ms) -> void {
         const auto portal_at = std::ranges::find(level->npcs, d2d::rules::EveQuest::kChamberPortal, &Npc::object_id);
         std::vector<Monster> born;
+        std::vector<std::array<int, 3>> waves;                    // superunique, subtile x, y: made after the walk, as making one adds to the list
         for (auto& monster : fight.monsters) {
             if (const int wave = std::exchange(monster.baal_wave, -1); wave >= 0) {
-                seal_boss(*level, wave, subtile(monster.unit.x), subtile(monster.unit.y) + 13);
+                waves.push_back({ wave, subtile(monster.unit.x), subtile(monster.unit.y) + 13 });
                 d2d::log::info("Eve of Destruction: wave {}", wave - d2d::rules::EveQuest::kFirstSubject + 1);
             }
             if (std::exchange(monster.baal_leaves, false)) {
@@ -672,6 +674,7 @@ auto World::eve_update(std::uint32_t now_ms) -> void {
             if (portal_at != level->npcs.end()) monster.chamber_portal = std::pair{ subtile(portal_at->x), subtile(portal_at->y) };
             if (std::exchange(monster.baal_in, false)) { eve.baal_gone_in(); d2d::log::info("Eve of Destruction: Baal goes into the Worldstone Chamber"); }
         }
+        for (const auto& [wave, at_x, at_y] : waves) seal_boss(*level, wave, at_x, at_y);
         for (auto& monster : born) fight.add_monster(std::move(monster), level);
         // 0x5ad970, 0x5b0a40: missile 625 sends him, at its end or with 0x64 frames left.
         if (tyrael_at && now_ms >= tyrael_at) {
