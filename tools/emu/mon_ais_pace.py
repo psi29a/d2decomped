@@ -13,7 +13,7 @@ SkeletonBow. Blood Raven's walks home, past 20 off and her circle answer as the 
 
     PYTHONPATH=<upstream tools/emu>:tools/emu D2_MPQ_DIR=<dir> python mon_ais_pace.py <ai,ai|all> <cases> <seed> --dump <dir>
     env MAI2_CMD=none1 (leader command none or 1) | two (command 2: the D8 regime) | (unset: as drawn)
-Writes <dir>/mon_ais_pace_cases.inc and mon_ais_pace_names.inc for tests/monsters/test_monster_ai.cpp's replay. Never runs a game."""
+Writes <dir>/mon_ais_pace_cases.inc and mon_ais_pace_names.inc for tests/monsters/test_mon_ais.cpp's replay. Never runs a game."""
 import os
 import random
 import sys

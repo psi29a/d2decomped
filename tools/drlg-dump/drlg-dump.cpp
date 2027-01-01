@@ -562,7 +562,7 @@ int main(int argc, char** argv) try {
                     std::string name = "?";
                     long index = -1;
                     for (std::size_t file = 0; file < town.dt1s.size() && file < list.size(); ++file) {
-                        const auto tiles = town.dt1s[file].tiles();
+                        const auto tiles = town.dt1s[file]->tiles();
                         if (pick.tile >= tiles.data() && pick.tile < tiles.data() + tiles.size()) { name = list[file]->name; index = long(pick.tile - tiles.data()); }
                     }
                     char line[96];
