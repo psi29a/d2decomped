@@ -116,13 +116,7 @@ struct DenQuest {
     // for the state (0x736cd0), or "successful" while the reward is due;
     // the blocks at 0x7366b0.
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { 148, 64, true } },
-        { { 148, 65, false }, { 155, 70, false }, { 147, 69, false }, { 150, 66, false }, { 154, 67, false } },
-        { { 150, 72, false }, { 155, 75, false }, { 154, 73, false }, { 148, 71, false }, { 147, 74, false } },
-        { { 150, 77, false }, { 155, 80, false }, { 154, 78, false }, { 148, 76, true }, { 147, 79, false } },
-        { { 155, 80, false }, { 154, 78, false }, { 147, 79, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const;
     // Whether `npc` has something to say about it — the balloon over its head: Akara, before she's given it or
     // while the reward is due.
@@ -186,13 +180,7 @@ struct BurialQuest {
     // What `npc` says about it (FUN_00590b10): blocks at 0x736ce8 by the
     // state (0x737180: -1, 0, 1, 2, 3, 4).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { kKashya, 81, true } },
-        { { kKashya, 82, false }, { 155, 86, false }, { 154, 83, false }, { 148, 85, false }, { 147, 84, false } },
-        { { kKashya, 87, false }, { 155, 91, false }, { 154, 89, false }, { 148, 88, false }, { 147, 90, false } },
-        { { kKashya, 92, true }, { 155, 96, false }, { 154, 94, false }, { 148, 93, false }, { 147, 95, false } },
-        { { 155, 96, false }, { kKashya, 92, false }, { 148, 93, false }, { 147, 95, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The balloon over `npc`.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
@@ -242,13 +230,7 @@ struct AndyQuest {
     // What `npc` says about it (FUN_00595e20): blocks at 0x7382e0 by the
     // state (0x7382c4: -1, 0, 1, 2, 3, 4).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { kCain, 166, true } },
-        { { kAkara, 168, false }, { kKashya, 172, false }, { 154, 169, false }, { kCain, 167, false }, { 147, 170, false }, { kWarriv, 171, false } },
-        { { kKashya, 178, false }, { kWarriv, 177, false }, { 147, 175, false }, { kCain, 173, false }, { 154, 176, false }, { kAkara, 174, false } },
-        { { kKashya, 181, true }, { kCain, 184, true }, { 154, 180, false }, { 147, 182, false }, { kWarriv, 183, true }, { kAkara, 179, true } },
-        { { kKashya, 181, false }, { kCain, 184, false }, { 154, 180, false }, { 147, 182, false }, { kWarriv, 183, false }, { kAkara, 179, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The balloon over `npc`.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc, int player) const;
@@ -341,17 +323,7 @@ struct RadamentQuest {
     // What `npc` says (FUN_00598c40): blocks at 0x739218 by the state
     // (0x7398fc: -1, 0, 1, 2, 3, 4); kind 2 a topic, else greets.
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { kAtma, 304, true } },
-        { { kAtma, 310, false }, { 175, 307, false }, { 198, 305, false }, { 199, 306, false }, { 177, 312, false }, { 202, 313, false },
-          { 244, 314, false }, { 210, 311, false }, { 200, 308, false }, { 178, 309, false } },
-        { { kAtma, 317, false }, { 175, 315, false }, { 198, 318, false }, { 199, 320, false }, { 177, 322, false }, { 202, 321, false },
-          { 244, 324, false }, { 210, 316, false }, { 200, 319, false }, { 178, 323, false } },
-        { { kAtma, 334, true }, { 198, 325, false }, { 199, 330, false }, { 177, 326, false }, { 202, 327, false }, { 244, 333, false },
-          { 210, 328, false }, { 200, 329, false }, { 178, 332, false } },
-        { { 175, 331, false }, { kAtma, 334, false }, { 198, 325, false }, { 199, 330, false }, { 177, 326, false }, { 244, 333, false },
-          { 210, 328, false }, { 200, 329, false }, { 178, 332, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // Atma's "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
@@ -486,18 +458,7 @@ struct ArcaneQuest {
     // (0x738d44: -1, 0, 1, 2, 3, 4); the guard: 186 till he lets the player
     // by, then one of 187..189 on the quest seed.
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[6] = {
-        { { kDrognan, 373, true } },
-        { { kDrognan, 373, false }, { kJerhyn, 377, true } },
-        { { 176, 380, false }, { 175, 381, false }, { 198, 375, false }, { 199, 376, false }, { kDrognan, 383, false }, { 202, 382, false },
-          { 244, 378, false }, { kJerhyn, 377, false }, { 210, 384, false }, { 200, 379, false }, { 178, 374, false } },
-        { { 176, 393, false }, { 175, 394, false }, { 198, 387, false }, { 199, 385, false }, { kDrognan, 388, false }, { kJerhyn, 386, false },
-          { 202, 389, false }, { 244, 395, false }, { 210, 392, false }, { 200, 391, false }, { 178, 390, false } },
-        { { 176, 406, true }, { 175, 403, true }, { 198, 397, true }, { 199, 400, true }, { kJerhyn, 398, true }, { kDrognan, 399, true },
-          { 202, 405, true }, { 244, 407, true }, { 210, 402, true }, { 200, 401, true }, { 178, 404, true } },
-        { { 175, 403, false }, { 198, 397, false }, { 199, 400, false }, { kJerhyn, 398, false }, { kDrognan, 399, false }, { 202, 405, false },
-          { 244, 407, false }, { 210, 402, false }, { 200, 401, false }, { 178, 404, false } },
-    };
+    static const std::vector<E> kBlocks[6];
     // `roll`: the quest seed's next step, drawn only for the guard's line.
     template <class Roll>
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, Roll&& roll, int player) const {
@@ -555,14 +516,7 @@ struct SummonerQuest {
     // A quest-clock step.
     bool tick();
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[3] = {
-        { { 176, 414, false }, { 175, 413, false }, { 198, 408, false }, { 199, 417, false }, { 177, 410, false }, { 202, 411, false },
-          { 244, 418, false }, { 210, 412, false }, { 201, 409, false }, { 200, 415, false }, { 178, 416, false } },
-        { { 176, 427, true }, { 175, 424, true }, { 198, 419, true }, { 199, 423, true }, { 177, 422, true }, { 202, 426, true },
-          { 244, 429, true }, { 210, 425, true }, { 201, 421, true }, { 200, 420, true }, { 178, 428, true } },
-        { { 176, 427, false }, { 175, 424, false }, { 198, 419, false }, { 199, 423, false }, { 177, 422, false }, { 202, 426, false },
-          { 244, 429, false }, { 210, 425, false }, { 201, 421, false }, { 200, 420, false }, { 178, 428, false } },
-    };
+    static const std::vector<E> kBlocks[3];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     [[nodiscard]] static bool alert(const QuestBits& quest_bits, int npc) {   // FUN_0059bb40
         static constexpr std::array<int, 10> kTown{ 176, 175, 199, 177, 202, 244, 210, 201, 200, 178 };
@@ -621,18 +575,7 @@ struct SevenTombsQuest {
     void enter(QuestBits& quest_bits, int from, int dest, int player);
     // FUN_0059c3c0.
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[7] = {
-        { { kJerhyn, 430, true } },
-        { { 176, 434, false }, { 175, 433, false }, { 198, 441, false }, { 199, 432, false }, { kJerhyn, 431, false }, { 177, 439, false },
-          { 202, 438, false }, { 244, 440, false }, { kMeshif, 436, false }, { 200, 435, false }, { 178, 437, false } },
-        { { kTyrael, 302, true } },
-        { { 176, 445, false }, { 175, 446, false }, { 198, 451, false }, { 199, 443, false }, { 177, 449, false }, { kJerhyn, 442, true },
-          { kTyrael, 302, true }, { 202, 444, false }, { 244, 452, false }, { kMeshif, 450, false }, { 200, 448, false }, { 178, 447, false } },
-        { { 176, 445, false }, { 175, 446, false }, { 198, 451, false }, { 199, 443, false }, { 177, 449, false }, { kJerhyn, 442, false },
-          { kTyrael, 302, true }, { 202, 444, false }, { 244, 452, false }, { 200, 448, false }, { 178, 447, false } },
-        { { kMeshif, 450, true } },
-        { { 176, 445, true }, { 175, 446, true }, { 177, 449, true }, { 202, 444, true }, { 244, 452, true }, { 178, 447, true } },
-    };
+    static const std::vector<E> kBlocks[7];
     // The town's first lines after Tyrael, by the bit each sets.
     static constexpr std::array<std::pair<int, int>, 6> kTownLines{ { { 176, 6 }, { 175, 7 }, { 177, 8 }, { 202, 9 }, { 244, 10 }, { 178, 11 } } };
     // `arcane_done`: the game's quest 12 bit 13 (Drognan stays quiet in block 1).
@@ -707,18 +650,7 @@ struct TaintedSunQuest {
     // What `npc` says (FUN_0059a270): blocks at 0x73a188 by the state
     // (0x73a620: -1, 0, 1, 2).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { 176, 344, false }, { 175, 343, false }, { 198, 341, false }, { 199, 342, false }, { kDrognan, 348, true }, { 202, 347, false },
-          { 244, 350, false }, { 210, 349, false }, { 200, 345, false }, { 201, 340, false }, { 178, 346, false } },
-        { { 176, 344, false }, { 175, 343, false }, { 198, 341, false }, { 199, 342, false }, { kDrognan, 348, false }, { 202, 347, false },
-          { 244, 350, false }, { 210, 349, false }, { 200, 345, false }, { 201, 340, false }, { 178, 346, false } },
-        { { 176, 361, false }, { 175, 353, false }, { 198, 352, false }, { 199, 359, false }, { kDrognan, 358, false }, { 202, 357, false },
-          { 244, 360, false }, { 210, 355, false }, { 201, 351, false }, { 200, 354, false }, { 178, 356, false } },
-        { { 176, 368, true }, { 175, 366, true }, { 198, 363, true }, { 199, 364, true }, { kDrognan, 371, true }, { 202, 370, true },
-          { 244, 372, true }, { 210, 367, true }, { 200, 365, true }, { 201, 362, true } },
-        { { 176, 368, false }, { 175, 366, false }, { 198, 363, false }, { 201, 362, false }, { 199, 364, false }, { kDrognan, 371, false },
-          { 202, 370, false }, { 210, 367, false }, { 200, 365, false }, { 178, 369, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The "!": the reward due, over the town's people; or Drognan while it's new.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
@@ -794,18 +726,7 @@ struct CainQuest {
     // (FUN_00544160, +0x7c less one): World::act1_talk. Event 0 runs only
     // the talker's act's quests (FUN_00543d10 -> FUN_005438e0's act filter).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[10] = {
-        { { kAkara, 97, true } },
-        { { kAkara, 99, false }, { 150, 98, false }, { 154, 100, false }, { 147, 102, false }, { 155, 101, false } },
-        { { 150, 105, false }, { 155, 107, false }, { 154, 103, false }, { kAkara, 104, false }, { 147, 106, false } },
-        { { 150, 108, false }, { 155, 111, false }, { 154, 109, false }, { kAkara, 112, true }, { 147, 110, false } },
-        { { 150, 113, false }, { 155, 116, false }, { 154, 114, false }, { kAkara, 117, false }, { 147, 115, false } },
-        { { 150, 119, false }, { 155, 122, false }, { 154, 121, false }, { kCampCain, 123, true }, { kAkara, 118, true }, { 147, 120, false } },
-        { { kCampCain, 125, true } },
-        { { kCampCain, 123, false }, { kAkara, 118, false }, { 147, 120, false } },
-        { { kCampCain, 125, false } },
-        { { kCain, 124, true } },
-    };
+    static const std::vector<E> kBlocks[10];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool bks, int player) const;
     // The balloon over `npc`.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc, bool bks, int player) const;
@@ -936,12 +857,7 @@ struct TowerQuest {
     // What `npc` says about it (FUN_00594c50): blocks at 0x737ed8 by the
     // state (0x7382ac: -1, -1, 0, 1, 2, 3, -1).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[4] = {
-        { { 265, 131, false }, { 154, 129, false }, { 148, 130, false }, { 155, 132, false }, { 150, 133, false }, { 147, 128, false } },
-        { { 150, 134, false }, { 155, 136, false }, { 154, 137, false }, { 148, 138, false }, { 265, 135, false }, { 147, 139, false } },
-        { { 150, 140, true }, { 155, 141, true }, { 265, 145, true }, { 154, 144, true }, { 148, 143, true }, { 147, 142, true } },
-        { { 150, 140, false }, { 155, 141, false }, { 265, 145, false }, { 154, 144, false }, { 148, 143, false }, { 147, 142, false } },
-    };
+    static const std::vector<E> kBlocks[4];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The balloon over `npc`: the success talk's due, not with Warriv or Gheed.
     [[nodiscard]] bool alert(const QuestBits&, int npc, int player) const;
@@ -1020,13 +936,7 @@ struct ToolsQuest {
     // 8+, block 3 (Charsi's "the malus!"); else the block for the state
     // (0x737630: -1, 0, 1, 2, 3, 4; state 4 skipped). Blocks at 0x737198.
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { kCharsi, 146, true } },
-        { { 148, 148, false }, { 150, 149, false }, { 265, 147, false }, { kCharsi, 150, false }, { 147, 151, false }, { 155, 153, false } },
-        { { 150, 156, false }, { 155, 159, false }, { kCharsi, 157, false }, { 265, 154, false }, { 148, 155, false }, { 147, 158, false } },
-        { { 150, 162, false }, { 155, 165, false }, { kCharsi, 163, true }, { 265, 160, false }, { 148, 161, false }, { 147, 164, false } },
-        { { 150, 162, false }, { 155, 165, false }, { 265, 160, false }, { 148, 161, false }, { 147, 164, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool holding, int clvl) const;
     // The balloon over `npc`: Charsi, while it's open or the malus comes back at clvl 8+.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc, bool holding, int clvl) const;
