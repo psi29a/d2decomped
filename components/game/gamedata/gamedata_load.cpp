@@ -425,6 +425,14 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_ids.emplace(name, id);
     }
     const auto id_of = [&](const std::string& name) { const auto found = missile_ids.find(name); return found == missile_ids.end() ? -1 : found->second; };
+    // FUN_005cb0c0 (do 85) fires srvmissilea's row + the caster's TransLvl, whatever row that is.
+    for (std::size_t row_index = 0; row_index < skills_table.size(); ++row_index) {
+        if (d2d::rules::ServerDoFunction(num(skills_table.get(row_index, "srvdofunc"))) != d2d::rules::ServerDoFunction::kTransMissile) continue;
+        const int base = id_of(std::string(skills_table.get(row_index, "srvmissilea")));
+        for (const auto& type_info : monsters.types)
+            if (base >= 0 && std::ranges::contains(type_info.skill, skills_table.get(row_index, "skill")))
+                if (const auto found = missile_names.find(base + type_info.trans_lvl); found != missile_names.end()) skill_missiles.emplace(found->second);
+    }
     // cltactivefunc 89 (FUN_004f0f30, the druid's walking vines, on Skills.txt row 294): cltmissilec or the row after it, by number.
     if (constexpr std::size_t kVineAttack = 294; skills_table.size() > kVineAttack)
         if (const auto next = missile_names.find(id_of(std::string(skills_table.get(kVineAttack, "cltmissilec"))) + 1); next != missile_names.end())
