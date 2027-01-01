@@ -7,7 +7,7 @@ r"""quest_a5_bit13_packet against game.exe (FUN_0058de30).
 
 # gaps-runs: 0058de30
 
-FUN_0058de30 (0x58de30..0x58de9c, 109 bytes). One of the passes over the
+FUN_0058de30 (0x58de30..0x58de9e, 111 bytes). One of the passes over the
 players when Baal dies (quests-act5.md's "Baal's death" section): a player
 whose quest 0x28 carries bit 13 is told and its interact cleared. ECX the
 unit (its +0x6D byte is the difficulty), EDX the object; one stack word,
@@ -253,11 +253,12 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     pe_check = PeCheck(exe)
+    rig = Rig(exe)
 
     made = 0
     for case in FIXED:
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"fixed case failed: {err}") from None
         made += 1
@@ -265,7 +266,7 @@ def main():
     while made < args.count:
         case = make_case(rng)
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed}): {err}") from None
         made += 1
