@@ -16,8 +16,8 @@ stack words (`RET 8`) plus EDX an object pointer:
     order): returns arg1 untouched, calling nothing;
     through all three gates: FUN_005a3040(arg0, arg1) - the mode-0 roll that
     picks one of five elements from the table at 0x6e21b8 - and its answer is
-    returned. The callee leaves the two words for this function's RET 8 to
-    pop, so it is hooked here with no stack count.
+    returned. The callee pops its own two words with its own RET 8, so it is
+    hooked here with a stack count of two.
 
 The oracle hooks FUN_005a3040 as a recorder that leaves every register as it
 found it, so the two words the roll receives are pinned by the log; the object
@@ -48,7 +48,7 @@ GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 
 FUNC = 0x5A30B0
 NAME = "mod27_spectral_hit_gate"
-MODE0_F = 0x5A3040                   # the row's mode-0 roll (two stack words, caller-cleaned)
+MODE0_F = 0x5A3040                   # the row's mode-0 roll (two stack words, its own RET 8)
 TYPE_WORD = 3                        # CMP dword[EDX],3
 
 BASE = emu.STACK + emu.STACK_SIZE - 0x1000   # machine.call's stack base
