@@ -68,12 +68,14 @@ class Rig:
         self.whirler, self.unit = e.alloc(0x100), e.alloc(0x100)
         self.whirler_path, self.unit_path = e.alloc(0x100), e.alloc(0x100)
         self.room, self.rooms = e.alloc(0x100), e.alloc(4)
-        e.w32(self.whirler, 0)                    # unit type: a player
-        e.w32(self.whirler + 0xC, 1)
-        e.w32(self.unit + 0xC, UNIT_ID)
-        e.w32(self.whirler + 0x2C, self.whirler_path)
-        e.w32(self.unit + 0x2C, self.unit_path)
-        e.w32(self.room + 0x74, self.unit)        # the room's first unit; its +0xe8 (next) stays 0
+        whirler = e.view("unit", self.whirler)
+        unit = e.view("unit", self.unit)
+        whirler.type = 0                          # unit type: a player
+        whirler.id = 1
+        unit.id = UNIT_ID
+        whirler.path = self.whirler_path
+        unit.path = self.unit_path
+        e.view("room", self.room).units = self.unit   # the room's first unit; its +0xe8 (next) stays 0
         e.w32(self.rooms, self.room)
 
         def room_list(engine):
@@ -93,10 +95,13 @@ class Rig:
         """1 when the pass's pick answers the unit, 0 when it answers none."""
         e = self.e
         whirler_x, whirler_y, unit_x, unit_y = case
-        e.w32(self.unit, unit_type)
+        e.view("unit", self.unit).type = unit_type
         for path, x, y in ((self.whirler_path, whirler_x, whirler_y), (self.unit_path, unit_x, unit_y)):
-            e.w32(path, x)
-            e.w32(path + 4, y)
+            view = e.view("path", path)
+            view.x = x >> 16
+            view.x_fraction = x & 0xFFFF
+            view.y = y >> 16
+            view.y_fraction = y & 0xFFFF
         picked = e.call(PICK, 0, 0, RADIUS, 3, 0xFFFFFFFF, 0, ecx=self.game, edx=self.whirler, require_return=True)
         if picked not in (0, self.unit):
             raise RuntimeError(f"pick answered {picked:#x}")
@@ -203,9 +208,12 @@ def ring_check(patches=()):
     centre = (1000 << 16) | 0x8000
     e = rig.e
     for path in (rig.whirler_path, rig.unit_path):
-        e.w32(path, centre)
-        e.w32(path + 4, centre)
-    e.w32(rig.unit, 1)
+        view = e.view("path", path)
+        view.x = centre >> 16
+        view.x_fraction = centre & 0xFFFF
+        view.y = centre >> 16
+        view.y_fraction = centre & 0xFFFF
+    e.view("unit", rig.unit).type = 1
     try:
         answers = [e.call(PICK, 0, 0, RADIUS, 3, last, 0, ecx=rig.game, edx=rig.whirler, require_return=True)
                    for last in (UNIT_ID - 1, UNIT_ID, UNIT_ID + 1)]
