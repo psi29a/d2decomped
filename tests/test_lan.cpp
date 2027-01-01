@@ -27,6 +27,8 @@ using net::lan::Bytes;
 
 namespace {
 
+auto random_port() -> std::uint16_t { return std::uint16_t(46000 + std::random_device{}() % 2000); }
+
 // Polls the host and every client until `done` says so, or about 3 s pass.
 template <class Done>
 auto pump(net::lan::Host& host, const std::vector<net::lan::Client*>& clients, std::vector<net::lan::Host::Event>& host_events,
@@ -88,8 +90,13 @@ int main() try {
         assert(!net::lan::decode_hello(std::span(bytes).first(bytes.size() - 1)));
     }
     // 4. Loopback: three clients join, commands arrive in order, each gets its own view; a fourth is turned away.
-    const auto port = std::uint16_t(46000 + std::random_device{}() % 2000);
+    auto port = random_port();
     auto host = net::lan::Host::listen(port, "127.0.0.1");
+    for (int tries = 1; !host && tries < 20; ++tries) {   // in use, or reserved by Windows
+        std::fprintf(stderr, "%s\n", host.error().c_str());
+        port = random_port();
+        host = net::lan::Host::listen(port, "127.0.0.1");
+    }
     assert(host);
     std::vector<net::lan::Client> clients;
     for (const char* name : { "Red", "Blue", "Green" }) {
