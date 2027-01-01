@@ -398,7 +398,13 @@ packet).
   0x23c at +0xb98). With the row's flag byte +4 & 4 (the mask byte at
   `0x6ce270`) it calls `FUN_004c6ac0`, else `FUN_004c6930`, both with
   ECX source, EDX target, then skill, the i16 at +4, u32 +0x10,
-  u32 +0x14, u8 +1.
+  u32 +0x14, u8 +1. The `FUN_004c6930` branch is verified against a model
+  (2026-12-29): it runs the record's cltprgfunc1 from the table at
+  `0x727ba8` on the source with the level, then the record's sound and
+  overlay fields while the source has a target, parks the packet's bytes in
+  the source's `+0x28`, restores it at the end and moves the source along its
+  path to the target point when there is no target. Run:
+  `tools/emu/unit_cast_remote.py --mutation-check`.
 - **0xa4** (`0x45d760`): the u16 at +1, if below the MonStats count (data
   tables +0xa80), goes to `FUN_0046f870(class, 0)` (a tail jump). That
   takes the class's MonStats2 row (MonStats +0x18; rows of 0x134 at
@@ -920,8 +926,11 @@ The ids apps/d2proxy flagged in a real game.exe client's session (table
 `0x7114d0`: handler, size):
 
 - **0x47 / 0x48 check equipment** (11; `0x45e2a0` / `0x45e2d0` →
-  `FUN_004c1bc0` / `FUN_004c1bf0`): +1 u8 unit type, +3 u32 unit id; both
-  run `FUN_004c1350` on that player: each of the 11 body slots' items is
+  `FUN_004c1bc0` / `FUN_004c1bf0`): +1 u8 unit type, +3 u32 unit id. The
+  0x48 handler's copy is verified against a model (2026-12-29):
+  `tools/emu/pkt48_check_equipment_handler.py` pins the eleven bytes and the
+  pointer handed over. Both
+  run `FUN_004c1350` on that player: each of the 11 body slots' items are
   checked against its requirements (`FUN_004c10e0`), item flag 0x4000 set
   or cleared (the red "can't use"), then the look is refreshed
   (`FUN_0046f950` / `FUN_00470610` for the own player, `FUN_004aff60` for

@@ -1909,7 +1909,7 @@ Getters and setters:
 - `FUN_00619f60` (ECX, fatal 0x286) returns `room1+0x74`; `FUN_00619f90` (ECX, EDX flag, fatal 0x2ad) returns `room1+0x1c` and stores 1 through `[room1+0x2c]` when the flag is nonzero; `FUN_0061a040` (ECX, EDX, fatal 0x2ce) stores EDX at +0x20.
 - `FUN_0061a330` (fatal 0x3a6) returns +0x18; `FUN_0061aa90` (fatal 0x550) returns +0x48; `FUN_0061aa60` (ECX, fatal 0x547) returns `[ecx+4]`; `FUN_0061ae80` (fatal 0x634) returns +8; `FUN_0061aac0` returns +0xc (null gives 0); `FUN_0061ab60` returns +0x34 & 4.
 - `FUN_0061a4d0` (fatal 0x42f) returns +0x34 & 2; `FUN_0061a510(room1, on)` (fatal 0x438) sets or clears that bit.
-- `FUN_0061af60(dungeon, fn)` (fatal 0x67f) stores the callback at +0x4c; `FUN_0061afa0(dungeon, v)` stores v at `+0x38 + 4*[+0x14]` and advances the byte index at +0x14 modulo 4 (null no-op).
+- `FUN_0061af60(dungeon, fn)` (fatal 0x67f) stores the callback at +0x4c; verified against a model (2026-12-28), run: `tools/emu/dungeon_set_callback.py --mutation-check`. `FUN_0061afa0(dungeon, v)` stores v at `+0x38 + 4*[+0x14]` and advances the byte index at +0x14 modulo 4 (null no-op).
 
 Wrappers (callee, then its arguments):
 
@@ -2076,7 +2076,8 @@ locals are popped but not compared).
   +0x8b) to four byte pointers. FUN_0066c040(act, id): the entry with that
   id on the act's +0x90 list (its +4), else the level record + 0x48; a zero id in
   the list is fatal 0x410. FUN_0066c0b0: the room's act; fatal 0x42b, 0x42c,
-  0x42d at each null.
+  0x42d at each null. Verified against a model (2026-12-28), run:
+  `tools/emu/drlg_room_act.py --mutation-check`.
 
 ## Drlg.cpp act and level helpers, run in the emulator
 
