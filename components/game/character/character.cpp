@@ -29,6 +29,14 @@
 
 namespace d2d::game {
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+Character::Character() = default;
+Character::Character(const Character&) = default;
+Character::Character(Character&&) noexcept = default;
+Character& Character::operator=(const Character&) = default;
+Character& Character::operator=(Character&&) noexcept = default;
+Character::~Character() = default;
+
 bool type_is(const GameData& game_data, const std::string& type, std::string_view want) {
     return d2d::rules::type_is(game_data.rules, type, want);
 }

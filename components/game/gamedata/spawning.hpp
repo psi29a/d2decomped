@@ -51,6 +51,13 @@ struct GroupRoom { std::uint32_t pre = 0, post = 0, rgn = 0; std::vector<std::ar
 // (the object seed, sunitproxy, quests) before the first room rolls on it.
 struct ObjectRooms;                                     // objgroups.cpp
 struct Spawning {
+    Spawning();
+    Spawning(const Spawning&);
+    Spawning(Spawning&&) noexcept;
+    Spawning& operator=(const Spawning&);
+    Spawning& operator=(Spawning&&) noexcept;
+    ~Spawning();
+
     // A level's tile that a later room of the level next door re-picked (FUN_0066e740 -> FUN_0066d820, on
     // the owner room's seed and DT1s): its cell (level-relative), layer, orientation after the merge, word,
     // the tile before and after (the owner level's DT1s), and the step (room_order) of the room that re-picked it.
@@ -65,6 +72,13 @@ struct Spawning {
         bool operator==(const Repick&) const = default;
     };
     struct LevelState {
+        LevelState();
+        LevelState(const LevelState&);
+        LevelState(LevelState&&) noexcept;
+        LevelState& operator=(const LevelState&);
+        LevelState& operator=(LevelState&&) noexcept;
+        ~LevelState();
+
         std::vector<d2d::rules::Spawn> spawns;             // every spawn so far, level-relative subtiles
         std::vector<int> spawn_slots;                      // by `spawns` index: where it landed in the level's monster list, -1 none
         std::vector<bool> rooms_up;                        // by Level::rooms index: its room1 made (and populated)

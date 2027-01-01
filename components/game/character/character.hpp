@@ -128,6 +128,13 @@ PanelStats panel_stats(const GameData& game_data, const d2d::d2s::Header& header
                        const std::vector<d2d::rules::PassiveStat>* passives = nullptr);
 
 struct Character {
+    Character();
+    Character(const Character&);
+    Character(Character&&) noexcept;
+    Character& operator=(const Character&);
+    Character& operator=(Character&&) noexcept;
+    ~Character();
+
     int character_class = -1;    // the save's class (0 Amazon .. 6 Assassin, d2s order), -1 none yet
     // Gear the in-game character wears: a loaded save's appearance bytes,
     // or unset for a fresh character (starting gear).

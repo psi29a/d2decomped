@@ -54,6 +54,15 @@
 
 namespace d2d::game {
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+Fight::Hero::Hero() = default;
+Fight::Hero::Hero(const Hero&) = default;
+Fight::Hero::Hero(Hero&&) noexcept = default;
+Fight::Hero& Fight::Hero::operator=(const Hero&) = default;
+Fight::Hero& Fight::Hero::operator=(Hero&&) noexcept = default;
+Fight::Hero::~Hero() = default;
+Fight::~Fight() = default;
+
 namespace {
 
 bool cstate_of(const GameData::StateSpell& spell, std::string_view name) {

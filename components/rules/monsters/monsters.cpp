@@ -23,6 +23,14 @@
 
 namespace d2d::rules {
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+MonType::MonType() = default;
+MonType::MonType(const MonType&) = default;
+MonType::MonType(MonType&&) noexcept = default;
+MonType& MonType::operator=(const MonType&) = default;
+MonType& MonType::operator=(MonType&&) noexcept = default;
+MonType::~MonType() = default;
+
 std::vector<Components> roll_components(const Components& choices, Rng& rng) {
     std::vector<int> varied;
     for (int layer = 0; layer < 16; ++layer) if (choices[std::size_t(layer)] > 1) varied.push_back(layer);
