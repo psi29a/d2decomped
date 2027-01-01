@@ -3199,8 +3199,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             near_foe.cursed = { monster.skill, lvl };
                 } else if (cast->srvdofunc == ServerDoFunction::kNova) {
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
-                    const int reach = ring == game_data.missiles.end() ? 0
-                        : ring->second.range + ring->second.lev_range * lvl + d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
+                    // FUN_005c9b50 adds calc1 to the velocity, not the range; no monster nova's row has one in 1.14d.
+                    const int reach = ring == game_data.missiles.end() ? 0 : ring->second.range + ring->second.lev_range * lvl;
                     for (int k = 0; k < 64; ++k) {
                         const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                         const std::size_t had = missiles.size();
