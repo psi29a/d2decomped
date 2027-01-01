@@ -106,8 +106,7 @@ import random
 import struct
 from pathlib import Path
 
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
-                               UC_X86_REG_EIP, UC_X86_REG_ESP)
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP
 
 import emu
 
@@ -273,7 +272,6 @@ class Rig:
 
     def __init__(self, exe):
         self.machine = emu.Emu(str(exe))
-        machine = self.machine
         self.live = None
         self.device_a = self.object([(0x64, 5, "lock"), (0x80, 2, "unlock")])
         self.device_b = self.object([(0x98, 3, "tail")])

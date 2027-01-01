@@ -179,7 +179,7 @@ def model(case, mutation=None):
         row = (arg2 + ((arg1 << 4) & MASK)) & MASK
     elif mutation == "row_stride_eight":
         row = (arg1 + ((arg2 << 3) & MASK)) & MASK
-    globals_after = (limit, base)
+    _globals_after = (limit, base)
     if base == 0:
         line = 0x80 if mutation == "null_base_line_wrong" else LINE_NULL_TABLE
         code = 0 if mutation == "exit_code_zero" else EXIT_CODE

@@ -199,7 +199,7 @@ def run(machine, case, rig):
     """One call; the observables are how it ended, EAX and the call log."""
     try:
         value = machine.call(FUNC, limit=LIMIT)
-    except Fatal as stop:
+    except Fatal:
         return ("fatal", None, list(rig.log))
     return ("call", wrap32(value), list(rig.log))
 

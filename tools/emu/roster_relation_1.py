@@ -184,7 +184,7 @@ def check(rig, seed, count, mutation=None):
     while len(cases) < count:
         cases.append(random_case(rng))
     for number, case in enumerate(cases):
-        answer = rig.rng.randrange(1, 1 << 32)
+        _answer = rig.rng.randrange(1, 1 << 32)
         esi = rig.rng.randrange(1, 1 << 32)
         got = rig.run(case, esi)
         want = model(case, esi, rig.record, mutation)
