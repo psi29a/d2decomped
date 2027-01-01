@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// The lightning at the Cairn Stones as they open (client do 24, components/game/client_shows.cpp) against game.exe's own
+// The lightning at the Cairn Stones as they open (client do 24, components/game/client/shows.cpp) against game.exe's own
 // FUN_004d4bb0 and FUN_004ce4b0 (cairn_stones_cases.inc: tools/emu/cairn_stones.py): each piece's row, spot, aim, height,
 // fall and frames, the stone remembered, the seeds after. d2d's missile stands off StoneAlpha, so it does here.
 
 #include <ai/units.hpp>
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>

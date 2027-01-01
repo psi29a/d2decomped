@@ -4,7 +4,6 @@
 #pragma once
 
 #include "ai/units.hpp"
-#include "level.hpp"
 
 #include <shake.hpp>
 
@@ -13,6 +12,8 @@
 #include <vector>
 
 namespace d2d::game {
+
+struct Level;
 
 // The screen as client do 2 (blood) tests it, in client px: its top left (FUN_0045afc0 / FUN_0045afd0), width and height (0x7a5220 / 0x7a521c).
 struct ClientView {

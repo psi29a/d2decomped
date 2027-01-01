@@ -31,6 +31,7 @@ Hooked (external world inputs and terminal missile delivery only):
 - 0x63e990 / 0x63e9f0 / 0x63edc0 / 0x451f80 / 0x554010 / 0x554de0 / 0x554200 / 0x64e260
 - 0x56ede0 (missile create), 0x5adf10 (bolt hit sink), 0x555600 (missile free), 0x571aa0 (effect packet)
 """
+# gaps-runs: 0056b3e0, 0056b770, 0056b7e0, 0056bd10, 005c8bc0, 005ca470, 005ca4d0, 006492a0
 import sys
 from dataclasses import dataclass
 

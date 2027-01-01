@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Oracle for client cast sight functions (components/game/fight/client_casts.cpp)
+"""Oracle for client cast sight functions (components/game/client/casts.cpp)
 against Game.exe 1.14d:
 - KIND_MIND_RING   (0): FUN_004f2790 (cltdo 8: cltmissilea + sub b + aurarange)
 - KIND_CURSE_RING  (1): FUN_004f3530 (cltdo 30: 0xbf + sub a + max(aurarange-3, 2))
@@ -15,6 +15,7 @@ against Game.exe 1.14d:
     uv run python client_casts.py --dump   # emit tests/client_casts_cases.inc
     uv run python client_casts.py --break  # prove mutant fails (exits non-zero)
 """
+# gaps-runs: 004f2790, 004f3530, 004f3810, 004f3870, 004f38d0, 004f3c80, 004f3ce0, 004f3e50, 004f4000
 import sys
 from ctypes import c_int32
 from dataclasses import dataclass

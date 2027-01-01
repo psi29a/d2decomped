@@ -115,7 +115,7 @@ callers take. The ones a d2d comment cites (`python3 tools/gaps.py` lists
 their status):
 
 - missiles (`missile_flight.hpp`, `rules/combat/missiles.hpp` / `.cpp`,
-  `client_sparks.hpp`): `FUN_00648460` (the path freed with the unit),
+  `client/sparks.hpp`): `FUN_00648460` (the path freed with the unit),
   `FUN_006486c0`, `FUN_006486d0` / `FUN_00648700` (MaxVel, Accel),
   `FUN_00648790` / `FUN_006487d0` (do 143's route), `FUN_00648f40` (the
   subtiles a frame crossed), `FUN_00649030` (a spark's direction held);

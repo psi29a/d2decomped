@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The shows a boss's death or a quest puts on (tools/emu/client_shows.py runs game.exe's): each draw on the missile's
 // client seed, in its order. A control is an unseen missile (CelFile null); its pieces find it by its client function.
-#include "client_shows.hpp"
+#include "client/shows.hpp"
 
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "level.hpp"
 #include "npc.hpp"
 
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <gamedata.hpp>
 #include <missiles.hpp>
 #include <motion.hpp>

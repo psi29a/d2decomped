@@ -1225,7 +1225,11 @@ Not traced here: Fade's stat 109 (`curse_resistance`) and stat 162
   without ammo (`FUN_0056c4e0`).
 - **The ammo** (`FUN_0056c4e0` / `FUN_0056c3f0`, players only): with a
   bow / crossbow (ItemTypes 27 / 35) the ammo or throwable in hand 4,
-  else hand 5; with any other weapon, the weapon itself. `FUN_0056c310`
+  else hand 5; with any other weapon, the weapon itself. The client's check
+  is `FUN_004c54f0` (yes with no weapon), and Attack's start `FUN_004c5f30`
+  asks it for a bow or crossbow (`FUN_0064f460`), else refuses a throwing
+  potion. V (`tools/emu/ammo_pick.py`, test_ammo_pick: one weapon at most).
+  `FUN_0056c310`
   takes 1 off its quantity (stat 70; `sub` then `jns`: below 0 it writes
   0, and INT_MIN wraps to INT_MAX and stays), queues the replenish timer
   (`FUN_00558580`, items.md), puts its durability (stat 0x48) back at the
@@ -1926,7 +1930,9 @@ Read in the disassembly (`Disasm 005c8c10 005c9000`) and run where marked
   (0x5c8d22), then +0x18 = 1. So a fresh start's first do makes none. For a
   player (unit type not 1) it then calls `FUN_00553c70(game, unit, 1)` and
   returns. A monster's sets +0x44 = 0xb00, files the next do two ticks on
-  while now < +0x18 and state 0xc is on, else ends (`FUN_005c8c10`).
+  while now < +0x18 and state 0xc is on, else ends (`FUN_005c8c10`). The do
+  has just written 1 to +0x18 (`FUN_00644560`), so it ends at once whatever
+  the start left there (`tools/emu/skill_do_bolts.py`).
 - **`FUN_00553c70(.., 1)`** takes the queued type-0 and type-1 events off,
   moves the mode's start (+0x44 >> 8) one tick later and files the
   animation's events again from there. Run: 6 ticks into a 14-frame mode
