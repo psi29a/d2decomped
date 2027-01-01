@@ -32,7 +32,8 @@ which feeds it its cursor cell and the unit `FUN_0056aa50` returned.
 
 The context, the holder and error cells and a tagged buffer are planted per
 case; every helper is hooked as a scripted black box: the record reader logs
-its registers and words while writing its planned position advance into its
+its registers, its words and the position it is handed while writing its
+planned position advance into its
 position slot and its out value into the out slot (both then show up through
 the holder and error cells, so a wrong frame or nstack cannot hide), the death
 test answers a planned value, and the stat pair logs the four words it
@@ -103,6 +104,7 @@ class Rig:
         """FUN_0056a7e0: ECX the context, EDX the unit; stack &pos, end, word, 0, out slot."""
         self.events.append(("read", current.mu.reg_read(UC_X86_REG_ECX),
                             current.mu.reg_read(UC_X86_REG_EDX),
+                            current.r32(current.arg(0)),
                             current.arg(1), current.arg(2), current.arg(3)))
         current.mu.mem_write(current.arg(0), dword(self.plan["pos_new"]))    # the advance
         current.mu.mem_write(current.arg(4), dword(self.plan["out_value"]))   # the out slot
@@ -180,7 +182,7 @@ def model(case, addrs, mutation=None):
             holder_word = position
         return done(0)
 
-    events.append(("read", addrs["context"], unit, addrs["end"], case["word"], 0))
+    events.append(("read", addrs["context"], unit, position, addrs["end"], case["word"], 0))
     if case["reader_answer"]:
         if not case["err_null"]:
             err_word = (position if mutation == "a7e0_failure_writes_cursor"
