@@ -4494,6 +4494,7 @@ address	name	evidence
 0063a910	grid_fill_rect	Fills a rectangle of a dword grid (row stride +8 bytes × 4, data +0xc) with a value. Only caller FUN_0063afd0 (unnamed-frontier.md)
 0063a970	inv_grid_unlink	unlinks item data +0x6c/+0x70 from a grid and clears its cells (Inventory.cpp 0x199)
 0063aaf0	inv_remove_item	clears item data +0x5c/+0x68/+0x69, inventory +0x20 or +0x28 count, wielded id +0x1c
+0063abd0	inv_make	Stdcall (pool, owner), ret 8: a zero pool with an owner takes the pool from the owner's +8; allocates 0x40 bytes through alloc_checked(".\INVENTORY\Inventory.cpp" line 0x22d) — null answers 0 — zeroes it, writes magic 0x1020304 at +0, the pool used at +4 and the owner at +8; with an owner stores the record at owner +0x60 and copies the owner's unit id (+0xc) to record +0x24. Seventeen callers (XrefsTo 2026-12-27; inventory.md:200). Verified with tools/emu/inv_make.py
 0063ac40	inv_free	frees grids, node lists and the 0x40-byte record (Inventory.cpp 0x261..0x27f)
 0063af20	inv_link_item	appends to inventory +0xc/+0x10 list, sets item data +0x5c
 0063af70	inv_grid_link	appends to a grid's +0/+4 list via item data +0x6c/+0x70
