@@ -35,6 +35,7 @@ constexpr int kZombie = 1, kTelekinesisId = 43;
 int main() try {
     d2d::test::TestData test;
     auto& skill = test.skill(kTelekinesisId, "Telekinesis");
+    skill.srvstfunc = d2d::rules::ServerStartFunction::kUnitInReach;   // Skills.txt srvstfunc 12, FUN_005c9030
     skill.srvdofunc = d2d::rules::ServerDoFunction::kTelekinesis;
     skill.anim = "SC";
     skill.in_town = true;

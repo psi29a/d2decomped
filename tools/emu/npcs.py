@@ -2,6 +2,7 @@
 """game.exe's town NPC think (MonAI Npc, FUN_005e7130) as the oracle.
 
     uv run python npcs.py <map seed> [thinks] [level]
+    uv run python npcs.py <map seed> --mutation-check     # the Vendor's branch, level 40
 
 `level` 1 (the camp, the default), 40, 75 or 103 (Lut Gholein, the docks, the fortress: the act is made for it
 as game.exe makes an act a player enters, FUN_0053ac70). Each unit thinks
@@ -20,11 +21,14 @@ again); a mode it set has ended by the next think. One line per NPC: its
 class, spot, unit seed and path (action:x,y), then the thinks' effects in
 turn, level subtiles; lines sorted (drlg-dump ... npcs prints the same).
 """
+# gaps-runs: FUN_0052d0f0 FUN_005e7130 FUN_005e7540 FUN_005e9e00 FUN_0061a180 FUN_0061b730
+# gaps-runs: FUN_005557d0 FUN_00555910
 import sys
 
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESP
 
+import branch_mutants
 import drlg
 import monsters
 import objgroups
@@ -110,5 +114,26 @@ def dump(e, seed, thinks=THINKS, lid=1):
     return "\n".join(sorted(out))
 
 
+def mutation_check(seed):
+    """A flipped branch in the Vendor think (FUN_005e9e00) must change Lut Gholein's lines."""
+    want = dump(drlg.boot(), seed, 80, 40)
+
+    def differs(_):
+        """Whether the flipped Vendor branch changes the town's lines."""
+        e = drlg.boot()
+        branch_mutants.flip(e, at[0])
+        return dump(e, seed, 80, 40) != want
+
+    probe = drlg.boot()
+    at = list(branch_mutants.branches(probe, 0x5e9e00, 82))
+    if not at or not differs(None):
+        print("mutant 005e9e00: none caught")
+        return 1
+    print(f"mutant 005e9e00 (bit 0 of {at[0]:08x} flipped): caught")
+    return 0
+
+
 if __name__ == "__main__":
+    if "--mutation-check" in sys.argv:
+        sys.exit(mutation_check(int(sys.argv[1], 0)))
     print(dump(drlg.boot(), int(sys.argv[1], 0), int(sys.argv[2]) if len(sys.argv) > 2 else THINKS, int(sys.argv[3]) if len(sys.argv) > 3 else 1))

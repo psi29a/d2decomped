@@ -290,7 +290,7 @@ struct Scene : GameData {
     // The town miniatures' cel files 1..3 (FUN_0045a2b0): Act2Map, Act4Map,
     // ExTnMap, and their "...S" for the mini map; [0] unused (MaxiMap above).
     std::array<d2d::dc6::Sprite, 4> automap_miniatures, automap_miniatures_small;
-    std::unordered_map<std::string, d2d::dcc::Sprite> missile_cels;   // a missile's CelFile DCC, by Missiles.txt row name
+    std::unordered_map<std::string, d2d::dcc::Sprite> missile_cels;   // by CelFile: the rows that name one share it
     std::array<d2d::dc6::Sprite, 4> rain_splash;       // UncompOverlays\Rain1..4 (Rain3 / 4 splash where drops fall)
     std::array<d2d::dc6::Sprite, 4> mud_bubble;        // UncompOverlays\bubble1..4 (bubble3 where a Mud level's water bubbles)
     d2d::dcc::Sprite npc_alert;                        // Overlay.txt npcalert: NPCSpeechBalloon.dcc
