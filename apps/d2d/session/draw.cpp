@@ -51,6 +51,7 @@
 #include <hover_box.hpp>
 #include <layer_effect.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <loading_screen.hpp>

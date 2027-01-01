@@ -20,6 +20,7 @@
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drlg.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>

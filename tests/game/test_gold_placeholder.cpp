@@ -10,6 +10,7 @@
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>  // IWYU pragma: keep (GameData::builder's type)
 #include <level_ids.hpp>
 #include <loot.hpp>
 #include <rules.hpp>
