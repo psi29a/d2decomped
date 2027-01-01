@@ -434,6 +434,18 @@ from the code, no oracle.
   its position: half a subtile before d2d's object cell, which holds the
   light's spot (measured live: the braziers and the waypoint's flames).
 
+Not every unit gets into the shadow pass. `FUN_004dd7c0` first asks
+`FUN_00464860` (a corpse, a ground item, an object with Objects.txt
+DrawUnder `+0x1b7 & 2`, or `& 1` in mode 2) and unit flag `+0xc4 &
+0x100000` (an object whose mode has OrderFlag 1: `FUN_004bc720`,
+`FUN_004bcf60`, and OrderFlag2 at OP's end in `FUN_004bcbb0`). Either one:
+`FUN_004dd600` puts the unit itself on the cell's floor list, where
+`FUN_004df510` draws it among the shadows, under every wall and standing
+unit, and it casts none. Else `FUN_004dcfa0` (the cell's units) and, with
+`+0xc8 & 0x80`, `FUN_004dd6e0` (the shadow). The rivers' water (River1..3,
+OrderFlag0 1, its COF layer's shadow byte set) is the first kind; casting
+their shadows drew a checkerboard over the bank (#1454).
+
 ## d2d
 
 - The grid is sized to the view plus the widest light, not 48 (bugs.md
@@ -460,6 +472,9 @@ from the code, no oracle.
   draws them (`FUN_004db090`: the COF layer record's shadow byte; per layer
   `FUN_004f6540` -> `FUN_00608d60`, `*dst = T0[*dst][0]`), so two layers
   over one pixel darken it twice.
+  An object with OrderFlag 1 in its mode (`lies_flat`) is drawn in that
+  pass itself, by cell, and casts none. Not ported: the DrawUnder, corpse
+  and ground item cases above.
 
 - Walls shadow the player's and objects' lights (`stamp_shadowed`, as
   `FUN_00474d70`: the rings, the blend toward the light, 16 behind a
