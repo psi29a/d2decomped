@@ -95,22 +95,30 @@ std::vector<std::pair<int, int>> offer_of(const World::Player& player) {
     return offer;
 }
 
-// The commands a player in a trade may still send (their items' moves are
-// asked further in trade_allows). game.exe refuses these by FUN_005678a0, in
+// A command that moves an item of the player's: none before the window is open.
+bool moves_item(const Command& command) {
+    return std::visit([](const auto& message) {
+        using T = std::decay_t<decltype(message)>;
+        return std::is_same_v<T, cmd::ToCursor> || std::is_same_v<T, cmd::ToGrid> || std::is_same_v<T, cmd::ToBody> || std::is_same_v<T, cmd::ToBelt>
+            || std::is_same_v<T, cmd::AutoBelt> || std::is_same_v<T, cmd::EquipFromBag> || std::is_same_v<T, cmd::Stack> || std::is_same_v<T, cmd::ScrollToBook>
+            || std::is_same_v<T, cmd::ToCube>;
+    }, command);
+}
+
+// The commands a player in a trade or a request may still send (their items'
+// moves are asked further in trade_allows). game.exe refuses these by FUN_005678a0, in
 // each handler: Drop (0x54ab40), DropGold (0x54c800), MercItem (0x54d430),
 // ObjectItem (0x54c380), UseItem (0x55e170), IdentifyWith (0x561ed0), UseBelt
 // (0x562390) and Socket (0x54b650); a pick-up and a talk by FUN_00535060. d2d
 // refuses the other NPC, object and waypoint commands with them.
 bool may_send(const Command& command) {
-    return std::visit([](const auto& message) {
+    return moves_item(command) || std::visit([](const auto& message) {
         using T = std::decay_t<decltype(message)>;
         return std::is_same_v<T, cmd::Move> || std::is_same_v<T, cmd::UseSkill> || std::is_same_v<T, cmd::Run> || std::is_same_v<T, cmd::Say>
             || std::is_same_v<T, cmd::Phrase> || std::is_same_v<T, cmd::PartyScreen> || std::is_same_v<T, cmd::StatPoint> || std::is_same_v<T, cmd::SkillPoint>
             || std::is_same_v<T, cmd::SelectSkill> || std::is_same_v<T, cmd::SwapWeapons> || std::is_same_v<T, cmd::UpdateQuests>
             || std::is_same_v<T, cmd::QuestWatched> || std::is_same_v<T, cmd::DismissEffect> || std::is_same_v<T, cmd::Chat> || std::is_same_v<T, cmd::CloseTrade>
-            || std::is_same_v<T, cmd::CloseStorage> || std::is_same_v<T, cmd::DoorHover> || std::is_same_v<T, cmd::ToCursor> || std::is_same_v<T, cmd::ToGrid>
-            || std::is_same_v<T, cmd::ToBody> || std::is_same_v<T, cmd::ToBelt> || std::is_same_v<T, cmd::AutoBelt> || std::is_same_v<T, cmd::EquipFromBag>
-            || std::is_same_v<T, cmd::Stack> || std::is_same_v<T, cmd::ScrollToBook> || std::is_same_v<T, cmd::ToCube>;
+            || std::is_same_v<T, cmd::CloseStorage> || std::is_same_v<T, cmd::DoorHover>;
     }, command);
 }
 
@@ -388,6 +396,8 @@ auto World::trade_lift(const d2d::d2s::Item* item) -> bool {
 // may_send lists; a skill that reads a scroll or tome (0x5be230), a belt
 // changed with something in it (FUN_00567840) and a move onto the stash's or
 // the Cube's grid not; an item lifted, or swapped into the hand, by trade_lift.
+// A charged item's cast goes on, and its charge comes back if the trade is
+// cancelled, as in game.exe (bugs.md 175).
 auto World::trade_allows(const Command& command) -> bool {
     if (!actor->trade.on()) return true;
     if (!may_send(command)) return false;
@@ -432,7 +442,7 @@ auto World::trade_allows(const Command& command) -> bool {
                 return trade_lift(&item);
         }
     }
-    return actor->trade.open();
+    return actor->trade.open() || !moves_item(command);
 }
 
 // The acting player's offer after a command, `before` what it was: any change
@@ -470,7 +480,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
 // once in reach (FUN_00548a50's retry), and a trade whose two can't go on
 // ends. game.exe ends one as a player dies or leaves (FUN_00568640), and its
 // client asks for the end once its player is out of town (FUN_004b8730). The
-// same level and the reach asked in are d2d's own (deviations.md 39).
+// same level and the reach asked in are d2d's own (deviations.md 41).
 auto World::trades_frame(std::uint32_t now_ms) -> void {
     Player& was = *actor;
     for (const auto& player : players) {

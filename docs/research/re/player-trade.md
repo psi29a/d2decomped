@@ -50,7 +50,16 @@ or drunk from the belt (`FUN_00562390`), a scroll or tome's skill
 (`FUN_005be230`), a filler (`FUN_0054b650`) and a Cube that isn't in the bags
 (`FUN_005628c0`). `FUN_00567840` keeps the worn belt on while it holds
 anything. A save made mid-trade writes the backup (`FUN_00531bb0` ->
-`FUN_005675e0`): what each had before.
+`FUN_005675e0`): what each had before. Two quest steps that take a party
+member's items leave one who trades theirs, by the same test: the Horadric
+Staff placed (`FUN_0059dbd0`) and the compelling orb broken (`FUN_005bb850`,
+unless their quest was done already). The Hellforge's (`FUN_005b5b00`) doesn't
+ask.
+
+A charged item's skill isn't refused: `FUN_005678a0` has no caller on its way
+(`FUN_00549ad0`, and the charge spent by `FUN_0056bec0` on the live item). A
+trade that ends early reads the items back as they were saved, so the charge
+comes back (bugs.md 175; d2d does the same).
 
 The lines are S->C 0x5a's events (`FUN_00566d90`, colour 0; the client's
 `FUN_0049eb10`): 8 the name and string 0xfcc, 9 string 0xfcf, 0xa string 0x1027.
@@ -65,7 +74,7 @@ The lines are S->C 0x5a's events (`FUN_00566d90`, colour 0; the client's
   0x454150 -> `FUN_004b90b0`). The server's button 8 leaves the accepts alone.
 - **Accept pressed again** sends 7 (`FUN_004b90b0`).
 
-## Where d2d differs (deviations.md 39)
+## Where d2d differs (deviations.md 41)
 
 The host takes both accepts back on every change of an offer, gold too. An
 accept carries the count of changes its window showed (`View::Trade::revision`)
@@ -73,7 +82,12 @@ and an older one does nothing. A trade also ends when the two aren't on one
 town's level or are 0x33 subtiles apart or more. Other commands to NPCs and
 objects, and a move onto the stash's or the Cube's grid, are refused while
 trading. Two players of one screen can't trade: it shows one player's window.
-Once a trade is done the host saves both characters.
+An offered item that a quest takes is a change of the offer too. Once a trade
+is done the host saves both characters, and tries again every 5 s what fails.
+The guest's file is written on the guest's machine, which tries again too but
+doesn't tell the host: if it can't write at all before its game ends, or the
+connection drops before the save arrives, its file is the one from before the
+trade, and an item it gave away is in both files.
 
 Not traced: the classic game's quest gate (`FUN_005b5810`), and what sets the
 item flag 0x1000 that `FUN_00567620` refuses.

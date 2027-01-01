@@ -13,7 +13,10 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <object_ids.hpp>
 #include <protocol.hpp>
+#include <quests.hpp>
+#include <quests_act3.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <state_hash.hpp>
@@ -179,22 +182,27 @@ bool over(const Game& game) {
 void asking(const GameData& data) {
     Game game(data);
     auto& [world, now, one, two] = game;
+    int told = 0;                                                // the last trade line, read once
     game.send(*one, cmd::TradeWith{ 99 });                       // no such player, and not oneself
     game.send(*one, cmd::TradeWith{ one->id });
     assert(over(game));
     two->storage_open = true;                                    // busy: a line, one a second at most
     game.send(*one, cmd::TradeWith{ two->id });
-    assert(over(game) && line(*one) == 8);
+    told = line(*one);
+    assert(over(game) && told == 8);
     game.send(*one, cmd::TradeWith{ two->id });
-    assert(line(*one) == 0);
+    told = line(*one);
+    assert(told == 0);
     now += 1001;
     game.send(*one, cmd::TradeWith{ two->id });
-    assert(line(*one) == 8);
+    told = line(*one);
+    assert(told == 8);
     two->storage_open = false;
     one->storage_open = true;                                    // a busy asker: nothing at all
     now += 1001;
     game.send(*one, cmd::TradeWith{ two->id });
-    assert(over(game) && line(*one) == 0);
+    told = line(*one);
+    assert(over(game) && told == 0);
     one->storage_open = false;
 
     game.press(*two, Button::answer);                            // an answer, an accept, gold with no trade
@@ -209,7 +217,8 @@ void asking(const GameData& data) {
     game.press(*two, Button::cancel);                            // declined: neither trades for 5 s
     assert(over(game));
     game.send(*one, cmd::TradeWith{ two->id });
-    assert(over(game) && line(*one) == 9);
+    told = line(*one);
+    assert(over(game) && told == 9);
     now += 5000;
     game.open();
     game.press(*one, Button::cancel);
@@ -303,7 +312,8 @@ void completing(const GameData& data) {
     game.press(*two, Button::cancel);
     assert(Whole(world) == before && item_of(*two, big));
     game.send(*one, cmd::TradeWith{ two->id });                  // 5 s before the next
-    assert(over(game) && line(*one) == 9);
+    const int told = line(*one);
+    assert(over(game) && told == 9);
 }
 
 // A refused exchange: both have all of it back, the window stays, the offers are empty.
@@ -432,7 +442,8 @@ void untrusted(const GameData& data) {
     game.open();
     static_cast<void>(line(*one));
     game.send(*one, cmd::ToCursor{ box });
-    assert(!one->held && line(*one) == 10);
+    const int told = line(*one);
+    assert(!one->held && told == 10);
     game.send(*one, cmd::ToCursor{ quest });
     assert(!one->held);
     game.send(*one, cmd::ToCursor{ inside });
@@ -485,6 +496,109 @@ void hashed(const GameData& data) {
     world.trades_done = 4;
     world.enter(character_named("New", 0));
     assert(over(game) && world.trades_done == 0 && !world.lead().trade.ended_at && !world.player_busy(world.lead()));
+}
+
+// While one asks the other, what moves no item goes on; items stay where they are.
+void pending(const GameData& data) {
+    Game game(data);
+    auto& [world, now, one, two] = game;
+    auto& third = world.join(character_named("Three", 0), true);
+    const auto heard = [](World::Player& player) {
+        return std::ranges::count_if(std::exchange(player.events, {}), [](const auto& event) {
+            const auto* said = std::get_if<ev::Message>(&event);
+            return said && said->kind == ev::Message::chat;
+        });
+    };
+    game.send(*one, cmd::TradeWith{ two->id });
+    for (World::Player* const side : { one, two }) {
+        side->character.stats.values[d2d::d2s::kStatPts] = 1;
+        game.send(*side, cmd::StatPoint{ 0 });
+        assert(side->character.stats.values[d2d::d2s::kStatPts] == 0);
+        game.send(*side, cmd::Say{ "hello" });
+        world.hand_out_announced();
+        const auto by_one = heard(*one), by_two = heard(*two), by_third = heard(third);
+        assert(by_one == 1 && by_two == 1 && by_third == 0);     // FUN_0054a420: not one outside the trade
+        const auto had = places(*side);
+        game.send(*side, cmd::ToCursor{ side->character.items[0].id });
+        game.send(*side, cmd::EquipFromBag{ side->character.items[0].id });
+        assert(!side->held && places(*side) == had && side->trade.on());
+    }
+    const float from = one->player.x;
+    game.send(*one, cmd::Move{ from + 1, one->player.y, true });
+    game.tick(5);
+    assert(one->player.x > from && one->trade.state == State::asking);
+}
+
+// A charge spent in a trade that's cancelled comes back, as game.exe has it (bugs.md 175); one in a trade done doesn't.
+void charges(const GameData& data) {
+    for (const bool done : { false, true }) {
+        Game game(data);
+        auto& [world, now, one, two] = game;
+        const int wand = one->character.items[1].id;
+        one->character.items[1].props = { d2d::d2s::ItemProp{ .stat = d2d::d2s::kChargedSkill, .param = 56 << 6 | 1, .value = 5 << 8 | 3 } };
+        game.open();
+        const bool spent = use_charge(one->character.items, { .item = wand, .skill = 56, .level = 1 });
+        assert(spent && item_of(*one, wand)->props[0].value == (5 << 8 | 2));
+        if (done) { game.accept(*one); game.accept(*two); }
+        else game.press(*one, Button::cancel);
+        assert(over(game) && item_of(*one, wand)->props[0].value == (5 << 8 | (done ? 2 : 3)));
+    }
+}
+
+// Quests that take a party member's items: not a trader's (FUN_005678a0) for the staff and the orb. One that takes an
+// offered item all the same (the Hellforge) takes back the accept given for it.
+void quest_takes(const GameData& data) {
+    for (const bool orb : { false, true })
+        for (const bool trading : { true, false }) {
+            auto town = data.town;
+            Game game(data);
+            auto& [world, now, one, two] = game;
+            town.id = orb ? d2d::rules::level_ids::kKurastDocks : d2d::rules::level_ids::kLutGholein;
+            auto& object = town.npcs.emplace_back();
+            object.root = "objects";
+            object.operate_fn = orb ? d2d::rules::operate_fn::kCompellingOrb : d2d::rules::operate_fn::kOrifice;
+            auto& third = world.join(character_named("Three", 0), true);
+            world.level = &town;
+            one->party = two->party = third.party = 1;
+            const char* const part = orb ? "qey" : "hst";
+            const int id = game.give(*one, part, 5, 0);
+            if (trading) {
+                game.open();
+                game.offer(*one, id);
+                game.press(*two, Button::gold, 100);
+                game.accept(*two);
+            }
+            world.act_as(third);
+            if (orb) {
+                game.give(third, d2d::rules::KhalimQuest::kWillCode, 0, 0);
+                third.character.items.back().location = item_location::kEquipped;
+                third.character.items.back().slot = d2d::d2s::body_location::kRightArm;
+                for (int hit = 0; hit < 2; ++hit) { world.act_as(third); world.operate(0, now); }
+            } else {
+                d2d::d2s::Item staff;
+                staff.id = 9000; staff.code = "hst";
+                third.held = std::move(staff);
+                world.operated[{ &town, 0 }] = now;
+                world.object_item(cmd::ObjectItem{ 0, 9000, true }, now);
+            }
+            const auto& bits = one->character.header.quests[0];
+            assert(d2d::rules::quest::bit(bits, orb ? 0x12 : 10, 0) && d2d::rules::quest::bit(bits, orb ? 0x12 : 10, 13));
+            assert((item_of(*one, id) != nullptr) == trading);
+            if (trading) assert(one->trade.open() && two->trade.state == State::accepted && item_of(*one, id)->panel == item_panel::kTrade);
+        }
+    Game game(data);
+    auto& [world, now, one, two] = game;
+    const int id = game.give(*one, "qst", 5, 0);
+    game.open();
+    game.offer(*one, id);
+    game.press(*two, Button::gold, 100);
+    game.accept(*two);
+    world.act_as(*one);
+    world.take_carried("qst");
+    assert(!item_of(*one, id) && two->trade.state == State::open && two->trade.locked_until);
+    game.accept(*one);
+    game.accept(*two);
+    assert(world.trades_done == 0 && two->character.stats.values[d2d::d2s::kGold] == 300);
 }
 
 // The commands' wire form, and what isn't one.
@@ -562,6 +676,9 @@ int main() try {
     endings(made.data);
     untrusted(made.data);
     saving(made.data);
+    pending(made.data);
+    charges(made.data);
+    quest_takes(made.data);
     hashed(made.data);
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP (the written save): no d2data.mpq (D2_MPQ_DIR)"); return 0; }
