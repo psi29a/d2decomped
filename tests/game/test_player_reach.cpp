@@ -8,8 +8,10 @@
 //
 // `--player-reach CASES` prints, per case `id px py mx my msize mwalk range nwalls [x y word]...`
 // (subtiles; `word` the collision word of a wall subtile), `id swing`: 1 when engage started the
-// swing, 0 when it asked to walk on. `--player-hit CASES` prints `id landed` for the blow. The
-// cases are tools/emu/player_reach.py's; diff against its `game` and `hit` output.
+// swing, 0 when it asked to walk on. `--player-hit CASES` prints `id landed` for the blow, and
+// `--whirl-hit CASES` for the blow of a Whirlwind pass from the player's spot (Fight::move_event; do 76
+// asks FUN_00622c40(player, monster, 1) after its pick: tools/emu/whirlwind_melee_gate.py). The
+// cases are tools/emu/player_reach.py's; diff against its `game` and `hit` output and the gate's.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -127,24 +129,29 @@ int main(int argc, char** argv) try {
     };
     assert(find_weapon());
     const d2d::d2s::Item weapon_copy = *find_weapon();
+    const auto whirlwind = data->skills.by_name.find("Whirlwind");
+    assert(whirlwind != data->skills.by_name.end());
+    const auto* whirl_row = data->skills.get(whirlwind->second);
+    assert(whirl_row);
     const int width = level.ds1.width() * 5;
 
-    // One case through the real Fight: {the swing started, the blow landed}, {-1, -1} for a size or range
-    // the tables have no row for.
-    const auto run_case = [&](const std::string& line, int& id) -> std::pair<int, int> {
+    // One case through the real Fight: {the swing started, the blow landed, a Whirlwind pass's blow landed},
+    // {-1, -1, -1} for a size or range the tables have no row for.
+    struct Answers { int start, hit, whirl; };
+    const auto run_case = [&](const std::string& line, int& id) -> Answers {
         std::istringstream fields(line);
         int player_x, player_y, mon_x, mon_y, size, walk, range, walls;
-        if (!(fields >> id >> player_x >> player_y >> mon_x >> mon_y >> size >> walk >> range >> walls)) { id = -1; return { -1, -1 }; }
+        if (!(fields >> id >> player_x >> player_y >> mon_x >> mon_y >> size >> walk >> range >> walls)) { id = -1; return { -1, -1, -1 }; }
         for (int y = 0; y < 64; ++y)
             for (int x = 0; x < 64; ++x) level.walk[std::size_t(y) * std::size_t(width) + std::size_t(x)] = 0;
         // Bounded so a malformed line can't run the loop away or write off the 64 x 64 corner the cases use.
         walls = std::clamp(walls, 0, 64 * 64);
         for (int k = 0; k < walls; ++k) {
             int x = 0, y = 0, word = 0;
-            if (!(fields >> x >> y >> word) || x < 0 || y < 0 || x >= 64 || y >= 64) { id = -1; return { -1, -1 }; }
+            if (!(fields >> x >> y >> word) || x < 0 || y < 0 || x >= 64 || y >= 64) { id = -1; return { -1, -1, -1 }; }
             level.walk[std::size_t(y) * std::size_t(width) + std::size_t(x)] = std::uint16_t(word);
         }
-        if (!monster_of_size.contains(size) || !weapon_of_range.contains(range)) return { -1, -1 };
+        if (!monster_of_size.contains(size) || !weapon_of_range.contains(range)) return { -1, -1, -1 };
         auto* weapon = find_weapon();
         if (!weapon) { actor.character.items.push_back(weapon_copy); weapon = &actor.character.items.back(); }
         *weapon = weapon_copy;
@@ -171,28 +178,41 @@ int main(int argc, char** argv) try {
             fight.hit(1000);
             landed = fight.monsters[0].hit_points < 50000;
         }
-        return { started, landed ? 1 : 0 };
+        // A Whirlwind pass's first strike from the player's spot, no unit struck before it (last id -1), as
+        // often as its to-hit may miss.
+        place();
+        actor.swing_skill = whirlwind->second;
+        bool whirled = false;
+        for (int attempt = 0; attempt < 100 && !whirled; ++attempt) {
+            actor.attack_mon = actor.attack_player = -1;
+            actor.whirl_begun = actor.whirl_left = false;
+            actor.whirl_next = 0;
+            fight.move_event(*whirl_row, 1000);
+            whirled = fight.monsters[0].hit_points < 50000;
+        }
+        actor.swing_skill = 0;
+        return { started, landed ? 1 : 0, whirled ? 1 : 0 };
     };
 
-    if (argc > 2 && (std::string_view(argv[1]) == "--player-reach" || std::string_view(argv[1]) == "--player-hit")) {
-        const bool hit_mode = std::string_view(argv[1]) == "--player-hit";
+    if (argc > 2 && (std::string_view(argv[1]) == "--player-reach" || std::string_view(argv[1]) == "--player-hit" || std::string_view(argv[1]) == "--whirl-hit")) {
+        const std::string_view mode = argv[1];
         std::ifstream cases(argv[2]);
         if (!cases) { std::fprintf(stderr, "player-reach: cannot open %s\n", argv[2]); return 1; }
         std::string line;
         while (std::getline(cases, line)) {
             int id = 0;
-            const auto [started, landed] = run_case(line, id);
+            const auto [started, landed, whirled] = run_case(line, id);
             if (id < 0) continue;
-            std::printf("%d %d\n", id, hit_mode ? landed : started);
+            std::printf("%d %d\n", id, mode == "--whirl-hit" ? whirled : mode == "--player-hit" ? landed : started);
         }
         return 0;
     }
 
-    if (argc > 1) { std::fprintf(stderr, "usage: test_player_reach [--player-reach CASES | --player-hit CASES]\n"); return 1; }
+    if (argc > 1) { std::fprintf(stderr, "usage: test_player_reach [--player-reach CASES | --player-hit CASES | --whirl-hit CASES]\n"); return 1; }
     // game.exe's answers for the pins (V run, tools/emu/player_reach.py).
     for (const auto& pin : kPins) {
         int id = 0;
-        const auto [started, landed] = run_case(pin.line, id);
+        const auto [started, landed, whirled] = run_case(pin.line, id);
         if (started != pin.start || landed != pin.hit) {
             std::fprintf(stderr, "pin %d: swing %d (game.exe %d), blow %d (game.exe %d)\n", id, started, pin.start, landed, pin.hit);
             return 1;
