@@ -7,7 +7,7 @@ r"""hireable_state_refresh against game.exe (FUN_00493430).
 
 # gaps-runs: 00493430
 
-FUN_00493430 (0x493430..0x4934a7, 120 bytes). UI/Hireables.cpp's frontier
+FUN_00493430 (0x493430..0x4934a9, 122 bytes). UI/Hireables.cpp's frontier
 (ui-hireables-frontier.md's family; the hireling pet-list type 7 lookup and
 client_unit_find are the same pair FUN_004934d0 uses). One stack word the
 state block; RET 4:
@@ -170,6 +170,7 @@ def verify(rig, case):
     want_log, want_eax, (want_flag, want_second) = plan(full)
     machine.w32(MODE_GLOBAL, full[0])
     machine.w32(PLAYER_GLOBAL, PLAYER)
+    machine.mu.mem_write(rig.state, bytes([0xA5]) * STATE_SIZE)
     rig.log = []
     rig.break_answer = full[3]
     rig.find_answer = full[1]
@@ -267,11 +268,12 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     pe_check = PeCheck(exe)
+    rig = Rig(exe)
 
     made = 0
     for case in FIXED:
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"fixed case failed: {err}") from None
         made += 1
@@ -279,7 +281,7 @@ def main():
     while made < args.count:
         case = make_case(rng)
         try:
-            run_case(exe, case)
+            run_case(exe, case, rig=rig)
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed}): {err}") from None
         made += 1
