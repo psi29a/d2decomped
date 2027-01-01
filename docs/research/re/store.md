@@ -588,6 +588,12 @@ else rare.
   count >> 5 past 1000 ms, >> 4 past 2000, >> 2 past 3000, and (ms held
   >> 11) x the count past 4096. d2d counts its frames drawn the same
   (`GoldBox::draws`, `ClientSession::update`).
+- Hover words are drawn last: `FUN_004886c0` only keeps them
+  (`FUN_00502280`), and `FUN_00503000` paints them near the frame's end
+  (char-panel.md "Hover texts"), over the gold line and the close buttons.
+  The refusal box is drawn with the panels' NPC menu, over the panels'
+  buttons. d2d: `KeptHover`; it leaves the hover out while the mouse is on
+  a menu's box (whether game.exe does is not traced).
 - A button's hover (`FUN_004886c0`): box x .. x + 0x2d by 432..474, the
   string centred on x = 80 + the button table's x, bottom 440. Repair
   all's string 0x276f ("Repair all equipment: %d") takes the total

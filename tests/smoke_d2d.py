@@ -13,6 +13,7 @@ Skips when the MPQ dir isn't reachable, like the other asset tests.
 import os, re, shutil, struct, subprocess, sys, tempfile, time
 
 import devctl_client
+import screen_pixels
 
 d2d = sys.argv[1]
 data = os.environ.get("D2_MPQ_DIR") or os.path.expanduser("~/Workspace/private/diablo2")
@@ -293,8 +294,31 @@ try:
         cmd("key Escape"); frames()
 
         held_near("Charsi")                      # she stands at the forge
-        cmd("key Escape"); frames()
-        assert state()["menu"] == "0"
+
+        # What's drawn over what at a store (issue #1457): hover words go over the gold line, which game.exe draws
+        # first (FUN_004886c0 keeps them, FUN_00503000 draws last), a refused buy's box over the close button.
+        def shot(name):
+            """The frame shown, as rows of pixels."""
+            path = os.path.join(home, name + ".png")
+            cmd(f"screenshot {path}")
+            return screen_pixels.read(path)
+        cmd("debug stat 14 0"); cmd("debug stat 15 123456789"); frames(2)
+        pick("trade/repair"); frames(6)
+        cmd("move 600 200"); frames(4)
+        plain = shot("store")
+        cmd("move 205 460"); frames(4)          # the Buy button, its words over the stash's number
+        share = screen_pixels.changed(plain, shot("hover"), (180, 422, 222, 436), 150)
+        assert share > 0.3, f"the gold line is drawn over the Buy button's words ({share:.0%} of it changed)"
+        cmd("debug stat 15 0"); cmd("move 480 445"); frames(4)   # the box opens here, over the inventory's close
+        plain = shot("inventory")
+        cmd("cmd buy 0"); frames(10)            # the open tab's first item, with no gold
+        assert state()["menu"] != "0", "the buy wasn't refused"
+        share = screen_pixels.changed(plain, shot("refused"), (420, 448, 448, 474), 60)
+        assert share > 0.5, f"the close button is drawn over the refused box ({share:.0%} of it changed)"
+        cmd("key Escape"); frames()             # the box
+        cmd("key Escape"); frames()             # the store
+        assert state()["menu"] == "0" and state()["store"] == "-1", state()
+        cmd("debug stat 15 1000000"); frames(2)
 
         # Gamble at Gheed: a rolled item lands in the inventory.
         cmd("debug clearinv"); frames(2)        # room for it, whatever the save carries

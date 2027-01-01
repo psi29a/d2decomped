@@ -91,6 +91,7 @@ std::array<int, 4> store_button_frames(const Store& store) {
     return { 2, 4, repair ? 6 : 0, repair ? 18 : 10 };
 }
 
+// The store panel (FUN_00488400) with its buttons' and stock's hover words (FUN_004886c0), which go to `kept` when set.
 void draw_store(const Canvas& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
                 const std::vector<d2d::d2s::Item>* items, int panel_x, KeptHover* kept) {
     if (store.npc < 0) return;
@@ -133,7 +134,9 @@ void draw_store(const Canvas& framebuffer, const Scene& scene, const Store& stor
             const auto found = text.find("%d");
             if (found != text.npos) text.replace(found, 2, std::to_string(items ? d2d::rules::repair_all_cost(scene.rules, store, *items) : 0));
         }
-        draw_hover_text(framebuffer, scene, { { std::move(text), kTextWhite } }, tip_x, tip_x, panel_at_y(380), panel_at_y(380));
+        // FUN_004886c0 only keeps the words (FUN_00502280): the gold line and the close buttons go under them.
+        if (kept) *kept = KeptHover{ { { std::move(text), kTextWhite } }, tip_x, tip_x, panel_at_y(380), panel_at_y(380) };
+        else draw_hover_text(framebuffer, scene, { { std::move(text), kTextWhite } }, tip_x, tip_x, panel_at_y(380), panel_at_y(380));
         break;
     }
     // Stock, Monster2 grid.

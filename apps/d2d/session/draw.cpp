@@ -492,7 +492,25 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         std::vector<GlobeText> globe_texts;   // the globes' texts, drawn after the level buttons as FUN_00498120 is
         KeptHover item_tip;                 // the inventory's / stash's / cube's hovered item, drawn as late
         SkillTreeTip tree_tip;              // and the skill tree's
+        // The panels' close buttons, part of their panels: drawn before a menu's box and the HUD go over them.
+        const auto draw_closes = [&] {
+            if (scene->store_buttons.frames_per_direction() <= 11) return;
+            const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
+            const auto lay = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
+            if (inv_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, inv_close_down ? 11 : 10), pal, lay.panel_x + 0x12, lay.panel_y + 416);
+            if (char_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, char_close_down ? 11 : 10), pal, panel_dx() + 0x80, panel_dy() + 420);
+            if (stash_open && !cube_open) {
+                const auto spot = d2d::client::stash_close(character.expansion, panel_dx(), panel_foot());
+                blit_at_anchor(framebuffer, scene->store_buttons.frame(0, stash_close_down ? 11 : 10), pal, spot.left, spot.bottom);
+            }
+            if (cube_open) {
+                const auto spot = d2d::client::cube_close(panel_dx(), panel_foot());
+                blit_at_anchor(framebuffer, scene->store_buttons.frame(0, cube_close_down ? 11 : 10), pal, spot.left, spot.bottom);
+            }
+        };
+        // What render_ingame draws between the side panels and a menu's box: the skill tree, then the close buttons.
         const std::function<void()> draw_tree = [&] {
+            draw_closes();
             if (!tree_open) return;
             draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, d2d::game::attribute_totals(character), tip_env(),
                             skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, tree_right(), &tree_tip);
@@ -595,20 +613,6 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                 const auto feet = Perspective(ui_width()).at(body.x - cam_x, body.y - cam_y);
                 draw_raise_aura(framebuffer, feet.x, feet.y, body.raised, frame_ms);
             }
-        if (scene->store_buttons.frames_per_direction() > 11) {     // the close buttons, over their panels
-            const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-            const auto lay = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
-            if (inv_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, inv_close_down ? 11 : 10), pal, lay.panel_x + 0x12, lay.panel_y + 416);
-            if (char_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, char_close_down ? 11 : 10), pal, panel_dx() + 0x80, panel_dy() + 420);
-            if (stash_open && !cube_open) {
-                const auto spot = d2d::client::stash_close(character.expansion, panel_dx(), panel_foot());
-                blit_at_anchor(framebuffer, scene->store_buttons.frame(0, stash_close_down ? 11 : 10), pal, spot.left, spot.bottom);
-            }
-            if (cube_open) {
-                const auto spot = d2d::client::cube_close(panel_dx(), panel_foot());
-                blit_at_anchor(framebuffer, scene->store_buttons.frame(0, cube_close_down ? 11 : 10), pal, spot.left, spot.bottom);
-            }
-        }
         // A level's "entering" art for 2 s after a change, none for the game's
         // first (FUN_00455510): its frames side by side, centred at W/2 - 1,
         // bottom at H/2 - 140, in text colour 1, red (FUN_00502680's shift); the Den's / the Tower's quest art while that
@@ -707,7 +711,11 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
         draw_globe_texts(framebuffer, *scene, globe_texts);   // FUN_00498120, after the buttons and the mini-panel, before FUN_00503000
-        if (!pad_tips) draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
+        // Over the panels' gold and close buttons and the stash (FUN_00503000), but nothing under a menu's box
+        // shows through it (the store's after a refused buy).
+        const bool under_menu = npc_menu.npc >= 0 && mouse.x >= npc_menu.x && mouse.x < npc_menu.x + npc_menu.box_width
+                             && mouse.y >= npc_menu.y && mouse.y < npc_menu.y + npc_menu.box_height;
+        if (!pad_tips && !under_menu) draw_kept_hover(framebuffer, *scene, item_tip);
         draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
