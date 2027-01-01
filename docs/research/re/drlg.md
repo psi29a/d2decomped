@@ -2076,7 +2076,8 @@ locals are popped but not compared).
   +0x8b) to four byte pointers. FUN_0066c040(act, id): the entry with that
   id on the act's +0x90 list (its +4), else the level record + 0x48; a zero id in
   the list is fatal 0x410. FUN_0066c0b0: the room's act; fatal 0x42b, 0x42c,
-  0x42d at each null.
+  0x42d at each null. Verified against a model (2026-12-28), run:
+  `tools/emu/drlg_room_act.py --mutation-check`.
 
 ## Drlg.cpp act and level helpers, run in the emulator
 
