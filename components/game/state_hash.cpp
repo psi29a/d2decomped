@@ -696,7 +696,7 @@ StateHash hash_state(const game::World& world, const game::GameData& data, std::
         // timers and flags of the World that the quest records and the acts above feed
         out.b(world.afterglow_made); out.i(world.afterglow_in); out.b(world.afterglow_due); out.t(world.bridge_check); out.b(world.cow_portal_opened);
         out.t(world.tyrael_at); out.f(world.baal_fell.first); out.f(world.baal_fell.second); out.i(world.ubers_dead);
-        out.t(world.statues_at); out.i(world.statues_back_in); out.b(world.statues_back_due); out.b(world.rite_died); out.i(world.betrayal_log_in);
+        for (const auto wakes_at : world.statues_at) out.t(wakes_at); out.i(world.statues_back_in); out.b(world.statues_back_due); out.b(world.rite_died); out.i(world.betrayal_log_in);
         out.t(world.anya_think_ms); out.u(world.cages_seen); out.t(world.fana_at); out.b(world.thaw_due); out.level(world.fana.first); out.i(world.fana.second);
         out.b(world.nihlathak_made); out.b(world.nihlathak_refused); out.i(world.izual_ghost_in); out.b(world.izual_ghost_due); out.level(world.izual_level);
         out.t(world.diablo_dead_at); out.b(world.fortress_warp_done); out.b(world.last_portal_made); out.b(world.game_closed);

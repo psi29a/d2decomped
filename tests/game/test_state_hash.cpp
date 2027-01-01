@@ -713,7 +713,7 @@ int main() try {
     add("world.den_log_in", "game", [](auto& wld, auto&) { return bump(wld.den_log_in); });
     add("world.bridge_check", "game", [](auto& wld, auto&) { return bump(wld.bridge_check); });
     add("world.tyrael_at", "game", [](auto& wld, auto&) { return bump(wld.tyrael_at); });
-    add("world.statues_at", "game", [](auto& wld, auto&) { return bump(wld.statues_at); });
+    add("world.statues_at", "game", [](auto& wld, auto&) { return bump(wld.statues_at[1]); });
     add("world.anya_think_ms", "game", [](auto& wld, auto&) { return bump(wld.anya_think_ms); });
     add("world.fana_at", "game", [](auto& wld, auto&) { return bump(wld.fana_at); });
     add("world.diablo_dead_at", "game", [](auto& wld, auto&) { return bump(wld.diablo_dead_at); });

@@ -70,7 +70,7 @@ auto World::act5_join() -> void {
         anya_think_ms = 0;
         rite = {};
         rite.join(quests());
-        statues_at = 0;
+        statues_at = {};
         statues_back_in = 0;
         statues_back_due = false;
         rite_died = false;
@@ -212,7 +212,7 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         }
         if (betrayal.said(quests(), hc_idx, message_string)) act5_chain();
         if (rite.said(quests(), hc_idx, message_string, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty()))
-            statues_at = now + d2d::rules::RiteQuest::kWakeFrames * kTickMs;
+            statues_at.fill(now + d2d::rules::RiteQuest::kWakeFrames * kTickMs);
         d2d::rules::EveQuest::said(quests(), hc_idx, message_string);
     }
 
@@ -634,20 +634,20 @@ auto World::rite_update(std::uint32_t now_ms) -> void {
                 if (const auto state = doors.find({ level, statue }); state != doors.end() && state->second.mode == 1
                     && now_ms - state->second.when >= std::uint32_t(level->npcs[std::size_t(statue)].op_frames) * kTickMs)
                     state->second = Door{ 2, now_ms };
-        if (statues_at && now_ms >= statues_at) {
-            statues_at = 0;
-            for (int which = 0; which < 3; ++which) {
-                const int statue = object_index(d2d::rules::RiteQuest::kStatues[std::size_t(which)]);
-                if (statue >= int(level->npcs.size())) continue;
-                const int super = rite.statue_due(which);
-                if (super < 0) continue;
-                if (!seal_boss(*level, super, subtile(level->npcs[std::size_t(statue)].x), subtile(level->npcs[std::size_t(statue)].y))) {
-                    statues_at = now_ms + kBossAgainFrames * kTickMs;
-                    continue;
-                }
-                rite.statue_wakes(which);
-                doors[{ level, statue }] = Door{ 4, now_ms };
+        for (int which = 0; which < 3; ++which) {
+            auto& wakes_at = statues_at[std::size_t(which)];
+            if (!wakes_at || now_ms < wakes_at) continue;
+            wakes_at = 0;
+            const int statue = object_index(d2d::rules::RiteQuest::kStatues[std::size_t(which)]);
+            if (statue >= int(level->npcs.size())) continue;
+            const int super = rite.statue_due(which);
+            if (super < 0) continue;
+            if (!seal_boss(*level, super, subtile(level->npcs[std::size_t(statue)].x), subtile(level->npcs[std::size_t(statue)].y))) {
+                wakes_at = now_ms + kBossAgainFrames * kTickMs;
+                continue;
             }
+            rite.statue_wakes(which);
+            doors[{ level, statue }] = Door{ 4, now_ms };
         }
         for (auto& monster : fight.monsters)
             if (std::ranges::any_of(d2d::rules::RiteQuest::kAncients, [&](int ancient) { return monster.type == int(game_data->mon_bin[std::size_t(ancient)]); }))
@@ -666,7 +666,7 @@ auto World::rite_put_back(std::uint32_t now_ms) -> void {
             if (std::ranges::any_of(d2d::rules::RiteQuest::kAncients, [&](int ancient) { return monster.type == int(game_data->mon_bin[std::size_t(ancient)]); })) monster.gone = true;
         for (const int object_id : { 474, 475, 476, d2d::rules::RiteQuest::kAltar })
             if (const int found = object_index(object_id); found < int(level->npcs.size())) doors[{ level, found }] = Door{ 0, now_ms };
-        statues_at = 0;
+        statues_at = {};
         statues_back_in = 0;
         statues_back_due = false;
         d2d::log::info("Rite of Passage: the Ancients go back to sleep");
@@ -745,7 +745,7 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
             if (hosted_quests) return true;
             if (rite.altar(quests())) {
                 doors[{ level, npc_index }] = Door{ 1, now_ms };
-                statues_at = now_ms + d2d::rules::RiteQuest::kWakeFrames * kTickMs;
+                statues_at.fill(now_ms + d2d::rules::RiteQuest::kWakeFrames * kTickMs);
                 d2d::log::info("Rite of Passage: the Ancients speak");
             }
             return true;

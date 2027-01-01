@@ -113,7 +113,7 @@ int main() try {
         };
         world->fight.monsters.clear();
         for (const int statue : statues) fill(data, *world, summit->npcs[std::size_t(statue)].x, summit->npcs[std::size_t(statue)].y, 18);   // radius 5: rings to 15
-        world->statues_at = now;
+        world->statues_at.fill(now);
         for (int ask = 0; ask < 3; ++ask, now += kAgain) world->rite_update(now);
         check(standing() == 0 && woken() == 0 && world->rite.made == 0, "the Ancients crowded out three times: none, no statue woken");
         world->fight.monsters.clear();
@@ -132,7 +132,24 @@ int main() try {
         check(standing() == 3 && woken() == 3 && world->rite.made == 3, "all free: all three, once each");
         now += kAgain;
         world->rite_update(now);
-        check(standing() == 3 && world->statues_at == 0, "no more after that");
+        check(standing() == 3 && world->statues_at == std::array<std::uint32_t, 3>{}, "no more after that");
+        // Each statue has its own event 7: one whose Ancient came and fell isn't asked again with those still waiting.
+        world->rite.made = world->rite.alive = 0;
+        world->rite.statue_mode = {};
+        world->doors.clear();
+        world->fight.monsters.clear();
+        for (const int statue : { statues[1], statues[2] }) fill(data, *world, summit->npcs[std::size_t(statue)].x, summit->npcs[std::size_t(statue)].y, 18);
+        std::erase_if(world->fight.monsters, [&](const Monster& monster) { return std::abs(float(monster.unit.x) - first.x) < 1.1f && std::abs(float(monster.unit.y) - first.y) < 1.1f; });
+        world->statues_at.fill(now += kAgain);
+        world->rite_update(now);
+        check(count_super(*world, Rite::kSuperuniques[0]) == 1 && world->rite.made < 3, "the first statue's Ancient made, not all");
+        world->fight.monsters.clear();                         // he falls, and his statue comes back
+        world->rite.statue_mode[0] = 2;
+        world->doors[{ summit, statues[0] }] = { 2, now };
+        const int others = 3 - world->rite.made;
+        now += kAgain;
+        world->rite_update(now);
+        check(count_super(*world, Rite::kSuperuniques[0]) == 0 && standing() == others && world->rite.made == 3, "the others come, he doesn't come twice");
     }
     {
         const auto* sanctuary = data.level(d2d::rules::level_ids::kChaosSanctuary);
