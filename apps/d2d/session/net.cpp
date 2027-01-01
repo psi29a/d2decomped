@@ -15,8 +15,8 @@
 #include "ui.hpp"
 
 #include <ai/units.hpp>
-#include <client_ask.hpp>
-#include <client_missiles.hpp>
+#include <client/ask.hpp>
+#include <client/missiles.hpp>
 #include <colour_text.hpp>
 #include <combat.hpp>
 #include <compcode.hpp>

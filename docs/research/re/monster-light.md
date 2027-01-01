@@ -34,5 +34,6 @@ light of 7 in its place: the row's colour, or a champion's from three draws. The
 rows, the Fallen's torch (6) and two slingers' potions (1).
 
 A started skill's cltmissile lights its caster too (`FUN_004c5680`, from 1 up to the row's Light) till its do
-(`FUN_004c6680`): `Fight::cast_light`. A player's next command puts it out too (`FUN_00461250`, 0x461260); a monster unit's
+(`FUN_004c6680`): `Fight::cast_light`. The radius and colour are checked by `tools/emu/cast_light.py`
+(every Light byte; 18 and up is 18, FUN_00474290) and test_cast_light; the frames of the growth aren't. A player's next command puts it out too (`FUN_00461250`, 0x461260); a monster unit's
 (`FUN_004aff60`) doesn't, so one cut short stays lit through its plain actions till its next skill's do or lit start.

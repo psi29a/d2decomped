@@ -6,7 +6,8 @@ name: Cache cleanup
 # a PR or a tag are never read again once it's closed or released:
 #   a PR closing   - delete what that PR's runs saved
 #   main's CI done - keep the newest of each kind on main, drop the rest
-#   daily          - the same, and whatever tag runs saved
+#   hourly         - the same, and whatever tag runs saved. CodeQL saves
+#                    ~0.5 GB for each push to main, often after CI's event.
 # Nothing is checked out: pull_request_target runs no PR code, it only needs
 # the write token a fork's pull_request event wouldn't get.
 on:
@@ -17,14 +18,16 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
   actions: write
 
+# A waiting run is replaced by the next one in its group, so each closed PR
+# has its own: several merged in a row all get cleaned up.
 concurrency:
-  group: cache-cleanup
+  group: cache-cleanup-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 
 jobs:

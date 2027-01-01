@@ -11,6 +11,7 @@
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <item_events.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <state_hash.hpp>
 #include <world.hpp>

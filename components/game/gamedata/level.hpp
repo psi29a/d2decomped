@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One level (Levels.txt row) as built: its DS1, DT1s, walk grid and units; the
-// level builder and what builds, lays and seeds a level. The drlg, ds1 and dt1
-// headers come with it: include it only where levels are built or walked.
+// One level (Levels.txt row) as built: its DS1, DT1s, walk grid and units, and
+// what lays and seeds it (level_builder.hpp makes it). The drlg, ds1 and dt1
+// headers come with it: a file that only names Level declares it instead.
 #pragma once
 
 #include "gamedata.hpp"
@@ -15,36 +15,29 @@
 #include <light_colour.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
-#include <mpq.hpp>
 #include <outdoor.hpp>
-#include <outdoor_data.hpp>
 #include <pops.hpp>
+#include <room_tiles.hpp>
 #include <rules.hpp>
 #include <tile_pick.hpp>
 #include <txt.hpp>
 #include <units.hpp>
 
 #include <array>
-#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <filesystem>
 #include <functional>
-#include <future>
-#include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
-#include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
+
+namespace d2d::drlg { struct OutdoorAssets; }
 
 namespace d2d::game {
 
@@ -380,30 +373,6 @@ struct Level {
     mutable int trap_kind = -1;
 };
 
-// Levels.txt cmon1..4 / cpct1..4 / camt1..4 of one row (FUN_0046c460 reads them at record +0xcc).
-template <class Text> std::array<Level::Critter, 4> level_critters(const d2d::rules::Monsters& monsters, Text&& text) {
-    std::array<Level::Critter, 4> out{};
-    for (std::size_t slot = 0; slot < out.size(); ++slot) {
-        const std::string id(text("cmon" + std::to_string(slot + 1)));
-        out[slot] = { id.empty() ? -1 : monsters.row(id), std::atoi(std::string(text("cpct" + std::to_string(slot + 1))).c_str()),
-                      std::atoi(std::string(text("camt" + std::to_string(slot + 1))).c_str()) };
-    }
-    return out;
-}
-
-// The level builder (GameData::builder): one build at a time, on its own MPQ
-// handles and its own DRLG tables (the generator caches DT1 heads in them).
-struct GameData::LevelBuilder {
-    std::mutex mutex;                                       // held for a whole build; `mpqs` and `act1` are its
-    std::optional<d2d::mpq::Stack> mpqs;
-    std::unique_ptr<d2d::drlg::OutdoorAssets> act1;     // the act's DRLG tables (load_scene's, handed over)
-    // What load_npcs read that a build needs: objects.txt (and its rows by
-    // Id), Levels.txt, SoundEnviron.txt.
-    d2d::txt::Table objects, levels, sound_env;
-    std::unordered_map<std::string, std::size_t> obj_row;
-    std::map<int, std::future<std::unique_ptr<Level>>> jobs;   // the main thread's: builds under way
-};
-
 // A preset level's (no generated rooms.
 // `assets`: any generated level's (the presets' rows and DS1s).
 std::vector<d2d::drlg::BuiltRoom> preset_rooms(const GameData& game_data, const Level& level, const d2d::drlg::OutdoorAssets& assets);
@@ -441,10 +410,6 @@ void finish_level(Level& level);
 [[nodiscard]] inline bool in_town(const Level* level) { return level && d2d::rules::level_ids::is_town(level->id); }
 // A town's spawn spots from its DS1 specials: Level::start, portal_spot.
 void find_spawn_spots(Level& level);
-LevelDt1s load_level_dt1s(const GameData& game_data, Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets);
-std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets, const LevelDt1s& dt1s,
-                            const std::vector<d2d::drlg::Outdoor::RoomSeed>& made, const std::vector<d2d::drlg::PlainRoom>& plain,
-                            std::vector<std::string>& notes);
 void relevel(Level& level, const std::vector<std::size_t>& came_up, const GameData* game_data = nullptr, Spawning* spawning = nullptr);
 
 // The near list of the room holding (x, y) cells: each (level, room index) in game.exe's order; empty outside
@@ -465,15 +430,11 @@ int level_monster(const GameData& game_data, const Level& level, int row);
 // holds the point, else the first of its near list that does, any level
 // (FUN_00463740); its Logicals rect's id, a whole room's 1; 0 when none.
 std::uint32_t area_id_at(const GameData& game_data, const Level& level, float from_x, float from_y, float x, float y);
-bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, Level& level);
-bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, Level& level, std::size_t row);
-std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBuilder& builder, int id);
 // The Act 1 camp's rooms with their seeds, as drlg-dump has them (GameData::town keeps none):
 // empty while the builder's busy (try again), or with no Act 1 tables.
 std::optional<std::vector<d2d::drlg::Outdoor::RoomSeed>> camp_room_seeds(const GameData& game_data);
 // The camp's rooms' room1 seeds by room_rects index (preset_room1_seeds), `came_up` first; nullopt while the builder's busy.
 std::optional<std::vector<std::uint32_t>> camp_room1_seeds(const GameData& game_data, const std::vector<std::size_t>& came_up);
-void place_objects(const GameData& game_data, GameData::LevelBuilder& builder, Level& level);
 // Room `index` of `level` coming into play.
 d2d::rules::Rng room_objects(const GameData& game_data, Spawning& spawning, const Level& level, std::size_t index);
 // A champion, or a unique and its minions, of MonStats row `row` at a random spot of room `index`, where `fits`
@@ -485,24 +446,6 @@ std::vector<std::uint16_t> object_collision(const Spawning& spawning, const Leve
 // Every room of the level that populates has (the objrgn record's +4 reaching it).
 bool every_room_populated(const Spawning& spawning, const Level& level);
 void install_level(const GameData& game_data, int id, std::unique_ptr<Level> level);
-std::unique_ptr<Level> finish_job(std::future<std::unique_ptr<Level>>& job, int id);
 void want_nearby(const GameData& game_data, const Level& level);
-
-// The acts' layouts (GameData::layouts): where each act's levels sit, in act tiles, and the
-// miniature towns' DT1 heads. Behind a pointer in GameData, so a file that doesn't build
-// levels needn't parse drlg.
-struct ActLayouts {
-    std::vector<d2d::drlg::Placed> act1_layout;        // where act 1's levels sit (act tiles)
-    std::vector<d2d::drlg::Placed> act2_layout;        // act 2's (its own act tiles: the acts overlap)
-    d2d::drlg::Act3Layout act3_layout;                 // act 3's, and its jungle's cells
-    std::vector<d2d::drlg::Placed> act4_layout;        // act 4's
-    std::vector<d2d::drlg::Placed> act5_layout;        // act 5's
-    // The prest_automap levels but the miniature towns (level_ids::kMiniatureTowns): their
-    // LvlTypes row's DT1 heads (drlg load_room_dt1s, in the builder's act1
-    // tables), so preset_rooms picks their tiles as game.exe (FUN_0066d820).
-    std::map<int, d2d::drlg::RoomDt1s> prest_automap_dt1s;
-    // The layout level `id`'s act placed it in (empty for acts not laid out).
-    [[nodiscard]] const std::vector<d2d::drlg::Placed>& layout_of(int id) const;
-};
 
 }  // namespace d2d::game

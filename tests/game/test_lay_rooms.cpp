@@ -14,6 +14,7 @@
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 
 #include <algorithm>

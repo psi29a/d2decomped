@@ -18,7 +18,6 @@
 #include <mon_equip.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>

@@ -17,6 +17,7 @@
 #include <gamedata.hpp>
 #include <lan.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>  // IWYU pragma: keep (GameData::builder's type)
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <protocol.hpp>

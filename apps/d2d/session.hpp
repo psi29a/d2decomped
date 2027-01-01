@@ -55,8 +55,8 @@
 #include <ambient_dip.hpp>
 #include <births.hpp>
 #include <chat_history.hpp>
-#include <client_missiles.hpp>
-#include <client_sparks.hpp>
+#include <client/missiles.hpp>
+#include <client/sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
 #include <flight.hpp>

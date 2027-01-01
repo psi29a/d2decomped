@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// A player's casts lay what only a client shows (components/game/fight/client_casts.cpp), on the real tables: a curse's
+// A player's casts lay what only a client shows (components/game/client/casts.cpp), on the real tables: a curse's
 // ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame,
 // Shiver Armor's ice and Blaze's fires; and a monster's breath. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
 

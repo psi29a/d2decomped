@@ -1,7 +1,7 @@
 # Client cast sight functions verified against game.exe 1.14d
 
 Checks for issue #1271 covering client-side cast sight helpers in
-`components/game/fight/client_casts.cpp`. Entries in the table below are in
+`components/game/client/casts.cpp`. Entries in the table below are in
 address order.
 
 | Address | Function | Oracle | Test | Notes |

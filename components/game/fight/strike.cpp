@@ -2458,13 +2458,15 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 break;
             }
             // Telekinesis (do 21, FUN_005c98f0): the knockback first, seed % 100 < Param2 (FUN_004efc20),
-            // then the record, on the monster.
+            // then the record, on the monster. A corpse cast at (dead as the action frame comes) still takes
+            // both rolls on the caster's seed: the do asks only that it's hostile (0x5c998b), which a converted one isn't.
             case ServerDoFunction::kTelekinesis:
-                if (actor->attack_mon >= 0 && monsters[std::size_t(actor->attack_mon)].alive()) {
+                if (actor->attack_mon >= 0 && !monsters[std::size_t(actor->attack_mon)].gone && monsters[std::size_t(actor->attack_mon)].align != 2) {
+                    const auto monster_index = std::size_t(actor->attack_mon);
                     const bool knockback = int(seed(100)) < skill.par[1];
-                    auto blow = d2d::rules::missile_blow(damage, target_of(std::size_t(actor->attack_mon)), pierce(), seed);
+                    auto blow = d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed);
                     blow.knockback = knockback;
-                    land(std::size_t(actor->attack_mon), blow, true, now_ms, striker_of(caster));
+                    if (monsters[monster_index].alive()) land(monster_index, blow, true, now_ms, striker_of(caster));
                 }
                 break;
             // Curses (do 30, FUN_005c37c0; 61 Confuse, FUN_005c3f20): the
@@ -2888,12 +2890,13 @@ auto Fight::charge_do(std::uint32_t at_ms, bool path_ended) -> void {
 // weapon and the node's flag 0x2000 is set; a usable weapon, else FUN_0063c9b0's first usable one in hand) on: its attack frames (FUN_0062a710:
 // the item's own IAS and WSM, not the player's) banded by whirlwind_gap, 10 with no weapon; from the time it
 // was due, or from now when that's past. It strikes twice when both hands' components are melee weapons
-// (FUN_005d92d0: ItemTypes 0x2e, usable or not; rules::two_melee), else once. Each strike's blow swings the
+// (FUN_005d92d0: ItemTypes 0x2e, usable or not; rules::two_melee), else once. A classic game has no timer
+// (FUN_005d9320 returns 1 when game +0x70 is 0): one strike on every event. Each strike's blow swings the
 // weapon the same pick names then. After each strike, and on a pass that finds no unit (it stops there), the
 // flag flips (0x5d978c): the hands alternate strike by strike across the passes, the gap with them.
 auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         if (skill.srvdofunc == ServerDoFunction::kWhirlwind) {
-            if (now_ms < actor->whirl_next) return;
+            if (game_expansion && now_ms < actor->whirl_next) return;
             const bool two_class = actor->character.character_class == d2d::d2s::kBarbarian
                                    || actor->character.character_class == d2d::d2s::kAssassin;   // FUN_006235a0
             // FUN_00535bc0 runs again for each strike: a strike's hit can use up or break an item (out_of_ammo,
@@ -2905,10 +2908,10 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             };
             const bool dual = d2d::rules::two_melee(d2d::rules::worn_items(game_data->rules, actor->character.items));
             int strikes = 1;
-            if (!actor->whirl_begun) {
+            if (game_expansion && !actor->whirl_begun) {
                 actor->whirl_begun = true;
                 actor->whirl_next = now_ms + 4 * 40;
-            } else {
+            } else if (game_expansion) {                            // classic leaves whirl_next: it marks the whirl (uninterruptable)
                 const auto* weapon = picked();
                 const auto gap = std::uint32_t(weapon ? d2d::rules::whirlwind_gap(weapon_attack_frames(*game_data, *weapon, actor->character.character_class)) : 10) * 40;
                 actor->whirl_next = actor->whirl_next + gap < now_ms ? now_ms + gap : actor->whirl_next + gap;

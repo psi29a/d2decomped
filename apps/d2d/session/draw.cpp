@@ -39,7 +39,7 @@
 #include "ui.hpp"
 
 #include <ammo_alert.hpp>
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -51,6 +51,7 @@
 #include <hover_box.hpp>
 #include <layer_effect.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <loading_screen.hpp>

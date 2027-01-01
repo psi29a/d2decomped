@@ -207,12 +207,12 @@ those are what the 3D modes add.
 | `+0x60` | `FUN_004f6670` | Perspective: the view's centre, from `FUN_00476bc0` (the player's spot plus the screen shake). 3D only | `0x510330` `ret` |
 | `+0x64` | `FUN_004f6760` | Perspective: project a point (10 callers, among them the unit draw `FUN_00471620`, overlays `FUN_0046e300`, the Alt labels `FUN_004c0810` and the 3D floor path). 3D only | `0x510340` `ret 0xc` |
 | `+0x68` | `FUN_004f67c0` | Perspective: project, and set the size of the next sprites (Glide `DAT_00880b64`, 0x100 full size), from `FUN_004c9060`, `FUN_004c9990`, `FUN_004dc7b0`. 3D only | `0x510350` `ret 0x10` |
-| `+0x6c` | `FUN_004f6830` | Perspective: size back to 0x100, from `FUN_004dc7b0`. 3D only | `0x510360` `ret` |
+| `+0x6c` | `FUN_004f6830` | Perspective: size back to 0x100, from `FUN_004dc7b0`. 3D only: the renderer id at `0x7c8cb0` outside 4..7 raises the internal error on line 0xa8, a zero at `0x72da48` raises it on 0xa9, and then the driver object's `+0x6c` pointer is tail-jumped with that pointer in ECX (renderer_scale_reset.py) | `0x510360` `ret` |
 | `+0x70` | `FUN_004f63d0` | Set the palette (256 entries, kept at `0x7c9378`) | `0x510160` |
 | `+0x74` | `FUN_004f6410` | Install the PL2 tables (0x48 pointers; tools/emu/cof_effects.py) | `0x5102d0` |
 | `+0x78` | `FUN_004f6430` | The environment's RGB (`FUN_0061c0b0`), each frame from `FUN_0044c990` while the window is active (`FUN_004f6070` 0). 3D only | `0x510320` `ret 4` |
 | `+0x7c` | `FUN_004f68e0` | Floor / roof tile (gdi-driver.md) | `0x5132c0` |
-| `+0x80` | `FUN_004f6450` | A unit's cel, from `FUN_00470ec0` | `0x512410` |
+| `+0x80` | `FUN_004f6450` | A unit's cel, from `FUN_00470ec0`. **Verified**: `tools/emu/renderer_unit_cel.py` runs that thunk's forwarding of the seven dwords — the first in ECX, the second in EDX, five on the stack in order, the driver cleaning them (`ret 0x14`) — into the slot | `0x512410` |
 | `+0x84` | `FUN_004f6480` | A cel in a draw mode | `0x511fb0` |
 | `+0x88` | `FUN_004f64b0` | A cel through a colour table (the fonts) | `0x5120a0` |
 | `+0x8c` | `FUN_004f64e0` | A cel through a draw mode's table, only when arg 5 isn't 0 (callers `FUN_00496f80`, `FUN_00497110`, `FUN_00501df0`) | `0x5121a0` |
@@ -311,6 +311,12 @@ what is game logic:
   the rest through `FUN_004f6760`'s projection. Glide's projection
   (`0x50dd60`, `FUN_0050de10`) measures from the centre `+0x60` set, in
   16.16 fixed point, through a 0x2000-entry table at `DAT_00880b6c`.
+  `FUN_004f66e0` (`renderer_perspective_in_range`) guards the projection
+  callers: it gives 0 unless both stack arguments lie within 0x320000 of the
+  centre pair `DAT_007c977c` / `DAT_007c9778` (signed compares, the bounds
+  inclusive, a difference of 0x80000000 passing), asserting on modes 4..7 and
+  perspective on as the `+0x60` slot does
+  (`tools/emu/renderer_perspective_in_range.py`).
   [bugs.md](bugs.md) #38 is about the view shift that comes with it.
   d2d: `rules/world/perspective.cpp` and `render/perspective.cpp`, on the GPU
   renderers ("The camera" below).
@@ -713,7 +719,7 @@ The three inits are called from `FUN_006b3080`, the frees from
 | — | `FUN_006bad70` | `FUN_006bb390` | Release one slot (owner's 16-bit `+4`; floor `+0x42`) |
 | `FUN_006ba830` | `FUN_006badc0` | `FUN_006bb3e0` | Free: fatal for a null header (0x71 / 0x60) or used slots with no array (0x74 / 0x63); releases both objects of every slot, evicts all with EDX, frees the array, zeroes the header |
 | `FUN_006ba920` | `FUN_006baf00` | `FUN_006bb520` | Get a slot. Texture: as `FUN_0050ed10`. Subtile and floor: take a free one; when none, evict used heads (the owner's `+4` / `+0x42` cleared) while all are used, move the free head to the used tail and repeat while that slot's `+0` is −1 (a null free head is read through) |
-| — | `FUN_006bba00` | `FUN_006bb870` | Bind: as Glide's (fatal 0x1ef, 0x1fc / 0x1fd; floor 0x191, 0x19c / 0x19d, 0 without blocks), but the pixels go through a staging object: lock (vtable `+100`, flags 0x21; fatal 0x20b / 0x1ad without flag bit 3 back), decode, unlock (`+0x80`), copy to the slot's texture (`+0x14`, or `FUN_006b38a0` when `DAT_0096f3a8` has 0x400), then the device's `+0x98(0, texture)` |
+| — | `FUN_006bba00` | `FUN_006bb870` | Bind: as Glide's (fatal 0x1ef, 0x1fc / 0x1fd; floor 0x191, 0x19c / 0x19d, 0 without blocks), but the pixels go through a staging object: lock (vtable `+100`, flags 0x21; fatal 0x20b / 0x1ad without flag bit 3 back), decode, unlock (`+0x80`), copy to the slot's texture (`+0x14`, or `FUN_006b38a0` when `DAT_0096f3a8` has 0x400), then the device's `+0x98(0, texture)`; `tools/emu/smack_floor_bind.py` runs it |
 | — | `FUN_006bb6b0` | `FUN_006bb720` | Decode: subtile as `FUN_0050f910`; floor as `FUN_0050f980` but 16-bit through the palette `DAT_0096fa80`, at the locked pitch, and without the null checks |
 
 Around the pools: `FUN_006bb5e0`, from `FUN_006b4fd0` (`0x6b550b`),

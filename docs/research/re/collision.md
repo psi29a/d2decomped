@@ -2597,7 +2597,7 @@ three row fields (`+0x1e`, `+0x20`, `+0x22`) `andycontrol0`'s own write-up
 `FUN_004cea00` and `FUN_004b9a00`'s own bodies beyond what's cited above,
 and what the `6`/`0x14` second argument means to `FUN_004cea00`.
 
-d2d: `andariel_burns` (client_shows.cpp) does `FUN_004ce850`'s work and calls
+d2d: `andariel_burns` (client/shows.cpp) does `FUN_004ce850`'s work and calls
 for the floor fires and the roof (`test_client_shows`).
 
 Re-check: `python3 tools/ghidra/fn.py 004ce530 004ce850 004cecc0
@@ -2893,7 +2893,7 @@ record's `+0x1e` field and the same progress value — a frame or intensity
 pick for Andariel's death-effect decal, not traced further.
 
 Not traced: `record->+0x96`'s own meaning beyond "a bound used past
-EAX == 0x55", and `FUN_004ce850`'s own use of the returned index. d2d: it is `andariel_burns`'s `size` (client_shows.cpp, `test_client_shows`);
+EAX == 0x55", and `FUN_004ce850`'s own use of the returned index. d2d: it is `andariel_burns`'s `size` (client/shows.cpp, `test_client_shows`);
 `shake.hpp` has the screen shake and quake loop.
 
 Re-check: `python3 tools/ghidra/fn.py 004cc950 004d5310`; disassemble
@@ -3641,7 +3641,7 @@ is null.
   unit (mouse `+4`, type 0) with no confirmed target (`0x4648f0`): mode 2
   or 6 calls `FUN_00461840` with x (`+0xc`, ECX), y (`+0x10`, EAX) and stack
   1; mode 3 calls it with stack 3; other modes do nothing. Caller:
-  `0x462b40`.
+  `0x462b40` (oracle `tools/emu/held_walk_resend.py`).
 - `FUN_00463810` (fastcall ECX unit): for a monster (type 1) with unit data,
   returns the data field at `+0x2c` (a name pointer); else null. Caller
   `0x464a60`.
@@ -3713,7 +3713,7 @@ is null.
   player-data pointer (`+0x14`) whose `+0x154` equals 0x13; then `+0x158`
   must equal the first argument and `+0x15c` the second. The unit-type 0
   test is also what gates the two reads, so the decompile's `if (false)`
-  branch is an artefact. Only caller `FUN_00461dc0`.
+  branch is an artefact. Only caller `FUN_00461dc0`. Verified `pending_interact_is.py`.
 - `FUN_00462920`: stores 0 to the word at `0x7a5264`; caller `0044efa0`.
 
 d2d: `git grep` for these addresses in `components/` and `apps/` finds
@@ -4960,7 +4960,7 @@ Re-check: `python3 tools/ghidra/fn.py 004cddb0 004cf500`; disassemble
   TargetX is set to the counter minus 1 (`FUN_0064a710`) and its owner reset to the
   unit just hit (`FUN_0064a400`). Both return 1.
 
-d2d: `FUN_004cf640` is `ice_burst` (client_missiles.cpp); `FUN_004cf800` is the
+d2d: `FUN_004cf640` is `ice_burst` (client/missiles.cpp); `FUN_004cf800` is the
 server's hit 12's hop (`Fight::skill_missile_hits`), run for both. Both are
 kinds of `tools/emu/client_missiles.py`. Not traced: `FUN_004c5eb0`'s filter bit meaning for `0x88583`,
 the tail of `004cf800` past `004cf990` (read by decompile only: counter, owner,
