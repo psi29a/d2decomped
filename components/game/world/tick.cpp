@@ -735,6 +735,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         };
         open_barricades();
         if (monsters_about()) fight.crowd(crowd);   // the monsters around the player
+        else fight.crowd_pets(crowd);
         loot.standing = &crowd;                // FUN_00555da0: this level's 0x1000 / 0x2000
         drop_wirt_gold(now_ms);
         // Dead: the death plays out, then Resurrect respawns in camp; a
@@ -1051,6 +1052,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
                 if (level->npcs[i].root != "objects" && !npc_states[i].hidden) crowd.units.push_back(&npc_states[i]);
             if (monsters_about()) fight.crowd(crowd);
+            else fight.crowd_pets(crowd);
         }
         leash(before);
         // The world goes on with the player dead (game.exe runs the rooms

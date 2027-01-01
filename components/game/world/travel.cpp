@@ -694,6 +694,7 @@ auto World::crowd_now() -> Crowd {
                     if (pet.monster.alive() && pet.where == level) crowd.units.push_back(&pet.monster.unit);
         }
         if (fight.mon_level == level) fight.crowd(crowd);
+        else fight.crowd_pets(crowd);
         return crowd;
     }
 

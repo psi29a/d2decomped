@@ -444,9 +444,15 @@ auto Fight::crowd(Crowd& crowd_out) -> void {
                 crowd_out.held.emplace_back(&monster.landing_mark, &monster.leaping);   // its landing while it leaps (FUN_005d9d50), one taken this frame too
                 crowd_out.held.emplace_back(&monster.landing_mark, &monster.nesting);
             }
-        for (auto& pet : actor->pets)                                 // pets stand in the way too (Bone Wall)
-            if (pet.monster.alive() && pet.where == level) crowd_out.units.push_back(&pet.monster.unit);
+        crowd_pets(crowd_out);                                        // pets stand in the way too (Bone Wall)
         for (auto* hero : heroes) crowd_out.held.emplace_back(&hero->landing_mark, &hero->landing_held);
+    }
+
+// The acting player's pets on the level: in a town too, whose crowd has no monsters. Each is stamped where it stands
+// (FUN_00648c30 from FUN_00574cc0, FUN_0064ea90 as it steps), whatever the level.
+auto Fight::crowd_pets(Crowd& crowd_out) -> void {
+        for (auto& pet : actor->pets)
+            if (pet.monster.alive() && pet.where == level) crowd_out.units.push_back(&pet.monster.unit);
     }
 
 // The same about (x, y): the monsters within 12 of it and every hero's pets on the level (FUN_0064d870's
