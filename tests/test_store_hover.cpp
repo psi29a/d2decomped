@@ -6,12 +6,14 @@
 // bottom on the item's top (0x721e40), or under it (0x721e48) with no room above; and whether it would lie over a
 // menu's box. Made-up item and no font: the places alone.
 #include "common.hpp"
+#include "input/pad_glyph.hpp"
 #include "items/items.hpp"
 #include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
 #include "panels/store.hpp"
 #include "render/canvas.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <d2s_items.hpp>
