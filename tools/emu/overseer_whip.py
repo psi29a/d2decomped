@@ -7,6 +7,7 @@
 Runs real Game.exe FUN_005d1f70, FUN_005d1e10, FUN_006510c0 (TransLvl), FUN_0054da60
 (NextInClass chain walk), and FUN_0045c390 (seed roll) unhooked.
 """
+# gaps-runs: 0x5d1f70 0x5d1e10 0x6510c0 0x54da60 0x45c390
 import random
 import struct
 import sys

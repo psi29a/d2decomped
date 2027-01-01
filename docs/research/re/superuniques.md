@@ -94,7 +94,8 @@ radius lies inside it (`FUN_0065a6b0`); otherwise the near rooms, and
 those rooms is missed. Within one room the draws run newest first
 (`FUN_0065ac70` walks that room's unit list from its head). Checked by `test_quest_death_rooms` and
 `test_game_missiles` (Andariel's, Blood Raven's) and in game.exe by
-`tools/emu/boss_deaths.py`.
+`tools/emu/boss_deaths.py`. `test_boss_killself` replays game.exe's own
+hook, handlers and unit finder (`tools/emu/boss_killself.py`).
 
 ## Act bosses at spawn: FUN_005b1cf0 (from FUN_005b2a00)
 

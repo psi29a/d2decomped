@@ -231,7 +231,8 @@ figurine due (both 1 at init), +4 its carrier, +0x10 items carried.
 
 d2d: `rules::GoldenBirdQuest`; the carrier is the first boss the World sees
 on an act 3 level; its items' event 4 is `World::item_event` (pickup, corpse
-taken, death, a save's corpse; not a gift). `tests/quests_d2d.py` plays it.
+taken, death; not a gift, nor a save's corpse as it loads: d2s-save-write.md
+"Loading the corpse list"). `tests/quests_d2d.py` plays it.
 
 ### The carrier-release gate — `FUN_00544f20` (`quest_bound_carrier_release`)
 
@@ -264,7 +265,8 @@ and log (`FUN_005bd850`: no done case) by the parts carried.
   nor Khalim's Will (`LAB_005b8810` counts them into record 0x10 data +0xc;
   `FUN_00559a30(2)` each; no quest bit is read), a chest's drops
   (`FUN_00585b90`). In the sewers 2 (93), the Spider Cavern (85), the Flayer
-  Dungeon 3 (91).
+  Dungeon 3 (91). `tools/emu/quest_khalim_chests.py` runs all three; d2d
+  agrees.
 - **Log-send filter** (`FUN_005b7f90`): reads the player's quest flags for
   the game's difficulty and sends quest 0x10 only when word 0x12 bits 0 and
   15 are both clear (13 and 14 not read: `rules::quest_log_goes_to`,

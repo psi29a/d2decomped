@@ -717,7 +717,8 @@ unit's death).
   100 + 20 a level, at least 1) for its group (`FUN_0058f730`: the
   leader's member list, `FUN_0058ec90` a command each); srvoverlay
   (Skills +0x4e, used when over 0: curseattract, Overlay row 133) on the
-  target, played once (`FUN_00621e40`, a stat list flagged 0x80). A
+  target, played once (`FUN_00621e40`, a stat list flagged 0x80). With
+  no unit on its path it does neither. A
   commanded Minion (its think, command kind 1) goes at that unit. d2d:
   `Foe::flashed` → the player's, merc's or pet's one-shot overlay;
   `tests/game/test_cry_help_overlay.cpp`.
@@ -950,12 +951,17 @@ uv run --no-sync --project tools/emu python tools/emu/ai_baal_clear_choice.py --
   down NextInClass from baaltentacle1 (0x232, FUN_0054da60), then two
   rand(24) for a spot (x, y − 12) this caller doesn't use. Normal 1-2,
   Nightmare 2-3, Hell 3-4. A class out-param already 0x23a (baalclone)
-  skips the pick; FUN_005d2c20's is an unset local. Re-check:
+  skips the pick; FUN_005d2c20's is an unset local. An attempt with no
+  room at its spot makes none; else FUN_005b2f20 makes it exactly there
+  (radius −1) or not at all. Each made gets unit flags 0x4020000 (no
+  experience, no drop) and its think 15 frames on (FUN_005de0f0), as
+  `tools/emu/monster_skill_dos.py` runs it. Re-check:
   `tools/emu/disasm.py 0x63efa0 700`, the lines at 0x63f473..0x63f4c7.
 
 d2d: ai.cpp's Diablo blocks take Baal; the clone, the tentacles, the cold
 maker (ai.hpp do 31). ponytail: the tentacle class is rand(5) on his seed;
-FUN_0054dc40's spot test is the nearest free spot.
+FUN_0054dc40's spot test is the nearest free spot; one tentacle of a cast
+doesn't block the next one's spot.
 
 ## AncientStatue and the ubers' MonAIs
 
@@ -1255,7 +1261,7 @@ Minions and Leader election:
 
 ## Additional think helpers and inits
 
-- **Minion melee think (`FUN_005e2610`, `AI/?`)**: When not in melee, walks at target with 89 % chance (`seed(100) < 89`); in melee, attacks with A2 with 95 % chance (`seed(100) < 95`); otherwise stands 10 frames (`FUN_005de080(10)`).
+- **Minion melee think (`FUN_005e2610`, `AI/?`)**: When not in melee, walks at target with 89 % chance (`seed(100) < 89`); in melee, attacks with A2 with 95 % chance (`seed(100) < 95`), stepping the seed once more before it (`0x5e265a`; `tools/emu/minion_trap_think.py`); otherwise stands 10 frames (`FUN_005de080(10)`).
 - **Generic Spawner init (`FUN_005e6190`, `AI/?`)**: Runs nest/sarcophagus init `FUN_005f6630` and resets spawn class `+0x3c = 0xffffffff`.
 - **Ancient AI flag (`FUN_005ef1f0`, `AiThink4.cpp`)**: Sets (`mask`) or clears (`~mask`) bits in Ancient scratch word `+0x18`.
 - **HighPriest other think (`FUN_005e0400`, `AI/?`)**: If cooldown frame `+0x14 < current_frame` yields/waits (event 0); once reached, stands 15 frames.

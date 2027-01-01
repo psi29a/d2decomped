@@ -532,6 +532,11 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 switched = game_menu.extra_unsaved[extra] = true;
                 if (on_extra) on_extra(extra, game_menu.extra_on[extra]);
             }
+            for (std::size_t choice = 0; choice < d2d::extras::kChoiceCount; ++choice) {
+                if (!std::exchange(game_menu.choice_changed[choice], false)) continue;
+                switched = game_menu.choice_unsaved[choice] = true;
+                if (on_choice) on_choice(choice, game_menu.choice_now[choice]);
+            }
             if (switched) save_extras();
             if (action != GameMenu::kNone) close_game_menu();
             if (action == GameMenu::kControls) {          // CfgOptions (0x47f400): UI 0xb

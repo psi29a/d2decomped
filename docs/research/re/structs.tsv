@@ -380,6 +380,7 @@ skill	0x38	u32	prgcalc1	compiled prgcalc1 expression id (FUN_005d3da0)	tools/emu
 skill	0x3c	u32	prgcalc2	compiled prgcalc2 expression id (FUN_005d3da0)	tools/emu/release_area_hit.py:11
 skill	0x40	u32	prgcalc3	compiled prgcalc3 expression id (FUN_005d3da0)	tools/emu/release_area_hit.py:11
 skill	0x48	u16	srvmissilea	Missiles.txt row for srvmissilea	tools/emu/thunder_storm.py:11
+skill	0x4e	u16	srvoverlay	Overlay.txt row for srvoverlay (-1 none)	docs/research/re/skills.md:2124
 skill	0x50	u32	aurafilter	Skills.txt aurafilter bitmask (FUN_005d3e80)	tools/emu/release_area_hit.py:10
 skill	0x54	u16	pool_stat	the stat that holds an absorb state's pool	tools/emu/monster_damage.py:128
 skill	0x56	u16	max_stat	the stat that holds its maximum	tools/emu/monster_damage.py:128

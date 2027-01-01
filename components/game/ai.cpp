@@ -3099,20 +3099,23 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // unit is its path's (+0x58, FUN_00553540): the think's second
                     // target, which `use` made the foe; its overlay (row > 0,
                     // FUN_00621e40) a monster's one_shots, else Foe::flashed.
-                    const auto& rows = game_data.overlay_rows;
-                    const auto named = game_data.overlays.find(cast->srvoverlay);
-                    if (const auto row = named == game_data.overlays.end() ? rows.end() : std::ranges::find(rows, &named->second); row > rows.begin() && row != rows.end()) {
-                        const int overlay = int(row - rows.begin());
-                        if (foe.monster && foe.monster >= pack.data() && foe.monster < pack.data() + pack.size()) { d2d::rules::add_one_shot(pack[std::size_t(foe.monster - pack.data())].one_shots, overlay, now_ms); }
-                        else foe.flashed = overlay;
-                    }
-                    const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl), 1);
-                    const int group = monster.leader >= 0 ? monster.leader : int(self_index);
-                    for (std::size_t k = 0; k < pack.size(); ++k)
-                        if (auto& member = pack[k]; member.alive() && (member.leader == group || int(k) == group)) {
-                            member.ai_command = 1; member.command_foe = foe.id; member.command_until = int(now_ms / 40) + frames;
+                    // With no unit on the path it does nothing.
+                    if (chased_foe(monster, foes) != nullptr) {
+                        const auto& rows = game_data.overlay_rows;
+                        const auto named = game_data.overlays.find(cast->srvoverlay);
+                        if (const auto row = named == game_data.overlays.end() ? rows.end() : std::ranges::find(rows, &named->second); row > rows.begin() && row != rows.end()) {
+                            const int overlay = int(row - rows.begin());
+                            if (foe.monster && foe.monster >= pack.data() && foe.monster < pack.data() + pack.size()) { d2d::rules::add_one_shot(pack[std::size_t(foe.monster - pack.data())].one_shots, overlay, now_ms); }
+                            else foe.flashed = overlay;
                         }
-                    d2d::log::info("{} cries for help ({} frames)", monster.npc.name, frames);
+                        const int frames = std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl), 1);
+                        const int group = monster.leader >= 0 ? monster.leader : int(self_index);
+                        for (std::size_t k = 0; k < pack.size(); ++k)
+                            if (auto& member = pack[k]; member.alive() && (member.leader == group || int(k) == group)) {
+                                member.ai_command = 1; member.command_foe = foe.id; member.command_until = int(now_ms / 40) + frames;
+                            }
+                        d2d::log::info("{} cries for help ({} frames)", monster.npc.name, frames);
+                    }
                 } else if (cast->srvdofunc == ServerDoFunction::kOverseerWhip) {
                     // Overseer Whip (do 131, FUN_005d1f70) at a live monster: a minion
                     // (BaseId 0x1c5) not bloodlusted, with rand(100) at least calc1
@@ -3526,18 +3529,26 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kBaalTentacle) {
                     // FUN_005d2c20: 2 + rand(3) + the difficulty of them, each at the
-                    // target +- 9 (two draws of his seed), made in A1, bound to him. All
+                    // target +- 9 (two draws of his seed), made exactly there or not at
+                    // all (no room, or FUN_005b2f20 radius -1 finds it taken), in A1,
+                    // flags 0x4020000 (no experience, no drop), its think 15 frames on
+                    // (FUN_005de0f0), bound to him. All
                     // one class (FUN_0063efa0, his base 0x220, once): rand(2) + the
                     // difficulty steps down the chain from baaltentacle1 (0x232,
                     // FUN_0054da60), then two rand(24) for a spot this caller drops.
+                    // ponytail: one of this cast doesn't block the next one's spot.
                     const int count = int(monster.seed.next() % 3) + 2 + monster.difficulty;
                     const auto kind = game_data.monsters.by_id.find("baaltentacle" + std::to_string(1 + monster.seed(2) + monster.difficulty));
                     monster.seed(24); monster.seed(24);
                     for (int made = 0; born && kind != game_data.monsters.by_id.end() && made < count; ++made) {
                         const int at_x = subtile(foe.x) + int(monster.seed.next() % 18) - 9, at_y = subtile(foe.y) + int(monster.seed.next() % 18) - 9;
-                        auto tentacle = make_monster(game_data, kind->second, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
-                        std::tie(tentacle.unit.x, tentacle.unit.y) = level.nearest_free(tentacle.unit.x, tentacle.unit.y);
+                        const int room = room_of(level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5);
+                        int spot_x = 0, spot_y = 0;
+                        if (!spawn_spot(game_data, level, crowd, rooms_in_play, int(kind->second), at_x, at_y, -1, room, spot_x, spot_y)) continue;
+                        auto tentacle = make_monster(game_data, kind->second, (float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
                         tentacle.aware = true;
+                        tentacle.no_exp = tentacle.no_drop = true;
+                        tentacle.next_act = now_ms + 15 * 40;
                         set_mode(game_data, tentacle, "A1", now_ms);
                         born->push_back(std::move(tentacle));
                     }

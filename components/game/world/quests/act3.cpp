@@ -62,14 +62,7 @@ auto World::act3_join() -> void {
         actor->had_gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); gidbinn_in = 0; gidbinn_due = false; gidbinn_altar = -1; gidbinn_level = nullptr;
         ormus_walk = {}; ormus_at = nullptr; stand_on = {};
         golden_bird = {};
-        // A save's corpse loads before the joins (0x53458b): its figurine or bird's
-        // event 4 reaches the new record first (World::item_event).
-        for (const auto& corpse : actor->corpses)
-            for (const auto& item : corpse.items)
-                if (item.code == d2d::rules::GoldenBirdQuest::kFigurine || item.code == d2d::rules::GoldenBirdQuest::kBird) item_event(item.code, now, true);
         golden_bird.join(quests(), carries(d2d::rules::GoldenBirdQuest::kBird), carries(d2d::rules::GoldenBirdQuest::kFigurine));
-        // The corpse's pickups send (FUN_005ba6a0, flag 1); whether the joiner is on the game's list then isn't traced.
-        golden_bird.news = false;
     }
 
 // A level change: a3q5's and a3q6's states past the docks go by Lam Esen's game bit 13 (FUN_00544760(game,

@@ -27,6 +27,9 @@ findings are in files the branch didn't change.
 
 --annotate --base REV: print the changed list with the comment-only headers
 marked, and nothing else (validate-linux.sh runs it on the host, where git is).
+
+--no-build: take every .cpp in the source dirs for a TU, with no
+compile_commands.json: how big a lint will be, before anything is configured.
 """
 import argparse
 import collections
@@ -198,6 +201,7 @@ def main(argv=None) -> int:
     parser.add_argument("--annotate", action="store_true", help="print the changed list, marked, and stop")
     parser.add_argument("--transitive", action="store_true", help="every TU that reaches a changed file")
     parser.add_argument("--lean", action="store_true", help="one TU for any changed header (presubmit --quick)")
+    parser.add_argument("--no-build", action="store_true", help="every .cpp is a TU; needs no compile_commands.json")
     args = parser.parse_args(argv)
     if args.changed != "-" and not os.path.exists(args.changed):
         return 0
@@ -210,11 +214,14 @@ def main(argv=None) -> int:
         return 0
     if not changed:
         return 0
-    build_dir = os.environ.get("BUILD_DIR", "build")
-    with open(os.path.join(build_dir, "compile_commands.json")) as source:
-        entries = json.load(source)
-    entries = [entry for entry in entries if "/_deps/" not in entry["file"] and "/build/" not in entry["file"]]
-    files = {os.path.realpath(os.path.join(entry["directory"], entry["file"])): entry["file"] for entry in entries}
+    if args.no_build:
+        files = {path: path for path in project_files() if path.endswith(".cpp")}
+    else:
+        build_dir = os.environ.get("BUILD_DIR", "build")
+        with open(os.path.join(build_dir, "compile_commands.json")) as source:
+            entries = json.load(source)
+        entries = [entry for entry in entries if "/_deps/" not in entry["file"] and "/build/" not in entry["file"]]
+        files = {os.path.realpath(os.path.join(entry["directory"], entry["file"])): entry["file"] for entry in entries}
     forward, reverse = include_graph(sorted(set(project_files()) | set(files)))
     picked = select(changed, set(files), forward, reverse, args.transitive, args.lean)
     if picked is None:                               # fall back to every project TU

@@ -123,12 +123,12 @@ SDL_Texture* GpuScreen::paint(const DrawList& list, int width, int height, d2d::
         parts.shown = SDL_CreateTextureWithProperties(parts.renderer, wanted);
         SDL_DestroyProperties(wanted);
         if (!parts.shown) { d2d::log::error("renderer: {}", SDL_GetError()); return nullptr; }
-        SDL_SetTextureScaleMode(parts.shown, scaling);
         SDL_SetTextureBlendMode(parts.shown, SDL_BLENDMODE_NONE);
         parts.picture = picture;
         parts.width = width;
         parts.height = height;
     }
+    SDL_SetTextureScaleMode(parts.shown, scaling);   // each frame: D2D Options' Scaling changes it with the picture kept
     return parts.shown;
 #else
     static_cast<void>(list); static_cast<void>(width); static_cast<void>(height); static_cast<void>(blender); static_cast<void>(scaling);
