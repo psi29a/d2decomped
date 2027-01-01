@@ -983,7 +983,9 @@ The ids apps/d2proxy flagged in a real game.exe client's session (table
   +2 u32 player id, +6 u32 corpse id. With the flag 0 (every one of the
   49 logged) the client does nothing; set, it moves the corpse's items
   (`FUN_00462ee0`, type 3 entries) to the player and revives it as 0x8e
-  does. d2d: corpses by 0x8e.
+  does. d2d: corpses by 0x8e. The handler's copy is verified against a
+  model (2026-12-29): `tools/emu/pkt_0x74_assign_corpse_copy.py` pins the
+  ten bytes and the pointer handed over.
 - **0x90 party member at** (13; `0x45e9c0` → `FUN_0047a100`): +1 u32
   player id, +5 u32 x, +9 u32 y (act subtiles): kept in the roster
   entry (`FUN_004792e0`, +0x28 / +0x2c) for the automap's party marks.
@@ -1012,7 +1014,7 @@ under their subject.
 | 0x26 | var | `FUN_0045dfc0` | Copies bytes +0..+3, the u32 at +4, and bytes +8 and +9 into a local record. Then copies the name from +10 (at most 0x10, `FUN_004135d0`) and the message after its NUL (at most 0x100), and calls `FUN_0049f490` (ECX = the record) |
 | 0x2a | 15 | `FUN_0045e0d0` | copy → `FUN_004b6390` |
 | 0x3f | 8 | `FUN_0045e220` | copy → `FUN_004c4620` |
-| 0x4e | 7 | `FUN_0045e3d0` | copy → `FUN_004b3240` |
+| 0x4e | 7 | `FUN_0045e3d0` | copy → `FUN_004b3240`. Verified against a model (2026-12-29): `tools/emu/pkt_0x4e_hireling_copy.py` pins the seven bytes and the pointer handed over |
 | 0x5a | 40 | `FUN_0045e070` | copy (`rep movsd`, 10 dwords) → `FUN_0049eb10` |
 | 0x60 | 7 | `FUN_0045e610` | copy, then a fatal error (line 0xd21) when `FUN_00463de0` finds no player, then `FUN_004bdf30` |
 | 0x76 | 6 | `FUN_0045e050` | copy → `FUN_0049f8c0` |
