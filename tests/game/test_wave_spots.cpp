@@ -86,6 +86,8 @@ int main() try {
         world->arrive(level, mid_x, mid_y, "a test");
         const auto& row = data->superuniques[std::size_t(superunique)];
         Packed wave;
+        Crowd hero;
+        hero.units.push_back(&world->actor->player);
         int count = 0;
         for (int seed = 1; seed <= kSeeds; ++seed) {
             world->fight.monsters.clear();
@@ -95,7 +97,7 @@ int main() try {
             wave.overlaps += found.overlaps; wave.same_spot += found.same_spot; wave.walled_in += found.walled_in;
             count += int(world->fight.monsters.size());
             for (const auto& monster : world->fight.monsters)
-                wave.same_spot += monster.unit.x.subtile() == world->actor->player.x.subtile() && monster.unit.y.subtile() == world->actor->player.y.subtile();
+                wave.overlaps += hero.at(monster.unit.x, monster.unit.y, monster.unit.shape, nullptr);
         }
         std::printf("%-22s autopos %d min %d max %d: %4d made in %d goes, %d overlap, %d on another's spot, %d walled in\n", row.name.c_str(), int(row.autopos), row.min_grp, row.max_grp,
                     count, kSeeds, wave.overlaps, wave.same_spot, wave.walled_in);
