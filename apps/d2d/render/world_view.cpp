@@ -550,40 +550,8 @@ void list_world(DrawList& list, int screen_w,
                     blit_cell(cell_x, cell_y, *tile, 2, &cell);
             }
         }
-    // Units' shadows, on the ground under the walls and units (the floor
-    // pass FUN_004df510 → FUN_004dc7b0).
-    {
-        for (const auto& unit : units) {
-            if (!unit.anim || !unit.shadow) continue;
-            const float back = unit.object ? 0.1f : 0.f;      // game.exe's position, as the unit's draw
-            const auto [ground_x, ground_y] = iso_point(unit.x - back, unit.y - back);
-            const auto cast = d2d::rules::motion_shadow(in_air(unit, elapsed_ms));
-            const int anchor_x = ground_x + cast.x, anchor_y = ground_y + cast.y;
-            if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > ui_height() + 300) continue;
-            auto elapsed = unit.composite_elapsed ? *unit.composite_elapsed : std::uint32_t(float(elapsed_ms - unit.mode_ms) * unit.rate);
-            if (unit.hold && !unit.frames) elapsed = std::min(elapsed, std::uint32_t(std::max(int(unit.anim->cof.frames_per_direction()), 1) - 1) * unit.anim->ms_per_frame());
-            elapsed = object_elapsed(unit, elapsed);
-            elapsed = get_hit_elapsed(unit, elapsed);
-            if (past_cof(unit, elapsed)) continue;
-            if (!camera.reaches(ground_x, ground_y)) continue;
-            const auto listed = list.draws.size();
-            list_unit_shadow(list, *unit.anim, unit.dir, elapsed, pal, anchor_x, anchor_y);
-            if (camera.on()) {                            // at its own size (FUN_00471620: slot +0x68 not asked)
-                const auto feet = camera.unit(ground_x, ground_y);
-                lean(listed, Perspective::standing(list, ground_x, ground_y, { feet.x, feet.y }));
-            }
-        }
-    }
     if (!g_blended_shadows && blends_as_3d(light))        // FUN_0050b690, FUN_0050cd40: blend state 1, nothing of the ground kept
         for (auto& draw : std::span(list.draws).subspan(shadows_from)) draw.mix = Mix::opaque;
-    for (const auto& unit : units) {                      // on the floor: units, items and walls stand in it
-        if (!unit.glow) continue;
-        const auto [ground_x, ground_y] = iso_point(unit.x, unit.y);
-        if (!camera.reaches(ground_x, ground_y)) continue;
-        const auto listed = list.draws.size();
-        list_glow(list, *unit.glow, ground_x, ground_y, elapsed_ms - unit.mode_ms);
-        lean(listed, on_ground);
-    }
     set_phase(MainPhase::IngameWalls);
     // Walls / trees / roofs — same row-major sweep, per-cell one-pass
     // draw. All non-floor orientation types share the same iso
@@ -611,11 +579,14 @@ void list_world(DrawList& list, int screen_w,
         const auto left_slot = slot_of(left), right_slot = slot_of(right);
         return left_slot != right_slot ? left_slot < right_slot : left->x + left->y < right->x + right->y;
     });
+    const std::vector<const Unit*> on_floor = order;     // every unit by cell, for the floor pass
+    std::erase_if(order, [](const Unit* unit) { return lies_flat(*unit); });
     std::size_t next_unit = 0;
     const auto& upal0 = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    auto draw_units_through = [&](std::pair<int, int> slot) {
-        for (; next_unit < order.size() && slot_of(order[next_unit]) <= slot; ++next_unit) {
-            const Unit& unit = *order[next_unit];
+    // 0x4dc7b0: each of `batch` in turn.
+    auto draw_units = [&](std::span<const Unit* const> batch) {
+        for (const Unit* entry : batch) {
+            const Unit& unit = *entry;
             // An object stands at game.exe's position, half a subtile before
             // its cell's (measured live: Lut Gholein's waypoint flames and braziers).
             const float back = unit.object ? 0.1f : 0.f;
@@ -802,6 +773,48 @@ void list_world(DrawList& list, int screen_w,
             }
         }
     };
+    auto draw_units_through = [&](std::pair<int, int> slot) {
+        std::size_t end = next_unit;
+        while (end < order.size() && slot_of(order[end]) <= slot) ++end;
+        draw_units(std::span(order).subspan(next_unit, end - next_unit));
+        next_unit = end;
+    };
+    // A unit's shadow, on the ground under the walls and units (the floor pass FUN_004df510 → FUN_004dc7b0).
+    const auto cast_shadow = [&](const Unit& unit) {
+        if (!unit.anim || !unit.shadow) return;
+        const float back = unit.object ? 0.1f : 0.f;      // game.exe's position, as the unit's draw
+        const auto [ground_x, ground_y] = iso_point(unit.x - back, unit.y - back);
+        const auto cast = d2d::rules::motion_shadow(in_air(unit, elapsed_ms));
+        const int anchor_x = ground_x + cast.x, anchor_y = ground_y + cast.y;
+        if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > ui_height() + 300) return;
+        auto elapsed = unit.composite_elapsed ? *unit.composite_elapsed : std::uint32_t(float(elapsed_ms - unit.mode_ms) * unit.rate);
+        if (unit.hold && !unit.frames) elapsed = std::min(elapsed, std::uint32_t(std::max(int(unit.anim->cof.frames_per_direction()), 1) - 1) * unit.anim->ms_per_frame());
+        elapsed = object_elapsed(unit, elapsed);
+        elapsed = get_hit_elapsed(unit, elapsed);
+        if (past_cof(unit, elapsed)) return;
+        if (!camera.reaches(ground_x, ground_y)) return;
+        const auto listed = list.draws.size();
+        list_unit_shadow(list, *unit.anim, unit.dir, elapsed, pal, anchor_x, anchor_y);
+        if (camera.on()) {                            // at its own size (FUN_00471620: slot +0x68 not asked)
+            const auto feet = camera.unit(ground_x, ground_y);
+            lean(listed, Perspective::standing(list, ground_x, ground_y, { feet.x, feet.y }));
+        }
+        if (!g_blended_shadows && blends_as_3d(light))    // as the tile shadows
+            for (auto& draw : std::span(list.draws).subspan(listed)) draw.mix = Mix::opaque;
+    };
+    // FUN_004df510, a cell at a time: each unit's shadow, or a flat object itself (lies_flat), which has none.
+    for (const Unit* unit : on_floor) {
+        if (lies_flat(*unit)) draw_units(std::span(&unit, 1));
+        else cast_shadow(*unit);
+    }
+    for (const auto& unit : units) {                      // on the floor: units, items and walls stand in it
+        if (!unit.glow) continue;
+        const auto [ground_x, ground_y] = iso_point(unit.x, unit.y);
+        if (!camera.reaches(ground_x, ground_y)) continue;
+        const auto listed = list.draws.size();
+        list_glow(list, *unit.glow, ground_x, ground_y, elapsed_ms - unit.mode_ms);
+        lean(listed, on_ground);
+    }
     struct Roof { int cell_x, cell_y; const d2d::dt1::Tile* tile; const void* source; };
     std::vector<Roof> roofs;
     for (int dy = -kReach; dy <= kReach; ++dy) {

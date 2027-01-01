@@ -296,6 +296,8 @@ int main() try {
     add("hero.merc_poison_until", "players", [](auto& wld, auto&) { return bump(wld.players.front()->merc_poison_until); });
     add("hero.seq_frame_ms", "players", [](auto& wld, auto&) { return bump(wld.players.front()->seq_frame_ms); });
     add("hero.armageddon_word", "players", [](auto& wld, auto&) { return bump(wld.players.front()->armageddon_word); });
+    add("hero.frenzy_aimed", "players", [](auto& wld, auto&) { auto& flag = wld.players.front()->frenzy_aimed; return set(flag, !flag); });
+    add("hero.frenzy_landed", "players", [](auto& wld, auto&) { auto& flag = wld.players.front()->frenzy_landed; return set(flag, !flag); });
     add("hero.direct_swing", "players", [](auto& wld, auto&) { auto& flag = wld.players.front()->direct_swing; return set(flag, !flag); });
     add("hero.seq_loop", "players", [](auto& wld, auto&) { return bump(wld.players.front()->seq_loop); });
     add("hero.whirl_begun", "players", [](auto& wld, auto&) { auto& flag = wld.players.front()->whirl_begun; return set(flag, !flag); });

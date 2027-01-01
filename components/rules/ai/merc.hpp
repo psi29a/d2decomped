@@ -205,7 +205,8 @@ constexpr int merc_life_regen(int level_up_life) {
 // + 1), in melee (FUN_00622c40), its row and skills (ids, levels,
 // which are auras (Skills.txt flag 0x20), which run: Skills +0x230 1 with
 // its aurastate on the merc, Frozen Armor too), MonStats Skill1 / Sk1mode, and
-// the AI control's +0x14 (the skill chance's growth, kept across thinks).
+// the AI control's +0x14 (the skill chance's growth, kept across thinks);
+// its owner's spot, subtiles.
 struct MercFightView {
     int cls = 0, level = 1, aip1 = 0, gap = 0, distance = 0;
     bool melee = false;
@@ -213,6 +214,7 @@ struct MercFightView {
     std::array<int, 6> ids{}, levels{};
     std::array<bool, 6> aura{}, running{};
     int skill1 = -1, sk1mode = 4;
+    int owner_x = 0, owner_y = 0;
 };
 
 // What it comes to: a move (to a spot `x`, `y` about the foe or away from
@@ -228,7 +230,7 @@ struct MercAttack {
 // chance: 98 for the melee mercs (0x152, 0x230, 0x231), else +0x14 + 40 +
 // 2 x level, 95 at most; a rand(100) under it resets +0x14 and may use a
 // skill, else +0x14 grows by 10. aip1 0 (the shooters): under 4 off, half
-// the time a spot 4 about the foe (FUN_005df530), else 4 away from it
+// the time a spot 4 about its owner (FUN_005df530), else 4 away from the foe
 // (FUN_005defe0), else the pick anyway. Else out of melee (or over 2 off)
 // a run at the foe. The pick: from DefaultChance a running sum of each
 // skill's Chance + ChancePerLvl x (level - Level) / 4 for those it has
@@ -239,6 +241,7 @@ struct MercAttack {
 // x, y)`: 0 about, 1 away (spots in subtiles), 2 run at the foe; true when
 // it sets off. `x`, `y`, `foe_x`, `foe_y`: subtiles.
 template <class TryMove>
+// FUN_005e5050 and FUN_005e4d30 as above; `foe_x`, `foe_y` the foe's subtile.
 MercAttack merc_attack(const MercFightView& view, int& chance_growth, int x, int y, int foe_x, int foe_y, Rng& seed, TryMove&& move) {
     using Kind = MercAttack::Kind;
     const bool melee_class = view.cls == 0x152 || view.cls == 0x230 || view.cls == 0x231;
@@ -271,12 +274,12 @@ MercAttack merc_attack(const MercFightView& view, int& chance_growth, int x, int
     };
     if (view.aip1 == 0) {
         if (view.gap < 4 && seed.next() % 100 < 0x32) {
-            int off_x = 0, off_y = 0;                                 // FUN_005df530: 4 about the foe
+            int off_x = 0, off_y = 0;                                 // FUN_005df530: 4 about the owner
             if ((seed.next() & 1) == 0) { off_x = seed(4); off_y = 4; }
             else { off_x = 4; off_y = seed(4); }
             if (seed.next() & 1) off_x = -off_x;
             if (seed.next() & 1) off_y = -off_y;
-            if (move(0, foe_x + off_x, foe_y + off_y)) return { .kind = Kind::moved };
+            if (move(0, view.owner_x + off_x, view.owner_y + off_y)) return { .kind = Kind::moved };
             const int away_x = x < foe_x ? -1 : foe_x < x ? 1 : 0, away_y = y < foe_y ? -1 : foe_y < y ? 1 : 0;
             if (move(1, x + 4 * away_x, y + 4 * away_y)) return { .kind = Kind::moved };
             return pick();

@@ -223,6 +223,9 @@ PL2 +0x6b600, 3 bytes a colour); colour 0 is untinted. d2d: tbl
   through `FUN_0065fd70` kind 6 into that list. d2d: `rules::runeword_row`,
   `make_runeword` (the save id as item_text reads it; the seed is the
   item's fingerprint).
+- `tools/emu/runeword_match.py` runs `FUN_0062bed0` on every complete row;
+  `test_runeword_match` replays it through `rules::runeword_row`. No complete
+  1.14d row has an etype.
 - The hover overlay (`FUN_00483e40`, a hovered identified socketed grid
   item, `Panel\GemSocket` = `0x7bef14`): per socket i a place in half
   cells from `0x6d91e8`, 48-byte records `[sockets-1][width-1][height-1]`

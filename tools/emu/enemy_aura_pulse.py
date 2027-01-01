@@ -33,6 +33,7 @@ Hooked (external world inputs, stat accessors, and terminal damage/state sinks):
 - 0x63e990 / 0x63e9f0 / 0x63edc0 / 0x451f80 / 0x554010 / 0x554de0 / 0x554200 / 0x64e260
 - 0x57c6c0 / 0x57cee0 (damage delivery sink) and 0x639db0 (state 0x6b shatter)
 """
+# gaps-runs: 0056b3e0 0056b770 0056b7e0 0056e0c0 005cf2a0 005cf3a0 005d07c0 005d0920 0057c6c0 006492a0
 import sys
 from dataclasses import dataclass
 

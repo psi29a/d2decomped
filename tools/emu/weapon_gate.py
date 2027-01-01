@@ -16,6 +16,7 @@ etypeb1..2, each pair of hands from ITEMS, then each from AMMO (bows,
 quivers; a code's suffix: "0" quantity 0, "!" broken, "9" stat 0x9d);
 Left Hand Throw / Swing (4, 5) with each hand wielded too.
 """
+# gaps-runs: 00629bb0 00633640 00643d90 00643f80
 import struct
 
 import skill_tips
