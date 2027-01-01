@@ -29,7 +29,9 @@ cursor cell and the unit `FUN_0056aa50` had just returned.
 | 0x56accc..0x56acd7 | `MOV EDX,[EBP+0x10]` / `MOV [EBX],EDX` / answer 0 | the tail: the position slot goes back through arg2 and every reaching path answers 0 — the chain's error check (`TEST ESI,EAX` after the call at 0x56b332) only ever sees 0 or a fatal-shaped failure elsewhere |
 
 There is no SEH frame or security cookie; the function itself never fires the
-assert triple — every refusal is answer 0x16. The death test's own body reads
+assert triple. A closed gate or fewer than two bytes left answers 0 and
+changes neither the cursor nor the error cell; a wrong tag and the reader's
+failure answer 0x16. The death test's own body reads
 the unit's +0xc6 bit 0 and its type at +0/+0x10 (measured 2026-12-27), the
 checks names.tsv's `unit_life_back` and `monster_mode_count` rows cite.
 

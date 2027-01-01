@@ -28,7 +28,7 @@ loop:
           ; --- data path (no sequence) ---
 005cdd8d..005cdd9f  EAX = [unit+0x48] >> 8 (SAR), unsigned-compared against
                     the dword count at [unit+0x50]+8; above it: return 0
-005dda1..005dda6  index = [unit+0x44] >> 8; signed JGE end when index + 1 >= limit
+005cdda1..005cdda6  index = [unit+0x44] >> 8; signed JGE end when index + 1 >= limit
 005cdda8    CL = byte [[unit+0x50] + 0x10 + index]
 loop:
 005cddb2      CL != 0 -> return it (MOVZX)

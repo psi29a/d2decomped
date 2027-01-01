@@ -400,10 +400,12 @@ packet).
   ECX source, EDX target, then skill, the i16 at +4, u32 +0x10,
   u32 +0x14, u8 +1. The `FUN_004c6930` branch is verified against a model
   (2026-12-29): it runs the record's cltprgfunc1 from the table at
-  `0x727ba8` on the source with the level, then the record's sound and
-  overlay fields while the source has a target, parks the packet's bytes in
-  the source's `+0x28`, restores it at the end and moves the source along its
-  path to the target point when there is no target. Run:
+  `0x727ba8` on the source with the level. When that answers nonzero the
+  record's `+0x100` sound plays, target or not; its `+0x10a` sound and
+  `+0x108` overlay need a target. The source's `+0x28` holds the u8 (or the
+  u32 at +0x10, when that is set and the one at +0x14 is 0) until the end
+  restores it, and the source moves along its path to the target point when
+  there is no target. Run:
   `tools/emu/unit_cast_remote.py --mutation-check`.
 - **0xa4** (`0x45d760`): the u16 at +1, if below the MonStats count (data
   tables +0xa80), goes to `FUN_0046f870(class, 0)` (a tail jump). That
