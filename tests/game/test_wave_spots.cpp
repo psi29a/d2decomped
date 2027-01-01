@@ -17,6 +17,7 @@
 #include <rules.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -117,6 +118,24 @@ int main() try {
     const std::size_t sent = world->fight.monsters.size() - before_wave;
     std::printf("%zu marks: %zu units sent, %zu marks left, %d overlap\n", before_wave, sent, unsent, packed(*throne, world->fight.monsters).overlaps);
     if (!before_wave || unsent || sent < before_wave || packed(*throne, world->fight.monsters).overlaps) { std::puts("FAIL: a wave sent from the walk"); return 1; }
+    // Diablo with the player on his very spot (FUN_005b4b60: the point, else within 5, else within 10).
+    const auto* sanctuary = data->level(kSanctuary);
+    const auto star = std::ranges::find(sanctuary->npcs, d2d::rules::object_ids::kDiabloStart, &Npc::object_id);
+    if (star == sanctuary->npcs.end()) { std::puts("FAIL: no Diablo start"); return 1; }
+    const float star_x = star->x, star_y = star->y;
+    world->arrive(sanctuary, star_x, star_y, "a test");
+    world->actor->player.x = star_x;
+    world->actor->player.y = star_y;
+    world->fight.monsters.clear();
+    world->terror.diablo_due = true;
+    world->act4_update(2000);
+    Crowd hero;
+    hero.units.push_back(&world->actor->player);
+    const auto diablo = std::ranges::find(world->fight.monsters, int(d2d::rules::TerrorQuest::kDiablo), &Monster::type);
+    if (diablo == world->fight.monsters.end()) { std::puts("FAIL: no Diablo"); return 1; }
+    const bool on_hero = hero.at(diablo->unit.x, diablo->unit.y, diablo->unit.shape, nullptr);
+    std::printf("Diablo at (%d, %d), the player at (%d, %d)\n", diablo->unit.x.subtile(), diablo->unit.y.subtile(), world->actor->player.x.subtile(), world->actor->player.y.subtile());
+    if (on_hero) { std::puts("FAIL: Diablo made on the player"); return 1; }
     if (made < asked * 9 / 10) { std::printf("FAIL: %d made of at least %d\n", made, asked); return 1; }
     if (total.overlaps || total.same_spot) { std::puts("FAIL: units in each other"); return 1; }
     std::puts("OK: a quest's boss and its minions each stand clear of the others (FUN_005b2a00)");

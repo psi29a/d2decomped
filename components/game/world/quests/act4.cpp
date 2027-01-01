@@ -390,9 +390,12 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
         // there (+8 not found): it waits for its next run.
         if (std::exchange(terror.diablo_due, false) && sanctuary && !terror.diablo_made) {
             const auto start = std::ranges::find(sanctuary->npcs, d2d::rules::object_ids::kDiabloStart, &Npc::object_id);
-            if (start != sanctuary->npcs.end()) {
+            // FUN_005b4b60: at the point, else within 5, else within 10, off the units there.
+            const auto spot = start == sanctuary->npcs.end() ? std::nullopt
+                            : spawn_near(*sanctuary, d2d::rules::TerrorQuest::kDiablo, int(std::floor(start->x * 5)), int(std::floor(start->y * 5)), { -1, 5, 10 });
+            if (spot) {
                 const int diff = actor->character.header.active_difficulty();
-                const auto [at_x, at_y] = sanctuary->nearest_free(start->x, start->y);
+                const auto [at_x, at_y] = *spot;
                 auto diablo = make_monster(*game_data, d2d::rules::TerrorQuest::kDiablo, at_x, at_y, fight.rng, diff, true, fight.game_players(), sanctuary->id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(sanctuary->id));
                 if (const auto boss = d2d::rules::act_boss(diablo.type, game_data->monsters.types[std::size_t(diablo.type)].base)) {   // FUN_005b1cf0
                     diablo.boss = d2d::rules::Boss::unique;
