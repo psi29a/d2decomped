@@ -14,7 +14,7 @@ it writes the source path coordinates into the created missile's data
 fields") takes EAX a source unit and one stack word; RET 4. Its only callers
 are FUN_004d7710 at 0x4d7736 and 0x4d773e (do 62, twice per frame).
 
-Flow from the disassembly (0x4d2190..0x4d23e2):
+Flow from the disassembly (0x4d2190..0x4d23e4):
 
 - The source's seed pair (+0x20/+0x24) steps three times through the LCG
   (low times 0x6ac690c5 plus the old high, carry into the new high). Step
@@ -471,7 +471,7 @@ def main():
         try:
             verify(machine, rig, cfg)
         except CaseFailure as err:
-            raise SystemExit(f"random case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(f"random case {made} failed (seed {args.seed}): {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} adjacent_cell_missile_spawn")
 
