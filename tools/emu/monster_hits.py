@@ -25,6 +25,7 @@ which stand for the unit and stat layer, not the claim.
   mana (stat 8, 256ths), sHitPar1 -1 .. 150; FUN_00483360 runs for real. Recorded the return and
   the mana written (-1: none).
 """
+# gaps-runs: 00483360, 0056b9c0, 0056ba90, 005a9a70, 005abd70, 005acb60
 import skill_tips
 
 FIREHEAD, BAAL_INFERNO = 277, 554       # Missiles.txt 1.14d row ids

@@ -19,6 +19,7 @@
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <hire.hpp>
+#include <level_builder.hpp>  // IWYU pragma: keep (GameData::builder's type)
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>

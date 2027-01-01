@@ -10,7 +10,6 @@
 
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "character_store.hpp"
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
@@ -65,6 +64,8 @@
 
 namespace d2d::game {
 
+struct CharacterStore;
+
 // The waypoint (Levels.txt Waypoint) of level `level_id`, -1 none.
 int waypoint_index(const GameData& game_data, int level_id);
 
@@ -87,7 +88,7 @@ struct Reassigned {};
 struct Lightning {};
 // Client control missile effects, started once on receipt (FUN_0046ba50,
 // FUN_0046b290); carried by the native view codec too.
-struct Quake { d2d::rules::Quake quake; };                 // the screen shakes (FUN_00476a80): a show's (client_shows.cpp)
+struct Quake { d2d::rules::Quake quake; };                 // the screen shakes (FUN_00476a80): a show's (client/shows.cpp)
 struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::andariel; };
 // Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
 // UI" and the NPC interaction).
@@ -212,7 +213,7 @@ struct View {
     std::vector<Pet> pets;                 // the player's summons on this level
     std::vector<Pet> party_pets;           // the other players' mercs ("hireable") and summons on it (local co-op; life unused)
     std::vector<Monster> monsters;         // the level's
-    // motion_z: in pixels, negative up (gfx.md "The motion record": draw z = -z); a client spark's (client_sparks.hpp).
+    // motion_z: in pixels, negative up (gfx.md "The motion record": draw z = -z); a client spark's (client/sparks.hpp).
     struct Shot { const GameData::MissileInfo* info = nullptr; float x = 0, y = 0; int dir = 0; std::uint32_t born = 0; int sound = 0; int anim_rate = 0; int motion_z = 0;
                   std::uint32_t dies = 0;      // when its Range runs out (a ground fire's frames left, rules::ground_fire_frame), 0 unknown
                   std::optional<d2d::rules::Rng> client_seed;   // its client unit's seed as made (Missile::client_seed), none yet

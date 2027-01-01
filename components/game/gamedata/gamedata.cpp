@@ -16,6 +16,7 @@
 #include <disguise.hpp>
 #include <drlg.hpp>
 #include <dt1.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <maze.hpp>
 #include <monster_ids.hpp>

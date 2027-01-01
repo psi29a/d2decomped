@@ -2,7 +2,7 @@
 // The shows a boss's death or a quest puts on for the eye: the client functions of the controls it leaves.
 #pragma once
 
-#include "client_missiles.hpp"
+#include "client/missiles.hpp"
 
 namespace d2d::game {
 

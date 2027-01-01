@@ -50,6 +50,8 @@ d2d's side: ai.cpp cursed_hit on a unique Cursed boss with Skills row 66's aurar
 monster's with its Monster, an owned one's Monster::party_owner the boss's id or its owner's, those Monsters the pack
 the hook looks owners up in; the boss's its own), the target its Monster::chase.
 """
+# gaps-runs: 00554200, 0056d2c0, 0056dbc0, 0058f0d0, 005a23d0, 005a2530, 00619730, 00650d70, 0065a6b0, 0065a950, 0065aa00, 0065aa40
+# gaps-runs: 0065ac70
 import random
 import re
 import sys

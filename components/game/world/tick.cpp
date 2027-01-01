@@ -25,6 +25,7 @@
 #include <d2s_items.hpp>
 #include <ground_expiry.hpp>
 #include <hud_globe.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <melee_reach.hpp>
