@@ -491,6 +491,7 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
                 const std::uint32_t frame = quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at);
                 const auto freed = sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
                 if (!fight.remote_monsters) fight.put_away(freed, frame, now_ms);
+                quest_rooms_gone(freed);
                 step_client_ring(*game_data, fight.spawning, room_positions);   // each active act's client frame (FUN_0044c790 -> FUN_0061b920)
                 ground_expiry_frame(frame);   // FUN_0052d310, last in the frame
             }

@@ -48,12 +48,12 @@ constexpr std::uint32_t kFlashFrames = 27;   // object 131's InitFn 59: event 7 
 
 // A seal's superunique and its minions at subtile (x, y) on the sanctuary
 // (FUN_00545c30 -> FUN_0054e600).
-auto World::seal_boss(const Level& where, int superunique, int x, int y) -> void {
-        if (std::size_t(superunique) >= game_data->superuniques.size()) return;
+auto World::seal_boss(const Level& where, int superunique, int x, int y) -> bool {
+        if (std::size_t(superunique) >= game_data->superuniques.size()) return false;
         const int diff = actor->character.header.active_difficulty();
         const auto& row = game_data->superuniques[std::size_t(superunique)];
-        const auto stands = spawn_near(where, row.type, x, y, { -1, 5 }, row.autopos);   // FUN_005a09e0: at the spot (AutoPos: a random one of its room), else within 5
-        if (!stands) { d2d::log::info("{}: nowhere to stand", row.name); return; }
+        const auto stands = spawn_near(where, row.type, x, y, { -1, 5 }, row.autopos);   // FUN_005a09e0: at the spot (AutoPos: a random one of its room), else at radius 5 (rings 3 to 15 off)
+        if (!stands) { d2d::log::info("{}: nowhere to stand", row.name); return false; }
         const auto [at_x, at_y] = *stands;
         auto boss = make_monster(*game_data, row.type, at_x, at_y, fight.rng, diff, false, fight.game_players(), where.id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(where.id));
         // An ancient's gear (rules::ancient_gear), made in FUN_005b2a00 before FUN_005a49b0's superunique
@@ -81,7 +81,7 @@ auto World::seal_boss(const Level& where, int superunique, int x, int y) -> void
         const int lead_x = boss.unit.x.subtile(), lead_y = boss.unit.y.subtile();
         const int leader = fight.add_monster(std::move(boss), &where);
         for (int i = 0; i < count; ++i) {
-            const auto spot = spawn_near(where, minion, lead_x, lead_y, { 3 });   // FUN_005b23c0 within 3 of it: none where nowhere fits
+            const auto spot = spawn_near(where, minion, lead_x, lead_y, { 3 });   // FUN_005b23c0 at radius 3 (rings to 9 off): none where nowhere fits
             if (!spot) continue;
             const auto [minion_x, minion_y] = *spot;
             auto follower = make_monster(*game_data, minion, minion_x, minion_y, fight.rng, diff, false, fight.game_players(), where.id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(where.id));
@@ -92,6 +92,7 @@ auto World::seal_boss(const Level& where, int superunique, int x, int y) -> void
             fight.add_monster(std::move(follower), &where);
         }
         d2d::log::info("{} comes (superunique {})", row.name, superunique);
+        return true;
     }
 
 auto World::act4_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const -> void {
@@ -341,11 +342,12 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
                     const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));
                     if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
                 }
-        // The seals' bosses at their flash's event 7 (FUN_005b5750 -> FUN_00545c30).
+        // The seals' bosses at their flash's event 7 (FUN_005b5750 -> FUN_00545c30); one with nowhere to stand, 10 frames on again.
         const Level* sanctuary = game_data->level(d2d::rules::level_ids::kChaosSanctuary);
         for (auto due = seal_bosses.begin(); due != seal_bosses.end();)
-            if (now_ms >= due->at && sanctuary) { seal_boss(*sanctuary, due->superunique, due->x, due->y); due = seal_bosses.erase(due); }
-            else ++due;
+            if (now_ms < due->at || !sanctuary) ++due;
+            else if (seal_boss(*sanctuary, due->superunique, due->x, due->y)) due = seal_bosses.erase(due);
+            else { due->at = now_ms + kBossAgainFrames * kTickMs; ++due; }
         // The forge's gems (event 7, FUN_005b6710): a round each 20 frames,
         // round 4 a perfect, 3 and 2 flawless, 1 plain, rand(7) on the quest
         // seed (FUN_005438b0; skulls the seventh); LoD, a rune rand(11) on by
@@ -390,7 +392,7 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
         // there (+8 not found): it waits for its next run.
         if (std::exchange(terror.diablo_due, false) && sanctuary && !terror.diablo_made) {
             const auto start = std::ranges::find(sanctuary->npcs, d2d::rules::object_ids::kDiabloStart, &Npc::object_id);
-            // FUN_005b4b60: at the point, else within 5, else within 10, off the units there.
+            // FUN_005b4b60: at the point, else at radius 5, else 10 (rings to 15, 30), off the units there.
             const auto spot = start == sanctuary->npcs.end() ? std::nullopt
                             : spawn_near(*sanctuary, d2d::rules::TerrorQuest::kDiablo, int(std::floor(start->x * 5)), int(std::floor(start->y * 5)), { -1, 5, 10 });
             if (spot) {

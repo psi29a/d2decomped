@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// Where a quest's boss and its minions stand (World::seal_boss: FUN_005a09e0, then FUN_005a0c00's FUN_005b23c0 within 3
+// Where a quest's boss and its minions stand (World::seal_boss: FUN_005a09e0, then FUN_005a0c00's FUN_005b23c0 at 3
 // of it): each off the walls, the players and the units there already, by its own shape, so nobody of Baal's waves, a
 // seal's or Nihlathak's shares a spot. (A size-3 boss ringed at 3 subtiles is counted only: its minions walk off.)
 // Needs the game data; SKIPs without it.
@@ -90,7 +90,7 @@ int main() try {
         for (int seed = 1; seed <= kSeeds; ++seed) {
             world->fight.monsters.clear();
             world->fight.spawning.game = d2d::rules::Rng{ std::uint32_t(seed) };
-            world->seal_boss(*level, superunique, world->actor->player.x.subtile(), world->actor->player.y.subtile());
+            static_cast<void>(world->seal_boss(*level, superunique, world->actor->player.x.subtile(), world->actor->player.y.subtile()));
             const auto found = packed(*level, world->fight.monsters);
             wave.overlaps += found.overlaps; wave.same_spot += found.same_spot; wave.walled_in += found.walled_in;
             count += int(world->fight.monsters.size());
@@ -108,7 +108,7 @@ int main() try {
     const auto [hall_x, hall_y] = throne->nearest_free(float(throne->ds1.width()) / 2, float(throne->ds1.height()) / 2);
     world->arrive(throne, hall_x, hall_y, "a test");
     world->fight.monsters.clear();
-    world->seal_boss(*throne, 61, world->actor->player.x.subtile(), world->actor->player.y.subtile());
+    static_cast<void>(world->seal_boss(*throne, 61, world->actor->player.x.subtile(), world->actor->player.y.subtile()));
     world->fight.monsters.shrink_to_fit();
     const std::size_t before_wave = world->fight.monsters.size();
     for (auto& monster : world->fight.monsters) monster.baal_wave = 65;
@@ -118,7 +118,7 @@ int main() try {
     const std::size_t sent = world->fight.monsters.size() - before_wave;
     std::printf("%zu marks: %zu units sent, %zu marks left, %d overlap\n", before_wave, sent, unsent, packed(*throne, world->fight.monsters).overlaps);
     if (!before_wave || unsent || sent < before_wave || packed(*throne, world->fight.monsters).overlaps) { std::puts("FAIL: a wave sent from the walk"); return 1; }
-    // Diablo with the player on his very spot (FUN_005b4b60: the point, else within 5, else within 10).
+    // Diablo with the player on his very spot (FUN_005b4b60: the point, else radius 5, else 10).
     const auto* sanctuary = data->level(kSanctuary);
     const auto star = std::ranges::find(sanctuary->npcs, d2d::rules::object_ids::kDiabloStart, &Npc::object_id);
     if (star == sanctuary->npcs.end()) { std::puts("FAIL: no Diablo start"); return 1; }

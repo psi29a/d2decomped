@@ -45,7 +45,7 @@ int main() try {
     in_play.rooms_up = { true };
     in_play.room_seeds = { d2d::rules::Rng{ 1 } };
     const auto rng_before = world.fight.rng;
-    world.seal_boss(open, 0x26, 40, 40);
+    static_cast<void>(world.seal_boss(open, 0x26, 40, 40));
     const auto& monsters = world.fight.monsters;
     assert(monsters.size() == 4 && monsters[0].boss == d2d::rules::Boss::superunique && monsters[0].type == 0);
     for (std::size_t k = 1; k < monsters.size(); ++k) assert(monsters[k].boss == d2d::rules::Boss::minion && monsters[k].type == 1 && monsters[k].leader == 0);
@@ -59,7 +59,7 @@ int main() try {
     for (int run = 0; run < 2; ++run) {
         world.fight.monsters.clear();
         world.fight.spawning.game = d2d::rules::Rng{ 0x5eed };
-        world.seal_boss(open, 0x26, 40, 40);
+        static_cast<void>(world.seal_boss(open, 0x26, 40, 40));
         const std::size_t count = world.fight.monsters.size() - 1;
         assert(count >= 2 && count <= 5);
         if (run == 0) first_count = count;

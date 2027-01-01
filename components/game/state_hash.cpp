@@ -698,11 +698,11 @@ StateHash hash_state(const game::World& world, const game::GameData& data, std::
         out.t(world.tyrael_at); out.f(world.baal_fell.first); out.f(world.baal_fell.second); out.i(world.ubers_dead);
         out.t(world.statues_at); out.i(world.statues_back_in); out.b(world.statues_back_due); out.b(world.rite_died); out.i(world.betrayal_log_in);
         out.t(world.anya_think_ms); out.u(world.cages_seen); out.t(world.fana_at); out.b(world.thaw_due); out.level(world.fana.first); out.i(world.fana.second);
-        out.b(world.nihlathak_made); out.i(world.izual_ghost_in); out.b(world.izual_ghost_due); out.level(world.izual_level);
+        out.b(world.nihlathak_made); out.b(world.nihlathak_refused); out.i(world.izual_ghost_in); out.b(world.izual_ghost_due); out.level(world.izual_level);
         out.t(world.diablo_dead_at); out.b(world.fortress_warp_done); out.b(world.last_portal_made); out.b(world.game_closed);
         out.t(world.gems_at); out.i(world.gem_rounds); out.i(world.gem_shares); out.b(world.forge_inited);
         out.count(world.seal_bosses.size()); for (const auto& boss : world.seal_bosses) { out.i(boss.superunique); out.i(boss.x); out.i(boss.y); out.t(boss.at); }
-        out.i(world.gidbinn_in); out.b(world.gidbinn_due); out.i(world.gidbinn_altar); out.level(world.gidbinn_level);
+        out.i(world.gidbinn_in); out.b(world.gidbinn_due); out.i(world.gidbinn_again); out.i(world.gidbinn_altar); out.level(world.gidbinn_level);
         out.level(world.ormus_walk.level); out.i(world.ormus_walk.x); out.i(world.ormus_walk.y); out.level(world.ormus_at);
         out.i(world.flavie_line); out.i(world.guard_line); out.i(world.den_left); out.i(world.den_log_in);
         for (const bool flag : world.closed_at_join) out.b(flag);

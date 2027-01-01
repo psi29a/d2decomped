@@ -106,7 +106,10 @@ the altar's mode.
   the guardians never come): with a player in its room, `FUN_005b9930` makes a unique
   pack of class 0x197 (fetish11, `FUN_005a43e0`) and the record's +0xc0 =
   `FUN_005b9980`: the unique's death drops `g33 ` and marks everyone
-  (`FUN_005b8b20`: carried bit 5; found bit 4 and bit 2; told bit 3).
+  (`FUN_005b8b20`: carried bit 5; found bit 4 and bit 2; told bit 3). No spot
+  for the guardian (0x5b9948): +2 stays 0 and the timer's done. The InitFn
+  asks again as the altar's room next comes up, +3 set and +2 clear
+  (0x5b9afd..0x5b9b1e), with no player asked for and +0xc0 left as it is.
 - **Heard** (`FUN_005b9240`): Ormus 587 with the Gidbinn, bit 5, no bit 8:
   it goes, bit 6, the game's bit 13, state 5; Ormus 593 with bit 6: bit 8, a
   rare ring (`FUN_005466b0("rin ", 21 / 35 / 75, 6)`); Asheara 589: bit 7, a

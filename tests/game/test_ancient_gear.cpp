@@ -62,7 +62,7 @@ int main() try {
     world.arrive(arreat, float(arreat->ds1.width()) / 2, float(arreat->ds1.height()) / 2, "a test");   // its rooms up: no room, no monster
     auto expected = world.fight.spawning.game;
     for (int step = 0; step < 9; ++step) expected.next();
-    world.seal_boss(*arreat, int(talic - data->superuniques.begin()), world.actor->player.x.subtile(), world.actor->player.y.subtile());
+    static_cast<void>(world.seal_boss(*arreat, int(talic - data->superuniques.begin()), world.actor->player.x.subtile(), world.actor->player.y.subtile()));
     assert(world.fight.spawning.game.low == expected.low && world.fight.spawning.game.high == expected.high);
     std::printf("OK: Talic's unit seed and four items take nine game seed steps\n");
     return 0;
