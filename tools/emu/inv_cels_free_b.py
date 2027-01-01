@@ -37,11 +37,15 @@ LIMIT = 2000
 
 
 class Rig:
-    """One case: the call hook and the log."""
+    """The free hook and its log, installed once per emulator."""
 
     def __init__(self, machine):
         self.log = []
         machine.hook(FREE, self.on_free, 0)
+
+    def reset(self):
+        """Clear the log before one run."""
+        self.log = []
 
     def on_free(self, e):
         self.log.append(e.mu.reg_read(UC_X86_REG_ECX))
@@ -138,10 +142,10 @@ def slots_after(machine):
     return [machine.r32(address) for address in PTRS]
 
 
-def check_case(machine, case):
+def check_case(machine, rig, case):
     build_case(machine, case)
     want_log, want_after = predict(case)
-    rig = Rig(machine)
+    rig.reset()
     machine.call(FUNC, limit=LIMIT)
     got_log = list(rig.log)
     got_after = slots_after(machine)
@@ -150,11 +154,11 @@ def check_case(machine, case):
                          f"the model says {want_log}, {want_after}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
     build_case(machine, case)
     bent_log, bent_after = mutated_predict(name, case)
-    rig = Rig(machine)
+    rig.reset()
     machine.call(FUNC, limit=LIMIT)
     got_log = list(rig.log)
     got_after = slots_after(machine)
@@ -181,6 +185,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -188,7 +193,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} inv_cels_free_b")
@@ -200,7 +205,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
