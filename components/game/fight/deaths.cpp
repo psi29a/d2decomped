@@ -158,7 +158,8 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
 
 // Each leader's list as it dies (DT's start, FUN_005a6520 -> FUN_0058f6c0: leader_died), handed on or given up. In the
 // order they died (Monster::death_seq), not the vector's: a member dead before its leader may be given the list, one
-// that dies after it may have been given it first.
+// that dies after it may have been given it first. game.exe does it inside the mode change, so this runs before
+// whatever reads or changes a list: the monsters' thinks (Fight::world), take_from_party, monsters_cross, boss_events.
 auto Fight::pack_deaths() -> void {
         std::vector<Monster*> died;
         for (auto& monster : monsters)
@@ -169,6 +170,13 @@ auto Fight::pack_deaths() -> void {
             const auto* type_info = mon_type_at(*game_data, monster->type);
             leader_died(monsters, *monster, type_info && type_info->boss_xfer);
         }
+    }
+
+// A unit Attract, Conversion, Mind Blast or Revive takes (FUN_0056e580: leave_party) leaves the list it is on now: a
+// leader dead before that had its own handed on as its DT started, maybe to this unit.
+auto Fight::take_from_party(Monster& taken) -> void {
+        pack_deaths();
+        leave_party(monsters, taken);
     }
 
 // A unique's mods in the fight (uniques.hpp, monsters.md "Boss mods in
