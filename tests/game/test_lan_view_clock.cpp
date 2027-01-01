@@ -60,6 +60,7 @@ int main() try {
     d2d::rules::HostClock host_clock;
     static_cast<void>(host_clock.follow(900'000, 1'000));
     assert(host_clock.at(100'000, 900'000, 1'000) == 1);
+    assert(host_clock.at(~0U, 900'000, 1'000) == ~0U);   // a mode held till its sequence ends isn't over
 
     // Without a clock (a local game) the times come as sent.
     GameData game_data;
