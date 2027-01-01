@@ -4,14 +4,10 @@
 // test-includes: apps/d2d
 // The bytes save_automap leaves in the .ma file after a run of saves, against game.exe's FUN_004584c0 /
 // FUN_00458200 (tools/emu/automap_save.py): which saves write, the records' chain, and each list's cells in order.
-// The record's object-seed word is d2d's own draw from the map seed: checked against object_seed here, then
-// replaced by the case's. Needs no game data.
+// The record's object-seed word is the case's, as game.exe's. Needs no game data.
 #include "panels/automap.hpp"
 
-#include <gamedata.hpp>
-
 #include <cassert>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -28,12 +24,6 @@
 using namespace d2d::client;
 
 namespace {
-
-std::uint32_t word(const std::vector<unsigned char>& bytes, std::size_t spot) {
-    assert(spot + 4 <= bytes.size());
-    return std::uint32_t(bytes[spot]) | std::uint32_t(bytes[spot + 1]) << 8 | std::uint32_t(bytes[spot + 2]) << 16
-         | std::uint32_t(bytes[spot + 3]) << 24;
-}
 
 // The file d2d's saves of a case line leave, in hex.
 std::string answer(const std::filesystem::path& dir, const std::string& line) {
@@ -57,17 +47,11 @@ std::string answer(const std::filesystem::path& dir, const std::string& line) {
                 throw std::invalid_argument("a malformed cell: " + line);
             automap.add({ cel, x, y, which, saved != 0 });
         }
-        save_automap(automap, dir, "name", kMapSeed, layer);
+        save_automap(automap, dir, "name", { .map = kMapSeed, .object = object }, layer);
     }
     std::ifstream input(dir / "name.ma0", std::ios::binary);
     if (!input) return std::to_string(seq) + " -";
     std::vector<unsigned char> bytes{ std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>() };
-    const std::uint32_t own = d2d::game::object_seed(kMapSeed).low;
-    for (std::size_t layer = 0; layer < 100; ++layer)
-        for (std::uint32_t at = word(bytes, layer * 4); at != 0; at = word(bytes, at)) {
-            assert(word(bytes, at + 12) == own);
-            for (std::size_t byte = 0; byte < 4; ++byte) bytes[at + 12 + byte] = static_cast<unsigned char>(object >> (8 * byte));
-        }
     std::string out = std::to_string(seq) + ' ';
     for (const unsigned char byte : bytes) {
         constexpr const char* kDigits = "0123456789abcdef";

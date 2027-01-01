@@ -597,7 +597,7 @@ auto ClientSession::lead_leaves() -> int {
         const auto next = std::ranges::find(coop, world.players[1]->id, &CoopPlayer::id);
         if (next == coop.end()) return -1;
         take_focus(hero.id);
-        if (scene && level) save_automap(automap, automap_dir(world), character.name, scene->map_seed, level->layer);
+        if (scene && level) save_automap(automap, automap_dir(world), character.name, automap_seeds(*scene), level->layer);
         if (const auto why = world.leave(hero.id); !why.empty()) d2d::log::warn("{}", why);
         // The next player's character is the screen's now (`hero` is slot [0], theirs).
         static_cast<Character&>(character) = hero.character;

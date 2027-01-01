@@ -1141,7 +1141,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // made as char-create's OK makes one (unsaved until the game saves).
         static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
                                                             character.name.empty() ? std::string("Tester") : character.name, character.hardcore, character.expansion, session.rng);
-        set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
+        set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0, g_map_seeds.game_seed());   // a made character: Normal
         session.enter();
     }
     std::array<bool, 8> frontend_played{};   // title-screen ambience picks
@@ -2264,7 +2264,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         }
                     } else if (g_join_host.empty()) {
                         const int difficulty = chosen_difficulty >= 0 ? chosen_difficulty : header.active_difficulty();
-                        set_map_seed(*scene, g_map_seeds.start(header, difficulty, g_lan_host_port == 0), difficulty);   // the save's own bytes, not the pick's
+                        set_map_seed(*scene, g_map_seeds.start(header, difficulty, g_lan_host_port == 0), difficulty, g_map_seeds.game_seed());   // the save's own bytes, not the pick's
                         open_lan_host();
                         session.enter();                            // the World takes the character
                     } else {
@@ -2468,7 +2468,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                     screen = Screen::InGame;
                     static_cast<Character&>(character) = std::move(made);
-                    set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
+                    set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0, g_map_seeds.game_seed());   // a made character: Normal
                     if (game == CreatedGame::host) open_lan_host();
                     session.enter();
                     session.save();
