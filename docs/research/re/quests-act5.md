@@ -428,7 +428,9 @@ the Chamber 0x84 without bits 0 / 1: `FUN_0058dd30`, bits 13 and 0, the
 next difficulty, +0x88 += 1), `LAB_0058dd90` (bit 13 and a party:
 `FUN_0058dc60` gives the party's act-5 players bits 0 and 13),
 `LAB_0058dde0` (not done: bit 14, `FUN_00545920`) and `FUN_0058de30` (bit
-13: S->C 0x5d {0x24, 2}, interact cleared). For a first killer, +0x88 gold
+13: S->C 0x5d {0x24, 2}, interact cleared — verified
+`tools/emu/quest_a5_bit13_packet.py --mutation-check`, 2026-12-30). For a
+first killer, +0x88 gold
 piles at Baal (`FUN_0055b030`), each `FUN_004bc500(quest seed, 1500 + 6000
 x difficulty, min(3000 + 6000 x difficulty, 0xffff))`. Then the game is
 saved (`FUN_0052e2a0`, every player) and the state is 5. Missile 625 comes
