@@ -3755,7 +3755,7 @@ Re-check: disassemble `00464e50`..`00464eb5`.
 
 - `FUN_004667f0` (**ECX** room, **ESI** preset-unit record, plain `RET`): room coordinates from `FUN_00619730` (x start at local `-0x20`, y start at `-0x1c`), then `FUN_00466730(ECX = record[+4], EDX = record[+8] + xstart, stack: record[+0x18] + ystart, record[+0x14], record[+0])`.
 - `FUN_00466820` (**ECX** room): `FUN_00619fd0` gives the first preset record, chain at `+0xc`; only records with bit 0 of `+0x1c` set are spawned, through the same `FUN_00466730` call with the same field mapping.
-- `FUN_00466300` (**ECX** unit id, **EDX** class id, stack x, y, type, unused, state, byte, `RET 0x18`): `FUN_00620290(0, type)` allocates; null returns 0. `FUN_00465fd0` initialises it (EBX = x, stack: id, class, y, type, unused, state). Stores the last stack byte at unit-data (`+0x14`) `+4`, then if `FUN_00621b00(unit)` is nonzero calls `FUN_004bd6b0` with ECX = unit. The decompiler's `nShrineId` and `IsShrine` names are leads; only the byte store and the two calls were read.
+- `FUN_00466300` (**ECX** unit id, **EDX** class id, stack x, y, type, unused, state, byte, `RET 0x18`): `FUN_00620290(0, type)` allocates; null returns 0. `FUN_00465fd0` initialises it (EBX = x, stack: id, class, y, type, unused, state). Stores the last stack byte at unit-data (`+0x14`) `+4`, then if `FUN_00621b00(unit)` is nonzero calls `FUN_004bd6b0` with ECX = unit. The decompiler's `nShrineId` and `IsShrine` names are leads; only the byte store and the two calls were read. **Verified**: `tools/emu/object_assign_create.py --mutation-check` (2026-12-29, 8 planted defects caught).
 
 d2d: no match for these addresses in `components/` or `apps/`. Not traced: callers of `FUN_00466300` and `FUN_004667f0` (game-calls.tsv lists none; probably indirect), the meaning of `+0x1c` bit 0.
 
@@ -4108,7 +4108,8 @@ level).
   (`004d184c`), skill `FUN_0064a280`, level `FUN_0064a210`, flags 0. The
   made missile (if any) gets the hit missile's TargetX: `FUN_0064a730`
   (missile data `+0x28`, only for unit type 3) then `FUN_0064a710`. The hit
-  unit is ignored. Returns 1.
+  unit is ignored. Returns 1. Verified:
+  `tools/emu/client_hit_slot42_missile.py --mutation-check` (2026-12-29).
 - **`FUN_004d1bd0`** (slot 37, 0x20 bytes of header; the body lives at
   `004d1be4`, the `JZ` target of `004d1bdb`, which the gap map lists as its
   own 390-byte function): a hit unit (EDX non-zero) returns **0** at

@@ -41,3 +41,14 @@ d2d counterpart.
 The six entry points are traced.  The larger callers that build the hireling
 row and render the complete sheet were already ported and are outside this
 batch; this trace does not claim equivalence for their unrelated branches.
+
+One more UI/Hireables.cpp frontier, with no ported caller: `FUN_00493430`
+(one stack argument, the state block; RET 4).  With `[DAT_007beecc] == 2` it
+sets `+0x18` = 1 and `+0x1c` = 0 and posts a break command over the block
+(`FUN_00420290`).  Then `client_player()` owns the same pet-list type-7 lookup
+(`FUN_00478f20`) this file's item check uses: an answer other than -1 clears
+`+0x18` and returns it.  Otherwise `FUN_00463990(-1, 1)` resolves a unit —
+zero clears `+0x18` and returns 0; otherwise its colour is set to 1 through
+`FUN_00467410`, `+0x18` is raised (with `+0x1c` cleared) and another break
+command posts, its answer becoming the return.  Verified by
+`tools/emu/hireable_state_refresh.py --mutation-check`, 2026-12-30.

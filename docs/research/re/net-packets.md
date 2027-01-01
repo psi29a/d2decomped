@@ -267,7 +267,7 @@ Monsters (type always 1): +1 u32 id, +5 u8 cmd.
 | 0x6b / 0x6c | 16 | `0x45cf40` / `0x45cfb0` | 0x69 / 0x6a plus +0xc u16 x, +0xe u16 y (correction) |
 | 0x6d stop | 10 | `0x45d010` | +5 u16 x, +7 u16 y, +9 u8 life / 128; cmd 7, correction, stat 0x148 + 1 (builder `0x53bb70`) |
 | 0x6e..0x72 | 1 | no-ops | |
-| 0xab heal | 7 | `0x45f120` | +1 type, +2 u32 id, +6 u8 life / 128 (a monster: stat 6 = life << 8; a player: the party bar) |
+| 0xab heal | 7 | `0x45f120` | +1 type, +2 u32 id, +6 u8 life / 128 (a monster: stat 6 = life << 8; a player: the party bar) — verified `pkt_ab_heal.py`, and the unit must not be the client player's own nor carry +0xc4 bit 9 |
 
 The server picks 0x67 or 0x68 by the mode table `DAT_006e1d90` (0x18
 bytes a mode: +0x10 the command for "at x, y", +0x14 "on a unit").

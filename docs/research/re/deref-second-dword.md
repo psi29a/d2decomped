@@ -44,7 +44,10 @@ ai_speech_trigger (FUN_005de330) pushes the value as an event argument after pla
 event 6's setup, and the sites in FUN_004a0a00, FUN_0054a290 (twice), FUN_00580b70,
 FUN_00581620 and FUN_005a7f00 gate on it the same way. chat.md describes these nodes as
 overhead message nodes carrying an expiry frame and a list link; the callers here read those
-words and compare before acting on it.
+words and compare before acting on it. The FUN_005a7f00 gate is verified: at or below the
+record's +0xa8 word the node drops (freed, the container's slot cleared, +0xc4 gains 0x100),
+above it a type-6 dispatch runs — `tools/emu/monster_event6_speech_expire.py
+--mutation-check` (2026-12-29).
 
 ## The oracle
 

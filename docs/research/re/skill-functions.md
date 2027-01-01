@@ -171,7 +171,7 @@ at least 500. d2d: `UnitState::jump`; `tools/emu/motion_draw.py --leap`.
 | `FUN_004f1d80` | cltprg 92 (Armageddon, Diablogeddon) | The `+0x64` calc, a = cltcalc1, b = `+0x118`, c = `+0x11c` all positive; the target pair. Request kind 1 at the pair (unit, skill, level). cltmissilea, then cltmissileb, each when not negative (no upper check): `d2d_motion_set_pos(m, c × a, 0, b × a)`, `d2d_motion_set_vel(m, −c, 0, −b, 1)`; 1 | `Fight::falling_rock` |
 | `FUN_004f1f20` | cltprg 91 (Volcano) | The target pair; request kind 1 there (unit, skill, level). A valid cltmissilea makes one; a valid cltmissileb makes one with `missile_set_data_28` = the caster's `+0x28`; 1 | `Fight::fire`'s Volcano |
 | `FUN_004f2010` | cltst 5 (Psychic Hammer, Dragon Flight) | A target, neither its room nor the unit's in town, of type 0 or 1, and `FUN_00465c60` (may the player interact with it) nonzero: returns that test | not compared |
-| `FUN_004f2060` | cltdo 3 (Psychic Hammer) | The same tests, then `+0xc4` bit `0x40` and 1 | not compared |
+| `FUN_004f2060` | cltdo 3 (Psychic Hammer) | The target (`FUN_004648f0`), both rooms out of town (`FUN_00620bb0` then `FUN_0061ab00` on each, the unit's first), the target's type word at most 1 and `FUN_00465c60(unit, target)` nonzero; then `+0xc4` bit `0x40` when the unit is non-null and 1. Verified: `tools/emu/cltdo_3_psychic_hammer.py --mutation-check` | not compared |
 | `FUN_004f20c0` | cltst 6 (Dragon Talon) | The selected skill: `skill_set_18` = calc1, or 0 with no target; 1 | not compared |
 | `FUN_004f2260` | callee of cltdo 5, 6, cltprg 9, 11, 83, 15 | ECX unit, EDX skill, stack level: for a charge-up with the state and charge count as in `FUN_004f21b0`, prgcalc n (`+0x34 + 4n`, n held to 1..3) at the level; otherwise prgcalc1 (`+0x38`). 0 with no row | the server's do sends the same: `Fight::fire` |
 | `FUN_004f2340` | cltdo 5 (Shock Field) | `+0xc4` bit `0x40`; row `FUN_004f21b0` ≥ 0; n = `FUN_004f2260` > 0: `FUN_004c7700(ECX unit, EDX row, n, the +0x64 calc, skill, level)`; 1 | the server's do sends the same: `Fight::fire` |
@@ -247,6 +247,11 @@ openwounds), 86 (`FUN_004c97c0`: sanctuary), 87 (`FUN_004e3eb0`: shiverarmor),
 vine_beast) and 90 (`FUN_004f1c80`, with its callee `FUN_004f1a30`:
 hurricane), through `FUN_004c72f0`. Re-check: the States.txt rows, and the
 field table's `cltactivefunc` entry (`0x6e7a00`, offset `0x34`, at `0x618b1b`).
+
+FUN_004f0ef0 is verified against a model (2026-12-29): `tools/emu/clt_active_88_follow_owner.py`
+hooks both callees and diffs the log, EAX and the frame - with no owner it
+answers 0 and touches nothing; with one it runs path_follow_unit(unit, owner)
+and answers 1.
 
 Slot 82 reads Skills row 285, Baal Corpse Explode. That row's cltstfunc is
 82, past the 70-entry cltstfunc table, so `FUN_004c6140` runs nothing, and

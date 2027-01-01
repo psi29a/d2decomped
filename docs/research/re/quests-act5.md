@@ -428,7 +428,9 @@ the Chamber 0x84 without bits 0 / 1: `FUN_0058dd30`, bits 13 and 0, the
 next difficulty, +0x88 += 1), `LAB_0058dd90` (bit 13 and a party:
 `FUN_0058dc60` gives the party's act-5 players bits 0 and 13),
 `LAB_0058dde0` (not done: bit 14, `FUN_00545920`) and `FUN_0058de30` (bit
-13: S->C 0x5d {0x24, 2}, interact cleared). For a first killer, +0x88 gold
+13: S->C 0x5d {0x24, 2}, interact cleared — verified
+`tools/emu/quest_a5_bit13_packet.py --mutation-check`, 2026-12-30). For a
+first killer, +0x88 gold
 piles at Baal (`FUN_0055b030`), each `FUN_004bc500(quest seed, 1500 + 6000
 x difficulty, min(3000 + 6000 x difficulty, 0xffff))`. Then the game is
 saved (`FUN_0052e2a0`, every player) and the state is 5. Missile 625 comes
@@ -439,8 +441,13 @@ after all that.
 Srvdo 141 (`FUN_005d2e80`): an area search (`FUN_0056dcc0`, flags 0x3002,
 radius Param5 + (level - 1) x Param6 = 40) calls `FUN_005d2e50` on each
 corpse: `FUN_005c50b0(285, level)`, which is Corpse Explosion's
-`FUN_005c4df0`. That takes its damage from calc1..calc2, and row 285 has
-neither, so the blast does nothing (bugs.md #27). The corpses are spent.
+`FUN_005c4df0`. The callback itself (traced, tools/emu/baal_corpse_explode_unit.py):
+it saves the caller's ECX and EDX, first pushes the corpse word and EDX into
+the target/owner setter `FUN_00620c10`, then pushes the second stack word and
+`0x11d` (285) with the saved registers into `FUN_005c50b0`, returning that
+callee's answer; its third stack word goes unread (`ret 0xc`). That takes
+its damage from calc1..calc2, and row 285 has neither, so the blast does
+nothing (bugs.md #27). The corpses are spent.
 The area is the unit finder's (`FUN_0065a950` / `FUN_0065ac70`, each unit
 through `FUN_0065aa40`): the near rooms (every one passes, bugs.md #23), then
 a unit whose subtile is within the radius of the caster's (dx² + dy² ≤ 40²);
