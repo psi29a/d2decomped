@@ -97,6 +97,11 @@ class SelectionTests(unittest.TestCase):
         (self.root / "cmake/forced.hpp").write_text("#pragma once\n")   # -include'd by every TU: nothing names it
         self.assertEqual(sorted(self.run_select(["cmake/forced.hpp"])), sorted(TUS))
 
+    def test_no_build_takes_every_cpp_for_a_tu(self):
+        (self.root / "build/compile_commands.json").unlink()
+        self.assertEqual(self.run_select(["components/lib/core.hpp", "components/lib/c.cpp"], "--no-build"),
+                         ["apps/app/d.cpp", "components/lib/a.cpp", "components/lib/b.cpp", "components/lib/c.cpp"])
+
     def test_comment_only_against_a_base(self):
         git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.root,
                                            check=True, capture_output=True)
