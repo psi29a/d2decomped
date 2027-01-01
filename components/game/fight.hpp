@@ -7,7 +7,7 @@
 
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "client_missiles.hpp"
+#include "client/missiles.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
 #include "loot.hpp"
@@ -641,7 +641,7 @@ struct Fight {
     // Impact and the class cry.
     void play_player_hit(std::uint32_t now_ms);
     void do_sounds(std::uint32_t now_ms);           // the skill's do: its dosound, and tgtsound on its target
-    // What only a client shows of a cast (client_casts.cpp): its cltstfunc's and cltdofunc's own missiles.
+    // What only a client shows of a cast (client/casts.cpp): its cltstfunc's and cltdofunc's own missiles.
     Missile* lay_sight(const std::string& name, int lvl, float x, float y, std::uint32_t now_ms);
     static void send_sight(Missile& made, int off_x, int off_y);
     void monster_shows(Monster& monster, std::uint32_t now_ms);
@@ -927,7 +927,7 @@ struct Fight {
     // MonUMod 22's death hook (rules::killself_hooks): killself on the
     // monsters about the boss; Radament's and Mephisto's death missiles.
     void quest_death(Monster& boss, std::uint32_t now_ms);
-    // A show's control (client_shows.cpp) at (x, y) cells, level 1; nullptr with no such row.
+    // A show's control (client/shows.cpp) at (x, y) cells, level 1; nullptr with no such row.
     Missile* start_show(std::string_view name, float x, float y, std::uint32_t now_ms);
 
     // What the killer's kill event (9) carries for its gear: none raised (a reflected record, a monster's or a

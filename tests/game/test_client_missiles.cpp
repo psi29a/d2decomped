@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// What only a client sees of a missile (components/game/client_missiles.cpp), against game.exe's own functions:
+// What only a client sees of a missile (components/game/client/missiles.cpp), against game.exe's own functions:
 //   test_client_missiles            the recorded cases (client_missiles_cases.inc), then the rules round them
 //   test_client_missiles CASES      d2d's lines for tools/emu/client_missiles.py's case file
 
@@ -8,7 +8,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -107,7 +107,7 @@ struct Case {
     int time = 0, way_x = 0, way_y = 0;
 };
 
-// The casts' sights (client_casts.cpp): each one's row, its start off the caster's subtile and its aim off that.
+// The casts' sights (client/casts.cpp): each one's row, its start off the caster's subtile and its aim off that.
 std::string cast_line(const Case& given) {
     GameData data;
     for (const auto& [name, id] : { std::pair{ "small1", 18 }, std::pair{ "small2", 19 }, std::pair{ "small3", 20 }, std::pair{ "small4", 21 }, std::pair{ "body", 115 },
