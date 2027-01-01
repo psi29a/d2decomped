@@ -18,16 +18,17 @@ MOVSW off the advanced source - and hands the buffer to the record marker:
     FUN_004B3510(buffer)          ; the marker; no stack words, plain RET
     returns; ESI and EDI come back as they were found
 
-The observables are the call log (the pointer's 26 bytes read at the call),
-ESI and EDI after the return, and the frame: the run returns to the sentinel
-with ESP at its base. Neither the packet's meaning nor the marker's body is
-checked here - only that those exact 26 bytes travel with that exact pointer.
+The observables are the call log (the stack copy's address and its 26 bytes
+read at the call), ESI and EDI after the return, and the frame: the run
+returns to the sentinel with ESP at its base. Neither the packet's meaning
+nor the marker's body is checked here - only that those exact 26 bytes are
+handed over at the stack copy, not at the packet.
 
-Six mutants - five dwords copied, REP dropped so one dword travels, the call
-handed a buffer four bytes below the copy, the word copy down to one byte,
-the call one byte past its target and the pops swapped - each diverge on a
-fixed case (the self-check below proves it) and are caught at the default
-count and at `--count 1`.
+Seven mutants - five dwords copied, REP dropped so one dword travels, the call
+handed a buffer four bytes below the copy, the pointer handed the packet
+itself, the word copy down to one byte, the call one byte past its target and
+the pops swapped - each diverge on a fixed case (the self-check below proves
+it) and are caught at the default count and at `--count 1`.
 """
 import argparse
 import hashlib
@@ -55,17 +56,19 @@ PACKET_LEN = 26                    # six dwords and a word
 LIMIT = 200000                     # a mutant's misdirected call may run on
 
 BASE = emu.STACK + emu.STACK_SIZE - 0x1000   # machine.call's stack base
+BUFFER = BASE - 0x24               # push ebp (EBP = BASE-8), then the copy at EBP-0x1c
 
-# (name, address, original byte, broken byte) — every original is checked
+# (name, address, original bytes, broken bytes) — every original is checked
 # against game.exe's bytes with pefile before it is applied to a fresh
 # emulator; the addresses were read from that file, not from memory.
 MUTATIONS = [
-    ("copy_five_dwords", 0x45E58B, 0x06, 0x05),        # one dword less by REP
-    ("rep_dropped", 0x45E592, 0xF3, 0x90),             # one MOVSD: a single dword travels
-    ("arg_ptr_shifted", 0x45E596, 0xE4, 0xE8),         # the call's pointer moves four up
-    ("word_copy_becomes_byte", 0x45E598, 0xA5, 0xA4),  # one byte instead of the word
-    ("call_target_plus_one", 0x45E59A, 0x72, 0x73),    # the call lands inside the marker
-    ("pop_order_swapped", 0x45E59E, 0x5F, 0x57),       # EDI and ESI come back swapped
+    ("copy_five_dwords", 0x45E58B, b"\x06", b"\x05"),        # one dword less by REP
+    ("rep_dropped", 0x45E592, b"\xF3", b"\x90"),             # one MOVSD: a single dword travels
+    ("arg_ptr_shifted", 0x45E596, b"\xE4", b"\xE8"),         # the call's pointer moves four up
+    ("arg_ptr_is_the_packet", 0x45E595, b"\x4D\xE4", b"\x4E\xE8"),  # lea ecx,[esi-0x18]: the packet, not the copy
+    ("word_copy_becomes_byte", 0x45E598, b"\xA5", b"\xA4"),  # one byte instead of the word
+    ("call_target_plus_one", 0x45E59A, b"\x72", b"\x73"),    # the call lands inside the marker
+    ("pop_order_swapped", 0x45E59E, b"\x5F", b"\x57"),       # EDI and ESI come back swapped
 ]
 
 
@@ -74,8 +77,8 @@ class CaseFailure(Exception):
 
 
 def plan(cfg):
-    """The call log: the marker is handed exactly the packet's 26 bytes."""
-    return {"log": [("marker", cfg["packet"])]}
+    """The call log: the marker is handed the packet's 26 bytes at the stack copy."""
+    return {"log": [("marker", BUFFER, cfg["packet"])]}
 
 
 class Rig:
@@ -89,7 +92,8 @@ class Rig:
 
     def _marker(self, machine):
         pointer = machine.mu.reg_read(UC_X86_REG_ECX)   # the buffer comes in ECX
-        self.log.append(("marker", bytes(machine.read(pointer, PACKET_LEN))))
+        self.log.append(("marker", pointer,
+                         bytes(machine.read(pointer, PACKET_LEN))))
         return 0
 
 
@@ -129,10 +133,10 @@ class PeCheck:
         self.pe = pe
 
     def check(self, address, original):
-        got = self.pe.get_data(address - self.base, 1)
-        if bytes(got) != bytes([original]):
+        got = bytes(self.pe.get_data(address - self.base, len(original)))
+        if got != original:
             raise SystemExit(f"game.exe has {got.hex()} at {address:08x}, want "
-                             f"{original:02x} — the mutation table is stale")
+                             f"{original.hex()} — the mutation table is stale")
 
 
 # One run with a recognisable packet and live ESI/EDI (so the swapped pops
@@ -153,10 +157,10 @@ def random_case(rng):
 
 
 def probe(exe, address, broken, case):
-    """One fresh emulator bent at a mutation's byte, run one case against the
+    """One fresh emulator bent at a mutation's bytes, run one case against the
     stock model. A mutant that faults has diverged too."""
     mrig = Rig(exe)
-    mrig.machine.mu.mem_write(address, bytes([broken]))
+    mrig.machine.mu.mem_write(address, broken)
     try:
         verify(mrig, case)
         return False
