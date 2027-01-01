@@ -201,6 +201,12 @@ auto World::raise_pack(const Npc& urn) -> void {
     for (std::size_t index = 0; index < region->spawns && index < region->types.size() && row < 0; ++index)
         if (const int type = region->types[index].first; game_data->monsters.types[std::size_t(type)].can_walk) row = type;
     if (row < 0) return;
+    lone_pack(row, room);
+}
+
+auto World::lone_pack(int row, int room) -> int {
+    auto* region = fight.spawning.region(level->id);
+    if (!region || room < 0 || fight.mon_level != level) return -1;
     const Crowd crowd = crowd_now();
     const auto spawns = room_pack(*game_data, fight.spawning, *level, std::size_t(room), row, [&](int type, int at_x, int at_y) {
         const auto& shape = game_data->mon_npc[std::size_t(type)].shape;
@@ -215,7 +221,8 @@ auto World::raise_pack(const Npc& urn) -> void {
         const int slot = fight.add_monster(std::move(monster));
         if (leader < 0) leader = slot;
     }
-    d2d::log::info("evil urn: {} x{}", game_data->monsters.types[std::size_t(row)].id, made.size());
+    d2d::log::info("a pack: {} x{}", game_data->monsters.types[std::size_t(row)].id, made.size());
+    return leader;
 }
 
 }  // namespace d2d::game
