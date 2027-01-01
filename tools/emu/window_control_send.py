@@ -130,7 +130,7 @@ class Rig:
         try:
             answer = self.machine.call(FUNC, message, data, ecx=control,
                                        edx=kind, regs={"eax": EAX_IN},
-                                       limit=CALL_LIMIT)
+                                       limit=CALL_LIMIT, require_return=True)
         except Exited:
             returned = False
         return {"returned": returned, "events": list(self.events),
