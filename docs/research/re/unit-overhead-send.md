@@ -28,10 +28,11 @@ to the client sender. Callers: `d2d_unit_flags_send` (0x581b1e),
           cookie check FUN_00681a48 on both exits
 ```
 
-The gate reads as a party check: when the unit is not the client's own
-player (`[unit] == 0` selects that case) and the client has a player unit,
-the two relation masks 4 and 2 decide whether the overhead text goes to
-this client; a failed relation stops the send. `FUN_006611e0` is the
+The gate is a type-0 unit check combined with `x != 0`: `[unit]` is the
+unit's type word (0 is a player-type unit), and the gate opens only when
+that word is 0 and `x` (the client's player unit) is not. The two
+relation masks 4 and 2 then decide whether the overhead text goes to this
+client; a failed relation stops the send. `FUN_006611e0` is the
 string copy out of the overhead record at `+0x10` and `FUN_00661220`
 (`overhead_byte_8`) the flag byte at `+8`; `unnamed-frontier.md` lists this
 function among the per-unit sends.
