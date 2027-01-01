@@ -55,7 +55,7 @@ struct LevelWarp { float x, y; int destination; float exit_x, exit_y, unit_x, un
 
 // A generated level's DT1s: the headers its rooms' picks read (LvlTypes
 // files of its type by mask bit, then Blank, InvisWal, Warp) and the
-// archives drawn from, loaded into the level.
+// archives drawn from, which the level holds.
 struct LevelDt1s {
     d2d::drlg::RoomDt1s heads;
     std::unordered_map<const d2d::drlg::Dt1File*, const d2d::dt1::Archive*> archive;
@@ -93,7 +93,7 @@ struct Level {
     int teleport = 1;                                  // Levels.txt Teleport: 0 no, 1 yes, 2 only in a clear line (FUN_0061db70 +4)
     std::uint32_t lays = 0;                            // the times relevel laid its rooms again (World::reopen_doors)
     d2d::ds1::Map ds1;
-    std::vector<d2d::dt1::Archive> dt1s;
+    std::vector<std::shared_ptr<const d2d::dt1::Archive>> dt1s;
     // Keyed by (style, seq, type) — one map covers floors, walls, trees,
     // shadows, roofs; the DT1's `type` field disambiguates orientations
     // that share (style, seq). First matching tile wins across DT1s.
@@ -441,7 +441,7 @@ void finish_level(Level& level);
 [[nodiscard]] inline bool in_town(const Level* level) { return level && d2d::rules::level_ids::is_town(level->id); }
 // A town's spawn spots from its DS1 specials: Level::start, portal_spot.
 void find_spawn_spots(Level& level);
-LevelDt1s load_level_dt1s(Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, int type, d2d::dt1::Pixels pixels);
+LevelDt1s load_level_dt1s(const GameData& game_data, Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets);
 std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets, const LevelDt1s& dt1s,
                             const std::vector<d2d::drlg::Outdoor::RoomSeed>& made, const std::vector<d2d::drlg::PlainRoom>& plain,
                             std::vector<std::string>& notes);

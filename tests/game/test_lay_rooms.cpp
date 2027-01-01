@@ -46,8 +46,8 @@ using PickKey = std::tuple<int, int, int, int, int, int, int, int, int>;
 std::map<const d2d::dt1::Tile*, std::pair<int, int>> tile_ids(const Level& level) {
     std::map<const d2d::dt1::Tile*, std::pair<int, int>> ids;
     for (std::size_t file = 0; file < level.dt1s.size(); ++file)
-        for (std::size_t index = 0; index < level.dt1s[file].tiles().size(); ++index)
-            ids[&level.dt1s[file].tiles()[index]] = { int(file), int(index) };
+        for (std::size_t index = 0; index < level.dt1s[file]->tiles().size(); ++index)
+            ids[&level.dt1s[file]->tiles()[index]] = { int(file), int(index) };
     return ids;
 }
 

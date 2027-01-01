@@ -67,10 +67,12 @@ A `data =` line in `d2d.cfg` points it at other MPQs.
 
 Not there yet:
 
-- It hasn't got past loading on a Vita yet. The first try (#1386, v0.19.1)
-  got its 300 MiB newlib heap, found the game folder, then ran out of stack.
-  Stacks are now 4 MiB for the main thread and 1 MiB for the others
-  (`apps/d2d/main.cpp`), not measured on a Vita.
+- It hasn't been seen past loading on a Vita yet. v0.19.1 ran out of stack
+  (#1386). v0.20.0 ran out of its 300 MiB newlib heap as the missiles' sprites
+  loaded (#1441). Missile sprites and level tiles are now decoded once a file,
+  which on a 64-bit desktop took the menus from 391 to 300 MB and the town
+  from 625 to 501 (2026-12-31). So the menus may fit now; the town won't yet.
+  The stacks (4 MiB main, 1 MiB the others, `apps/d2d/main.cpp`) held.
 - No network: the Vita needs `sceNetInit` before sockets, and d2d doesn't
   call it. LAN and TCP/IP join fail.
 - devctl is off: the Vita has no Unix sockets.

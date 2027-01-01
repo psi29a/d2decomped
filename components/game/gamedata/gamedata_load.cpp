@@ -8,6 +8,7 @@
 #include "language.hpp"
 #include "level.hpp"
 #include "log.hpp"
+#include "tile_files.hpp"
 
 #include <bin_table.hpp>
 #include <combat.hpp>
@@ -156,10 +157,8 @@ void load_town(GameData& game_data, d2d::mpq::Stack& mpqs, const char* ds1_path)
     game_data.town.dt1s.reserve(files.size());
     for (const auto& file : files) {
         const auto mpq_path = ds1_path_to_mpq(file);
-        auto dt1_bytes = mpqs.try_read(mpq_path);
-        if (!dt1_bytes) continue;
         try {
-            game_data.town.dt1s.emplace_back(*dt1_bytes, game_data.tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
+            if (auto archive = game_data.tile_files->get(mpqs, mpq_path)) game_data.town.dt1s.push_back(std::move(archive));
         } catch (const std::exception& error) {
             d2d::log::warn("world: {}: {}", mpq_path, error.what());
         }
@@ -2276,7 +2275,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         if (patched) check_patch_layer(mpqs);
 
         GameData game_data;
-        game_data.tile_pixels = tile_pixels;
+        game_data.tile_files = std::make_shared<TileFiles>(tile_pixels ? d2d::dt1::Pixels::decode : d2d::dt1::Pixels::skip);
         {
             const auto use = mpqs.try_read(R"(data\local\use)");
             game_data.language = language_id(use && !use->empty() ? std::optional((*use)[0]) : std::nullopt);
