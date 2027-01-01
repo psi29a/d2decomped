@@ -183,7 +183,8 @@ list (`FUN_00533c70`, `FUN_00534020`, `FUN_00566cc0`, `FUN_0056a7e0`) call
 0x533f05, 0x534235, 0x566d37 and 0x56a7f1), so each item goes through
 `FUN_00531210`; a worn one (item mode 1) through `FUN_005606b0`. Mode 1
 (`FUN_00531520`, placed with no `FUN_0063d1d0`) is only the corpse's own
-list (`FUN_00533850`). So a loaded character's wielded weapon is the
+list in a save before 1.09 (`FUN_00533850`); a later save's corpse goes
+through mode 0 too (d2s-save-write.md "Loading the corpse list"). So a loaded character's wielded weapon is the
 first usable one in a hand in the save's order.
 
 d2d: the item's `wielded` (d2s_items.hpp, not saved; the View carries

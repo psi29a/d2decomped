@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -45,6 +46,7 @@ struct Row {
     std::array<std::string_view, 4> choices;
     std::string_view text = {};   // d2d's own rows, which have no picture: drawn in a font
     int extra = -1;               // the extras::kExtras it switches
+    int choice = -1;              // the extras::kChoices it steps through
 };
 struct Menu {
     int step, text_dy, pent_dy, slider_dy;   // the header's {step, text, cursor, slider} y offsets
@@ -101,23 +103,30 @@ constexpr Row kExtrasRows[] = {
     { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[1] },
     { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[2] },
     { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[3] },
+    { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[4] },
+    { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[5] },
     { 0, false, "SPrevious", 0, 0, false, {} },
 };
 // How many options are in `group`.
 constexpr std::size_t group_size(d2d::extras::Group group) {
     std::size_t count = 0;
     for (const auto& extra : d2d::extras::kExtras) count += extra.group == group ? 1 : 0;
+    for (const auto& choice : d2d::extras::kChoices) count += choice.group == group ? 1 : 0;
     return count;
 }
 // A group's page: its name, its options and Previous.
 template <d2d::extras::Group kGroup>
-constexpr auto group_page() {   // built from extras::kExtras
+constexpr auto group_page() {   // built from extras::kExtras and kChoices
     std::array<Row, group_size(kGroup) + 2> page{};
     page.front() = { -1, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[std::size_t(kGroup)] };
     std::size_t filled = 1;
     for (std::size_t index = 0; index < d2d::extras::kCount; ++index) {
         const auto& extra = d2d::extras::kExtras[index];
         if (extra.group == kGroup) page[filled++] = { 1, false, {}, 2, 0, false, { "SmallOff", "SmallOn" }, extra.label, int(index) };
+    }
+    for (std::size_t index = 0; index < d2d::extras::kChoiceCount; ++index) {
+        const auto& choice = d2d::extras::kChoices[index];
+        if (choice.group == kGroup) page[filled++] = { 1, false, {}, 0, 0, false, {}, choice.label, -1, int(index) };
     }
     page.back() = { 0, false, "SPrevious", 0, 0, false, {} };
     return page;
@@ -126,11 +135,13 @@ constexpr auto kPlayPage = group_page<d2d::extras::Group::Play>();
 constexpr auto kDisplayPage = group_page<d2d::extras::Group::Display>();
 constexpr auto kEffectsPage = group_page<d2d::extras::Group::Effects>();
 constexpr auto kControlsPage = group_page<d2d::extras::Group::Controls>();
+constexpr auto kWindowPage = group_page<d2d::extras::Group::Window>();
+constexpr auto kPicturePage = group_page<d2d::extras::Group::Picture>();
 constexpr Menu kMenus[] = {
     { 50, 39, 51, 0, kMain }, { 50, 39, 51, 0, kOptions }, { 45, 34, 49, 36, kSound },
     { 45, 34, 49, 36, kVideo }, { 45, 34, 49, 36, kAutomap }, { 45, 34, 49, 36, kExtrasRows },
     { 45, 34, 49, 36, kPlayPage }, { 45, 34, 49, 36, kDisplayPage }, { 45, 34, 49, 36, kEffectsPage },
-    { 45, 34, 49, 36, kControlsPage },
+    { 45, 34, 49, 36, kControlsPage }, { 45, 34, 49, 36, kWindowPage }, { 45, 34, 49, 36, kPicturePage },
 };
 
 const d2d::palette::Palette& palette(const Scene& scene) { return scene.act_pal.entries().empty() ? scene.pal : scene.act_pal; }
@@ -159,10 +170,19 @@ const d2d::dc6::Sprite* text_image(const Scene& scene, std::string_view name) {
     return found != scene.menu_text.end() ? &found->second : nullptr;
 }
 
-// d2d's own row in a font, its foot where a picture's is; centred on x or from it.
-void words(const Canvas& framebuffer, const Scene& scene, const d2d::font::Font& font, std::string_view text, int x, int bottom, bool centred) {
-    if (centred) x -= font.measure(text) / 2;
-    font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), palette(scene), x, glyph_top(font, bottom), text);
+// d2d's own row in a font, its foot where a picture's is; `align` as cels' (1 centres on x, 2 ends at it), `half` dark.
+void words(const Canvas& framebuffer, const Scene& scene, const d2d::font::Font& font, std::string_view text, int x, int bottom, int align, bool half = false) {
+    if (align == 1) x -= font.measure(text) / 2;
+    else if (align == 2) x -= font.measure(text);
+    const auto width = std::uint32_t(ui_width()), height = std::uint32_t(ui_height());
+    if (half) font.draw_tinted(framebuffer, width, height, palette(scene), x, glyph_top(font, bottom), text, 110, 110, 110);
+    else font.draw(framebuffer, width, height, palette(scene), x, glyph_top(font, bottom), text);
+}
+
+// What a player reads for a choice's value: its label, or the value itself for one d2d.cfg has that isn't listed.
+std::string_view choice_text(const d2d::extras::Choice& choice, std::string_view saved) {
+    const std::size_t listed = d2d::extras::value_index(choice, saved);
+    return listed < choice.values.size() ? choice.values[listed].label : saved;
 }
 
 // A black rect (FUN_0046efd0 -> FUN_004f6300) at draw mode 0 / 1 / 2:
@@ -213,7 +233,10 @@ int GameMenu::top() const {
 
 int GameMenu::step() const { return kMenus[menu].step; }
 
+// A row the player can use now.
 bool GameMenu::enabled(int row) const {
+    if (const int choice = kMenus[menu].rows[std::size_t(row)].choice; choice >= 0)
+        return std::popcount(choice_offered[std::size_t(choice)]) > 1;
     const auto name = kMenus[menu].rows[std::size_t(row)].name;
     // EAX: no EAX provider (FUN_004e0000(2) refuses: 0x881770 is 0); 3D Bias only with a 3D mixer
     // on (0x47ce50: FUN_004df980); Perspective: 4f5170, a renderer that has it.
@@ -299,15 +322,28 @@ void GameMenu::changed(Audio& audio, int row) {
     volume_changed = true;
 }
 
+// One of d2d's options with a value each, `steps` a value on (1) or back (-1).
+bool GameMenu::choose(int row, int steps) {
+    const auto choice = std::size_t(kMenus[menu].rows[std::size_t(row)].choice);
+    const auto picked = d2d::extras::step(d2d::extras::kChoices[choice], choice_now[choice], steps, choice_offered[choice]);
+    if (picked == choice_now[choice]) return false;
+    choice_now[choice] = picked;
+    choice_changed[choice] = true;
+    return true;
+}
+
 // Enter or a click on the row (FUN_0047d5c0): the next choice, another menu, or what the caller does.
 GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
     const int row_index = rows()[std::size_t(sel)];
     const auto& row = kMenus[menu].rows[std::size_t(row_index)];
     if (!enabled(row_index)) return kNone;
     if (row.type == 1) {
-        auto& val = value[std::size_t(menu)][std::size_t(row_index)];
-        if (++val > row.count - 1) val = 0;
-        changed(audio, row_index);
+        if (row.choice >= 0) choose(row_index, 1);
+        else {
+            auto& val = value[std::size_t(menu)][std::size_t(row_index)];
+            if (++val > row.count - 1) val = 0;
+            changed(audio, row_index);
+        }
         audio.play_sfx(scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
         return kNone;
     }
@@ -397,6 +433,10 @@ GameMenu::Action GameMenu::input(const Scene& scene, Audio& audio, const Mouse& 
             auto& val = value[std::size_t(menu)][std::size_t(row_index)];
             const int old = val;
             if (!enabled(row_index)) continue;
+            if (row.choice >= 0) {
+                if (choose(row_index, key == SDLK_LEFT ? -1 : 1)) audio.play_sfx(scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
+                continue;
+            }
             if (row.type == 1) val = key == SDLK_LEFT ? (val == 0 ? row.count - 1 : val - 1) : (val + 1 > row.count - 1 ? 0 : val + 1);
             else if (row.type == 2) val = std::clamp(val + (key == SDLK_LEFT ? -1 : 1), 0, row.count - 1);
             if (val != old) { changed(audio, row_index); audio.play_sfx(scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0); }
@@ -437,11 +477,14 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
         const auto* label = text_image(scene, row.name);
         if (row.type <= 0) {
             if (label) cels(framebuffer, scene, *label, ui_width() / 2, text_y, 1, half);
-            else if (!row.text.empty()) words(framebuffer, scene, scene.font42, row.text, ui_width() / 2, text_y, true);
+            else if (!row.text.empty()) words(framebuffer, scene, scene.font42, row.text, ui_width() / 2, text_y, 1);
         } else if (row.type == 1) {
             if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230, text_y, 0, half);
-            else if (!row.text.empty()) words(framebuffer, scene, scene.font30, row.text, ui_width() / 2 - 230, text_y, false);
-            if (const auto* choice = text_image(scene, row.choices[std::size_t(value[std::size_t(menu)][std::size_t(row_index)])]))
+            else if (!row.text.empty()) words(framebuffer, scene, scene.font30, row.text, ui_width() / 2 - 230, text_y, 0, half);
+            if (row.choice >= 0) {
+                const auto choice = std::size_t(row.choice);
+                words(framebuffer, scene, scene.font30, choice_text(d2d::extras::kChoices[choice], choice_now[choice]), ui_width() / 2 + 230, text_y, 2, half);
+            } else if (const auto* choice = text_image(scene, row.choices[std::size_t(value[std::size_t(menu)][std::size_t(row_index)])]))
                 cels(framebuffer, scene, *choice, ui_width() / 2 + 230, text_y, 2, half);
         } else {
             if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230, text_y, 0, half);
@@ -459,11 +502,16 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
         }
     }
     // What the option under the pentagrams does, below the page.
-    if (const int extra = def.rows[std::size_t(shown[std::size_t(sel)])].extra; extra >= 0) {
-        const auto& option = d2d::extras::kExtras[std::size_t(extra)];
-        std::string tip(option.tip);
-        if (option.when == d2d::extras::When::NextGame) tip += " A change counts from the next game.";
-        if (extra_unsaved[std::size_t(extra)]) tip += " Couldn't save this: it counts until you quit.";
+    const auto& picked = def.rows[std::size_t(shown[std::size_t(sel)])];
+    if (picked.extra >= 0 || picked.choice >= 0) {
+        const bool is_choice = picked.choice >= 0;
+        const auto index = std::size_t(is_choice ? picked.choice : picked.extra);
+        const auto when = is_choice ? d2d::extras::kChoices[index].when : d2d::extras::kExtras[index].when;
+        std::string tip(is_choice ? d2d::extras::kChoices[index].tip : d2d::extras::kExtras[index].tip);
+        if (when == d2d::extras::When::NextGame) tip += " A change counts from the next game.";
+        if (when == d2d::extras::When::NextStart) tip += " A change counts the next time D2D starts.";
+        if (is_choice ? choice_unsaved[index] : extra_unsaved[index])
+            tip += when == d2d::extras::When::NextStart ? " Couldn't save this: it won't be kept." : " Couldn't save this: it counts until you quit.";
         const auto width_of = [&](char16_t unit) {
             const auto* glyph = scene.font.find(unit);
             return glyph ? int(glyph->width) : 0;
@@ -471,7 +519,7 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
         constexpr int kLine = 16;
         int line_foot = first + def.step * int(shown.size()) + kLine + 8;
         for (const auto& line : d2d::font::wrap_edit_box(tip, 560, width_of)) {
-            words(framebuffer, scene, scene.font, line, ui_width() / 2, line_foot, true);
+            words(framebuffer, scene, scene.font, line, ui_width() / 2, line_foot, 1);
             line_foot += kLine;
         }
     }

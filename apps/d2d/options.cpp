@@ -25,10 +25,10 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
     app.add_option("--seed", options.map_seed, "Map seed (act 1 layout and the Blood Moor)");
     app.add_option("--devctl", options.devctl_path,
                    "Unix-socket dev-control channel path");
-    app.add_option("--scale", options.scale, "Window scale (game renders at 800x600)")
+    app.add_option("--scale", options.scale, "Window scale (game renders at 800x600; also `scale =` in d2d.cfg)")
         ->check(CLI::Range(1, 8));
     app.add_option("--view-width", options.view_width,
-                   "Widescreen game view's width, 800.." + std::to_string(kMaxViewWidth) + " (else it follows the window's aspect; also `widescreen = 1` in d2d.cfg)")
+                   "Widescreen game view's width, 800.." + std::to_string(kMaxViewWidth) + " (else it follows the window's aspect; also `widescreen = 1` and `view_width =` in d2d.cfg)")
         ->check(CLI::Range(int(kScreenWidth), kMaxViewWidth));
     app.add_flag  ("--widescreen", options.widescreen,
                    "Widen the in-game view to the window's aspect (menus stay 800x600)");
@@ -63,7 +63,7 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Read the excel tables from their .txt, as game.exe's -txt; else from their .bin, as game.exe does");
     // d2d's own changes to game.exe (deviations.md), most on by default:
     // --toggle trans_roof=off,... Names in extras::kExtras.
-    app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move (off by default: W A S D walk and fire none of their keys' functions), coloured_light (off by default: lights in their own colours), coop_lobby, hit_flash (off by default: a struck monster flashes in its life's colour), item_glow, light_grid, look_3d (off by default: the 3D drivers' look: coloured_light, hit_flash, smooth_floors, Perspective and Glide's contrast), smooth_floors (off by default: floors blended between their pixels), splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
+    app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, ladder_runewords, wasd_move (off by default: W A S D walk and fire none of their keys' functions), coloured_light (off by default: lights in their own colours), coop_lobby, hit_flash (off by default: a struck monster flashes in its life's colour), item_glow, light_grid, look_3d (off by default: the 3D drivers' look: coloured_light, hit_flash, smooth_floors, Perspective and Glide's contrast), smooth_floors (off by default: floors blended between their pixels), splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
     app.add_option("--renderer", options.renderer, "What paints the game: software (the CPU, default), vulkan, direct3d12 or metal (also `renderer =` in d2d.cfg)")
         ->check(CLI::IsMember({"software", "vulkan", "direct3d12", "metal"}));
     app.add_flag  ("--list-renderers", "Print the renderers this computer can use, one a line, and exit");

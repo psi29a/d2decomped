@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -543,17 +544,31 @@ auto AndyQuest::talk_closed(int npc) -> void {
 
 // The player went from level `from` to `dest` (FUN_00596010). Into
 // Catacombs 4 (0x25) under log 2: log 2 (0x596058, flag 1); into another
-// Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0).
-auto AndyQuest::enter(QuestBits& quest_bits, int from, int dest) -> void {
-    if (dest < 34 || dest > 37) {
-        if (state == 4 && dest == level_ids::kLutGholein) quest::state_to(state, 5);
-        else if (from == 1 && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) { quest::state_to(state, 3); mark(quest_bits); }
-        return;
+// Catacombs level (0x22..0x24) with log 0: log 1 (0x596087, flag 0). The
+// Catacombs count only with the record open (+9); out of town to anywhere
+// else takes the player off rec+0x1c (FUN_00545310). The
+// marks (LAB_00595bd0) run over every player, and only when the state or the
+// log moved.
+auto AndyQuest::enter(QuestBits& quest_bits, int from, int dest, int player) -> bool {
+    if (!active || dest < 34 || dest > 37) {
+        if (state == 4 && dest == level_ids::kLutGholein) { quest::state_to(state, 5); return false; }
+        if (from != 1) return false;
+        rewarded.remove(player);
+        if (state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
+        quest::state_to(state, 3);
+        mark(quest_bits);
+        return true;
     }
-    if (state <= 2) quest::state_to(state, 3);
-    if (dest == level_ids::kCatacombsLevel4) { if (log < 2) { log = 2; news = true; } }
-    else if (log == 0) log = 1;
-    mark(quest_bits);
+    bool moved = state <= 2;
+    if (moved) quest::state_to(state, 3);
+    if (dest == level_ids::kCatacombsLevel4) {
+        if (log < 2) { log = 2; news = true; moved = true; }
+    } else if (log == 0) {
+        log = 1;
+        moved = true;
+    }
+    if (moved) mark(quest_bits);
+    return moved;
 }
 
 // Andariel died (FUN_005965a0). True: the player's kill for the quest
@@ -691,12 +706,34 @@ auto RadamentQuest::read_book(QuestBits& quest_bits) -> bool {
     return true;
 }
 
-// A later player's +0xd8 (FUN_0059e970) counts the parts they carry
-// (data +0x18..+0x24, not kept here) and, with data +0x2b set (not
-// traced), resets the Tombs' data +0x10 when its +0xe isn't 1.
+// A later player's +0xd8 (FUN_0059e970) counts the parts they carry and,
+// with data +0x2b set (not traced), resets the Tombs' data +0x10 when its
+// +0xe isn't 1. It counts the staff too (+0x1c), which no log reads.
+auto HoradricStaffQuest::count(const Items& items) -> void {
+    shafts += int(items.shaft);
+    amulets += int(items.amulet);
+    cubes += int(items.cube);
+}
+
+// The chests count what they drop (FUN_00599cf0, FUN_00599df0), the altar
+// its amulets (FUN_0059a7e0); the scroll isn't counted (FUN_00599c10).
+auto HoradricStaffQuest::dropped(std::string_view code) -> void {
+    shafts += int(code == "msf");
+    amulets += int(code == "vip");
+    cubes += int(code == "box");
+}
+
+// The staff made (FUN_0059e5c0): one shaft and one amulet fewer.
+auto HoradricStaffQuest::made() -> void {
+    staff_made = true;
+    --shafts;
+    --amulets;
+}
+
 // The player joins (FUN_0059e850): parts no longer carried are no
 // longer shown, unless all three are, the staff's made or placed.
 auto HoradricStaffQuest::join(QuestBits& quest_bits, const Items& items, bool staff_placed) -> void {
+    count(items);
     if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) open = false;
     if (quest::bit(quest_bits, kQuest, 0) || staff_placed || items.staff || (items.shaft && items.cube && items.amulet)) return;
     if (!items.shaft) quest::set(quest_bits, kQuest, 5, false);
@@ -744,9 +781,9 @@ auto HoradricStaffQuest::said(QuestBits& quest_bits, int npc, int string, int pl
 }
 
 // The log (+0xe8, FUN_0059e630): nothing till Act 1's over; the parts
-// as carried and shown; 9 when one's been lost (the Cube or shaft after
-// its chest, the amulet after the altar); once done 5 / 6 till the
-// Seven Tombs, then 11 / 13.
+// as carried and shown; 9 when the record's count of one is zero (the Cube
+// or shaft once its chest dropped, the amulet once the altar's used); once
+// done 5 / 6 till the Seven Tombs, then 11 / 13.
 auto HoradricStaffQuest::log_state(const QuestBits& quest_bits, const Items& items, bool altar_used) const -> int {
     auto bit = [&](int index) { return quest::bit(quest_bits, kQuest, index); };
     if (!quest::bit(quest_bits, 7, 0)) return 0;
@@ -754,7 +791,7 @@ auto HoradricStaffQuest::log_state(const QuestBits& quest_bits, const Items& ite
     if (items.shaft && items.cube && items.amulet) return bit(6) ? 3 : bit(3) ? 2 : 4;
     if (items.staff) return bit(10) ? 5 : 6;
     if (items.scroll && !bit(3)) return 1;
-    const bool lost = (cube_dropped && !items.cube) || (!items.amulet && altar_used) || (shaft_dropped && !items.shaft);
+    const bool lost = (cube_dropped && cubes == 0) || (amulets == 0 && altar_used) || (shaft_dropped && shafts == 0);
     if (bit(3)) return 2;
     if (items.amulet || items.shaft || items.cube) return 4;
     return lost ? 9 : 0;
@@ -1437,16 +1474,20 @@ auto TowerQuest::join(const QuestBits& quest_bits) -> void {
     else if (quest::bit(quest_bits, kQuest, 2)) { state = 2; log = 1; }
 }
 
-// The Moldy Tome read (OperateFn 6, FUN_00594e70), then its message
-// 127 heard.
-auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> void {
+// The Moldy Tome read (OperateFn 6, FUN_00594e70), then its message 127 (FUN_00594960),
+// which runs the marks (LAB_00594890) over every player: here once the first
+// read moved the log, the state being 2 by then.
+auto TowerQuest::read_tome(QuestBits& quest_bits, int player) -> bool {
     if (state < 2) { quest::state_to(state, 2); if (log == 0) tome_early = true; }
+    const int log_before = log;
     said(quest_bits, -1, kTome, player);
+    return log != log_before;
 }
 
+// +0xa0 (FUN_00594c50): nothing with the record closed (+9).
 auto TowerQuest::talk(const QuestBits& quest_bits, int npc, int player) const -> std::vector<QuestMsg> {
     const bool bit0 = quest::bit(quest_bits, kQuest, 0), b13 = quest::bit(quest_bits, kQuest, 13);
-    if (bit0 && !b13) return {};
+    if (!active || (bit0 && !b13)) return {};
     if (state > 3 && !due.has(player) && !told.has(player)) return {};
     int block = -1;
     if (due.has(player)) block = 2;
@@ -1461,20 +1502,20 @@ auto TowerQuest::talk(const QuestBits& quest_bits, int npc, int player) const ->
 // The balloon over `npc` (FUN_005952c0): the success talk's due, not
 // with Warriv or Gheed.
 auto TowerQuest::alert(const QuestBits&, int npc, int player) const -> bool {
-    return due.has(player) && (npc == monster_ids::kKashya || npc == monster_ids::kCharsi || npc == monster_ids::kAkara || npc == monster_ids::kCampCain);
+    return due.has(player) && npc != monster_ids::kWarriv && npc != monster_ids::kGheed;
 }
 
 // The player went from level `from` to `dest` (FUN_00595010). True: the
 // state moved, every player's bits to mark ("mark all").
 auto TowerQuest::enter(const QuestBits& quest_bits, int from, int dest, int player) -> bool {
-    if (dest == kTower) {
+    if (active && dest == kTower) {
         if (state == 0) { quest::state_to(state, 2); log = 3; }                  // FUN_00595010: each sets the log with flag 1
         else if (state <= 3 && log == 1) log = 4;
         else return false;
         news = true;
         return true;
     }
-    if (dest == kCellar) {
+    if (active && dest == kCellar) {
         if (state > 3 || log == 2) return false;
         quest::state_to(state, 3); log = 2;
         news = true;
@@ -1482,7 +1523,7 @@ auto TowerQuest::enter(const QuestBits& quest_bits, int from, int dest, int play
     }
     if (from == 1) {                               // out of town
         if (state == 2) { if (!quest::bit(quest_bits, kQuest, 0)) quest::state_to(state, 3); }
-        else if (state == 5) told.remove(player);        // FUN_00594740 (then rec+0xa = 0 once both lists are empty)
+        else if (state == 5 && active) told.remove(player);        // FUN_00594740 (then rec+0xa = 0 once both lists are empty)
     }
     return false;
 }
@@ -1573,14 +1614,14 @@ auto ToolsQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
     else if (returned) { log = 0xd; returned = false; news = true; }        // flag 1 (0x591421)
 }
 
-// The player left level `from` (LAB_00591810): out of town after
-// Charsi gave it.
-auto ToolsQuest::enter(QuestBits& quest_bits, int from) -> void {
-    if (!active || from != 1 || state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return;
+// The player left level `from` (+0xac, LAB_00591810): out of town after Charsi gave it. The marks (0x591340) run over every player.
+auto ToolsQuest::enter(QuestBits& quest_bits, int from) -> bool {
+    if (!active || from != 1 || state != 2 || quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return false;
     if (log != 1) news = true;                            // flag 1 (0x591891), only for a change
     log = 1;
     quest::state_to(state, 3);
     mark(quest_bits);
+    return true;
 }
 
 auto ToolsQuest::operate(QuestBits& quest_bits, int clvl) -> Stand {

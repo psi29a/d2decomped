@@ -329,8 +329,13 @@ auto ClientSession::save_extras() -> void {
         std::vector<std::pair<std::string, std::string>> values;
         for (std::size_t extra = 0; extra < d2d::extras::kCount; ++extra)
             if (game_menu.extra_unsaved[extra]) values.emplace_back(d2d::extras::kExtras[extra].name, game_menu.extra_on[extra] ? "1" : "0");
+        for (std::size_t choice = 0; choice < d2d::extras::kChoiceCount; ++choice)
+            if (game_menu.choice_unsaved[choice]) values.emplace_back(d2d::extras::kChoices[choice].name, game_menu.choice_now[choice]);
         if (values.empty()) return;
-        if (cfg_file.empty() || d2d::userdir::save_cfg(cfg_file, values)) game_menu.extra_unsaved.fill(false);   // no file: --no-save, nothing's kept
+        if (cfg_file.empty() || d2d::userdir::save_cfg(cfg_file, values)) {   // no file: --no-save, nothing's kept
+            game_menu.extra_unsaved.fill(false);
+            game_menu.choice_unsaved.fill(false);
+        }
         else d2d::log::warn("d2d.cfg: {} of D2D Options not saved", values.size());
     }
 
