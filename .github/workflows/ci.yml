@@ -1065,7 +1065,9 @@ jobs:
   ci-ok:
     name: CI ok
     needs: [changes, tidy, linux, build, flatpak, ports, appimage]
-    if: always()
+    # Not always(): a run that a newer push cancelled would still queue for a
+    # runner here (28 min at the median, 2026-12-31), and hold up the new run.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or skipped
