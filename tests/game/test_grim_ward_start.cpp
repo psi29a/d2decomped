@@ -7,7 +7,7 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
-#include <client_missiles.hpp>
+#include <client/missiles.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>

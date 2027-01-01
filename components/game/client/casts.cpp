@@ -226,7 +226,7 @@ auto Fight::corpse_sights(const d2d::rules::Skill& skill, int lvl, const Monster
 
 // The do of a skill at a point: the curses' ring (30, FUN_004f3530: cursecenter, laying cltmissilea out to the skill's
 // aurarange - 3, at least 2) and Mind Blast's (8, FUN_004f2790: cltmissilea, laying cltmissileb out to it); client do 17
-// lays them (client_missiles.cpp).
+// lays them (client/missiles.cpp).
 auto Fight::ring_sight(const d2d::rules::Skill& skill, int lvl, int range, float to_x, float to_y, std::uint32_t now_ms) -> void {
     const bool curse = skill.clt_do_func == 30;
     if (!curse && skill.clt_do_func != 8) return;

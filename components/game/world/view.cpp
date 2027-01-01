@@ -15,6 +15,7 @@
 #include "log.hpp"
 #include "protocol.hpp"
 
+#include <character_store.hpp>
 #include <combat.hpp>
 #include <compcode.hpp>
 #include <d2s_items.hpp>

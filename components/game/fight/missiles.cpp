@@ -5,7 +5,7 @@
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "character.hpp"
-#include "client_missiles.hpp"
+#include "client/missiles.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
 #include "inventory.hpp"

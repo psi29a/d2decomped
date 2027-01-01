@@ -11,6 +11,7 @@
 #include <d2s.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
+#include <level.hpp>
 #include <missiles.hpp>
 #include <rules.hpp>
 #include <skills.hpp>

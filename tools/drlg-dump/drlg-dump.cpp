@@ -27,6 +27,7 @@
 #include <hire.hpp>
 #include <install.hpp>
 #include <level.hpp>
+#include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <maze.hpp>
 #include <mpq.hpp>
