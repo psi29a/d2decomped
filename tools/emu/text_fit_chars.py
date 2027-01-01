@@ -55,9 +55,10 @@ def glyph_width(character):
 
 
 class Rig:
-    """One emulator with the glyph pointer aimed at the fixture table."""
+    """The glyph fixture table and its stub, built once per emulator, with the
+    glyph pointer aimed at them."""
 
-    def __init__(self, machine, case):
+    def __init__(self, machine):
         self.log = []
         glyphs = machine.alloc(GLYPH_RECORD_SIZE * GLYPH_CHARS)
         machine.mu.mem_write(glyphs, bytes(GLYPH_RECORD_SIZE * GLYPH_CHARS))
@@ -68,6 +69,10 @@ class Rig:
         self.stub = emu.STUB + 16 * (len(machine.slots) + 1)
         machine.slots[self.stub] = ("glyph_record", self.on_glyph)
         machine.w32(GLYPH_POINTER, self.stub)
+
+    def reset(self):
+        """Clear the glyph log before one run."""
+        self.log = []
 
     def on_glyph(self, e):
         character = e.mu.reg_read(UC_X86_REG_ECX) & 0xFFFF
@@ -240,8 +245,8 @@ def compare(machine, case, want, got):
     if log != want_log:
         diffs.append(f"the glyph calls are {log}, the model says {want_log}")
     after = machine.read(case["text"], TEXT_SIZE)
-    if after != image:
-        spot = next(i for i, (a, b) in enumerate(zip(after, image)) if a != b)
+    if after != want_image:
+        spot = next(i for i, (a, b) in enumerate(zip(after, want_image)) if a != b)
         diffs.append(f"the text differs at byte {spot:#x}")
     return diffs
 
@@ -252,9 +257,9 @@ def run(machine, case, rig):
     return (wrap32(value), list(rig.log), machine.read(case["text"], TEXT_SIZE))
 
 
-def check_case(machine, case):
-    rig = Rig(machine, case)
+def check_case(machine, rig, case):
     scenario(machine, case)
+    rig.reset()
     want = predict(case)
     diffs = compare(machine, case, want, run(machine, case, rig))
     if diffs:
@@ -262,10 +267,10 @@ def check_case(machine, case):
                          f"target={case['target']}: {'; '.join(diffs)}")
 
 
-def mutated_check(machine, name, case):
+def mutated_check(machine, rig, name, case):
     """One bent-expectation run against the real function; None when it matches."""
-    rig = Rig(machine, case)
     scenario(machine, case)
+    rig.reset()
     bent = mutated_predict(name, case)
     got = run(machine, case, rig)
     if got == bent:
@@ -292,6 +297,7 @@ def main():
         raise SystemExit(f"{exe} is not game.exe 1.14d")
 
     machine = emu.Emu(str(exe))
+    rig = Rig(machine)
     rng = random.Random(args.seed)
     cases = list(FIXED_CASES)
     while len(cases) < args.count:
@@ -299,7 +305,7 @@ def main():
 
     for index, case in enumerate(cases):
         try:
-            check_case(machine, case)
+            check_case(machine, rig, case)
         except SystemExit as stop:
             raise SystemExit(f"case {index}: {stop}") from None
     print(f"ok: {len(cases)} cases for FUN_{FUNC:08x} text_fit_chars")
@@ -311,7 +317,7 @@ def main():
     for name, reason in MUTATIONS.items():
         caught_at = None
         for index, case in enumerate(FIXED_CASES):
-            problem = mutated_check(machine, name, case)
+            problem = mutated_check(machine, rig, name, case)
             if problem is not None:
                 caught_at = f"fixed case {index} ({reason}): {problem}"
                 break
