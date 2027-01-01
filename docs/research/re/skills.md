@@ -680,8 +680,15 @@ flag 0x2000, set by what isn't traced.
   round the whirler's own path subtile, each unit at its whole subtile,
   dx² + dy² ≤ 25; a hostile player as a monster; round by id): toht,
   ResultFlags, ED calc1, the element. It ends at the point.
-  d2d: `Fight::move_event` (`rules::area_reach`),
-  `tools/emu/whirlwind_reach.py`, `test_whirlwind_reach`.
+  The roll (FUN_0057ec10, 0x5d96ee) and the resolve (FUN_0057d4f0,
+  0x5d9781) each ask FUN_00622c40(whirler, unit, 1) (0x57eca6, 0x57d584:
+  `extra` 1 for a player, 3 for a monster): a unit found past the weapon's
+  melee reach, or behind a 0x804 wall, isn't struck; FUN_0057d4f0 only drops
+  its record (0x57d678).
+  d2d: `Fight::move_event` (`rules::area_reach`, then `Fight::hit`'s
+  `melee_reach_to`), `tools/emu/whirlwind_reach.py`,
+  `tools/emu/whirlwind_melee_gate.py`, `test_whirlwind_reach`,
+  `test_player_reach --whirl-hit`.
 - **Leap Attack**, start 41 (FUN_005da540): the leap's path to the target
   (FUN_00645ca0 finds the landing spot, held with bits 0x80 till it lands),
   flags 0x1080; no spot is FUN_0056e230's plain attack in reach (paid all
