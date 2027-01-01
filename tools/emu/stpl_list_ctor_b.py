@@ -226,7 +226,7 @@ class Rig:
                 m.w32(buf + i * ENT_SIZE, seed & MASK)
         self.buffer = buf
         self.world = {"obj": obj, "buf": buf}
-        answer = m.call(FUNC, ecx=obj, limit=LIMIT) & MASK
+        answer = m.call(FUNC, ecx=obj, limit=LIMIT, require_return=True) & MASK
         return {"eax": answer, "calls": list(self.calls),
                 "objmem": tuple(m.r32(obj + i * 4) for i in range(0x28 // 4)),
                 "bufmem": tuple(m.r32(buf + i * 4)
