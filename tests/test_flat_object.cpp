@@ -23,6 +23,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -37,11 +38,12 @@ Scene::PlayerAnim composite() {
     cof[38] = std::byte{ 1 };                             // the draw order
     Scene::PlayerAnim anim;
     anim.cof = d2d::cof::Cof(cof);
-    d2d::dcc::Frame frame;
+    std::vector<d2d::dcc::Frame> frames;
+    auto& frame = frames.emplace_back();
     frame.width = frame.height = 4;
     frame.box_top = -3;
     frame.pixels.assign(16, 1);
-    anim.opened[1] = std::make_shared<d2d::dcc::Sprite>(d2d::dcc::Sprite::from_frames(1, 1, { frame }));
+    anim.opened[1] = std::make_shared<d2d::dcc::Sprite>(d2d::dcc::Sprite::from_frames(1, 1, std::move(frames)));
     return anim;
 }
 
