@@ -561,14 +561,19 @@ static void resize_window(SDL_Window* window) {
         SDL_SetWindowPosition(window, int(SDL_WINDOWPOS_CENTERED_DISPLAY(display)), int(SDL_WINDOWPOS_CENTERED_DISPLAY(display)));
 }
 
-// The Window sizes the window's display has room for, a bit each by extras::kScales; 1x always.
-static unsigned scales_that_fit(SDL_Window* window) {
+// The Window sizes the window's display has room for, a bit each by extras::kScales; 1x always. None on a phone or
+// tablet, which has no window to size.
+static unsigned scales_that_fit([[maybe_unused]] SDL_Window* window) {
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+    return 0;
+#else
     SDL_Rect room{};
     unsigned fit = 1;
     if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &room)) return fit;
     for (int scale = 2; scale <= int(std::size(d2d::extras::kScales)); ++scale)
         if (window_width(scale) <= room.w && int(kScreenHeight) * scale <= room.h) fit |= 1U << unsigned(scale - 1);
     return fit;
+#endif
 }
 
 // The scaling's d2d.cfg name (scale_mode_named's way back).
@@ -1107,11 +1112,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         if (fullscreen != was_fullscreen) choice_now[kFullscreen] = off_on(fullscreen);
         was_fullscreen = fullscreen;
         if (!session.game_menu.open) return;
-#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
         choice_offered[kScale] = fullscreen ? 0 : scales_that_fit(win.window);
-#else
-        choice_offered[kScale] = 0;
-#endif
         if (session.game_menu.in_extras() && !std::exchange(renderers_asked, true))
             for (const auto& name : usable_renderers())
                 if (const std::size_t listed = d2d::extras::value_index(d2d::extras::kChoices[kRenderer], name); listed < std::size(d2d::extras::kRenderers))
