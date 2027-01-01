@@ -43,7 +43,8 @@ std::pair<std::string, std::string> split(const std::string& line) {
     return { line.substr(0, bar), line.substr(bar + 3) };
 }
 
-// An H case: the state's stat per frame, its frames and the drinker's seed after.
+// An H case: the state's stat per frame, its frames and the drinker's seed after. The hireling's state then runs
+// out a frame at a time and must have given every 256th of it.
 std::string heal(World& world, d2d::test::TestData& test, std::istringstream& words) {
     using namespace d2d::d2s;
     std::string unit, kind;
@@ -69,6 +70,7 @@ std::string heal(World& world, d2d::test::TestData& test, std::istringstream& wo
     } else {
         auto& merc = hero.merc.emplace();
         merc.hit_points = 100;
+        hero.merc_st.life = 1 << 22;                                             // room for the whole heal
         merc.seed.low = low;
         merc.seed.high = high;
         hero.merc_heal_rate = old / 256.0 / 40.0;                                // life per ms from 256ths per frame
@@ -77,6 +79,10 @@ std::string heal(World& world, d2d::test::TestData& test, std::istringstream& wo
         const auto frames = (hero.merc_heal_until - kNow) / 40;
         const double rate = hero.merc_heal_rate * 40.0 * 256.0;
         out << rate << ' ' << frames << ' ' << hero.merc->seed.low << ' ' << hero.merc->seed.high;
+        merc.stats.regen = 0;                                                    // the potion's life alone
+        for (std::uint32_t frame = 0; frame < frames + 2; ++frame) world.fight.apply_regen(kNow + (frame + 1) * 40, kNow + frame * 40);
+        const auto healed = std::int64_t(merc.life_fine()) - 100 * 256, due = std::int64_t(std::lround(rate)) * frames;
+        if (healed != due) out << " healed " << healed << " of " << due;
         hero.merc.reset();
     }
     return out.str();

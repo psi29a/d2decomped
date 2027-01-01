@@ -12,7 +12,8 @@ drinker's seed. The healthpot / manapot state then gives
 (old per frame × frames left + amount) / (len + frames left) a frame,
 toward zero, for len + frames left frames. The hireling is the same with a
 non-player's class bonus; d2d spread the exact amount over its frames and
-so gave the remainder too. It now keeps the whole rate.
+so gave the remainder too. It now keeps the whole rate and
+adds it to the life in 256ths each frame.
 
 ## Rejuvenation (FUN_005beac0, pSpell 5)
 

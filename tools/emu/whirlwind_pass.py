@@ -51,8 +51,8 @@ class Machine:
     def run(self, case):
         """FUN_005d9320 on one case: strikes and next time."""
         expansion, self.next, frame, self.weapon, self.frames, self.dual = case
-        self.e.w32(self.game + 0x70, expansion)
-        self.e.w32(self.game + 0xA8, frame)
+        game = self.e.view("game", self.game)
+        game.expansion, game.frame = expansion, frame
         strikes = self.e.call(PASS, self.game, self.node, regs={"eax": self.unit})
         return strikes & 0xFF, self.next
 

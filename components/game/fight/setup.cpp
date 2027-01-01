@@ -226,7 +226,7 @@ auto Fight::new_game(int difficulty) -> void {
         if (actor->merc) actor->merc->id = spawning.next_monster_id++;   // the save's merc, made as the player loads (merc_joins)
         missiles.clear();
         actor->regen.clear();
-        actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = actor->merc_heal_acc = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
+        actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
         actor->charges.clear();
         actor->self_states.clear();
         actor->gear_states.clear();                          // its gear puts these on anew as it loads (gear_worn)
@@ -280,7 +280,7 @@ auto Fight::merc_seed() -> void {
 
 auto Fight::merc_joins(bool from_save) -> void {
         actor->merc_target = -1; actor->merc_chase = false;
-        actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = actor->merc_heal_acc = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
+        actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
         actor->merc_self_states = {}; actor->merc_blaze_subtile = { -1, -1 }; actor->merc_conviction = actor->merc_holy_freeze = {};   // a new unit: no boss's list
         actor->merc_growth = 0; actor->merc_mana = 0; actor->merc_aura = -1; actor->merc_skill = -1; actor->merc_seq = nullptr; actor->merc_buff = {}; actor->merc_cry = {}; actor->leap.reset(); actor->landing_held = false; actor->knock.reset();
         merc_level_stats();
@@ -615,11 +615,10 @@ auto Fight::apply_regen(std::uint32_t now_ms, std::uint32_t last_ms) -> void {
             actor->merc_poison_acc -= loss;
             actor->merc_hurt += loss;
         }
-        if (actor->merc && actor->merc->hit_points > 0 && last_ms < actor->merc_heal_until) {   // the merc's healthpot
-            actor->merc_heal_acc += actor->merc_heal_rate * double(std::min(now_ms, actor->merc_heal_until) - last_ms);
-            const int gain = int(actor->merc_heal_acc);
-            actor->merc_heal_acc -= gain;
-            actor->merc->hit_points = std::min(merc_max_life(), actor->merc->hit_points + gain);
+        if (actor->merc && actor->merc->hit_points > 0 && last_ms < actor->merc_heal_until) {   // the merc's healthpot: whole 256ths a frame
+            const auto frames = std::min(now_ms, actor->merc_heal_until) / 40 - last_ms / 40;
+            const auto gain = std::int64_t(std::lround(actor->merc_heal_rate * 40.0 * 256.0)) * frames;
+            actor->merc->set_life_fine(int(std::min(std::int64_t(merc_max_life()) << 8, actor->merc->life_fine() + gain)));
         }
         // The merc's own regeneration, a monster's unit event 3 once a frame
         // (FUN_005a6920: a merc is unit type 1, FUN_005417d0 files it in list 1):
