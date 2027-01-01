@@ -39,6 +39,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import freeze_rules  # noqa: E402
 
+# gaps-runs: 005cac50 0057c6c0 0057c1e0 0057c140 0057c060 0057be00 0057bf80 0057bf10 00483360 0057af80 0057b230 0057af30 0063e9f0 005a0180 0063ee90
+
 SKILL = 40
 RECORD = 0x23C
 KINDS = ("plain", "champion", "unique", "superunique", "minion")
