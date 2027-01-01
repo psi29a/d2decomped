@@ -261,6 +261,19 @@ int stack_missing(const Tables& tables, const d2d::d2s::Item& item) {
     return count < most && !replenishes ? most - count : 0;
 }
 
+namespace {
+
+// An npc.txt or quest mult over a price (FUN_0062efb0, 0062fb1d): x * mult /
+// 1024 below 0x10000, x / 1024 * mult above, each product game.exe's 32 bits, so
+// a cost wrapped negative can come back positive.
+std::int32_t scaled_cost(long long cost, int mult) {
+    const auto value = std::int32_t(std::uint32_t(cost));
+    if (value < 0x10000 || mult == 0) return std::int32_t(std::uint32_t(value) * std::uint32_t(mult)) / 1024;
+    return std::int32_t(std::uint32_t(value / 1024) * std::uint32_t(mult));
+}
+
+}
+
 // Base = the item's cost (items record +0xe0), plus per quality (mult,
 // add) extras: low quality -base/2, magic prefix + suffix, rare/crafted
 // its six affixes, set/unique their cost mult/add (extra = base*mult/1024
@@ -345,7 +358,7 @@ int item_price(const Tables& tables, const d2d::d2s::Item& item, const std::stri
     if (price_row != tables.npc_prices.end()) {
         const auto& prices = price_row->second;
         // Above 0xffff the price is divided by 1024 before the mult, as the quality extras (0062faaf).
-        auto scale = [&price](int mult) { price = price < 0x10000 || mult == 0 ? price * mult / 1024 : price / 1024 * mult; };
+        auto scale = [&price](int mult) { price = scaled_cost(price, mult); };
         scale(sell ? prices.sell : prices.buy);
         for (int quest = 0; quest < 3; ++quest)
             if (prices.qflag[std::size_t(quest)] && (header.quest_flag(diff, prices.qflag[std::size_t(quest)], 0) || header.quest_flag(diff, prices.qflag[std::size_t(quest)], 1)))
@@ -472,6 +485,7 @@ bool needs_repair(const Tables& tables, const d2d::d2s::Item& item) {
     return charge_missing(item);
 }
 
+// One item's repair base through npc.txt and the quest mults (FUN_0062efb0 mode 3), its worn share if asked.
 long long repair_each(const Tables& tables, const d2d::d2s::Item& item, const std::string& npc_id, const d2d::d2s::Header& header, bool worn_share) {
     const int max = max_durability(item);
     const auto found = tables.item_base.find(item.code);
@@ -514,7 +528,7 @@ long long repair_each(const Tables& tables, const d2d::d2s::Item& item, const st
     if (const auto price_row = tables.npc_prices.find(npc_id); price_row != tables.npc_prices.end()) {
         const auto& prices = price_row->second;
         // Above 0xffff the cost is divided by 1024 before the mult, as a price's (0062fb1d).
-        auto scale = [&cost](int mult) { cost = std::int32_t(std::uint32_t(cost < 0x10000 || mult == 0 ? cost * mult / 1024 : cost / 1024 * mult)); };
+        auto scale = [&cost](int mult) { cost = scaled_cost(cost, mult); };
         scale(prices.rep);
         const int diff = header.active_difficulty();
         for (int quest = 0; quest < 3; ++quest)

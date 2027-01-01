@@ -598,8 +598,26 @@ flag 0x2000, set by what isn't traced.
   the frenzy state's counter (stat 0xa9) + 1 up to the skill level, for
   auralencalc ticks, its aurastats (velocitypercent dm34, attackrate
   dm56) at that counter; FUN_005d8b10: toht, ResultFlags, ED calc1, the
-  element. **Double Swing** do 70 (FUN_005d8470): the odd frame retargets,
+  element, and the skill node's flag (+0x18, FUN_00644560) set to whether
+  it hit. The put runs before the strike, on both hands, so a blow's
+  charge goes on at the next do (the second hand's, or the next swing's
+  first), hit or miss, and the flag stays over the state's end.
+  A target out of reach, or no foe any more, is a miss (FUN_0057ec10
+  answers 0) and clears the flag; only a second hand with no target at
+  all leaves it.
+  `tools/emu/frenzy_do.py` runs the do against the real Fight
+  (`tests/game/test_frenzy_do.cpp`). Not traced: whether a block or dodge
+  clears the record's hit bit before the flag is written. **Double Swing** do 70 (FUN_005d8470): the odd frame retargets,
   then Bash's build (FUN_005d7ea0).
+  FUN_005d8c70 is run by `tools/emu/frenzy_state.py` against
+  `Fight::frenzy` and MonFrenzy's strike (`tests/game/test_frenzy_state.cpp`):
+  one more charge up to the level, the aurastats read at that count.
+  FUN_005d8b10 and Leap Attack's strike FUN_005da660 are run by
+  `tools/emu/frenzy_record.py` against `Fight::skill_swing`
+  (`tests/game/test_frenzy_record.cpp`). Frenzy's blow reads its row's
+  ResultFlags and HitClass. Only Leap Attack's strike takes no ResultFlags,
+  HitFlags or HitClass from its row: its hit class is the weapon's
+  (FUN_00623c20), and it sets its knockback itself.
 
 ### Target search, Fend, Impale, Holy Shield
 - **FUN_0056b7e0** walks the units in the rooms around the caster within
@@ -633,7 +651,8 @@ flag 0x2000, set by what isn't traced.
   FUN_005daa40: **calc2** % (par6 − dm34) of the time the weapon loses
   **calc3** durability (stat 72; at 0 FUN_0055f850 breaks it), or, for a
   throwing weapon (FUN_006289f0), one of its quantity (stat 70,
-  FUN_0056c3f0).
+  FUN_0056c3f0). The start is run by `tools/emu/impale_start.py` against
+  `Fight::skill_swing` (`tests/game/test_impale_start.cpp`).
 - **Holy Shield**, start 36, do 18 (FUN_005c9480; anim SC): the holyshield
   state (0x65) for auralencalc (ln12) ticks, its aurastats (toblock =
   dm56) via FUN_005c6cc0, FUN_005c6dc0's part, the skill and level in
@@ -886,7 +905,8 @@ Skill delay. At the end of a skill's do (`FUN_0056f7f0`, from
 LAB_0056fa93) the skill's delay calc (+0x190, Skills.txt `delay`, in
 frames) above 0 puts a player in state skilldelay (0x79) until the game
 frame (+0xa8) plus the delay (`FUN_0056ef90`: the state made or kept,
-its end event 0xc through `FUN_005417d0`); an SQ skill (anim +0x10 0x12)
+its end event 0xc through `FUN_005417d0`; `tools/emu/skill_delay_state.py`
+against `Fight::start_delay`); an SQ skill (anim +0x10 0x12)
 only when unit +0x38 & 0xffffff00 is 0. +0x38 is the sequence position
 (units.md: `FUN_00621260` zeroes it, `FUN_00623e00` steps it), so that's
 an event on the sequence's row 0, and only Charge's sequences (4) have one;
@@ -1036,6 +1056,8 @@ stands (range none); d2d walked up and swung instead. Not ported: the mode
   (LAB_0057da4c: joins stat 119), the damage % (LAB_0057b591: joins
   stat 25) and FUN_0057b7d0, where the mastery crit rolls **first**, then
   critical strike (337), then deadly strike (141); any doubles.
+  The pick is run by `tools/emu/weapon_mastery.py` against
+  `Fight::player_fighter` (`tests/game/test_weapon_mastery.cpp`).
 - Weapon Block, **FUN_0057dca0**: the best stat 348 over the layers either
   hand's item is (layer 0 any); FUN_0057dd60 rolls it when the player
   stands (walking / running rolls evade, 340, instead) and the weapon class
@@ -1803,7 +1825,8 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   2026-12-23; the client's FUN_004ccbe0,
   FUN_004ccb50 and FUN_004cca00 the same).
 - **St 8** (FUN_005dacd0, Strafe): n = the monsters within aurarange,
-  clamped to [min(calc3, calc1), calc1]; **do 12** (FUN_005dba40) shoots one
+  clamped to [min(calc3, calc1), calc1] (tools/emu/strafe_start.py runs it
+  against Fight::fire, tests/game/test_strafe_count.cpp); **do 12** (FUN_005dba40) shoots one
   at the next (FUN_0056bd10) per call, calc2 as its damage % (0x5db6a0);
   with arrows left it picks the next and starts the swing over
   (FUN_0056e210 -> FUN_00553b10) with Param6 (+0x15c, FUN_004f4110: 50):
@@ -2128,8 +2151,13 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   (Fight::strike_bolts, test_game_missiles). **14**
   (FUN_005dbe50, Lightning Strike): from the unit struck at another within
   calc1 (FUN_0056bd10), calc2 hops. **73** (FUN_005d0040, Blessed Hammer):
-  path type 14 (FUN_00648cf0), +50 % magic damage (stats 52 / 53) against
-  the undead (FUN_006461d0). **80** (FUN_005d0670, Fist of the Heavens):
+  path type 14 (FUN_00648cf0); the missile's magic damage (stats 52 / 53)
+  by 100 + Concentration's share (FUN_006461d0: the caster's state 0x2a,
+  its damagepercent x Param1 / 8) through MulDiv (0x5d011a..0x5d0161). The
+  bonus against the undead is the missile's damage function 5
+  (FUN_005ad2f0, tools/emu/hammer_hit.py), not this do. The do is run by
+  tools/emu/hammer_do.py against rules::influenced
+  (tests/test_hammer_do.cpp). **80** (FUN_005d0670, Fist of the Heavens):
   its delay missile on the target (FUN_0064a710 / FUN_0064a760 its type
   and id), and the skill's srvoverlay (+0x4e, handofgod) on the target as a
   one-shot when the row is in Overlay.txt (0x5d0734..0x5d0752,
@@ -2159,7 +2187,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   FUN_005c96a0, Static Field): calc1 % of life within aurarange; its walk
   (FUN_0056b7e0 from 0x005c98dd: the caster in EDX, x = y = 0) takes
   Skills.txt +0x50 (0x8783), so a monster behind a wall (0x200, mask 4)
-  or in town isn't struck (`Fight::spot`, `filter_takes`). The record it
+  or in town isn't struck (`Fight::spot`, `filter_takes`). The do is run
+  by `tools/emu/static_field_do.py` against `Fight::spot`
+  (`tests/game/test_static_field_do.cpp`). The record it
   hands FUN_0057c6c0 / FUN_0057cee0 has result flags 0x4001 (0x5c97d2;
   hit class +0x60 |= 0xd at 0x5c97be, +0x64 = 1): no knockback (8) and no
   get-hit (4), so a monster goes through FUN_0057cee0's 0x4000 path
@@ -3676,6 +3706,11 @@ bonus levels (ESI the unit) only when the skill's owner is -1. FUN_00644aa0
 takes FUN_00643810's skill (EAX unit, ESI id), adds the bonus the same way,
 floors at 0 and caps at the experience table's last level (FUN_00611830(0),
 called twice when it caps).
+FUN_00644180 for a player: the node's +0x2c, FUN_00644150 (2 under state
+0x86), stat 127; for a skill of the unit's class stats 83, 188 (class x 8 +
+SkillDesc page - 1) and 97 up to 3, else 97 in full; then 126 by the row's
+EType and 107 by id. `rules::item_skill_bonus` agrees on the item stats
+(`tools/emu/item_skill_bonus.py`, `tests/test_item_skill_bonus.cpp`).
 
 **Other helpers**: FUN_00643d00 (fastcall unit, skill): a player (type 0) gets
 the record's seqnum (byte `+0x13`); any other unit type takes the MonStats path:

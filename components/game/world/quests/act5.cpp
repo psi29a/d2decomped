@@ -103,7 +103,8 @@ auto World::act5_chain() -> void {
 
 // The player went from `from` to `into`: each Act 5 record's level-change hook; Nihlathak's talkers reset as +0x88 is set (FUN_005893e0).
 auto World::act5_enter(const Level& from, const Level& into) -> void {
-        siege.enter(quests(), from.id, into.id);
+        if (siege.enter(quests(), from.id, into.id))   // 0x587423 / 0x5874c1: every player's bits
+            each_in_game([&](Player&, int) { d2d::rules::act5_detail::mark(quests(), d2d::rules::SiegeQuest::kQuest, siege.state, siege.log == 2); });
         rescue.enter(quests(), from.id, into.id, actor->id);
         const bool was_gone = prison.town_left;
         if (const auto entered = prison.enter(quests(), from.id, into.id); entered.marks || entered.shut)
@@ -175,6 +176,8 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         if (d2d::rules::Act5Opening::said(actor->character.header.intros[std::size_t(diff)], hc_idx, message_string)) siege.malah_heard();
         if (siege.said(quests(), hc_idx, message_string)) act5_chain();
+        if (hc_idx == d2d::rules::SiegeQuest::kLarzuk && message_string == d2d::rules::SiegeQuest::kTold)   // 0x586ed0: every player's bits
+            each_in_game([&](Player&, int) { d2d::rules::act5_detail::mark(quests(), d2d::rules::SiegeQuest::kQuest, siege.state, siege.log == 2); });
         // Rescue on Mount Arreat (FUN_00587b00): Qual-Kehk's runes, one by one (FUN_005466b0).
         if (const auto heard = rescue.said(quests(), hc_idx, message_string, actor->id); heard.runes || heard.chain) {
             for (int rune = 0; rune < heard.runes; ++rune) give_item(d2d::rules::RescueQuest::kRunes[std::size_t(rune)], now);

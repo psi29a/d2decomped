@@ -93,7 +93,8 @@ struct SiegeQuest {
     // Larzuk's talk closes: log 1 after 20077, 4 after 20090.
     void talk_closed(int npc);
     // A level change: into the barricades (110..112) at 1 / 2 → 3; out of Harrogath at 2 → 3 (the log 1 if 0).
-    void enter(QuestBits& quest_bits, int from, int into);
+    // Returns whether the quest state moved and every player in the game is to be marked.
+    bool enter(QuestBits& quest_bits, int from, int into);
     // Shenk died: about him (his room or one near it) bits 1 and 13, else 14; the log 3 if under.
     void killed(QuestBits& quest_bits, bool about);
     // Heard: whether the chain (a5q2) opens.

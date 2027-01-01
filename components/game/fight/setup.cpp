@@ -237,6 +237,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->host_states.clear();                          // a joined game's host's, gone with it
         actor->boost = {};
         actor->stamina_pot = {};
+        actor->frenzy_landed = actor->frenzy_aimed = false;   // a new unit's skill nodes
         actor->potion_states = {};
         actor->life_sent = {};                    // the join's update is forced (FUN_00539760)
         actor->pets.clear();

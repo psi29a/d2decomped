@@ -64,6 +64,16 @@ Re-check these claims against game.exe 1.14d:
 cd tools/emu && uv run python item_accessors.py
 ```
 
+## Item gates over every item
+
+`tools/emu/item_gates.py` runs `FUN_00629a90` (types), `FUN_0062bc20` (most
+sockets), `FUN_0062bcb0` (sockets set: at most 4 magic, 2 rare, 3 crafted and
+tempered, 1 set and unique without stat 0xc2), `FUN_0062c770` (Larzuk),
+`FUN_0062c6a0` (Anya), `FUN_00628a40` (belt columns) and `FUN_0062ba80`
+(throwable, ItemTypes `+0x10`) on every item; `test_item_gates` replays them.
+Several weapons.txt rows share a missiletype (tax, 9ta and 7ta among them),
+and each of them is throwable.
+
 ## Clearing transient unit and item flags (`FUN_005979b0`)
 
 `FUN_005979b0` (fastcall, the unit is the second argument, in `EDX`) does three

@@ -277,6 +277,7 @@ class Rig:
         self.device_b = self.object([(0x98, 3, "tail")])
         self.staging_object = self.object([(0x14, 2, "present_b")])
         self.node_object = self.object([(0x14, 2, "node_present")])
+        self.install()
 
     def object(self, entries):
         """A device object: an 8-byte body whose word 0 points at a table of
@@ -422,7 +423,6 @@ class Rig:
             "lock_flags": case["lock_flags"], "block_pitch": case["block_pitch"],
             "block_count": case["block_count"],
         }
-        self.install()
         try:
             eax = m.call(FUNC, ecx=driver, limit=CALL_LIMIT)
         except SystemExit as stop:

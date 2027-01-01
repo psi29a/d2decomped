@@ -146,7 +146,7 @@ def check_case(machine, rig, case):
     build_case(machine, case)
     want_log, want_after = predict(case)
     rig.reset()
-    machine.call(FUNC, limit=LIMIT)
+    machine.call(FUNC, limit=LIMIT, require_return=True)
     got_log = list(rig.log)
     got_after = slots_after(machine)
     if got_log != want_log or got_after != want_after:
@@ -159,7 +159,7 @@ def mutated_check(machine, rig, name, case):
     build_case(machine, case)
     bent_log, bent_after = mutated_predict(name, case)
     rig.reset()
-    machine.call(FUNC, limit=LIMIT)
+    machine.call(FUNC, limit=LIMIT, require_return=True)
     got_log = list(rig.log)
     got_after = slots_after(machine)
     if got_log == bent_log and got_after == bent_after:

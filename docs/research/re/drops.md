@@ -123,6 +123,8 @@ FUN_0045c3e0 off the dropper.
   rand(odds) < 128 wins: 7, 5, 6, 4. A Magic type is 4 after set / rare.
 - Superior: hq = (base - d / divisor) * 128, hq <= 0 or rand(hq) < 128 →
   3. Normal: nm < 1 or rand(nm) < 128 → 2, else 1 low.
+- `tools/emu/item_quality.py` runs the whole roll on every item;
+  `test_item_quality` replays it through `rules::roll_quality`.
 
 ## The dropper's seed at death
 
