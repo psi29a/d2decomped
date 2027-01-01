@@ -7,7 +7,7 @@ r"""skill_cltst_resurrect against game.exe (FUN_004E1740).
 
 # gaps-runs: 004e1740
 
-FUN_004E1740 (0x4e1740..0x4e1767, 39 bytes) is cltst 39 (Resurrect,
+FUN_004E1740 (0x4e1740..0x4e1766, 39 bytes) is cltst 39 (Resurrect,
 Resurrect2; skill-functions.md: "A target needed; +0xc8 bit 0x40000
 cleared"). The unit arrives in ECX and one stack word goes unread (`ret 4`):
 

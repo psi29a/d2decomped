@@ -7,7 +7,7 @@ r"""missile_left_top_up against game.exe (FUN_004d4b80).
 
 # gaps-runs: 004d4b80
 
-FUN_004d4b80 (0x4d4b80..0x4d4ba1, 33 bytes) is Missiles.txt's client
+FUN_004d4b80 (0x4d4b80..0x4d4ba0, 33 bytes) is Missiles.txt's client
 function 23: the pointer at 0x72a3f4 reaches it (game-calls.tsv), and
 quests.md gives its role - the Den of Evil light beams' - "tops its life back
 to 500 below 100: they stay" (d2d cites it at ambient.cpp's beam spawn).

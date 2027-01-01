@@ -7,7 +7,7 @@ r"""hadriel_npc_init against game.exe (FUN_005B6A70).
 
 # gaps-runs: 005b6a70
 
-FUN_005B6A70 (0x5b6a70..0x5b6acb, 92 bytes) sets up Hadriel's NPC record
+FUN_005B6A70 (0x5b6a70..0x5b6aca, 91 bytes) sets up Hadriel's NPC record
 (record 0x1d, word 0x21; quests-act4.md's "Hadriel" section, d2d
 rules::Hadriel). Fastcall: ECX is the record; a plain RET and no stack
 words. It is straight-line code:

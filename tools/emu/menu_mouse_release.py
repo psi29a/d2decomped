@@ -7,7 +7,7 @@ r"""menu_mouse_release against game.exe (FUN_0047D840).
 
 # gaps-runs: 0047d840
 
-FUN_0047D840 (0x47d840..0x47d897, 88 bytes) is the game menu's LMB-up
+FUN_0047D840 (0x47d840..0x47d899, 90 bytes) is the game menu's LMB-up
 handler (menu.md's "LMB up" row; d2d models it as GameMenu::input's
 release branch). One stack word, the menu record, with ret 4:
 

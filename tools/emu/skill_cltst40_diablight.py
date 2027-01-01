@@ -7,7 +7,7 @@ r"""skill_cltst40_diablight against game.exe (FUN_004e18f0).
 
 # gaps-runs: 004e18f0
 
-FUN_004e18f0 (0x4e18f0..0x4e1966, 119 bytes). cltst 40 of skill-functions.md
+FUN_004e18f0 (0x4e18f0..0x4e1965, 118 bytes). cltst 40 of skill-functions.md
 ("DiabLight": the selected skill's set-18 slot takes its calc1). ECX an
 argument it carries through, EDX a skill id, one stack word; RET 4:
 

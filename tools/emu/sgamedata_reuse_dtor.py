@@ -7,7 +7,7 @@ r"""sgamedata_reuse_dtor against game.exe (FUN_004510D0).
 
 # gaps-runs: 004510d0
 
-FUN_004510D0 (0x4510d0..0x4510fb, 43 bytes) is one of the deleting
+FUN_004510D0 (0x4510d0..0x4510fa, 43 bytes) is one of the deleting
 destructors of net-join.md: "the same code as storm-file.md's FUN_00418b20
 family ... then freed (tag `delete`) with bit 0". The object arrives in
 ECX and a flags word on the stack (`ret 4`):

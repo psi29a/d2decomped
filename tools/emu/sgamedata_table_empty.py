@@ -7,7 +7,7 @@ r"""sgamedata_table_empty against game.exe (FUN_00450520).
 
 # gaps-runs: 00450520
 
-FUN_00450520 (0x450520..0x450548, 40 bytes) is vtable slot 3 of the
+FUN_00450520 (0x450520..0x450547, 40 bytes) is vtable slot 3 of the
 SGAMEDATA hash table's vtable at 0x6d5e5c (net-join.md:592): empty the
 table and keep its storage. The table arrives in ECX, plain RET:
 

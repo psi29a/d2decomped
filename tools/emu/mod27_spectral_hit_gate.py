@@ -7,7 +7,7 @@ r"""mod27_spectral_hit_gate against game.exe (FUN_005a30b0).
 
 # gaps-runs: 005a30b0
 
-FUN_005a30b0 (0x5a30b0..0x5a30d1, 33 bytes) is MonUMod row 27's mode-5 hook
+FUN_005a30b0 (0x5a30b0..0x5a30d0, 33 bytes) is MonUMod row 27's mode-5 hook
 (monsters.md "27 spectral hit": the row registers FUN_005a3040 for mode 0 and
 this one for mode 5 - "at each mode change, and on a missile"). It takes two
 stack words (`RET 8`) plus EDX an object pointer:

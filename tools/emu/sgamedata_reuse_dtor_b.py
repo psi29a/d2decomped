@@ -7,7 +7,7 @@ r"""sgamedata_reuse_dtor_b against game.exe (FUN_004511A0).
 
 # gaps-runs: 004511a0
 
-FUN_004511A0 (0x4511a0..0x4511cb, 43 bytes) is the second compiled copy of
+FUN_004511A0 (0x4511a0..0x4511ca, 43 bytes) is the second compiled copy of
 the deleting destructor at FUN_004510D0 (sgamedata_reuse_dtor.py): byte for
 byte the same except the two call displacements, which still reach
 FUN_00450760 and FUN_00412650. net-join.md: "the same code as storm-file.md's

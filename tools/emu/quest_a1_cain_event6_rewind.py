@@ -7,7 +7,7 @@ r"""quest_a1_cain_event6_rewind against game.exe (FUN_00592E60).
 
 # gaps-runs: 00592e60
 
-FUN_00592E60 (0x592e60..0x592e8d, 45 bytes) is the event 6 callback of
+FUN_00592E60 (0x592e60..0x592e8c, 45 bytes) is the event 6 callback of
 the Search for Cain quest record (slot +0xb8; quests-act1.md's init table,
 stubs.md:306 - the slot's wrapper never fires in 1.14d). Fastcall ECX the
 quest record, no stack words, plain RET:

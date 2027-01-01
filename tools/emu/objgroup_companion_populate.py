@@ -7,7 +7,7 @@ r"""objgroup_companion_populate against game.exe (FUN_00551690).
 
 # gaps-runs: 00551690
 
-FUN_00551690 (0x551690..0x5516bf, 48 bytes) is PopulateFn 6 of the table
+FUN_00551690 (0x551690..0x5516be, 47 bytes) is PopulateFn 6 of the table
 at 0x731d00 that objects.md tabulates; d2d models it as objgroups.cpp's
 `case 6: companion(scatter(id, density, 100))`. It takes ECX (the object
 group's context) and EDX in registers plus three stack words (ret 0xc):

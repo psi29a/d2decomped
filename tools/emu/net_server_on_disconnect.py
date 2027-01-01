@@ -7,7 +7,7 @@ r"""net_server_on_disconnect against game.exe (FUN_0052b750).
 
 # gaps-runs: 0052b750
 
-FUN_0052B750 (0x52b750..0x52b776, 38 bytes) is the disconnect callback the
+FUN_0052B750 (0x52b750..0x52b775, 38 bytes) is the disconnect callback the
 QServer setup stores in the handle at DAT_00882d08 (net-join.md: "On
 disconnect ... injects a 1-byte C->S packet [70] for that client through
 the local path"). The client arrives in EDX; its own two stack words are
