@@ -98,11 +98,6 @@ auto World::act4_join() -> void {
         izual = {};
         izual.join(quests());
         hellforge = {};
-        // A save's corpse loads before the joins (0x53458b): its hammer's event 4
-        // reaches the new record first (World::item_event).
-        for (const auto& corpse : actor->corpses)
-            for (const auto& item : corpse.items)
-                if (item.code == d2d::rules::HellforgeQuest::kHammer) item_event(item.code, now, true);
         if (!actor->character.fresh) hellforge.join(quests(), carries(d2d::rules::HellforgeQuest::kStone));   // fresh: no +0xd4
         terror = {};
         terror.join(quests(), actor->character.header.expansion());
