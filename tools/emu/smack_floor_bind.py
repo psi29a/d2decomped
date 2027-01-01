@@ -341,10 +341,11 @@ class Rig:
 
     def _present_a(self, e):
         """The first present path: ECX the node's +8 object, EDX the device,
-        one stack word. The log names the objects the way the model does."""
+        one stack word. The log carries the registers and the stack word the
+        hook received."""
         state = self.live
         state["log"].append(("present_a", e.mu.reg_read(UC_X86_REG_ECX),
-                             state["device_a"], e.arg(0)))
+                             e.mu.reg_read(UC_X86_REG_EDX), e.arg(0)))
         return 0
 
     def _assert_line(self, e):
@@ -372,7 +373,7 @@ class Rig:
             e.w32(block + FLAG_BYTE, state["lock_flags"])
             e.w32(block + PITCH_WORD, state["block_pitch"])
             e.w32(block + COUNT_WORD, state["block_count"])
-            state["log"].append(("lock", e.arg(0), e.arg(1), 0x21, 0,
+            state["log"].append(("lock", e.arg(0), e.arg(1), e.arg(3), e.arg(4),
                                  state["lock_ret"]))
             return (state["lock_ret"], words)
         if who == "unlock":
@@ -399,6 +400,7 @@ class Rig:
             m.w32(block + index * NODE_BYTES + 8, case["node_textures"][index])
             m.w32(block + index * NODE_BYTES + 0xC, case["node_objects"][index])
         self.node_block = block
+        before = m.read(block, NODE_BYTES * NODE_COUNT)
         m.w32(POOL, case["pool"]["size"])
         m.w32(POOL + 4, case["pool"]["count"])
         m.w32(NODE_ARRAY, block)
@@ -433,7 +435,8 @@ class Rig:
             "owner": _s16(m.r16(driver + OWNER_WORD)),
             "pool": {"size": m.r32(POOL), "count": _s16(m.r32(POOL + 4))},
             "node": node_address(m.r32(NODE_ARRAY), _s16(m.r16(driver + OWNER_WORD))),
-            "node_block": self.node_block,
+            "node_block_before": before,
+            "node_block_after": m.read(block, NODE_BYTES * NODE_COUNT),
             "log": self.live["log"],
         }
 
@@ -530,13 +533,18 @@ def check(exe, seed, count, mutation=None):
         want = model(case, mutation)
         answers, owner, pool, words, log = want
         node = node_address(case["node_array"], owner, mutation)
+        words_got = node_words_got(rig, node, case["node_array"])
+        if words_got is None:
+            if got["node_block_before"] != got["node_block_after"]:
+                return (f"case {number} FUN_{FUNC:08x} node words: the planted "
+                        f"array changed for the node {node:#x} outside it")
+            words_got = (0, 0, 0)
         observed = {
             "eax": got["eax"],
             "terminated": got["terminated"],
             "owner": got["owner"],
             "pool": got["pool"],
-            "node words": (m_read(rig, node + 4), m_read(rig, node + 8),
-                           m_read(rig, node + 0xC)),
+            "node words": words_got,
             "log": got["log"],
         }
         expected = {
@@ -560,6 +568,16 @@ def check(exe, seed, count, mutation=None):
 
 def m_read(rig, address):
     return rig.machine.r32(address)
+
+
+def node_words_got(rig, node, array):
+    """The three words of the node, or None when the node lies outside the
+    planted array: there is no mapped memory to read, and the array itself is
+    compared with its state before the call instead."""
+    index = (node - array) // NODE_BYTES
+    if not 0 <= index < NODE_COUNT:
+        return None
+    return (m_read(rig, node + 4), m_read(rig, node + 8), m_read(rig, node + 0xC))
 
 
 def main():
