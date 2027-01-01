@@ -8,6 +8,7 @@
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <protocol.hpp>
 #include <world.hpp>
@@ -18,7 +19,6 @@
 #include <cstdio>
 #include <exception>
 #include <sstream>
-#include <utility>
 
 using namespace d2d::game;
 using Button = cmd::TradeButton;
