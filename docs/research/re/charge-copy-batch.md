@@ -69,7 +69,7 @@ constant zero tall flag to the driver slot at `[[0x7c8cc0]+0x68]`, which is
 
 | Step | Reading |
 |------|---------|
-| `ECX = (x - [0x880b60]) * 24 >> 16`, `EDX = (y - [0x880b68]) * 24 >> 16` | the camera-relative offsets, `LEA *3` then `ADD *2` three times |
+| `EDX = (x - [0x880b60]) * 24 >> 16`, `ECX = (y - [0x880b68]) * 24 >> 16` | the camera-relative offsets, `LEA *3` then `ADD *2` three times |
 | `EAX = (ECX + EDX) * 0x2d4`, `EBX = (EAX * 0x376) >> 20` | the depth |
 | `entry = table[(depth - 0x1000) & 0x1fff]` | the perspective table at `[0x880b6c]` |
 | `out_x = (((ECX - EDX) * entry) * 0x2d4) >> 20 + ([0x7c9138] >> 1)` | the screen x |
