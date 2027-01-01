@@ -14,7 +14,7 @@ the impossible voice; 0") takes EAX a skill id and four stack words - the
 unit, the level, and two point addresses; RET 0x10. Its only caller is
 FUN_004c83c0 at 0x4c8512 (SkillsBar.cpp).
 
-Flow from the disassembly (0x4c80d0..0x4c8340):
+Flow from the disassembly (0x4c80d0..0x4c8342):
 
 - The skill gates on [[DAT_00744304] + 0xba0] signed: below it the record is
   [[+0xb98] + skill * 0x23c], and only its +0x64 word (a calc pointer) is
@@ -568,7 +568,7 @@ def main():
         try:
             verify(machine, rig, cfg)
         except CaseFailure as err:
-            raise SystemExit(f"random case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(f"random case {made} failed (seed {args.seed}): {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} skill_target_point_search")
 
