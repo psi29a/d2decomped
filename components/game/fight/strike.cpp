@@ -1198,10 +1198,10 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
         } else if (skill->srvdofunc == ServerDoFunction::kSmite) {                    // Smite (FUN_005ce9f0): calc1 ED, calc2 stun
             swing.ar_pct = 0;
             swing.smite = true;
-            // With Holy Shield up (state 0x65), its damage (MinDam..MaxDam
-            // by level) joins the shield's.
+            // With Holy Shield up (state 0x65), its damage (MinDam..MaxDam by level) joins the shield's; no other
+            // state's skill is asked (FUN_00639df0(unit, 0x65), 0x5ceabc).
             for (const auto& state : actor->self_states)
-                if (const auto* self_skill = skill_tables.get(state.skill); by_player && self_skill && self_cast(*self_skill)) {
+                if (const auto* self_skill = skill_tables.get(state.skill); by_player && self_skill && self_skill->aurastate == "holyshield") {
                     swing.skill_lo = d2d::rules::skill_phys(skill_tables, *self_skill, env, state.level, false);
                     swing.skill_hi = d2d::rules::skill_phys(skill_tables, *self_skill, env, state.level, true);
                 }
@@ -2300,6 +2300,13 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 // (FUN_006260b0). The level it comes down to is the caster's
                 // stat 0xc (a Shadow's own). A turned one takes no blow.
                 // The 0x35 node is Conversion's row here (its auratargetstate).
+                // The record is rolled once, before the walk (FUN_0056e170, FUN_0056e0c0 at 0x5d777d), and each unit
+                // struck takes a copy of it with the row's ResultFlags, knockback (8) among them
+                // (tools/emu/mind_blast_cast.py).
+                d2d::rules::MissileRoll roll;
+                if (damage.phys_hi > 0) roll.phys = damage.phys_lo + seed(damage.phys_hi - damage.phys_lo);
+                if (damage.etype >= 0 && damage.etype <= 4 && damage.ehi > 0) roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, seed);
+                const d2d::rules::Blow record{ .hit = true, .knockback = (skill.result_flags & 8) != 0 };
                 const int chance = d2d::rules::calc_dm(skill.par[4], skill.par[5], lvl);
                 const auto conversion = game_data->skills.by_name.find("Conversion");
                 int caster_level = int(actor->character.stats.get(d2d::d2s::kLevel));
@@ -2314,7 +2321,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                         turn_good(struck, caster_level);
                         return;
                     }
-                    land(monster_index, d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed), true, now_ms, striker_of(caster));
+                    land(monster_index, d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed, record, &roll), true, now_ms, striker_of(caster));
                 }, true);                                          // FUN_005d76e0 -> FUN_0056b7e0
                 break;
             }
@@ -2409,8 +2416,9 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     const int there = actor->attack_mon >= 0 && !monsters[std::size_t(actor->attack_mon)].gone ? actor->attack_mon : -1;
                     if (there < 0) break;
                     if (!(flight_part & 1)) { if (tgt >= 0) dragon_kick(); break; }
+                    // No range here: the start's (cast_missile, FUN_005c9030) is the only one; the flight goes
+                    // wherever the target has gone since (FUN_0056d2c0, then FUN_00554ea0 at 0x5d7928).
                     const auto& target = monsters[std::size_t(there)];
-                    if (std::hypot(target.unit.x - actor->player.x, target.unit.y - actor->player.y) * 5 > float(calc(skill, skill.aurarange, lvl))) break;
                     const float dx = actor->player.x - target.unit.x, dy = actor->player.y - target.unit.y, distance = std::max(std::hypot(dx, dy), 0.01f);
                     target_x = target.unit.x + dx / distance * 0.8f; target_y = target.unit.y + dy / distance * 0.8f;
                 }
@@ -2622,7 +2630,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // table always names one), placed from the corpse's spot (FUN_00555da0, none free: nothing),
             // quality 2 (+0x30), its level the corpse's (FUN_00558200: stat 0xc, at least 1): loot.put's.
             case ServerDoFunction::kFindPotion: case ServerDoFunction::kFindItem: {
-                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y);
+                const int corpse_index = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);   // the do's test is the start's
                 if (corpse_index < 0) break;
                 auto& corpse = monsters[std::size_t(corpse_index)];
                 corpse.corpse_used = true;

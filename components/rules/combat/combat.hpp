@@ -505,6 +505,8 @@ struct EnergyShield {
         absorbed += part;
         return part;
     }
+    // FUN_005ca6c0 (0x5ca83b, 0x5ca8b0) takes the state off when it leaves no mana; a shield of no percent returns first.
+    bool spent() const { return pct > 0 && mana < 1; }
 };
 
 // Energy Shield on the frame's blows.

@@ -11,11 +11,16 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch or PR cancels the run it makes obsolete:
-# billed minutes (macOS counts 10x) go to the last commit only. main and
-# tags each keep every run.
+# A newer push to a PR cancels the run it makes obsolete. main finishes the run
+# it's on and keeps only the newest one waiting, so a batch of merges is one
+# run: "Anything that builds?" compares with the last commit that passed, not
+# with the push before. Tags keep every run.
+#
+# Cheap checks go first, and a stage starts only when the one before passed:
+# changes, tidy (pull requests), linux, then build and ports (and flatpak).
+# A tag's packages don't wait for linux to pass, only to finish.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -26,8 +31,12 @@ jobs:
   changes:
     name: Changed files
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      linux: ${{ steps.builds.outputs.linux }}
       builds: ${{ steps.builds.outputs.builds }}
     steps:
       - uses: actions/checkout@v5
@@ -35,12 +44,30 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Lists and includes in order
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/pr_guard.py --sorted "$BASE" "$HEAD"
+
       - name: Anything that builds?
         id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty') || BASE=""
+            # Re-running an older commit: the last one that passed is this one or newer, so build.
+            if [[ "$BASE" == "$HEAD" ]] || ! git merge-base --is-ancestor "$BASE" "$HEAD"; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Changes since $BASE, the last commit on main that passed"
+          fi
           if [[ "$GITHUB_REF" == refs/tags/* ]] || ! files=$(git diff --name-only "$BASE...$HEAD"); then
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -84,15 +111,20 @@ jobs:
           ]
           EOF
           )
-          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+          echo "linux=$(jq -c '[.[] | select(.os | startswith("ubuntu"))]' <<<"$builds")" >> "$GITHUB_OUTPUT"
+          echo "builds=$(jq -c '[.[] | select(.os | startswith("ubuntu") | not)]' <<<"$builds")" >> "$GITHUB_OUTPUT"
 
-  build:
+  # The fastest full build and the tests, before the slower platforms start.
+  # !cancelled(): tidy is skipped on a push, and that alone would skip this.
+  linux:
     name: ${{ matrix.name }}
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, tidy]
+    if: >-
+      !cancelled() && needs.changes.outputs.code == 'true' &&
+      (needs.tidy.result == 'success' || needs.tidy.result == 'skipped')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
-    env:
+    env: &build-env
       # Hash relative paths so ccache hits survive a moved workspace
       # (as ../opendf).
       CCACHE_BASEDIR: ${{ github.workspace }}
@@ -108,9 +140,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.changes.outputs.builds) }}
+        include: ${{ fromJSON(needs.changes.outputs.linux) }}
 
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -517,8 +549,24 @@ jobs:
             build/d2d-*.zip
           if-no-files-found: error
 
-  # clang-tidy reads compile_commands.json, not objects: it runs beside the
-  # build instead of after it (4-7 min off a full sweep). Only FFmpeg's
+  build:
+    name: ${{ matrix.name }}
+    needs: [changes, linux]
+    if: >-
+      !cancelled() && needs.changes.outputs.code == 'true' &&
+      (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env: *build-env
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.builds) }}
+
+    steps: *build-steps
+
+  # clang-tidy reads compile_commands.json, not objects: it runs before
+  # anything is compiled. Only FFmpeg's
   # headers (cached) and the launcher's main.moc need building first.
   # Three runners, each a third of the list (every third line): a full sweep
   # takes ~10 min a runner instead of ~30 on one. CI ok needs all three.
@@ -637,10 +685,12 @@ jobs:
 
   flatpak:
     name: Flatpak (${{ matrix.arch }})
-    needs: changes
+    needs: [changes, linux]
     # main and tags only: the slowest jobs, and a pull request rarely breaks
     # only the Flatpak. One that does shows on main after the merge.
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'push'
+    if: >-
+      !cancelled() && needs.changes.outputs.code == 'true' && github.event_name == 'push' &&
+      (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     container:
@@ -714,8 +764,10 @@ jobs:
   # ponytail: no ccache or FFmpeg cache; add them if these become the slow jobs.
   ports:
     name: ${{ matrix.name }}
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, linux]
+    if: >-
+      !cancelled() && needs.changes.outputs.code == 'true' &&
+      (needs.linux.result == 'success' || startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container: ${{ matrix.image }}
@@ -989,7 +1041,7 @@ jobs:
   # passed or was skipped for a docs-only change.
   ci-ok:
     name: CI ok
-    needs: [changes, build, tidy, flatpak, ports, appimage]
+    needs: [changes, tidy, linux, build, flatpak, ports, appimage]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1004,6 +1056,7 @@ jobs:
     name: Publish release assets
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     needs:
+      - linux
       - build
       - ports
       - flatpak

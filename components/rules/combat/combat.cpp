@@ -516,6 +516,12 @@ void settle_blow(StruckBlow& blow, std::int64_t old) {
     blow.physical = int(std::max<std::int64_t>(fine, 0) >> 8);
 }
 
+// What an absorb left of an element's field (FUN_005c87a0, FUN_005ca6c0 write it back in the record): the next one's.
+static void keep_field(StruckBlow::Part& part, int field) {
+    part.raw = field >> 8;
+    part.moved = field & 255;
+}
+
 // A state's absorb pool on the frame's blows: FUN_0057c1e0 raises state event 0xb
 // (FUN_005c0c30, 0x57c2fc) on each record before it sums the total +0x4c, so the
 // pool empties record by record in landing order and each blow loses only its own
@@ -541,7 +547,7 @@ void settle_blow(StruckBlow& blow, std::int64_t old) {
 int absorb_blows(std::span<StruckBlow> blows, int& pool, bool elemental) {
     int taken = 0;
     for (auto& blow : blows) {
-        if (elemental && std::ranges::any_of(std::array{ 0, 1, 2 }, [&](int type) { return blow.parts[std::size_t(type)].raw > 0; })) {
+        if (elemental && std::ranges::any_of(std::array{ 0, 1, 2 }, [&](int type) { const auto& part = blow.parts[std::size_t(type)]; return part.raw > 0 || part.moved > 0; })) {
             std::int64_t total = blow_total(blow);
             for (const int type : { 0, 2, 1 }) {   // fire, cold, lightning
                 auto& part = blow.parts[std::size_t(type)];
@@ -554,6 +560,7 @@ int absorb_blows(std::span<StruckBlow> blows, int& pool, bool elemental) {
                 blow.elemental = std::max(blow.elemental + (std::max(fine, 0) >> 8) - part.dealt, 0);
                 part.dealt = std::max(fine, 0) >> 8;
                 part.fine = fine;
+                keep_field(part, field - cut);
                 taken += cut;
             }
             store_total(blow, total);
@@ -737,9 +744,9 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
         }
         for (const int type : kElementOrder) {
             auto& part = blow.parts[std::size_t(type)];
-            if (part.raw <= 0) continue;
+            const int field = std::max(part.raw, 0) * 256 + part.moved;   // under a point too (damage function 1's move)
+            if (field <= 0) continue;
             accounted += part_fine(part);
-            const int field = part.raw * 256 + part.moved;
             const int cut = shield.take(field);
             if (cut <= 0) continue;
             const int fine = elemental_fine(field - cut, blow.mdr * 256, part.res, true, part.abs_pct, part.abs_flat);
@@ -751,7 +758,16 @@ void energy_shield_blows(std::span<StruckBlow> blows, EnergyShield& shield) {
             }
             part.dealt = std::max(fine, 0) >> 8;
             part.fine = fine;
+            keep_field(part, field - cut);
         }
+        // The table's last three rows, the life, mana and stamina drains (+0x38, +0x3c, +0x40), flagged: only when no
+        // player or hireling strikes, and only a monster's record carries them. The total (+0x4c) holds the life drain.
+        accounted += blow.life_drain_fine;
+        const int life_cut = shield.take(blow.life_drain_fine);
+        blow.life_drain_fine -= life_cut;
+        total -= life_cut;
+        blow.mana_drain_fine -= shield.take(blow.mana_drain_fine);
+        blow.stamina_drain_fine -= shield.take(blow.stamina_drain_fine);
         if (const std::int64_t loose = whole - accounted; loose > 0) total -= shield.take(int(std::min<std::int64_t>(loose, 0x7fffffff)));
         store_total(blow, total);
     }
@@ -1328,8 +1344,11 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
         std::tie(low, high) = melee_physical(base_low, base_high, std::int64_t(fighter.smite_pct) + swing.ed_pct, fighter.unit_min_pct, fighter.unit_max_pct);
     } else if (swing.kick) {
         const std::int64_t kick_pct = fighter.kick_pct + swing.ed_pct;
-        low = swing.skill_lo + std::int64_t(swing.skill_lo) * swing.ed_pct / 100 + (std::int64_t(fighter.kick_lo) << 8) * (100 + kick_pct) / 100;
-        high = swing.skill_hi + std::int64_t(swing.skill_hi) * swing.ed_pct / 100 + (std::int64_t(fighter.kick_hi) << 8) * (100 + kick_pct) / 100;
+        // FUN_005d54b0 takes the percent of each part and adds it, so a percent below 0 is truncated toward zero
+        // before the sum, not after (tools/emu/kick_damage.py).
+        const auto raised = [](std::int64_t value, std::int64_t percent) { return value + value * percent / 100; };
+        low = raised(swing.skill_lo, swing.ed_pct) + raised(std::int64_t(fighter.kick_lo) << 8, kick_pct);
+        high = raised(swing.skill_hi, swing.ed_pct) + raised(std::int64_t(fighter.kick_hi) << 8, kick_pct);
     } else if (swing.missile) {
         // A missile's record (FUN_0064b860) and its hit (FUN_005a89a0): missile_physical, then the hit's % on the roll.
         const auto physical = missile_physical(fighter, target, swing);
