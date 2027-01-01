@@ -36,7 +36,7 @@ int main() try {
     assert(town.material == 1);                                    // SoundEnviron 1 (ESOUNDENVIRON_TOWN_1): dirt
     int floors = 0;
     for (const auto& dt1 : town.dt1s)
-        for (const auto& tile : dt1.tiles())
+        for (const auto& tile : dt1->tiles())
             if (tile.type == 0) {                                  // a floor
                 ++floors;
                 assert(snd::floor_material(tile.material_flags) == 0);

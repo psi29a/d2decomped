@@ -104,8 +104,8 @@ arguments) and `tests/game/test_release_ring_seed.cpp`
 (`Fight::release`). The same `Fight::prg` serves the lead player, a co-op
 partner and a Shadow.
 
-Not covered: the ring loops and path callbacks (FUN_005d4150, FUN_005d4870,
-FUN_005d40f0), what FUN_0056ede0 makes. d2d falls back to `prgcalc1` before
+Not covered: what FUN_0056ede0 makes; the ring loops and path callbacks have
+their own sections below. d2d falls back to `prgcalc1` before
 `aurarangecalc` when the count's calc is 0; no 1.14d charge-up row has a
 `prgcalc1`, so nothing differs.
 
@@ -189,6 +189,30 @@ not progressive: a). It runs for real in `tools/emu/release_ring.py`; d2d's
 for Fists of Fire's missing first missile). Not covered: a non-progressive
 row.
 
+## The releases' missiles (FUN_005d4db0, FUN_005d4150, FUN_005d4870, FUN_005d3f90, FUN_005d5080)
+
+`tools/emu/release_missiles.py` runs do 36, 37, 39, 41, 143 and, for the
+velocity it shares with 36, do 22 (FUN_005c9b50) on 1.14d's rows, with the
+missile's make (FUN_0059fa30) hooked and its params noted; the answers are
+replayed against `Fight::prg` and `Fight::fire`
+(`tests/game/test_release_missiles.cpp`).
+
+- 37 and 143 walk the same 64 offsets, a circle of 30 (`rules::kReleaseRing`),
+  by the step, from the target's spot; 37 writes skill 280's Param2 + 1 to
+  every missile's data +0x28, 143 only when its missile is row 568.
+- 39 makes radius squared tries and keeps those within the radius; 41 makes
+  the count's prgcalc missiles at the spot, each aimed -20..19 an axis.
+- **Difference found and fixed:** the argument do 36 and do 22 hand
+  FUN_0056d400 is a velocity, FUN_00663270 (Vel + VelLev x level / 8) + calc1,
+  not a life. d2d added calc1 to the missiles' frames. Of 1.14d's nova rows
+  only Howl has a calc1 (its "velocity adder"), so Howl's ring went out at its
+  row's speed for longer instead of faster; the distance covered was the same.
+  No charge-up's do 36 row has a calc1.
+
+Not covered: what FUN_0059fa30 makes of its params, points off the map (39's
+room find, FUN_00463740, is hooked; d2d drops a missile on a subtile with
+collision bit 0x04), and the path callbacks (above).
+
 ## Release 37's path callback (FUN_005d40f0)
 
 No missile: nothing. Else the missile's total frames (FUN_0064a300); over 77
@@ -215,9 +239,32 @@ Checked: `tools/emu/talon_kick.py` (1000 kicks, every hooked call's arguments)
 and `tests/game/test_talon_kick.cpp` (`Fight::skill_swing`: a kick, ED and
 SrcDam at levels 1, 2, 20, 25 and 60). No difference in those.
 
-Not covered: the roll, FUN_005d54b0, the stat 0x145 to-hit in d2d (added with
+Not covered: the roll, FUN_005d54b0 (below), the stat 0x145 to-hit in d2d (added with
 the charges), the knockback roll (FUN_005d5a30). What FUN_0057dbf0 makes of
 record +0x60 is not traced; d2d's swing carries the row's HitClass.
+
+## A kick's damage and Dragon Talon's start (FUN_005d54b0, FUN_005d5970)
+
+The damage: with the record's ED and the kick's percent added to it
+(FUN_00646280), each end is the skill's own physical (FUN_00647bc0 /
+FUN_00647d00, 256ths) plus that times ED / 100, plus the kick's points x 256
+plus that times the percent / 100, each division toward zero. One draw on the
+unit's seed below maximum minus minimum, none when that isn't above 0.
+
+The start: no target (FUN_00553540) writes 0 to the skill node's count; out of
+reach (FUN_00622c40) does nothing; else the count is calc1 - 1 and the first
+kick's record is made (FUN_005d5880), the last one when the count is 0.
+
+Difference found and fixed: `rules::player_blow` scaled a kick's points by
+100 + percent in one division, which rounds a percent below 0 the other way: a
+256th of a point at times.
+
+Checked: `tools/emu/kick_damage.py` against `tests/test_kick_damage.cpp`
+(`player_blow`) and `tests/game/test_talon_start.cpp` (`Fight::start_swing`).
+
+Not covered: a unit with an inventory (the weapon's share and FUN_005d3ba0,
+above), what FUN_00646280 sums. d2d's client never starts Dragon Talon without
+a target; that case is the oracle's alone.
 
 ## The traps' do (FUN_005d6170, FUN_005d5e10)
 
@@ -254,6 +301,30 @@ not over 0, which row 277's (500 + 125 a level) can't give, so it stays.
 
 Not covered: the gate, the group and state code, the aurastats' values; the
 Shadow's cast (`shadow_cast`, the same length formula, read only).
+
+## A Mind Blast cast (FUN_005d76e0, FUN_005d7680, FUN_005d7430, FUN_005d72b0)
+
+The point (FUN_0056d2c0), the radius prgcalc (FUN_005d3da0) else
+aurarangecalc, then one record on the caster's seed: the physical
+(FUN_0056e170) and the element (FUN_0056e0c0: EType stun has no damage, so no
+draw), ResultFlags and HitFlags ORed in. The walk (FUN_0056b7e0) runs
+FUN_005d7680 per unit: FUN_005d7430 takes it when FUN_005d72b0 does (a
+monster, no hireling, evil, swaps its AI, rand(100) on the caster's seed at
+most dm(Param5, Param6)), its state 0x35 ending Param3 + rand(Param4) frames on,
+a state already there included; else a copy of the record lands
+(FUN_0057c6c0, FUN_0057cee0).
+
+Differences found and fixed: d2d rolled the damage once per unit, after its
+conversion draw, not once before the walk, so the caster's seed and the damage
+differed; and it dropped ResultFlags 9's knockback.
+
+Checked: `tools/emu/mind_blast_cast.py` against
+`tests/game/test_mind_blast_cast.cpp` (`Fight::spot`, which serves the player
+and a Shadow).
+
+Not covered: the walk's filter and order, the level and life a turned monster
+comes down to (turn_good), the blow's own resolve. game.exe holds that life to
+1/256 of a point at the least, d2d to a whole point (turn_good's note).
 
 ## The end of Mind Blast's conversion (FUN_005d7310)
 

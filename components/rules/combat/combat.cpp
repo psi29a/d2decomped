@@ -1328,8 +1328,11 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
         std::tie(low, high) = melee_physical(base_low, base_high, std::int64_t(fighter.smite_pct) + swing.ed_pct, fighter.unit_min_pct, fighter.unit_max_pct);
     } else if (swing.kick) {
         const std::int64_t kick_pct = fighter.kick_pct + swing.ed_pct;
-        low = swing.skill_lo + std::int64_t(swing.skill_lo) * swing.ed_pct / 100 + (std::int64_t(fighter.kick_lo) << 8) * (100 + kick_pct) / 100;
-        high = swing.skill_hi + std::int64_t(swing.skill_hi) * swing.ed_pct / 100 + (std::int64_t(fighter.kick_hi) << 8) * (100 + kick_pct) / 100;
+        // FUN_005d54b0 takes the percent of each part and adds it, so a percent below 0 is truncated toward zero
+        // before the sum, not after (tools/emu/kick_damage.py).
+        const auto raised = [](std::int64_t value, std::int64_t percent) { return value + value * percent / 100; };
+        low = raised(swing.skill_lo, swing.ed_pct) + raised(std::int64_t(fighter.kick_lo) << 8, kick_pct);
+        high = raised(swing.skill_hi, swing.ed_pct) + raised(std::int64_t(fighter.kick_hi) << 8, kick_pct);
     } else if (swing.missile) {
         // A missile's record (FUN_0064b860) and its hit (FUN_005a89a0): missile_physical, then the hit's % on the roll.
         const auto physical = missile_physical(fighter, target, swing);

@@ -4,7 +4,8 @@
 // each unit of the walk turns when rand(100) is at most dm(Param5, Param6)
 // (FUN_005d72b0's SETLE), for Param3 + rand(Param4) frames, and takes no
 // blow then; one above the caster's level comes down to it. The rolls are
-// replayed on a copy of the caster's seed (the player's, 0x5d745a), cast by cast.
+// replayed on a copy of the caster's seed (the player's, 0x5d745a), cast by cast,
+// after the record's physical roll (FUN_0056e170, before the walk).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -75,6 +76,8 @@ int main() try {
         world.fight.monsters.clear();
         world.fight.add_monster(Monster(made));
         auto replay = world.actor->seed;
+        const auto damage = d2d::rules::missile_damage(data->skills, *blast, world.fight.calc_env(), lvl);
+        if (damage.phys_hi > 0) static_cast<void>(replay(damage.phys_hi - damage.phys_lo));   // the record's roll comes first
         const int roll = int(replay(100));
         const Fight::Caster caster{ .x = made.unit.x, .y = made.unit.y, .level = lvl, .target = 0, .to_x = made.unit.x, .to_y = made.unit.y };
         world.fight.spot(*blast, kNow, caster);
