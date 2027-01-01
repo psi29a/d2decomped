@@ -13,7 +13,7 @@ missile id and stores a new seeded value (10-44, LCG result modulo 35 then
 +10) on each successful child") takes EDI a unit and one stack word; RET 4.
 Its sole caller is FUN_004d6680 at 0x4d66b5 (frame 10 of a related unit).
 
-Flow from the disassembly (0x4d19d0..0x4d1bc5):
+Flow from the disassembly (0x4d19d0..0x4d1bc7):
 
 - The row table gates on the signed word [DAT_00744304 -> +0xb6c] against
   0x176: above it the table is [[+0xb64] + 0x26598], at or below it NULL -
@@ -26,8 +26,9 @@ Flow from the disassembly (0x4d19d0..0x4d1bc5):
   FUN_0064a210 the level word at +0xc, both sign-extended) land at words 11
   and 12.
 - Fourteen iterations pair two fixed offset tables ([EBP-0x78] and
-  [EBP-0x40], seven positive-negative pairs each): the larger absolute of
-  the pair plus twice the smaller, halved, times the row word, over six -
+  [EBP-0x40], seven positive-negative pairs each): the larger signed one's
+  absolute value plus twice the other's absolute value, halved, times the
+  row word, over six -
   the block's word 19 carries that quotient (the magic 0x2aaaaaab with a
   sign correction). The missile maker FUN_004cd540 (ECX the block) answers
   a record; null skips the iteration. On a record the passed word is stored
@@ -148,11 +149,12 @@ class CaseFailure(Exception):
 
 def quotient(row_word, ring_a, ring_b):
     """The block word 19 the function computes from one offset pair: the row
-    word times (the larger absolute plus twice the smaller, halved) over six,
-    through the magic multiply and its sign correction."""
-    large = abs(ring_b) if ring_b >= ring_a else abs(ring_a)
-    small = abs(ring_a) if ring_b >= ring_a else abs(ring_b)
-    half = (large + 2 * small) >> 1
+    word times (the absolute value of the signed-larger offset plus twice
+    the absolute value of the other, halved) over six, through the magic
+    multiply and its sign correction."""
+    lead = abs(ring_b) if ring_b >= ring_a else abs(ring_a)
+    other = abs(ring_a) if ring_b >= ring_a else abs(ring_b)
+    half = (lead + 2 * other) >> 1
     product = _s32((row_word * half) & MASK) * 0x2AAAAAAB
     high = product >> 32
     return (high + (1 if high < 0 else 0)) & MASK
@@ -459,7 +461,7 @@ def main():
         try:
             verify(machine, rig, cfg)
         except CaseFailure as err:
-            raise SystemExit(f"random case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(f"random case {made} failed (seed {args.seed}): {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} missile_offset_batch")
 
