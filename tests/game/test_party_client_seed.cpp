@@ -21,6 +21,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -34,7 +35,7 @@ Character make_character(const GameData& data, const char* name, d2d::rules::Rng
     character.name = name;
     character.header = made.header;
     character.stats = made.stats;
-    character.items = made.items;
+    character.items = std::move(made.items);
     character.panel = panel_stats(data, character.header, character.items, character.stats);
     return character;
 }

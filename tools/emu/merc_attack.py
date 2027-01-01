@@ -19,6 +19,7 @@ the foe FUN_005df530, the back-off FUN_005defe0 and the run FUN_005ded00.
 rules::merc_attack. --mutation-check breaks the port and expects differences.
 """
 # gaps-runs: 005e5050 005e4d30 005dc380 006416d0 005df530 005defe0 005ded00
+import argparse
 import random
 import struct
 import sys
@@ -132,9 +133,14 @@ def merc_attack(s, seed, sk, move, mutant=None):
 
 def main():
     """Runs the cases through game.exe and the port; --dump and --mutation-check as above."""
-    args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.endswith(".inc")]
-    cases = int(args[0]) if args else 2000
-    rng = random.Random(int(args[1]) if len(args) > 1 else 1)
+    parser = argparse.ArgumentParser(description="The merc's attack think and skill pick against game.exe")
+    parser.add_argument("cases", nargs="?", type=int, default=2000)
+    parser.add_argument("seed", nargs="?", type=int, default=1)
+    parser.add_argument("--dump", metavar="FILE", help="write the cases test_merc_attack.cpp replays")
+    parser.add_argument("--mutation-check", action="store_true", help="break the port and expect differences")
+    args = parser.parse_args()
+    cases = args.cases
+    rng = random.Random(args.seed)
     e = drlg.boot()
     rows = hirelings(e)
     ids = sorted({r["id"] for r in rows if r["version"] == 100})
@@ -234,7 +240,7 @@ def main():
             res = merc_attack(s2, seed, sk, move, mutant)
             return (port_out + res, s2["ai14"], (seed.lo, seed.hi)), port_out, res, s2, seed
         want, port_out, res, s2, seed = port(None)
-        if "--mutation-check" in sys.argv:
+        if args.mutation_check:
             for mutant in MUTANTS: caught[mutant] += port(mutant)[0] != got
         kind = ("aura" if any(x[0] == "aura" for x in want[0]) else want[0][-1][0] if want[0] else "-")
         kinds[kind] = kinds.get(kind, 0) + 1
@@ -262,13 +268,13 @@ def main():
         if got != want:
             bad += 1
             if bad <= 8: print(f"case {case}: game {got}\n          port {want}\n          cls {cls:#x} hid {hid} lvl {lvl} aip1 {aip1} gap {gap} melee {s['melee']} have {have} states {states} ai14 {s['ai14']}")
-    if "--dump" in sys.argv:
-        with open(sys.argv[sys.argv.index("--dump") + 1], "w") as f:
+    if args.dump:
+        with open(args.dump, "w") as f:
             f.write("// tools/emu/merc_attack.py --dump: game.exe's merc attack think and skill pick (FUN_005e5050, FUN_005e4d30).\n")
             for lines in dumped.values(): f.write("".join(f"{line}\n" for line in lines))
     print(f"merc attack ok: {cases} cases, {kinds}" if not bad else f"merc attack: {bad} of {cases} differ")
-    missed = [m for m, n in caught.items() if not n] if "--mutation-check" in sys.argv else []
-    if "--mutation-check" in sys.argv: print(f"mutants (cases that differ): {caught}" + (f"; NOT caught: {missed}" if missed else ""))
+    missed = [m for m, n in caught.items() if not n] if args.mutation_check else []
+    if args.mutation_check: print(f"mutants (cases that differ): {caught}" + (f"; NOT caught: {missed}" if missed else ""))
     return 1 if bad or missed else 0
 
 
