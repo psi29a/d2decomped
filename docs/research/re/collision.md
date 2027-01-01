@@ -4183,11 +4183,15 @@ disassemble `004d1826`..`004d187a`, `004d1be4`..`004d1d58` (the loop) and
   equals S, `[unit+0x44] = max(S - 3, 0) << 8`; else if the data frame is
   below S, `[unit+0x44] = max(f - 2, 0) << 8`. The paths I read then call
   `FUN_004d30c0`.
-- **`FUN_004d3d00`** (slot 11, `0x72a3c4`; 0x1e bytes): if `FUN_006217c0(unit)`
+- **`FUN_004d3d00`** (slot 11, `0x72a3c4`; 0x22 bytes): if `FUN_006217c0(unit)`
   (the end-of-frame-cycle test, per the decompiler's name, not otherwise
   read) is non-zero: `FUN_00464810` (dead flag) and a tail jump to
   `FUN_00464930` (the decompiler: FreeLightMap, not read); else a tail
-  jump to `FUN_004d30c0`.
+  jump to `FUN_004d30c0`. Verified against a model (2026-12-29):
+  `tools/emu/missile_clt_do11_anim_end.py` pins the end test's stack argument,
+  which path each answer takes and each callee's ECX. The 0x1e in an earlier
+  draft miscounted: the two tail jumps end at `004d3d21`, so the function is
+  34 bytes, as the gap map has it.
 
 d2d: slot 5 is `rules::ground_fire_frame` (world_view draws every client
 do 5 row with it): the data frame is the frames left at birth less the
