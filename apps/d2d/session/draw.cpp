@@ -712,10 +712,11 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
         draw_globe_texts(framebuffer, *scene, globe_texts);   // FUN_00498120, after the buttons and the mini-panel, before FUN_00503000
-        // Over the panels' gold and close buttons and the stash (FUN_00503000), but nothing under a menu's box
-        // shows through it (the store's after a refused buy).
-        const bool under_menu = npc_menu.npc >= 0 && mouse.x >= npc_menu.x && mouse.x < npc_menu.x + npc_menu.box_width
-                             && mouse.y >= npc_menu.y && mouse.y < npc_menu.y + npc_menu.box_height;
+        // Over the panels' gold and close buttons and the stash (FUN_00503000), but not over a menu's box (the
+        // store's after a refused buy), nor for what's under it.
+        const std::array menu_box{ npc_menu.x, npc_menu.y, npc_menu.x + npc_menu.box_width, npc_menu.y + npc_menu.box_height };
+        const bool under_menu = npc_menu.npc >= 0
+            && ((mouse.x >= menu_box[0] && mouse.x < menu_box[2] && mouse.y >= menu_box[1] && mouse.y < menu_box[3]) || kept_hover_covers(*scene, item_tip, menu_box));
         if (!pad_tips && !under_menu) draw_kept_hover(framebuffer, *scene, item_tip);
         draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);

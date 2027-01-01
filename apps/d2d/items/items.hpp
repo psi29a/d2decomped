@@ -31,6 +31,8 @@ void draw_hover_text(const Canvas& framebuffer, const Scene& scene, const std::v
                      int left, int right, int top, int bottom);
 // The box's size, for a caller that places it.
 [[nodiscard]] std::pair<int, int> hover_text_size(const Scene& scene, const std::vector<TextLine>& lines);
+// Where draw_hover_text puts it: {left, top, right, bottom}.
+[[nodiscard]] std::array<int, 4> hover_text_box(const Scene& scene, const std::vector<TextLine>& lines, int left, int right, int top, int bottom);
 // The same lines in a box placed already (rules::hover_box: {left, top,
 // right, bottom}), darkened, each line centred in it.
 void draw_hover_lines(const Canvas& framebuffer, const Scene& scene, const std::vector<TextLine>& lines, const std::array<int, 4>& box);

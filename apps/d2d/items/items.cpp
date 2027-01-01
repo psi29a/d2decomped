@@ -79,18 +79,25 @@ std::pair<int, int> hover_text_size(const Scene& scene, const std::vector<TextLi
     return { laid.width + 4, laid.height + 4 };
 }
 
+std::array<int, 4> hover_text_box(const Scene& scene, const std::vector<TextLine>& lines, int left, int right, int top, int bottom) {
+    const auto [width, height] = hover_text_size(scene, lines);
+    const int box_x = std::clamp((left + right) / 2 - width / 2, 0, std::max(0, ui_width() - width));
+    int box_y = bottom - height + 2;
+    if (box_y < 0) box_y = std::min(top, ui_height() - height);
+    return { box_x, box_y, box_x + width, box_y + height };
+}
+
+// The lines centred in their dark box (hover_text_box), FUN_00503000.
 void draw_hover_text(const Canvas& framebuffer, const Scene& scene, const std::vector<TextLine>& given,
                      int left, int right, int top, int bottom) {
     const auto laid = hover_layout(scene, given);
     const auto& [lines, font, width, height] = laid;
     if (lines.empty()) return;
+    const auto [box_x, box_y, box_right, box_bottom] = hover_text_box(scene, given, left, right, top, bottom);
     const auto scales = d2d::game::language_font_scales(scene.language);
     const int pitch = font->tbl_height() * scales.pitch / 10;
     const int lift = font->tbl_height() * scales.lift / 10;
-    int box_x = std::clamp((left + right) / 2 - width / 2 - 2, 0, std::max(0, ui_width() - width - 4));
-    int box_y = bottom - height - 2;
-    if (box_y < 0) box_y = std::min(top, ui_height() - height - 4);
-    framebuffer.darken(box_x, box_y, box_x + width + 4, box_y + height + 4, 1, 4);
+    framebuffer.darken(box_x, box_y, box_right, box_bottom, 1, 4);
     // FUN_00503000 lifts the last line from the box bottom. FUN_00501a80
     // lays the preceding lines above it at the language's line-break pitch.
     int y = glyph_top(*font, box_y + height + 2 - lift) - pitch * (int(lines.size()) - 1);

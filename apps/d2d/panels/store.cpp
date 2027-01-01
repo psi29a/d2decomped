@@ -162,7 +162,8 @@ void draw_store(const Canvas& framebuffer, const Scene& scene, const Store& stor
         const int price = store.gamble ? d2d::rules::gamble_price(scene.rules, hover->code, clvl, store.reduced)
                                     : d2d::rules::item_price(scene.rules, *hover, store.npc_id, false, store.header, store.reduced);
         add_price_line(lines, string_id(scene, 0xd01) + std::to_string(price));
-        if (kept) *kept = KeptHover{ std::move(lines), hover_box[0], hover_box[0] + hover_box[2], hover_box[1], hover_box[1] + hover_box[3] };
+        // Over the item, or under it when there's no room (FUN_0048dd90's 0x721e40 and 0x721e48).
+        if (kept) *kept = KeptHover{ std::move(lines), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1] };
         else draw_hover_text(framebuffer, scene, lines, hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
     }
 }

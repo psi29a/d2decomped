@@ -577,7 +577,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         if (gold_box && gold_box->mode == 2 && trade_state() == 0) gold_box.reset();   // the trade ended under it
         if (const int trading_state = trade_state(); trading_state != 0 && !game_menu.open) {
             const bool window = trading_state >= 3;
-            if (window) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; }
+            party.open = hireling.open = quest_log.open = false;   // they'd take the box's clicks, and draw over it
+            if (window) { inv_open = true; char_open = stash_open = cube_open = false; }
             if (!window && gold_box && gold_box->mode == 2) gold_box.reset();
             const auto click = trade_click(*scene, trading_state, mouse.x, mouse.y);
             const bool over_window = window && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;

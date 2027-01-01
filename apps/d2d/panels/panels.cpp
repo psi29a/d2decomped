@@ -102,6 +102,12 @@ void draw_kept_hover(const Canvas& framebuffer, const Scene& scene, const KeptHo
     draw_hover_text(framebuffer, scene, kept.lines, kept.left, kept.right, kept.top, kept.bottom);
 }
 
+bool kept_hover_covers(const Scene& scene, const KeptHover& kept, const std::array<int, 4>& box) {
+    if (kept.lines.empty()) return false;
+    const auto text = hover_text_box(scene, kept.lines, kept.left, kept.right, kept.top, kept.bottom);
+    return text[0] < box[2] && box[0] < text[2] && text[1] < box[3] && box[1] < text[3];
+}
+
 // FUN_004839d0, FUN_00483a70: the palette's nearest to a dark red, green or yellow, a quarter of it over what's there.
 void draw_held_mark(const Canvas& framebuffer, const Scene& scene, const HeldMark& mark, int panel) {
     if (mark.kind < 0 || mark.panel != panel) return;
