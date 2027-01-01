@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::rules {
@@ -256,7 +257,8 @@ struct AndyQuest {
     // The talk with `npc` closed.
     void talk_closed(int npc);
     // The player went from level `from` to `dest`.
-    void enter(QuestBits& quest_bits, int from, int dest);
+    // True: every player in the game is marked. `player` leaves the paid list on the way out of town.
+    bool enter(QuestBits& quest_bits, int from, int dest, int player = 0);
     // Andariel died.
     bool killed(QuestBits& quest_bits);
     // A player in her level at her death: Cain, Akara and Kashya have news for them, unless they're done or
@@ -381,9 +383,9 @@ struct RadamentQuest {
 // 3 Cain's read the scroll (or seen any part), 4 / 5 / 6 the amulet /
 // shaft / Cube shown, 10 the staff shown, 13 / 14 done here / by others,
 // 15 closed. Its log is its own (+0xe8, FUN_0059e630).
-// The record counts the parts it made (data+0x18..0x24) but nothing decides
-// on them (their one reader, by the Cube's count, zeroes it). Its chests give
-// a part to each player who wants one (World::operate).
+// The record counts the amulets, shafts and Cubes it has seen (data+0x24,
+// +0x18, +0x20); the log's "lost" state reads the counts, not the player's
+// pack. Its chests give a part to each player who wants one (World::operate).
 struct HoradricStaffQuest {
     static constexpr int kQuest = 10, kCain = monster_ids::kCainAct2;
     static constexpr int kScrollChest = 40, kShaftChest = 41, kCubeChest = 39;   // OperateFns (objects.txt 355, 356, 354)
@@ -393,6 +395,14 @@ struct HoradricStaffQuest {
     bool shaft_dropped = false;    // data+0x28: the shaft chest gave one
     bool cube_dropped = false;     // data+0x29: the Cube chest gave one
     bool staff_made = false;       // data+0x2a: transmuted (FUN_0059e5c0; the player's bit 11)
+    int amulets = 0, shafts = 0, cubes = 0;   // data+0x24, +0x18, +0x20
+
+    // A player joins with these parts (FUN_0059e850, FUN_0059e970).
+    void count(const Items& items);
+    // A part the altar or a chest dropped (FUN_0059a7e0, FUN_00599cf0, FUN_00599df0).
+    void dropped(std::string_view code);
+    // The staff transmuted (FUN_0059e5c0).
+    void made();
 
     void join(QuestBits& quest_bits, const Items& items, bool staff_placed);
     // What Cain has to say of what's carried (FUN_00599590): a part not
@@ -908,7 +918,7 @@ struct TowerQuest {
     void join(const QuestBits& quest_bits);
     // The chain reached it (+0xf0, FUN_00595240). True: it passes on to
     // quest 3's (+0x10).
-    [[nodiscard]] bool chain() const { return state == 5; }
+    [[nodiscard]] bool chain() const { return state == 5 || !active; }
     // The quest log's state (+0xd 4).
     [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 4); }
     // A quest-clock step (QuestClock): the kill's timer sets the log to 13.
@@ -921,7 +931,8 @@ struct TowerQuest {
         return !quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 13) || quest::bit(quest_bits, kQuest, 14);
     }
     // The Moldy Tome read, then its message 127 heard.
-    void read_tome(QuestBits& quest_bits, int player);
+    // True: the log moved, so every player in the game is marked.
+    bool read_tome(QuestBits& quest_bits, int player);
     // What `npc` says about it (FUN_00594c50): blocks at 0x737ed8 by the
     // state (0x7382ac: -1, -1, 0, 1, 2, 3, -1).
     struct E { int npc, string; bool greet; };
@@ -1026,7 +1037,8 @@ struct ToolsQuest {
     // The talk with `npc` closed.
     void talk_closed(QuestBits& quest_bits, int npc);
     // The player left level `from`: out of town after Charsi gave it.
-    void enter(QuestBits& quest_bits, int from);
+    // True: every player in the game is marked.
+    bool enter(QuestBits& quest_bits, int from);
     // The stand operated (OperateFn 21, FUN_00591ac0). drop: the malus
     // falls from it (FUN_00559a30) and it's used (mode 2); refuse: "I
     // can't" (FUN_00553380) — too low a level, or it's off in this game

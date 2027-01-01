@@ -259,11 +259,18 @@ read (or any part shown), 4 / 5 / 6 the amulet / shaft / Cube shown,
   shaft + Cube + amulet → 3 (bit 6) / 2 (bit 3) / 4; the staff → 6 / 5;
   an unread scroll → 1; bit 3 → 2; any part → 4; a part lost (the Cube or
   shaft after its chest gave one, data+0x29 / +0x28; the amulet after the
-  altar, record 10 data+4) → 9.
+  altar, record 10 data+4) → 9. "Lost" reads the record's counts, not the
+  player's pack: 9 only while data +0x20 (Cubes), +0x24 (amulets) or +0x18
+  (shafts) is 0. A join, a chest's or the altar's drop adds to them
+  (`FUN_0059e850`, `FUN_0059e970`, `FUN_00599cf0`, `FUN_00599df0`,
+  `FUN_0059a7e0`); the staff made takes one shaft and one amulet away
+  (`FUN_0059e5c0`). `tools/emu/quest_staff_steps.py` checks it.
 - **+0xd4** (`FUN_0059e850`): counts the parts carried; without bit 0,
   record 13 open and its data+0xb clear (the staff not placed) and no
   staff: unless all three parts are carried, the missing ones' shown bits
-  (5 shaft, 6 Cube, 4 amulet) clear.
+  (5 shaft, 6 Cube, 4 amulet) clear. `FUN_00545d80` puts each new record
+  at the list's head, so record 13's join has already run: once the Tombs
+  are done nothing clears.
 - **+0xac** (`LAB_00599a00`): leaving 40, off the rewarded list.
 - **Item pickup** (event 4 to record 9, `FUN_00599a30`; Items.txt quest 10
   binds `tr1`, `vip`, `box`, `msf` and `hst`, `FUN_00555d20`; `FUN_005439a0`
@@ -297,7 +304,8 @@ read (or any part shown), 4 / 5 / 6 the amulet / shaft / Cube shown,
   on the quest seed.
 
 d2d: `rules::HoradricStaffQuest`, the chests in `World::operate`, the
-scroll's removal in the said path. Checked live (devctl, 2026-10-11): the
+scroll's removal in the said path, the counts in
+`rules::HoradricStaffQuest`. Checked live (devctl, 2026-10-11): the
 three chests give their parts; Cain takes the Cube, then the shaft (bits
 3, 5, 6); the Cube makes the staff (cube.md; bit 11, `FUN_0059e5c0`); the
 orifice is a2q6's. The rewarded list is a player list, and the parts are counted from each
@@ -373,6 +381,9 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
   0, not (bit 0 without 13), not (past 1 without 13) → state − 1.
 - **+0xec**: the town's people with bit 1. **+0xd4**: bit 2 → log 2, state
   1. **+0xac**: out of 40 → off the rewarded list.
+
+`tools/emu/quest_act2_balloons.py` runs the Arcane "!" and the Summoner's
++0xa0; d2d agrees.
 
 d2d: `rules::ArcaneQuest`, `rules::SummonerQuest`, the journal / portals /
 pads in `World::operate`, `World::canyon_portal` (portal slots 4 / 5).

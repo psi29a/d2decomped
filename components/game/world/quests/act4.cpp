@@ -425,6 +425,30 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
         }
     }
 
+// The last blow's share (FUN_005b5c10 walks the striker's party with
+// FUN_005b5b00, wherever in the act): a member neither done nor due loses
+// their hammer and soulstone, gets bits 13 and 1 and loses 2..11, and adds a
+// gem a round (data +0x14, the striker's 1). Then every player neither done
+// nor due gets bit 14 (LAB_005b5bb0).
+auto World::forge_share() -> void {
+        using Forge = d2d::rules::HellforgeQuest;
+        namespace quest = d2d::rules::quest;
+        const auto due_or_done = [&] { return quest::bit(quests(), Forge::kQuest, 0) || quest::bit(quests(), Forge::kQuest, 1); };
+        const Player& striker = *actor;
+        const int in_act = act();
+        gem_shares = 1;
+        each_in_game([&](Player& player, int their_act) {
+            if (&player == &striker || !same_party(player, striker) || their_act != in_act || due_or_done()) return;
+            while (carries(Forge::kHammer)) take_carried(Forge::kHammer);
+            while (carries(Forge::kStone)) take_carried(Forge::kStone);
+            quest::set(quests(), Forge::kQuest, 13);
+            quest::set(quests(), Forge::kQuest, 1);
+            for (int bit = 2; bit < 12; ++bit) quest::set(quests(), Forge::kQuest, bit, false);
+            ++gem_shares;
+        });
+        each_in_game([&](Player&, int) { if (!due_or_done()) quest::set(quests(), Forge::kQuest, 14); });
+    }
+
 // Act 4's quest objects (World::operate): true when it was one.
 auto World::act4_operate(int npc_index, std::uint32_t now_ms) -> bool {
         using namespace d2d::rules::operate_fn;
@@ -441,19 +465,7 @@ auto World::act4_operate(int npc_index, std::uint32_t now_ms) -> bool {
             if (struck.takes_stone) { take_carried(d2d::rules::HellforgeQuest::kStone); doors[{ level, npc_index }] = Door{ 2, now_ms }; d2d::log::info("The Hellforge: the soulstone set"); }
             if (struck.done) {
                 take_carried(d2d::rules::HellforgeQuest::kHammer);
-                // Every other player in act 4 not done (FUN_005b5b00): their hammer
-                // and soulstone taken, bits 13 and 1; each a gem a round (+0x14).
-                gem_shares = 1;
-                const int striker = actor->id;
-                each_player([&](Player& player) {
-                    auto& bits = quests();
-                    constexpr int kForgeQuest = d2d::rules::HellforgeQuest::kQuest;
-                    if (player.id == striker || act() != 3 || d2d::rules::quest::bit(bits, kForgeQuest, 0) || d2d::rules::quest::bit(bits, kForgeQuest, 1)) return;
-                    while (carries(d2d::rules::HellforgeQuest::kHammer)) take_carried(d2d::rules::HellforgeQuest::kHammer);
-                    while (carries(d2d::rules::HellforgeQuest::kStone)) take_carried(d2d::rules::HellforgeQuest::kStone);
-                    d2d::rules::quest::set(bits, kForgeQuest, 13); d2d::rules::quest::set(bits, kForgeQuest, 1);
-                    ++gem_shares;
-                });
+                forge_share();
                 doors[{ level, npc_index }] = Door{ 3, now_ms };
                 gem_rounds = d2d::rules::HellforgeQuest::kRounds;
                 gems_at = now_ms + d2d::rules::HellforgeQuest::kStrikeFrames * kTickMs;

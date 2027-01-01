@@ -117,7 +117,8 @@ auto World::drop_wirt_gold(std::uint32_t now_ms) -> void {
         const auto& [where, npc_index] = key;
         const auto& corpse = where->npcs[std::size_t(npc_index)];
         if (drop.left == 0) drop.left = 10 + fight.spawning.quests(10);
-        loot.put({ .code = "gld" }, corpse.x, corpse.y, drop.item_level, fight.spawning.game, now_ms, false, 0, where);
+        // With no floor for a pile (FUN_00559a30 answers 0) no next one is queued.
+        if (!loot.put({ .code = "gld" }, corpse.x, corpse.y, drop.item_level, fight.spawning.game, now_ms, false, 0, where)) { entry = wirt_gold.erase(entry); continue; }
         drop.next_ms = now_ms + 10 * kTickMs;
         entry = --drop.left == 0 ? wirt_gold.erase(entry) : std::next(entry);
     }
@@ -341,7 +342,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (hosted_quests) return;
             each_player([&](Player&) {                         // a part for each player who wants one (LAB_00599700 ..)
                 if (const auto part = staff.chest(operate_id, quests(), staff_items()); !part.empty()) {
-                    if (loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms) && part == "msf") loot.ground.back().item.identified = true;
+                    if (!loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms)) return;
+                    staff.dropped(part);
+                    if (part == "msf") loot.ground.back().item.identified = true;
                 }
             });
             const auto [low, high] = d2d::rules::kChestLevels[1];
@@ -371,7 +374,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             const int amulets = use.amulets + sun_altar_walks(now_ms, took_part);
             if (took_part) music_cue("music_quest_tainted");
             for (int amulet = 0; amulet < amulets; ++amulet) {
-                if (loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms)) loot.ground.back().item.identified = true;
+                if (!loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms)) continue;
+                staff.dropped("vip");
+                loot.ground.back().item.identified = true;
             }
             const auto [low, high] = d2d::rules::kChestLevels[1];
             std::vector<d2d::rules::Drop> drops;
