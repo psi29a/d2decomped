@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# gaps-runs: 005c6530 005c5f10
+# gaps-runs: 00483360 004efc50 00645b70
 """Blood Golem's life steal in game.exe as the oracle: its domeleedamage event function (FUN_005c6530, slot 23 of
 0x7325b0), which FUN_0057c6c0 raises on the golem as its melee hit lands (event 5, 0x57c7e3), once the hit is filled
 and before the struck unit's life goes down.

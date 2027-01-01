@@ -130,6 +130,7 @@ Level make_level(int level_id) {
 
 }  // namespace
 
+// Replay tools/emu/hurricane_pulse.py's pulses (FUN_005c8380) through Fight::buff_tick.
 int main() try {
     d2d::test::TestData test;
     test.data.mon_bin.assign(0x200, std::size_t{ 0 });
@@ -174,8 +175,6 @@ int main() try {
         actor.player.x = (float(kOriginSubtile) + 0.5f) / 5.f;
         actor.player.y = (float(kOriginSubtile) + 0.5f) / 5.f;
         actor.seed = d2d::rules::Rng{};
-        actor.seed.low = row.seed_lo;
-        actor.seed.high = row.seed_hi;
 
         // Single-level Fight shares one Level across all monsters, so a Blood Moor
         // pulse cannot host a second monster inside a town room simultaneously.
@@ -206,6 +205,8 @@ int main() try {
             const auto* hurricane = test.data.skills.get(kHurricaneId);
             assert(hurricane != nullptr);
             fight.start_state(*hurricane, 1, 0);
+            actor.seed.low = row.seed_lo;              // the pulse's seed: the cast drew on it (FUN_005c8190, 0x5c8225)
+            actor.seed.high = row.seed_hi;
             const int before_outdoor = fight.monsters[0].life_fine();
             fight.buff_tick(20 * kTickMs);
             assert(fight.state_of("hurricane") != nullptr);
@@ -232,6 +233,8 @@ int main() try {
         const auto* hurricane = test.data.skills.get(kHurricaneId);
         assert(hurricane != nullptr);
         fight.start_state(*hurricane, 1, 0);
+        actor.seed.low = row.seed_lo;              // the pulse's seed: the cast drew on it (FUN_005c8190, 0x5c8225)
+        actor.seed.high = row.seed_hi;
         assert(actor.hurricane_next == 20 * kTickMs);
         assert(fight.state_of("hurricane") != nullptr);
 
@@ -273,12 +276,12 @@ int main() try {
         fight.monsters.clear();
         actor.self_states.clear();
         actor.seed = d2d::rules::Rng{};
-        actor.seed.low = row.seed_lo;
-        actor.seed.high = row.seed_hi;
 
         const auto* hurricane = test.data.skills.get(kHurricaneId);
         assert(hurricane != nullptr);
         fight.start_state(*hurricane, 1, 0);
+        actor.seed.low = row.seed_lo;              // the pulse's seed: the cast drew on it (FUN_005c8190, 0x5c8225)
+        actor.seed.high = row.seed_hi;
         fight.world(false, 20 * kTickMs, 0.04f, Crowd{});
 
         const bool state_cleared = fight.state_of("hurricane") == nullptr;
@@ -300,12 +303,12 @@ int main() try {
         fight.monsters.clear();
         actor.self_states.clear();
         actor.seed = d2d::rules::Rng{};
-        actor.seed.low = zero_in_town.seed_lo;
-        actor.seed.high = zero_in_town.seed_hi;
 
         const auto* hurricane = test.data.skills.get(kHurricaneId);
         assert(hurricane != nullptr);
         fight.start_state(*hurricane, 1, 0);
+        actor.seed.low = zero_in_town.seed_lo;              // the pulse's seed: the cast drew on it (FUN_005c8190, 0x5c8225)
+        actor.seed.high = zero_in_town.seed_hi;
         fight.world(false, 20 * kTickMs, 0.04f, Crowd{});
         assert(fight.state_of("hurricane") != nullptr);
         assert(actor.hurricane_next == ~0u);
@@ -330,8 +333,6 @@ int main() try {
         actor.player.x = 50.05f / 5.f;
         actor.player.y = 50.05f / 5.f;
         actor.seed = d2d::rules::Rng{};
-        actor.seed.low = base.seed_lo;
-        actor.seed.high = base.seed_hi;
 
         const TargetRow living{ 0, 0, 1, 0, 1, 1, 0 };
         fight.add_monster(make_monster(201, 59.95f / 5.f, 50.05f / 5.f, living));
@@ -339,6 +340,8 @@ int main() try {
         const auto* hurricane = test.data.skills.get(kHurricaneId);
         assert(hurricane != nullptr);
         fight.start_state(*hurricane, 1, 0);
+        actor.seed.low = base.seed_lo;              // the pulse's seed: the cast drew on it (FUN_005c8190, 0x5c8225)
+        actor.seed.high = base.seed_hi;
         const int before_edge = fight.monsters[0].life_fine();
         fight.buff_tick(20 * kTickMs);
         assert(before_edge - fight.monsters[0].life_fine() == base.want_cold_fine);
