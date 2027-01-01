@@ -96,10 +96,12 @@ struct ScreenLayouts {
     InvLayout merc_layout{};                          // inventory.txt "Hireling" / "Hireling2": the Hireling screen's body slots
 };
 
+class TileFiles;
+
 // What the game's rules read: the tables, the levels, animation timings,
 // string tables, the MPQs. The World (world.hpp) sees only this, so a
 // standalone server loads no graphics beyond the levels' tiles.
-// A Level's DT1s carry pixels only when GameData::tile_pixels (the client).
+// A Level's DT1s carry pixels only in the client (GameData::tile_files).
 struct GameData : ScreenLayouts {
     GameData();
     GameData(GameData&&) noexcept;
@@ -243,9 +245,9 @@ struct GameData : ScreenLayouts {
     std::vector<d2d::txt::MissedColumn> missed_columns;
     // The function ids the tables name that game.exe wouldn't run as named (check_function_ids), logged as found.
     std::vector<FunctionIdProblem> function_id_problems;
-    // Decode the levels' tile pixels (the client draws them); a headless
-    // server keeps only the tiles' headers and walk flags.
-    bool tile_pixels = false;
+    // The levels' DT1s: with their pixels for the client, which draws them; a
+    // headless server's have only the tiles' headers and walk flags.
+    std::shared_ptr<TileFiles> tile_files;
     // The install's language id (language.hpp: data\local\use), which names
     // the LNG, UI and video folders and the font folder.
     int language = 0;

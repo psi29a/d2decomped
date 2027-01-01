@@ -448,10 +448,10 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         const auto [sight_x, sight_y] = sight.value_or(std::pair{ target_x, target_y });
         if (!start_sight_open(*skill_row, sight_x, sight_y)) return false;
         const int lvl = cast_level(skill);
-        // Telekinesis's start (srvstfunc 12, FUN_005c9030): the unit it names at most aurarange (+0x64) subtiles
-        // off, the squared distance between the two subtiles (FUN_006492a0); farther, the start fails before its
-        // cost, and the click is spent.
-        if (skill_row->srvdofunc == ServerDoFunction::kTelekinesis && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
+        // Telekinesis's and Dragon Flight's start (srvstfunc 12, FUN_005c9030): the unit it names at most aurarange
+        // (+0x64) subtiles off, the squared distance between the two subtiles (FUN_006492a0) against the range
+        // squared (a negative range too); farther, the start fails before its cost, and the click is spent.
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kUnitInReach && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto& named = monsters[std::size_t(actor->attack_mon)].unit;
             const int across = named.x.subtile() - actor->player.x.subtile(), down = named.y.subtile() - actor->player.y.subtile();
             const int reach = calc(*skill_row, skill_row->aurarange, lvl);
@@ -486,9 +486,10 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
             actor->attack_mon = -1;
             return false;
         }
-        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) and Grim Ward's (33, 0x5d80c0) refuse a cast
-        // with no corpse their test passes, before any cost.
-        if ((skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast || skill_row->srvdofunc == ServerDoFunction::kGrimWard)
+        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0), Grim Ward's and Find Potion's (33, 0x5d80c0)
+        // and Find Item's (34, 0x5d8760) refuse a cast with no corpse their test passes, before any cost.
+        if ((skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast || skill_row->srvstfunc == d2d::rules::ServerStartFunction::kTargetCorpse
+             || skill_row->srvstfunc == d2d::rules::ServerStartFunction::kFindItem)
             && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
         // Leap's start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the point as sent, before it's pulled back:
         // in the caster's room or its near list, not a town room (leap_point_open). A refusal fails the start, and
@@ -779,9 +780,16 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
         } else if (skill.srvdofunc == ServerDoFunction::kNova || skill.srvdofunc == ServerDoFunction::kWarCry) {
             // A war cry (do 68, FUN_005d83e0): the nova of its missile (range
             // its row's), then its state on the caster (FUN_005d8290). The client's own ring: do 25 (FUN_004e34e0 -> FUN_004c70d0).
+            // A nova's calc1 is added to the velocity, not the range (do 22, FUN_005c9b50 -> FUN_0056d400's velocity,
+            // FUN_00663270 + calc1: Howl's; tools/emu/release_missiles.py).
+            const int faster = skill.srvdofunc == ServerDoFunction::kNova ? calc1 : 0;
+            const float speed = missile_speed(d2d::rules::missile_velocity(missile_info.vel + faster, missile_info.vel_lev, lvl));
             for (int k = 0; k < 64; ++k) {
                 const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
-                auto& shot = send(float(aim_x), float(aim_y), skill.srvdofunc == ServerDoFunction::kWarCry ? missile_info.range : missile_info.range + calc1);
+                auto& shot = send(float(aim_x), float(aim_y), missile_info.range + missile_info.lev_range * lvl);
+                const float length = std::hypot(float(aim_x), float(aim_y));
+                shot.velocity_x = float(aim_x) / length * speed;
+                shot.velocity_y = float(aim_y) / length * speed;
                 // FUN_0056d400 passes an explicit target offset in subtiles.
                 shot.aim_at = { (std::floor(caster.x * 5) + float(aim_x) + 0.5f) / 5,
                             (std::floor(caster.y * 5) + float(aim_y) + 0.5f) / 5 };

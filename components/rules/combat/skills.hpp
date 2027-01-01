@@ -78,6 +78,7 @@ enum class ServerStartFunction : int {
     kFend = 9,                     // FUN_005dae30
     kLightningStrike = 10,
     kCheckMana = 11,               // FUN_005c8fa0: Inferno, Arctic Blast
+    kUnitInReach = 12,             // FUN_005c9030: Telekinesis, Dragon Flight; the named unit within aurarange subtiles
     kThunderStorm = 13,
     kHydra = 14,                   // FUN_005c9220: the point in a near room that isn't a town's
     kRaiseSkeleton = 15,          // LAB_005c3070: a corpse rules::raise_takes passes
@@ -94,7 +95,8 @@ enum class ServerStartFunction : int {
     kSacrifice = 29,               // FUN_005ce790
     kCharge = 31,                  // FUN_005cf6b0
     kBuildHit = 32,                // FUN_005d7ea0: the Bash family's hit record (calc1 ED, calc2 added, calc4 conversion)
-    kTargetCorpse = 33,            // Find Potion, Grim Ward
+    kTargetCorpse = 33,            // Find Potion, Grim Ward (0x5d80c0: a soft corpseSel corpse)
+    kFindItem = 34,                // 0x5d8760: a corpseSel corpse
     kVengeance = 35,               // FUN_005cfe10
     kHolyShield = 36,
     kRepeatedHit = 37,             // FUN_005daf40: Zeal, Fury; calc1 hits stored
