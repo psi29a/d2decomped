@@ -44,17 +44,17 @@ def build_case(machine, case):
     machine.w32(CLIENT_PLAYER, 0)
     if case["player_present"]:
         unit = machine.alloc(UNIT_BLOCK)
-        machine.mu.mem_write(unit, bytes(UNIT_BLOCK))
-        machine.w32(unit + 0x0, case["unit_type"])
+        view = machine.view("unit", unit)          # unit.type, unit.data
+        view.type = case["unit_type"]
         if case["pdata_present"]:
             pdata = machine.alloc(PDATA_BLOCK)
             machine.mu.mem_write(pdata, bytes(PDATA_BLOCK))
-            machine.w32(unit + 0x14, pdata)
+            view.data = pdata
             machine.w32(pdata + 0x154, case["action"])
             machine.w32(pdata + 0x158, case["stored_type"])
             machine.w32(pdata + 0x15c, case["stored_id"])
         else:
-            machine.w32(unit + 0x14, 0)
+            view.data = 0
         machine.w32(CLIENT_PLAYER, unit)
 
 
