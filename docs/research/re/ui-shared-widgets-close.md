@@ -38,9 +38,10 @@ the swapped one. A pure Python model recomputes the event log, the final EAX
 (the selector value on a plain return, the tail hooks' planned answer when one
 fires), every global's post-run word and the register sentinels. Fixed cases
 cover the full chain, the mid-run swap, keyset-only, query-only, box-only, each
-selector branch (1..4, 5 and negative) and the empty run. Nine model-only
+selector branch (0, 1..4, 5 and negative) and the empty run. Eleven model-only
 mutants — wrong keyset flags, unstored query answer, swapped close/query order,
 swapped destructor order, zero destructor argument, in-range selector going
-plain, unsigned selector compare, ignored swap, cleared answer slot — each
+plain, unsigned selector compare, ignored swap, cleared answer slot,
+null destructor object, swapped tail targets — each
 diverge on a fixed case, so every one is caught at `--mutation-check`'s default
 count and at `--count 1` (seeds 777 and 4242).

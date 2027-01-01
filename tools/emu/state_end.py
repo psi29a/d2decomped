@@ -107,11 +107,11 @@ def model(case, mutation):
         rem = s16(case.set_word)
     # the entry at s16(rem_word) is the one run() zeros; a callback only fires on a full one
     if 0 <= rem < REM_LIMIT and not (case.table_zero and rem == s16(case.rem_word)):
-        calls.append(("cb", rem % SLOTS,
-                      0 if mutation == "the_cb_loses_the_state" else case.unit, case.state))
+        calls.append(("cb", rem % SLOTS, case.unit,
+                      0 if mutation == "the_cb_loses_the_state" else case.state))
     gate = s16(case.gate_word)
     if mutation == "the_stat_gate_field_moves":
-        gate = max(gate, 0)           # the filler words read as 0, a positive gate
+        gate = s16(FILL * 0x101)       # +0x2e is filler: a negative gate
     if gate >= 0:                      # the lookup itself always runs; its answer gates the removal
         pair = (case.state, case.unit) if mutation == "the_statlist_argument_order" \
             else (case.unit, case.state)

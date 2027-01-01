@@ -38,11 +38,16 @@ the log. The observables are the call log (with ECX where a call takes it),
 the final EAX and the source's +0x28/+0x2c after the call - always the saved
 pair on any path that wrote them.
 
-Eleven mutants - the null-source check inverted, the row stride 0x23c becoming
+The prgfunc's entry also logs what +0x28 holds while it runs: the mode byte
+with a target or with both x and y, x when y is zero, the old value without
+either.
+
+Fifteen mutants - the null-source check inverted, the row stride 0x23c becoming
 0x240, cltprgfunc read four bytes up, the prgfunc bound reading at-or-under
 the count, the level taken from x, the sound gate running on zero, the target
 sound's null check inverted, the overlay gate inverted, the tail's match given
-the pair's answer, the move condition inverted and the restore writing +0x2c -
+the pair's answer, the move condition inverted, the restore writing +0x2c, the
+overlay's kind 3 and each of the three +0x28 writes landing on +0x30 -
 each diverge on a fixed case (the self-check proves it) and are caught at the
 default count and at `--count 1`.
 """
@@ -104,6 +109,10 @@ MUTATIONS = [
     ("tail_match_arg_from_pair", 0x4C6A8B, 0xFC, 0xF8),    # the tail's match gets the pair
     ("move_condition_inverted", 0x4C6A97, 0x74, 0x75),     # the move runs on a target
     ("restore_writes_plus_2c", 0x4C6AB5, 0x28, 0x2C),      # the restore hits +0x2c
+    ("overlay_kind_three", 0x4C6A81, 0x02, 0x03),          # the overlay gets kind 3
+    ("target_mode_not_parked", 0x4C69A8, 0x28, 0x30),      # with a target +0x28 stays
+    ("moved_mode_not_parked", 0x4C69CA, 0x28, 0x30),       # after the x/y move it stays
+    ("x_not_parked", 0x4C69D7, 0x28, 0x30),                # with x alone it stays
 ]
 
 
@@ -165,7 +174,7 @@ class Rig:
             self.log.append(("prgfunc", index,
                              _u32(machine.mu.reg_read(UC_X86_REG_ECX)),
                              _u32(machine.mu.reg_read(UC_X86_REG_EDX)),
-                             _u32(machine.arg(0))))
+                             _u32(machine.arg(0)), machine.r32(self.source + 0x28)))
             return self.cfg["prg_answer"]
         return handler
 
@@ -193,7 +202,7 @@ class Rig:
 
     def _overlay(self, machine):
         self.log.append(("overlay", _u32(machine.mu.reg_read(UC_X86_REG_ECX)),
-                         _u32(machine.mu.reg_read(UC_X86_REG_EDX))))
+                         _u32(machine.mu.reg_read(UC_X86_REG_EDX)), machine.arg(0)))
         return 0
 
     def _move_route(self, machine):
@@ -243,6 +252,11 @@ def plan(rig, cfg):
     events.append(("unit_target", source))
     unit_saved = cfg["unit_answer"]
     target = cfg["target"]
+    parked = ORIG_28
+    if target or (cfg["x"] and cfg["y"]):
+        parked = cfg["mode"]
+    if cfg["x"] and not cfg["y"]:
+        parked = cfg["x"]
     if target:
         events.append(("match_unit", source, target))
     elif cfg["x"] and cfg["y"]:
@@ -251,7 +265,7 @@ def plan(rig, cfg):
 
     prg = _s16(cfg["prg1"])
     if 0 <= prg < PRG_COUNT:
-        events.append(("prgfunc", prg, source, cfg["skill"], cfg["level"]))
+        events.append(("prgfunc", prg, source, cfg["skill"], cfg["level"], parked))
         if cfg["prg_answer"]:
             if _s16(cfg["snd"]) > 0:
                 events.append(("sound", _u32(_s16(cfg["snd"])), source))
@@ -262,7 +276,7 @@ def plan(rig, cfg):
             if _s16(cfg["ovl"]) > 0:
                 events.append(("unit_target", source))
                 if cfg["unit_answer"]:
-                    events.append(("overlay", cfg["unit_answer"], _u32(_s16(cfg["ovl"]))))
+                    events.append(("overlay", cfg["unit_answer"], _u32(_s16(cfg["ovl"])), 2))
 
     events.append(("match_unit", source, unit_saved))
     if cfg["pair_found"] and not unit_saved:
@@ -319,8 +333,8 @@ class PeCheck:
 
 
 # One case per early exit, a plain run, a charge-up's full sound-and-overlay
-# chain, a targeted run that ends in the path move, the prgfunc index at its
-# bound, a blocked target sound and a refused charge function - together
+# chain, a targeted run that ends in the path move, each way +0x28 is parked,
+# the prgfunc index at its bound, the source's sound without a target, a blocked target sound and a refused charge function - together
 # every mutant diverges on one of these (the self-check below proves it,
 # fixed cases first so `--count 1` reaches each catch).
 FIXED = [
@@ -333,7 +347,12 @@ FIXED = [
     ("sound_and_overlay", {"skill": 2, "prg1": 3, "snd": 5, "ovl": 4, "tgt_snd": 6}),
     ("targeted_move", {"target": TGT_VALUE, "unit_answer": 0, "mode": 0xAB,
                        "skill": 2, "prg1": 2}),
-    ("prgfunc_at_bound", {"skill": 3, "prg1": PRG_COUNT}),
+    ("moved_to_x_y", {"x": 0x999, "y": 0x333, "mode": 0xCD, "prg1": 1}),
+    ("x_alone", {"x": 0x999, "mode": 0xCD, "prg1": 1}),
+    ("x_alone_over_a_target", {"target": TGT_VALUE, "x": 0x999, "mode": 0xCD, "prg1": 1}),
+    ("prgfunc_at_bound", {"skill": 2, "prg1": PRG_COUNT}),
+    ("source_sound_without_target", {"prg1": 0, "snd": 5, "ovl": 4, "tgt_snd": 6,
+                                     "unit_answer": 0}),
     ("target_sound_blocked", {"tgt_snd": 6, "unit_answer": 0,
                               "pair_found": 0, "skill": 1, "prg1": 1}),
     ("prg_refused", {"prg1": 1, "prg_answer": 0, "snd": 5}),
@@ -413,7 +432,7 @@ def main():
         try:
             verify(machine, rig, random_case(rng))
         except CaseFailure as err:
-            raise SystemExit(f"random case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(f"random case failed (seed {args.seed}, case {made}): {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} unit_cast_remote")
 

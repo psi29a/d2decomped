@@ -23,8 +23,8 @@ the global afterwards, the record block (only +0x18 and +0x1c may change)
 and the returned value with the frame: the run returns to the sentinel
 with ESP at its base.
 
-Six mutants - the compared state set to one, the branch made unconditional
-so every state calls it, the global written at 0x7a6b0c, the state read
+Seven mutants - the compared state set to one, the branch always taken so no
+state calls it, the branch's distance zeroed so every state does, the global written at 0x7a6b0c, the state read
 from +4 instead of +8 and the record's two words zeroed one byte off -
 each diverges on a fixed case (the self-check below proves it) and are
 caught at the default count and at `--count 1`.
@@ -55,7 +55,8 @@ BASE = emu.STACK + emu.STACK_SIZE - 0x1000   # machine.call's stack base
 # emulator; the addresses were read from that file, not from memory.
 MUTATIONS = [
     ("state_value_is_one", 0x467EFD, 0x02, 0x01),          # cmp [esi+8], 1
-    ("hide_called_unconditionally", 0x467F04, 0x75, 0xEB), # jmp replaces jne
+    ("hide_never_called", 0x467F04, 0x75, 0xEB),           # jmp replaces jne
+    ("hide_called_unconditionally", 0x467F05, 0x06, 0x00), # jne to the next instruction
     ("global_offset_shifted", 0x467F00, 0x08, 0x0C),       # writes DAT_007a6b0c
     ("state_read_from_plus4", 0x467EFC, 0x08, 0x04),       # cmp [esi+4]
     ("word_one_offset_shifted", 0x467F0E, 0x1C, 0x1D),     # zeroes +0x1d

@@ -9,7 +9,7 @@ FUN_00581a20 (167 bytes, `0x581a20..0x581acb`, fastcall ECX a unit record and
 EDX an object record, plain `RET`) is the bit-0 branch of `unit_flags_send`
 (`FUN_00581ad0`, frontier-ring.md), which calls it only when `[unit+0xc4]`
 bit 0 is set; its only caller. The unit record reads: +4 a row index, +0xc a
-dword resent below, a word at +0x10 and +0x14 a pointer whose +0xc must be
+dword resent below, a dword at +0x10 (its low word is resent) and +0x14 a pointer whose +0xc must be
 non-zero for the last send; `+0xc4` bit 1 is resent as a flag.
 
 Flow, from the disassembly:
@@ -22,14 +22,14 @@ Flow, from the disassembly:
   function with EAX the row pointer's high three bytes and that zero byte.
 - Bit 4 of the row byte: scmd_0x60_unit (`FUN_0053d900`, ECX the object, EDX
   the unit; net-packets.md) runs and its answer is EAX on return.
-- Otherwise only when the `+0x10` word equals 1 and bit 0 of the row byte is
+- Otherwise only when the `+0x10` dword equals 1 and bit 0 of the row byte is
   set: object_data_8 (`FUN_00621B70`, one word, `RET 4`) answers a pointer
   whose low byte becomes the slot byte (0 when it answers null — but the
   pushed word keeps the unit's high three bytes over that slot), and
   scmd_skill_at_xy (`FUN_0053D4D0`, seven words, `RET 0x1C`; EDX the same
   high bytes with a low byte 2, ECX the object) runs when
-  `[[unit+0x14]+0xc]` is non-zero; its answer is EAX on return. A zero word
-  there skips only that send, leaving EAX the row pointer's shape above.
+  `[[unit+0x14]+0xc]` is non-zero; its answer is EAX on return. A zero
+  there skips only that send, and EAX is that zero.
 - The null-unit guard at the entry falls through to the fixed address 0x10
   (`MOVZX EDX,[ESI+0x10]` with ESI 0), which game.exe's image does not map:
   that path cannot run and has no case here.
@@ -41,13 +41,14 @@ call site leaves behind (ECX/EDX on the scmd calls, including the unit's high
 three bytes that ride along under the slot byte). The model predicts the
 event list and EAX per path — the row-shape value on the early exits — before
 anything runs. Fixed cases cover the bit-4 send, the full skill send with a
-non-null object_data_8 answer, its null answer (slot byte 0), a `+0x10` word
-that is not 1 (the check holds the send), a row byte with neither branch bit
-and a zero `[[unit+0x14]+0xc]`; random ones re-roll those choices. Twelve
+non-null object_data_8 answer, its null answer (slot byte 0), a `+0x10` dword
+that is not 1 in its low or its high half (the check holds the send), a row byte with neither branch bit
+and a zero `[[unit+0x14]+0xc]`; random ones re-roll those choices. Fifteen
 planted defects — `flag_bit_zero`, `row_index_wrong`, `mode_four_goes_to_skill`,
 `word_ten_not_required`, `null_objdata_reads_one`, `upper_bytes_lost`,
 `count_minus_one_dropped`, `records_swapped`, `dl_byte_three`,
-`esi_field_wrong`, `exit_eax_from_row` and `send12_constant_wrong` — each
+`esi_field_wrong`, `exit_eax_from_row`, `send12_constant_wrong`,
+`send12_opcode_wrong`, `word_ten_read_as_word` and `zero_link_keeps_eax` — each
 diverge on a fixed case, so each is caught at the default count and at
 `--count 1`. The harness also checks EBX/ESI/EDI return as sentinels and ESP
 ends balanced.
@@ -93,6 +94,7 @@ class Rig:
 
         def send_12(e):
             self.events.append(("send_12", e.mu.reg_read(UC_X86_REG_ECX),
+                                e.mu.reg_read(UC_X86_REG_EDX),
                                 e.arg(0), e.arg(1), e.arg(2), e.arg(3), e.arg(4)))
             return 0
 
@@ -132,7 +134,7 @@ class Rig:
         for offset, value in {4: case["row_index"], 0xc: case["c_field"],
                               0x14: extra, 0xc4: case["flags"]}.items():
             m.w32(unit + offset, value)
-        m.mu.mem_write(unit + 0x10, case["w10"].to_bytes(2, "little"))
+        m.w32(unit + 0x10, case["w10"])
         m.w32(extra + 0xc, case["link_val"])
         m.mu.mem_write(row_buf + ROW_FLAG_OFFSET, bytes([case["row_flag"]]))
         if obj_ptr:
@@ -147,13 +149,16 @@ class Rig:
 def trace(case, *, flag_bit=1, row_from_index=True, mode_four=True,
           w10_required=True, null_slot_zero=True, upper_bytes=True,
           decrement=True, swap_records=False, dl_byte=2, skill_word_from="c_field",
-          branch_answers_callee=True, first_queued=2):
+          branch_answers_callee=True, first_queued=2, opcode=0xE,
+          w10_mask=0xFFFFFFFF, zero_link_eax=True):
     """The event list and EAX the function leaves on this case's planted inputs."""
     unit = case["_planted"]["unit"]
     obj = case["obj"]
     row_shape = _u32((case["_planted"]["row"] & 0xFFFFFF00) | case["row_flag"])
-    events = [("send_12", unit if swap_records else obj, first_queued,
-               case["c_field"], 3, (_u32(case["flags"]) >> flag_bit) & 1, case["w10"]),
+    resent = case["w10"] & 0xFFFF
+    # MOV DL over the resent word: EDX keeps its second byte
+    events = [("send_12", unit if swap_records else obj, (resent & 0xFF00) | opcode, first_queued,
+               case["c_field"], 3, (_u32(case["flags"]) >> flag_bit) & 1, resent),
               ("row", case["row_index"] if row_from_index else case["c_field"])]
     fb = case["row_flag"]
     if fb == 0:
@@ -163,7 +168,7 @@ def trace(case, *, flag_bit=1, row_from_index=True, mode_four=True,
                        case["_planted"]["unit"] if not swap_records else obj))
         return {"events": events,
                 "eax": row_shape if not branch_answers_callee else case["r1"]}
-    if (case["w10"] == 1 or not w10_required) and (fb & 1):
+    if (case["w10"] & w10_mask == 1 or not w10_required) and (fb & 1):
         slot_byte = (case["obj_byte"] & 0xFF) if case["objdata_ok"] else (0 if null_slot_zero else 1)
         events.append(("objdata8", unit))
         if case["link_val"]:
@@ -177,7 +182,7 @@ def trace(case, *, flag_bit=1, row_from_index=True, mode_four=True,
                            0, slot_word, 0))
             return {"events": events,
                     "eax": row_shape if not branch_answers_callee else case["r3"]}
-        return {"events": events, "eax": row_shape}
+        return {"events": events, "eax": 0 if zero_link_eax else row_shape}
     return {"events": events, "eax": row_shape}
 
 
@@ -194,6 +199,9 @@ MUTATIONS = {
     "esi_field_wrong": dict(skill_word_from="row_index"),   # its first word comes from the wrong offset
     "exit_eax_from_row": dict(branch_answers_callee=False),    # branches answer the row shape, not their callee's
     "send12_constant_wrong": dict(first_queued=4),   # send_12's second queued byte is 4 instead of 2
+    "send12_opcode_wrong": dict(opcode=0xF),         # send_12's packet id in DL is 0x0f instead of 0x0e
+    "word_ten_read_as_word": dict(w10_mask=0xFFFF),  # the must-equal-1 check ignores the high half
+    "zero_link_keeps_eax": dict(zero_link_eax=False),   # a zero link answers the row shape
 }
 
 
@@ -209,9 +217,11 @@ def fixed_cases():
              obj_byte=0x2C, obj=0x5EED0003, **base),
         dict(name="word_ten_not_one", row_flag=1, w10=2, objdata_ok=True,
              obj_byte=0x2D, obj=0x5EED0004, **base),
+        dict(name="word_ten_high_half", row_flag=1, w10=0x10001, objdata_ok=True,
+             obj_byte=0x30, obj=0x5EED0007, **base),
         dict(name="row_byte_no_branch", row_flag=8, w10=1, objdata_ok=True,
              obj_byte=0x2E, obj=0x5EED0005, **base),
-        dict(name="link_val_zero", row_flag=5, w10=1, objdata_ok=True,
+        dict(name="link_val_zero", row_flag=3, w10=1, objdata_ok=True,
              obj_byte=0x2F, obj=0x5EED0006, **dict(base, link_val=0)),
     ]
 
@@ -226,7 +236,7 @@ def random_case(rng):
         "r1": rng.getrandbits(32),
         "r3": rng.getrandbits(32),
         "row_flag": rng.choice((0, 1, 2, 3, 4, 5, 6, 8, 9, 0x84)),
-        "w10": rng.randrange(0, 4),
+        "w10": rng.choice((0, 1, 1, 2, 3, 0x10001, rng.getrandbits(32))),
         "obj": rng.getrandbits(32) | 1,
         "objdata_ok": rng.random() > 0.3,
         "obj_byte": rng.getrandbits(32),

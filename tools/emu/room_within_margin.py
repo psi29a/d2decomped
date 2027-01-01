@@ -92,22 +92,20 @@ def model(case, mutation):
         else (case.px, left, width)
     low_b, base_b, span_b = (case.px, top, height) if mutation != "the_axes_are_swapped" \
         else (case.qx, top, height)
-    below_a, above_a = _axis(s32(low_a), margin, base_a, span_a, signed,
-                             mutation == "the_x_reject_uses_or")
-    below_b, above_b = _axis(s32(low_b), margin, base_b, span_b, signed, False)
-    answer = 0 if (below_a and above_a) or (below_b and above_b) else 1
+    below_a, above_a = _axis(s32(low_a), margin, base_a, span_a, signed)
+    below_b, above_b = _axis(s32(low_b), margin, base_b, span_b, signed)
+    far_a = (below_a or above_a) if mutation == "the_x_reject_uses_or" else (below_a and above_a)
+    answer = 0 if far_a or (below_b and above_b) else 1
     return answer ^ (1 if mutation == "the_answer_is_inverted" else 0)
 
 
-def _axis(low, margin, base, span, signed, either):
+def _axis(low, margin, base, span, signed):
     """One axis' two conjuncts under the comparison reading a mutation picks;
     the sums wrap like the CPU's."""
     down, up, far = s32(low + margin), s32(low - margin), s32(base + span)
     if signed:
-        first, second = down < base, up > far
-    else:
-        first, second = (down & MASK) < (base & MASK), (up & MASK) > (far & MASK)
-    return ((first or second) if either else first), second
+        return down < base, up > far
+    return (down & MASK) < (base & MASK), (up & MASK) > (far & MASK)
 
 
 class Rig:

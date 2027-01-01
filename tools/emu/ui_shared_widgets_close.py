@@ -35,7 +35,7 @@ observable. A pure Python model recomputes the event log, the final EAX (the
 selector value on a plain return, the tail hooks' planned answer when one
 fires), every global's post-run word and the register sentinels; fixed cases
 cover the full chain, the mid-run swap, keyset-only, query-only, box-only, each
-selector branch (1..4, 5 and negative) and the empty run; nine model-only
+selector branch (0, 1..4, 5 and negative) and the empty run; eleven model-only
 mutants diverge on those fixed cases, so each is caught at `--mutation-check`'s
 default count and at `--count 1`.
 """
@@ -88,8 +88,8 @@ class Rig:
         self.vdt_next = VDT_BASE
         machine.hook(KEYSET_F, self.on_keyset, 0)
         machine.hook(CLOSE_BOX_F, self.on_close_box, 0)
-        machine.hook(TAIL_ZERO_F, self.on_tail, 0)
-        machine.hook(TAIL_RANGE_F, self.on_tail, 0)
+        machine.hook(TAIL_ZERO_F, lambda e: self.on_tail(TAIL_ZERO_F), 0)
+        machine.hook(TAIL_RANGE_F, lambda e: self.on_tail(TAIL_RANGE_F), 0)
 
     def plant_vobject(self, tag, query=False):
         """A planted object whose vtable calls back into scripted hooks."""
@@ -167,13 +167,13 @@ class Rig:
         return self.plan["query_answer"]
 
     def on_dtor(self, current, tag):
-        """A widget destructor: its one stack word is the destruction flag."""
-        self.events.append(("dtor", tag, current.arg(0)))
+        """A widget destructor: ECX the object, its one stack word the destruction flag."""
+        self.events.append(("dtor", tag, current.mu.reg_read(UC_X86_REG_ECX), current.arg(0)))
         return 0
 
-    def on_tail(self, current):
+    def on_tail(self, target):
         """The selector's tail target."""
-        self.events.append(("tail",))
+        self.events.append(("tail", target))
         return TAIL_ANSWER
 
 
@@ -202,14 +202,19 @@ def model(case, mutation=None):
 
     dtors = []
     arg = 0 if mutation == "dtor_arg_zero" else 1
+
+    def dtor(tag):
+        receiver = 0 if mutation == "dtor_receiver_null" else case["_objects"][tag]
+        dtors.append(("dtor", tag, receiver, arg))
+
     if case["a4"]:
-        dtors.append(("dtor", "a4", arg))
+        dtor("a4")
     if current_a8_tag:
-        dtors.append(("dtor", current_a8_tag, arg))
+        dtor(current_a8_tag)
     if case["ac"]:
-        dtors.append(("dtor", "ac", arg))
+        dtor("ac")
     if case["b0"]:
-        dtors.append(("dtor", "b0", arg))
+        dtor("b0")
     if mutation == "dtor_order_swapped" and len(dtors) >= 2:
         dtors[0], dtors[1] = dtors[1], dtors[0]
     events.extend(dtors)
@@ -222,7 +227,8 @@ def model(case, mutation=None):
     else:
         fires = True if selector == 0 else 1 <= selector <= 4
     if fires:
-        events.append(("tail",))
+        to_zero = (selector == 0) != (mutation == "tail_targets_swapped")
+        events.append(("tail", TAIL_ZERO_F if to_zero else TAIL_RANGE_F))
         eax = TAIL_ANSWER
     else:
         eax = case["nine_c"]
@@ -274,6 +280,8 @@ MUTATIONS = [
     "nine_c_unsigned",            # the selector compares unsigned: negative goes to the range tail
     "swap_ignored",               # the mid-run object swap is ignored by the model
     "a68_cleared",                # 0x7a2a68 is expected cleared after the run
+    "dtor_receiver_null",         # the destructors are expected to get a null object
+    "tail_targets_swapped",       # a zero selector and 1..4 trade their targets
 ]
 
 FRAME = emu.STACK + emu.STACK_SIZE - 0x1000
@@ -286,7 +294,7 @@ def compare(rig, seed, count, mutation=None):
     cases.extend(random_case(rng) for _ in range(max(0, count - len(cases))))
     for number, case in enumerate(cases):
         addrs = rig.prepare(case)          # fresh vobjects and planted globals per run
-        prepared = dict(case, _a8=addrs.get("a8", 0), _other=addrs.get("other", 0))
+        prepared = dict(case, _a8=addrs.get("a8", 0), _other=addrs.get("other", 0), _objects=addrs)
         want_model = model(prepared, mutation)
         got = rig.run_case(prepared)
         if got["events"] != want_model["events"]:

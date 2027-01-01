@@ -18,11 +18,10 @@ index, an index past the count or a null record. With bit 0x10 of record +6
 then FUN_005542c0 TargetPet (skills.md:2002) and FUN_00554d20 (the owner-match
 gate), each on the same units plus the target (and the index for the last two);
 all three zero returns 0, any nonzero answer passes. On the pass path the
-unit's target is dropped through FUN_00620c10(unit, 0) unless bit 1 of target
-+0xc4 is clear and no drop happens only when bit 1 is set together with either
-record +0x10 == 0xc under record +7 bit 0 (the mask at 0x6ce268), or the
-record shape check fails under that bit clear. Every exit restores EBX, ESI
-and EDI from the frame and answers 0 only on the two fail paths.
+unit's target is dropped through FUN_00620c10(unit, 0). It is kept only when
+bit 1 of target +0xc4 is set and record +7 bit 0 (the mask at 0x6ce268) agrees
+with the target's shape: set for a target with type 1 and +0x10 == 0xc, clear
+for any other. Every exit restores EBX, ESI and EDI from the frame and answers 0 only on the two fail paths.
 
 ## Oracle
 
@@ -239,8 +238,12 @@ def fixed_cases():
 
 
 def random_case(rng):
-    return dict(name="random", index=rng.choice((-2, -1, 0, 0, 1, 2, 3, 4, 5, 0x7FFFFFFF, rng.randrange(1 << 32))),
-                count=rng.choice((0, 1, 2, 4, 4, 8)), rows_set=rng.random() < 0.9,
+    rows_set = rng.random() < 0.9
+    index = rng.choice((-2, -1, 0, 0, 1, 2, 3, 4, 5, 0x7FFFFFFF, rng.randrange(1 << 32)))
+    if not rows_set:
+        index = 0       # the null check is on base + index * 0x23c: a higher index reads through it
+    return dict(name="random", index=index,
+                count=rng.choice((0, 1, 2, 4, 4, 8)), rows_set=rows_set,
                 unit_a=rng.randrange(1 << 32), unit_b=rng.randrange(1 << 32), target=rng.randrange(1 << 32),
                 no_target=rng.random() < 0.15,
                 target_type=rng.choice((0, 0, 1, 1, 3)), target_shape=rng.choice((0, 0xC, 0xC, rng.randrange(1 << 16))),

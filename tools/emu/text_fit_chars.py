@@ -185,7 +185,7 @@ def mutated_predict(name, case):
             if count >= len(chars):
                 break
         answer, image = count, cut(case["image"], count)
-    elif name == "linefeed_measured":
+    elif name == "linefeed_measured" and chars:
         count = 0
         log = []
         while True:

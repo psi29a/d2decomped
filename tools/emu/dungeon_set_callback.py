@@ -242,7 +242,7 @@ def main():
         try:
             verify(machine, rig, cfg)
         except CaseFailure as err:
-            raise SystemExit(f"random case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(f"random case failed (seed {args.seed}, case {made}): {err}") from None
         made += 1
     print(f"ok: {made} cases for FUN_{FUNC:08x} dungeon_set_callback")
 

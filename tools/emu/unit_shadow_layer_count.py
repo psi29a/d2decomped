@@ -34,7 +34,7 @@ EAX (the count), the final max word, the ESI/EDI/EBX sentinels and ESP; the
 fatal cases expect the assert line word and no return. Fixed cases cover the
 empty list, each skip stage, a negative sum against a positive max word,
 several layers mixing skips with hits, the 0x0f/0x10 boundary and a fatal
-mid-walk; nine model-only mutants diverge on those fixed cases, so each is
+mid-walk; ten model-only mutants diverge on those fixed cases, so each is
 caught at `--mutation-check`'s default count and at `--count 1`.
 """
 import argparse
@@ -146,7 +146,8 @@ class Rig:
         """The cel parse: the struct pointer plus the constants 0 and 1."""
         base = current.arg(0)
         self.events.append(("parse", current.r32(base),
-                            current.mu.mem_read(base + 5, 1)[0]))
+                            current.mu.mem_read(base + 5, 1)[0],
+                            current.arg(1), current.arg(2)))
         answers = self.plan["parse_answers"]
         answer = answers.pop(0) if answers else self.plan["parse_default"]
         if answer:
@@ -206,7 +207,8 @@ def model(case, mutation=None):
         cof_answer = cof_answers.pop(0) if cof_answers else case["cof_default"]
         if not cof_answer:
             continue
-        events.append(("parse", cof_word4, kind))
+        flags = (1, 0) if mutation == "parse_flags_swapped" else (0, 1)
+        events.append(("parse", cof_word4, kind, *flags))
         parse_answer = parse_answers.pop(0) if parse_answers else case["parse_default"]
         if not parse_answer:
             if mutation == "skip_counts_anyway":
@@ -298,6 +300,7 @@ MUTATIONS = [
     "posy_unit_wrong",        # the screen y getter is expected to get 0 instead of the unit
     "max_unsigned",           # the max comparison is unsigned: a negative sum beats a small positive one
     "count_never_hits",       # a surviving layer updates the max but does not count
+    "parse_flags_swapped",    # the cel parse is expected to get 1, 0 instead of 0, 1
 ]
 
 FRAME = emu.STACK + emu.STACK_SIZE - 0x1000

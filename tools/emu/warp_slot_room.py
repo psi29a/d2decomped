@@ -252,9 +252,9 @@ def fixed_cases():
         # An override node matches and its slot 1 is -1: no fallback call, no hit.
         Case((0x20,), 5, (Node(5, 9, (-1, -1, 0x21) + (-1,) * 5),), tuple(-1 for _ in range(SLOTS))),
         # The room flags only slot 7: the last bit of the window still counts.
-        Case((0x800,), 7, (), (0x33,) + (-1,) * 7),
+        Case((0x800,), 7, (), (-1,) * 7 + (0x33,)),
         # A zero word is a hit; -1 is not. The override table carries both.
-        Case((0x10,), 5, (Node(5, 9, (0x77,) + (-1,) * 7),), tuple(-1 for _ in range(SLOTS))),
+        Case((0x10,), 5, (Node(5, 9, (0,) + (-1,) * 7),), tuple(-1 for _ in range(SLOTS))),
         # A node with id 0 ends the run at exit(-1) before any match.
         Case((0x10,), 5, (Node(0, 9, tuple(-1 for _ in range(SLOTS))), Node(5, 9, (0x21,) + (-1,) * 7)), ()),
         # Slot 4 carries the answer while slot 0 is -1: only the 0x10-based window finds it.

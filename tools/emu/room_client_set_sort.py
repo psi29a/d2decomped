@@ -95,8 +95,10 @@ def simulate(case, mutation=None):
 
     words = list(case.entries[:case.count])
     bound = case.count - 1
+    swapped = False
     while bound > 0:                                     # the passes run n-1 .. 1
-        swapped = False
+        if mutation != "the_swap_flag_persists_across_passes":
+            swapped = False
         limit = bound + (1 if mutation == "the_pass_bound_is_one_more" else 0)
         for index in range(limit):
             left = words[index] if index < len(words) else 0
@@ -108,7 +110,7 @@ def simulate(case, mutation=None):
                         words[index], words[index + 1] = right, left
                     else:                                # the widened pass swaps with the zero pad
                         words.append(left)
-        if not swapped and mutation != "the_swap_flag_persists_across_passes":
+        if not swapped:
             return tuple(log), False, case.arr + 4 * (bound - 1), tuple(words)   # a clean pass returns at once
         bound -= 1
     for index in range(case.count + (case.count if mutation == "the_verify_reads_one_entry_past_the_end" else 0)):
