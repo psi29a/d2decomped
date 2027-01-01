@@ -148,7 +148,7 @@ FIXED = [
 
 def random_case(rng):
     """Any flags word; a real or null object."""
-    return {"flags": rng.getrandbits(32), "obj": bool(rng.getrandbits(1))}
+    return {"flags": rng.getrandbits(32), "obj": rng.choice((True, None))}
 
 
 def probe(exe, address, broken, case):
