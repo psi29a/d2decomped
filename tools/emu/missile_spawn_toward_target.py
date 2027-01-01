@@ -155,8 +155,14 @@ def _u32(v):
 
 
 def pattern(size, seed):
-    """A block with no zero byte in it, so a written 0 shows anywhere."""
-    return bytes((((i * 7 + seed) & 0x7F) | 0x80) for i in range(size))
+    """A block with no zero byte in it and no short period, so a written 0 or
+    a displaced read shows anywhere."""
+    out = bytearray(size)
+    x = (seed * 2654435761 + 1) & MASK
+    for i in range(size):
+        x = (x * 1664525 + 1013904223) & MASK
+        out[i] = ((x >> 24) & 0x7F) | 0x80
+    return bytes(out)
 
 
 def site_for(line):
