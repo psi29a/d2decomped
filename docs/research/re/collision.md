@@ -4108,7 +4108,8 @@ level).
   (`004d184c`), skill `FUN_0064a280`, level `FUN_0064a210`, flags 0. The
   made missile (if any) gets the hit missile's TargetX: `FUN_0064a730`
   (missile data `+0x28`, only for unit type 3) then `FUN_0064a710`. The hit
-  unit is ignored. Returns 1.
+  unit is ignored. Returns 1. Verified:
+  `tools/emu/client_hit_slot42_missile.py --mutation-check` (2026-12-29).
 - **`FUN_004d1bd0`** (slot 37, 0x20 bytes of header; the body lives at
   `004d1be4`, the `JZ` target of `004d1bdb`, which the gap map lists as its
   own 390-byte function): a hit unit (EDX non-zero) returns **0** at
