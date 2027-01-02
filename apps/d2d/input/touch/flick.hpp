@@ -6,6 +6,7 @@
 #include "input/touch/layout.hpp"
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace d2d::client::touch {
@@ -72,15 +73,20 @@ public:
     int missed = 0;                                          // since the button went, less the good ones
     bool offered_back = false;
 
-    void cast() { ++good; if (missed > 0) --missed; }
-    void miss() { if (way == SecondSkills::Flick) ++missed; }
-    void fight_over() { if (undo_fights > 0) --undo_fights; }
+    void cast() { unsaved_ = true; ++good; if (missed > 0) --missed; }
+    void miss() { if (way == SecondSkills::Flick) { unsaved_ = true; ++missed; } }
+    void fight_over() { if (undo_fights > 0) { unsaved_ = true; --undo_fights; } }
+    /** True once after a change, and only when `calm`: a flick in a fight writes no file. */
+    [[nodiscard]] bool saves_now(bool calm) { return calm && std::exchange(unsaved_, false); }
     /** The question to put now, `calm` with no enemy near. */
     [[nodiscard]] Ask ask(bool calm) const;
     void answer(Ask asked, bool yes);
     void undo() { way = SecondSkills::Both; undo_fights = 0; refused = 2; }
     /** The word "Flick" by the button until it has worked three times. */
     [[nodiscard]] bool shows_word() const { return way != SecondSkills::Button && good < 3; }
+
+private:
+    bool unsaved_ = false;
 };
 
 } // namespace d2d::client::touch

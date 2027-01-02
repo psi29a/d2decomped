@@ -162,6 +162,10 @@ int main() try {
         assert(part(work.act) == BagPart::WorkDo && part(work.cancel) == BagPart::WorkCancel && part(work.slot) == BagPart::WorkSlot && part(work.words) == BagPart::Work);
         assert(work_spot(work, work.panel.x - 5.f, 300.f).part == BagPart::None);
     }
+    assert(card_top(300.f, 200.f, 8.f, 8.f, 592.f) == 200.f && card_top(50.f, 200.f, 8.f, 8.f, 592.f) == 8.f && card_top(580.f, 200.f, 8.f, 8.f, 592.f) == 392.f);
+    assert(card_top(50.f, 200.f, 120.f, 8.f, 592.f) == 120.f);        // clear of a shop's tabs
+    assert(card_top(50.f, 560.f, 120.f, 8.f, 592.f) == 32.f);         // too tall for that: over them, its buttons on the screen
+    assert(card_top(50.f, 700.f, 120.f, 8.f, 592.f) == 8.f);
     assert(gold_step(0) == 1 && gold_step(150) == 10 && gold_step(9000) == 1000 && gold_step(990000) == 100000);
     return 0;
 } catch (const std::exception& error) {

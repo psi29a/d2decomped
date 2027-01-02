@@ -96,6 +96,8 @@ struct GoldWindow { Box window{}, minus{}, amount{}, plus{}, half{}, all{}, act{
 [[nodiscard]] WorkLayout work_layout(const BagLayout& bag);
 [[nodiscard]] BagSpot work_spot(const WorkLayout& work, float x, float y);
 [[nodiscard]] GoldWindow gold_window(const BagLayout& bag, bool stash);
+/** The top of a card `high` tall with its middle at `middle`: under `clear_of` where there's room, and always between `highest` and `lowest`. */
+[[nodiscard]] float card_top(float middle, float high, float clear_of, float highest, float lowest);
 /** The grid's cell for a `columns` x `rows` item held by its middle, kept whole on the grid. */
 [[nodiscard]] std::pair<int, int> bag_cell(const BagLayout& layout, float x, float y, int columns, int rows);
 [[nodiscard]] std::pair<int, int> side_cell(const SideLayout& side, float x, float y, int columns, int rows);

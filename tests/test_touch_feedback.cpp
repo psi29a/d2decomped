@@ -2,6 +2,7 @@
 // test-links:
 // test-includes: apps/d2d
 #include "input/touch/feedback.hpp"
+#include "input/touch/layout.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -49,6 +50,10 @@ int main() try {
     feedback.reset();
     assert(!feedback.sample(2, 400).active && !feedback.sample(5, 400).active);
     assert(feedback.pulse(2, FeedbackKind::Accepted, 400)); // reset clears throttle
+    for (std::size_t button = 0; button < kButtonCount; ++button) {
+        feedback.press(button, 500);
+        assert(feedback.sample(button, 500).kind == FeedbackKind::Pressed);
+    }
     assert(!feedback.pulse(FeedbackState::kButtons, FeedbackKind::Accepted, 500));
     return 0;
 } catch (const std::exception& error) {

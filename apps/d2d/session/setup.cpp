@@ -310,6 +310,7 @@ auto ClientSession::new_game() -> void {
 auto ClientSession::game_ended() -> void {
         pad_last_panel = kPadFirstPanel;              // the next game's Start opens the inventory first
         touch_last_page = touch::Page::Bag;
+        if (touch_settings.lesson.saves_now(true)) save_touch_settings();
         if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "mini_panel", mini_panel::saved(game_menu.restore_mini) },
                                                                      { "always_run", always_run::saved(run_toggled(), run_held) } }))
             d2d::log::warn("d2d.cfg: mini_panel and always_run not saved");

@@ -398,7 +398,8 @@ auto ClientSession::touch_bag_card() const -> BagCard {
     if (card.lines.size() > room) card.lines.resize(room);
     const float words = extra + line_high * float(card.lines.size()), high = words + buttons;
     const float middle = item_box.shown() ? item_box.centre_y() - 77.f * layout.scale : touch::viewport_height * .45f;
-    const float top = std::round(std::clamp(middle - high * .5f, in_shop ? shop_box.grid.y + 8.f : shop_box.alone ? shop_box.turn[1].y + shop_box.turn[1].height + 8.f : highest, std::max(highest, lowest - high)));
+    const float clear_of = in_shop ? shop_box.grid.y + 8.f : shop_box.alone ? shop_box.turn[1].y + shop_box.turn[1].height + 8.f : highest;
+    const float top = touch::card_top(middle, high, clear_of, highest, lowest);
     card.box = { left, top, kCardWide, high };
     const float half = (kCardWide - 18.f) * .5f;
     for (std::size_t at = 0; at < card.choices.size(); ++at) {

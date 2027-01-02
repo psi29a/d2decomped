@@ -239,6 +239,11 @@ std::pair<int, int> bag_cell(const BagLayout& layout, float x, float y, int colu
 
 std::pair<int, int> side_cell(const SideLayout& side, float x, float y, int columns, int rows) { return whole_cell(side.grid, side.cell, side.columns, side.rows, x, y, columns, rows); }
 
+float card_top(float middle, float high, float clear_of, float highest, float lowest) {
+    const float last = std::max(highest, lowest - high);
+    return std::round(std::clamp(middle - high * .5f, std::clamp(clear_of, highest, last), last));
+}
+
 Box carried_box(float x, float y, std::pair<int, int> size, float cell, float grown) {
     constexpr float kLarger = 1.4f, kShortest = 116.f, kHeldAt = .72f;   // the finger that far down it
     const float most = viewport_height * .42f, longest = float(std::max({ size.first, size.second, 1 }));
