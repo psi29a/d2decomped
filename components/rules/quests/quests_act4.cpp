@@ -41,6 +41,14 @@ auto Hadriel::alert(const QuestBits& quest_bits, int npc) -> bool {
     return npc == kNpc && (forge_ahead(quest_bits) || (!quest::bit(quest_bits, 0x1a, 13) && !quest::bit(quest_bits, 0x1a, 0)));
 }
 
+const std::vector<act4_detail::Entry> IzualQuest::kBlocks[5] = {
+    { { 367, 670, true } },
+    { { 367, 671, false }, { 246, 672, false } },
+    { { 367, 673, false }, { 246, 674, false } },
+    { { 367, 676, true }, { 246, 677, false }, { 406, 675, true } },
+    { { 367, 676, false }, { 246, 677, false } },
+};
+
 // The player joins (LAB_005b4220).
 auto IzualQuest::join(const QuestBits& quest_bits) -> void {
     open = !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 15);
@@ -179,6 +187,15 @@ auto HellforgeQuest::talk(const QuestBits& quest_bits, int npc, bool stone, int 
 auto HellforgeQuest::alert(const QuestBits& quest_bits, int npc) const -> bool {
     return npc == kCain && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && open && state == 1 && !stone_given;
 }
+
+const std::vector<act4_detail::Entry> TerrorQuest::kBlocks[6] = {
+    { { 367, 681, true } },
+    { { 367, 683, false }, { 246, 682, false } },
+    { { 367, 684, true }, { 246, 685, true } },
+    { { 367, 684, false }, { 246, 685, false } },
+    { { 367, 20000, true }, { 246, 20001, true } },
+    { { 367, 20000, false }, { 246, 20001, false } },
+};
 
 // The player joins (FUN_005b5080).
 auto TerrorQuest::join(QuestBits& quest_bits, bool expansion) -> void {

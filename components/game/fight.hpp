@@ -105,6 +105,13 @@ struct Fight {
     // and merc, and everything their combat keeps from frame to frame. The
     // World's Player adds the rest of their state; `actor` is the one acting.
     struct Hero {
+        Hero();
+        Hero(const Hero&);
+        Hero(Hero&&) noexcept;
+        Hero& operator=(const Hero&);
+        Hero& operator=(Hero&&) noexcept;
+        ~Hero();
+
         int id = 0;                        // the player's unit id in the game (World::join): 1, 2 ...
         d2d::rules::Rng seed;              // its unit seed (+0x20): the rolls game.exe makes on the player's own (player_joins)
         int party = -1;                    // their party's id (World::parties; FUN_00540710), -1 none (game.exe's 0xffff)

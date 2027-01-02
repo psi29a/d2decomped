@@ -39,45 +39,16 @@ struct Placed { int level = 0, x = 0, y = 0, width = 0, height = 0, dir = -1, fl
 enum class Place { Anchor, Beside, BloodMoor, Town, Fixed, RockyWaste, Shifted, Flush, OuterSteppes, Highlands, Plateau, Tundra };
 struct Record { Place how; int level; int link; };
 
-// Act 1's two chains (0x6f0750, 0x6f0840): Stony Field anchors Cold
-// Plains, the Blood Moor, the town and the Burial Grounds; the Moo Moo
-// Farm and the Monastery anchor Tamoe Highland, Black Marsh, Dark Wood.
-inline const std::vector<Record> kAct1Outdoors = {
-    { Place::Anchor, 4, -1 }, { Place::Beside, 3, 0 }, { Place::BloodMoor, 2, 1 }, { Place::Town, 1, 2 },
-    { Place::Beside, 17, 1 } };
-inline const std::vector<Record> kAct1Highlands = {
-    { Place::Anchor, 39, -1 }, { Place::Anchor, 26, -1 }, { Place::Fixed, 7, 1 }, { Place::Beside, 6, 2 },
-    { Place::Beside, 5, 3 } };
-
-// Act 2's chains (0x6f0930, 0x6f0a20; FUN_00677790): Lut Gholein anchors
-// the Rocky Waste, Dry Hills, Far Oasis, Lost City and the Valley of
-// Snakes; the Canyon of the Magi stands alone. No outdoor flags.
-inline const std::vector<Record> kAct2Outdoors = {
-    { Place::Anchor, 40, -1 }, { Place::RockyWaste, 41, 0 }, { Place::Shifted, 42, 1 }, { Place::Shifted, 43, 2 },
-    { Place::Shifted, 44, 3 }, { Place::Flush, 45, 4 } };
-inline const std::vector<Record> kAct2Canyon = { { Place::Anchor, 46, -1 } };
-
-// Act 4's chains (0x6f0c00, 0x6f0cf0; FUN_00678a20): Pandemonium Fortress
-// anchors Outer Steppes, Plains of Despair, City of the Damned; Chaos
-// Sanctuary anchors its chain. No outdoor flag rules.
-inline const std::vector<Record> kAct4Outdoors = {
-    { Place::Anchor, level_ids::kPandemoniumFortress, -1 },
-    { Place::OuterSteppes, level_ids::kOuterSteppes, 0 },
-    { Place::Beside, level_ids::kPlainsOfDespair, 1 },
-    { Place::Beside, level_ids::kCityOfTheDamned, 2 } };
-inline const std::vector<Record> kAct4Chaos = { { Place::Anchor, level_ids::kChaosSanctuary, -1 } };
-
-// Act 5's chains (0x6f0de0, 0x6f0ed0, 0x6f0b10; FUN_00678a70): Harrogath and
-// the Bloody Foothills both at their Levels.txt offsets, the Frigid
-// Highlands and Arreat Plateau grown off them; the Frozen Tundra alone; the
-// Forgotten Sands and Uber Tristram anchored.
-inline const std::vector<Record> kAct5Outdoors = {
-    { Place::Anchor, level_ids::kHarrogath, -1 },
-    { Place::Anchor, level_ids::kBloodyFoothills, 0 },
-    { Place::Highlands, level_ids::kFrigidHighlands, 1 },
-    { Place::Plateau, level_ids::kArreatPlateau, 2 } };
-inline const std::vector<Record> kAct5Tundra = { { Place::Tundra, level_ids::kFrozenTundra, -1 } };
-inline const std::vector<Record> kAct5Uber = { { Place::Anchor, level_ids::kForgottenSands, -1 }, { Place::Anchor, level_ids::kUberTristram, -1 } };
+// Each act's chains of outdoor levels, in the order they're placed.
+extern const std::vector<Record> kAct1Outdoors;
+extern const std::vector<Record> kAct1Highlands;
+extern const std::vector<Record> kAct2Outdoors;
+extern const std::vector<Record> kAct2Canyon;
+extern const std::vector<Record> kAct4Outdoors;
+extern const std::vector<Record> kAct4Chaos;
+extern const std::vector<Record> kAct5Outdoors;
+extern const std::vector<Record> kAct5Tundra;
+extern const std::vector<Record> kAct5Uber;
 
 // Which (town dir, town flip, Blood Moor dir, Blood Moor flip) are allowed
 // (0x6f1158), indexed dir + 4 flip + 8 bm_dir + 32 bm_flip.

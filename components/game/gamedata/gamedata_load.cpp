@@ -2410,9 +2410,24 @@ void set_map_seed(GameData& game_data, std::uint32_t seed, int difficulty) {
     game_data.difficulty = difficulty;                  // the builds read it (build_maze): after they're done
     game_data.levels.clear();
     const Level& old = game_data.town;
-    Level town{ .id = old.id, .name = old.name, .type = old.type, .layer = old.layer, .song = old.song, .ambience = old.ambience,
-                .material = old.material, .night_ambience = old.night_ambience, .day_event = old.day_event, .night_event = old.night_event,
-                .event_delay = old.event_delay, .light_colour = old.light_colour, .light = old.light, .rain = old.rain, .mud = old.mud, .floor_filter = old.floor_filter, .critters = old.critters };
+    Level town;
+    town.id = old.id;
+    town.name = old.name;
+    town.type = old.type;
+    town.layer = old.layer;
+    town.song = old.song;
+    town.ambience = old.ambience;
+    town.material = old.material;
+    town.night_ambience = old.night_ambience;
+    town.day_event = old.day_event;
+    town.night_event = old.night_event;
+    town.event_delay = old.event_delay;
+    town.light_colour = old.light_colour;
+    town.light = old.light;
+    town.rain = old.rain;
+    town.mud = old.mud;
+    town.floor_filter = old.floor_filter;
+    town.critters = old.critters;
     game_data.town = std::move(town);
     place_act1(game_data, game_data.mpqs, *game_data.builder->act1, seed);
     lay_camp_picks(game_data, *game_data.builder->act1);

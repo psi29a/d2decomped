@@ -16,6 +16,46 @@
 
 namespace d2d::drlg {
 
+// Act 1's two chains (0x6f0750, 0x6f0840): Stony Field anchors Cold
+// Plains, the Blood Moor, the town and the Burial Grounds; the Moo Moo
+// Farm and the Monastery anchor Tamoe Highland, Black Marsh, Dark Wood.
+const std::vector<Record> kAct1Outdoors = {
+    { Place::Anchor, 4, -1 }, { Place::Beside, 3, 0 }, { Place::BloodMoor, 2, 1 }, { Place::Town, 1, 2 },
+    { Place::Beside, 17, 1 } };
+const std::vector<Record> kAct1Highlands = {
+    { Place::Anchor, 39, -1 }, { Place::Anchor, 26, -1 }, { Place::Fixed, 7, 1 }, { Place::Beside, 6, 2 },
+    { Place::Beside, 5, 3 } };
+
+// Act 2's chains (0x6f0930, 0x6f0a20; FUN_00677790): Lut Gholein anchors
+// the Rocky Waste, Dry Hills, Far Oasis, Lost City and the Valley of
+// Snakes; the Canyon of the Magi stands alone. No outdoor flags.
+const std::vector<Record> kAct2Outdoors = {
+    { Place::Anchor, 40, -1 }, { Place::RockyWaste, 41, 0 }, { Place::Shifted, 42, 1 }, { Place::Shifted, 43, 2 },
+    { Place::Shifted, 44, 3 }, { Place::Flush, 45, 4 } };
+const std::vector<Record> kAct2Canyon = { { Place::Anchor, 46, -1 } };
+
+// Act 4's chains (0x6f0c00, 0x6f0cf0; FUN_00678a20): Pandemonium Fortress
+// anchors Outer Steppes, Plains of Despair, City of the Damned; Chaos
+// Sanctuary anchors its chain. No outdoor flag rules.
+const std::vector<Record> kAct4Outdoors = {
+    { Place::Anchor, level_ids::kPandemoniumFortress, -1 },
+    { Place::OuterSteppes, level_ids::kOuterSteppes, 0 },
+    { Place::Beside, level_ids::kPlainsOfDespair, 1 },
+    { Place::Beside, level_ids::kCityOfTheDamned, 2 } };
+const std::vector<Record> kAct4Chaos = { { Place::Anchor, level_ids::kChaosSanctuary, -1 } };
+
+// Act 5's chains (0x6f0de0, 0x6f0ed0, 0x6f0b10; FUN_00678a70): Harrogath and
+// the Bloody Foothills both at their Levels.txt offsets, the Frigid
+// Highlands and Arreat Plateau grown off them; the Frozen Tundra alone; the
+// Forgotten Sands and Uber Tristram anchored.
+const std::vector<Record> kAct5Outdoors = {
+    { Place::Anchor, level_ids::kHarrogath, -1 },
+    { Place::Anchor, level_ids::kBloodyFoothills, 0 },
+    { Place::Highlands, level_ids::kFrigidHighlands, 1 },
+    { Place::Plateau, level_ids::kArreatPlateau, 2 } };
+const std::vector<Record> kAct5Tundra = { { Place::Tundra, level_ids::kFrozenTundra, -1 } };
+const std::vector<Record> kAct5Uber = { { Place::Anchor, level_ids::kForgottenSands, -1 }, { Place::Anchor, level_ids::kUberTristram, -1 } };
+
 bool apart(const Placed& first, const Placed& second, int gap) {
     const int dx = first.x < second.x ? second.x - first.width - first.x : first.x - second.width - second.x;
     const int dy = first.y < second.y ? second.y - first.height - first.y : first.y - second.height - second.y;
