@@ -139,8 +139,8 @@ void draw_button_ground(Sketch& sketch, float radius, float wide, const std::arr
 }
 
 void draw_stamina_ring(Sketch& sketch, float radius, float share, const std::array<int, 3>& colour, bool lit) {
-    constexpr float kTop = -90.f, kHalf = 125.f, kLeast = .1f;   // open at the foot; what's left shrinks to the top
-    const float wide = radius * 11.f / 92.f, half = share <= 0.f ? 0.f : share >= 1.f ? kHalf : kHalf * (kLeast + (1.f - kLeast) * share);
+    constexpr float kTop = -90.f, kSweep = 125.f, kLeast = .1f;   // open at the foot; what's left shrinks to the top
+    const float wide = radius * 11.f / 92.f, half = share <= 0.f ? 0.f : share >= 1.f ? kSweep : kSweep * (kLeast + (1.f - kLeast) * share);
     const Shade full{ float(colour[0]), float(colour[1]), float(colour[2]) };
     const auto turned = [](float x, float y) {               // degrees from the top, either way
         const float angle = std::atan2(y, x) * 57.29578f;
@@ -151,14 +151,14 @@ void draw_stamina_ring(Sketch& sketch, float radius, float share, const std::arr
         for (int row = -end; row < end; ++row)
             for (int column = -end; column < end; ++column) {
                 const float x = float(column) + .5f, y = float(row) + .5f, away = std::hypot(x, y), off = std::abs(away - radius + wide * .5f) - wide * .5f;
-                if (off > 10.f || turned(x, y) > kHalf) continue;
+                if (off > 10.f || turned(x, y) > kSweep) continue;
                 sketch.cover(column, row, { std::uint8_t(colour[0]), std::uint8_t(colour[1]), std::uint8_t(colour[2]), 0xFF }, std::round(.5f * soft_part(off, 0.f, 4.f) * 20.f) / 20.f);
             }
     }
     draw_fine(sketch, radius - wide, radius, [&](float x, float y, float away) -> std::optional<Shade> {
         const float across = (radius - away) / wide, turn = turned(x, y);
-        if (across < 0.f || across > 1.f || turn > kHalf + 1.2f) return std::nullopt;
-        if (across < .16f || across > .84f || turn > kHalf) return Shade{ 30.f, 20.f, 10.f };
+        if (across < 0.f || across > 1.f || turn > kSweep + 1.2f) return std::nullopt;
+        if (across < .16f || across > .84f || turn > kSweep) return Shade{ 30.f, 20.f, 10.f };
         if (turn > half) return Shade{ 34.f, 28.f, 22.f };
         return times(full, 1.18f - 1.125f * std::abs(across - .38f));
     });
