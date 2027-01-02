@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 #include <vector>
 
 using d2d::rules::Calc;
@@ -69,6 +70,20 @@ int main() try {
     assert(operand_of("#m0401") == 1);
     assert(operand_of("#m050100") == 1);                  // the same row as a word
     assert(operand_of("#m0402") == 2);
+
+    // FUN_006c0bc0 (0x6c0d0c..0x6c0d25): an out-of-range Call pushes 0 without popping operands.
+    d2d::rules::SkillTables tables;
+    d2d::rules::Skill row;
+    row.id = 0;
+    tables.rows.push_back(std::move(row));
+    const d2d::rules::CalcEnv env;
+    const auto skill_bad = d2d::rules::decode_calc(std::vector<std::uint8_t>{ 0x07, 0x05, 0x07, 0x09, 0x01, 0x07, 0x10, 0x00 });
+    assert(d2d::rules::eval_calc(tables, skill_bad, env, 0, 1) == 9);      // [5, 9, 0] -> 9 + 0 = 9
+    const auto item_oob4 = d2d::rules::decode_calc(std::vector<std::uint8_t>{ 0x07, 0x05, 0x07, 0x09, 0x01, 0x04, 0x10, 0x00 }, true);
+    assert(d2d::rules::eval_item_calc(tables, item_oob4, env) == 9);       // [5, 9, 0] -> 9 + 0 = 9
+    // Raw function 5 in item mode must not alias kCalcStat (5).
+    const auto item_oob5 = d2d::rules::decode_calc(std::vector<std::uint8_t>{ 0x07, 0x05, 0x07, 0x09, 0x01, 0x05, 0x10, 0x00 }, true);
+    assert(d2d::rules::eval_item_calc(tables, item_oob5, env) == 9);       // [5, 9, 0] -> 9 + 0 = 9
     std::puts("OK: a calc's bytes decode as the VM reads them");
     return 0;
 } catch (const std::exception& error) {

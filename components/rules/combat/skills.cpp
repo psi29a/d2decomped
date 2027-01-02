@@ -75,7 +75,13 @@ Calc decode_calc(std::span<const std::uint8_t> code, bool items) {
         if (opcode == 1) {
             const auto function = take(cursor, 1);
             if (!function) break;
-            out.code.push_back({ Calc::Call, items && *function == 3 ? int(kCalcStat) : int(*function) });
+            // In item mode (0x74465c, fn_count 4), raw 3 is stat (kCalcStat); raw 4..255 are out of range
+            // (mapped to -1 so raw 5 cannot alias kCalcStat).
+            const int mapped = !items ? int(*function)
+                                      : *function == 3 ? int(kCalcStat)
+                                      : *function >= 4 ? -1
+                                                       : int(*function);
+            out.code.push_back({ Calc::Call, mapped });
         } else if (opcode >= 4 && opcode <= 9) {
             const std::size_t bytes = opcode == 4 || opcode == 7 ? 1 : opcode == 5 || opcode == 8 ? 2 : 4;
             const auto value = take(cursor, bytes);
@@ -1059,9 +1065,17 @@ int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& e
             case Calc::Const: stack.push_back(instruction.operand1); break;
             case Calc::Operand: stack.push_back(skill_row ? calc_operand(skill_tables, *skill_row, env, lvl, instruction.operand1, depth) : 0); break;
             case Calc::Call: {                         // the function table at 0x745774
-                const int third = instruction.operand1 == kCalcSkillLevel ? pop() : 0;
+                // FUN_006c0bc0 (0x6c0d0c..0x6c0d25): an out-of-range function id pushes 0 without popping.
+                const int func = instruction.operand1;
+                const bool known = skill_row ? (func >= kCalcMin && func <= kCalcSkillLevel)
+                                             : (func == kCalcMin || func == kCalcMax || func == kCalcRand || func == kCalcStat);
+                if (!known) {
+                    stack.push_back(0);
+                    break;
+                }
+                const int third = func == kCalcSkillLevel ? pop() : 0;
                 const int right = pop(), left = pop();
-                switch (instruction.operand1) {
+                switch (func) {
                     case kCalcMin: stack.push_back(std::min(left, right)); break;
                     case kCalcMax: stack.push_back(std::max(left, right)); break;
                     // 0x627b70, 0x643700, 0x64b720: rand(a, b), the items', skills' and missiles'.
