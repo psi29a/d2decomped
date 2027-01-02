@@ -90,7 +90,7 @@ Numbers den_said(std::span<const int> fields) {
     world.burial.open = true;
     world.burial.state = 0;
     d2d::test::set_quest_word(world.quests(), Den::kQuest, fields[2]);
-    const long before_pts = world.actor->character.stats.values[d2d::d2s::kSkillPts];
+    const auto before_pts = world.actor->character.stats.values[d2d::d2s::kSkillPts];
     world.act1_said(fields[0], fields[1]);
     const int skillpt = world.actor->character.stats.values[d2d::d2s::kSkillPts] > before_pts ? 1 : 0;
     return {
