@@ -42,11 +42,18 @@ bool touching(const Box& one, const Box& other, float gap) {
     return std::hypot(one.centre_x() - other.centre_x(), one.centre_y() - other.centre_y()) < (one.width + other.width) * .5f + gap;
 }
 
-// Moved by the player or made larger, but never off the safe area.
+void keep_on(Box& box) {
+    box.x = std::clamp(box.x, safe_inset.left, std::max(safe_inset.left, viewport_width - safe_inset.right - box.width));
+    box.y = std::clamp(box.y, safe_inset.top, std::max(safe_inset.top, viewport_height - safe_inset.bottom - box.height));
+}
+
+// Moved by the player or made larger, but never off the safe area. A move counts from where the button shows, so its own place is kept on first.
 void move_by(Box& box, const LayoutState::Offset& offset) {
     if (!box.shown()) return;
-    box.x = std::clamp(box.x + offset.x, safe_inset.left, std::max(safe_inset.left, viewport_width - safe_inset.right - box.width));
-    box.y = std::clamp(box.y + offset.y, safe_inset.top, std::max(safe_inset.top, viewport_height - safe_inset.bottom - box.height));
+    keep_on(box);
+    box.x += offset.x;
+    box.y += offset.y;
+    keep_on(box);
 }
 
 constexpr std::array kField{ int(kSkillFirst), kSkillFirst + 1, kSkillFirst + 2, kSkillFirst + 3, kSkillFirst + 4, kSkillFirst + 5, kSkillFirst + 6, kSkillFirst + 7, int(kAttackButton), int(kLife), int(kMana),
