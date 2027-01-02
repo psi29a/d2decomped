@@ -20,8 +20,10 @@ TCP / Battle.net game uses.
   frame, clamped 10..0x800), and runs one frame.
 - **One frame** (`FUN_0052d870`): frame counter + 1 (game +0xa8), then in
   order `FUN_0052d7b0`, `FUN_0052d720`, `FUN_0052d160`, `FUN_005414d0`,
-  `FUN_0052d440` (132 lines, the unit updates), `FUN_0053b000`,
-  `FUN_0053a820`. Then every 20 frames the quests (`FUN_00543e10`), every
+  `FUN_0052d440` (132 lines, the unit updates), `FUN_0053b000` (5-act
+  room-unit flush + `FUN_0053fae0`), `FUN_0053a820` (5-act dirty-room
+  cleanup; both checked by `tools/emu/server_act_room_walkers.py
+  --mutation-check`). Then every 20 frames the quests (`FUN_00543e10`), every
   12 `FUN_0052d240`, every 11 each act's `FUN_0061aa20`, and last
   `FUN_0052d310` (EDI = game: when `game+0xa8 % 0x5dc == 0`, i.e. every
   1,500 frames / 60 s at 25 fps, runs `FUN_00558b90` then `FUN_00542ac0`
