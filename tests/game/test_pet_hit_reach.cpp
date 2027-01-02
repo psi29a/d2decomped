@@ -52,8 +52,17 @@ struct Pin { const char* line; int struck; Way way; };
 constexpr Pin kPins[] = {
     { "1 30 30 31 30 2 0 0 0", 1, {} },                               // side by side: struck
     { "2 30 30 40 30 2 0 1 0", 0, {} },                               // 10 off: out of reach in both
+    { "3 30 30 23 30 2 0 0 0", 0, {} },                               // 7 off, MeleeRng 0 (a golem): out of reach
+    { "4 30 30 23 30 2 0 1 0", 0, {} },                               // 7 off, MeleeRng 1 (a wolf): out of reach too
+    { "5 30 30 24 26 3 0 2 0", 1, {} },                               // a big one 6 across and 4 down, MeleeRng 2: in reach (FUN_00641530)
+    { "6 30 30 34 30 2 0 1 1 32 30 4", 0, {} },                       // a missile wall (4) on the line: no blow
     { "7 30 30 34 30 2 0 1 1 32 30 1", 1, {} },                       // a walk-only wall (1) isn't in mask 0x804
     { "8 30 30 35 30 2 0 0 0", 1, {} },                               // 5 off, MeleeRng 0: within MeleeRng + 3 + 1
+    { "9 30 30 23 30 2 0 2 0", 0, { .maul = true } },                 // the Grizzly's Maul 7 off, MeleeRng 2: out of reach
+    { "10 30 30 34 30 2 0 2 1 32 30 4", 0, { .maul = true } },        // its Maul through a missile wall: no blow
+    { "11 30 30 23 30 2 0 0 0", 0, { .player = true } },              // a player 7 off: out of reach
+    { "12 30 30 34 30 2 0 0 1 32 30 4", 0, { .player = true } },      // a player behind a missile wall: no blow
+    { "13 30 30 35 30 2 0 0 0", 0, { .pet_size = 0 } },               // the Raven (SizeX 0) 5 off: out of reach
     { "14 30 30 34 30 2 0 0 0", 1, { .pet_size = 0 } },               // the Raven 4 off: struck
     { "15 30 30 31 30 2 0 2 0", 1, { .maul = true } },                // the Grizzly's Maul side by side, clear line: struck
     { "16 30 30 31 30 2 0 0 0", 1, { .player = true } },              // a player side by side, clear line: struck

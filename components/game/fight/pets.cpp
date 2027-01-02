@@ -19,6 +19,7 @@
 #include <d2s_items.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
+#include <melee_reach.hpp>
 #include <merc.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
@@ -59,6 +60,31 @@ constexpr float kNoFoeOff = 1000.f;
 // least 25 (FUN_00623f50, 0x62414e).
 int pet_walk_pct(const Fight::Pet& pet, int run_pct) {
     return std::max(kMonsterVelocityPct + run_pct + pet.monster.move_pct + pet.speed_pct + Fight::pet_buff_stat(pet, d2d::d2s::kVelocityPercent), 25);
+}
+
+// Does a pet's blow reach its foe (a monster `foe_type`, or a player: -1, size 2)? A pet is a monster (unit type 1),
+// so its blow lands as any monster's: FUN_0057ec10 and FUN_0057d4f0 ask FUN_00622c40(pet, foe, 3) (0x57ec82,
+// 0x57d577), whoever owns it: FUN_00641530's distance within its MonStats2 MeleeRng + 4 (FUN_00622870) and no wall
+// of mask 0x804 on the line (FUN_00622aa0); at 0 or less always, a tentacle or its head (BaseId 0x102 / 0x105)
+// within MeleeRng + 8. Out of reach FUN_0057d4f0 drops the blow's record (0x57d670) and nothing lands. Each melee
+// pet's swing is FUN_005ddf90(4, foe), no skill (NecroPet 0x5e4a5b, the wolves 0x5ed1d3 / 0x5ed677, the Grizzly
+// 0x5ed93d, the Raven 0x5ecdda): its action event FUN_005a7670 runs FUN_005a5490 then FUN_0057d4f0 (0x5a7792);
+// the Grizzly's Maul (BearSmite, do 2 FUN_0056f1f0) runs FUN_0057d4f0 at 0x56f44a (tools/emu/pet_hit_reach.py).
+bool blow_reaches(const GameData& game_data, const Level* level, const Monster& pet, const UnitState& foe, int foe_type) {
+    if (!level || pet.type < 0 || std::size_t(pet.type) >= game_data.monsters.types.size()) return false;
+    constexpr int kMonsterBlowExtra = 3, kPlayerSize = 2;
+    const auto& type_info = game_data.monsters.types[std::size_t(pet.type)];
+    const auto* foe_info = foe_type >= 0 && std::size_t(foe_type) < game_data.monsters.types.size() ? &game_data.monsters.types[std::size_t(foe_type)] : nullptr;
+    const int foe_size = foe_type < 0 ? kPlayerSize : foe_info ? foe_info->size : 0;
+    const auto bin_row = [&](std::size_t bin_id) {
+        if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+        return game_data.mon_bin.empty() ? int(bin_id) : -1;
+    };
+    const bool tentacle = foe_info && foe_info->base >= 0 && (foe_info->base == bin_row(0x102) || foe_info->base == bin_row(0x105));
+    const int at_x = pet.unit.x.subtile(), at_y = pet.unit.y.subtile(), foe_x = foe.x.subtile(), foe_y = foe.y.subtile();
+    const auto wall804 = [&](int wall_x, int wall_y) { return level->blocked((float(wall_x) + 0.5f) / 5, (float(wall_y) + 0.5f) / 5, 0x804); };
+    return d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - at_x, foe_y - at_y, type_info.size, foe_size), type_info.melee_rng, tentacle,
+                                   kMonsterBlowExtra, [&] { return d2d::rules::sight_blocked(at_x, at_y, type_info.size, foe_x, foe_y, foe_size, wall804); });
 }
 
 // Whether game.exe rates and draws the pet as a player class (FUN_00645270 in FUN_00623f50 / FUN_00624390: a held
@@ -762,7 +788,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                         if (struck_player && may_strike(*struck_player)) pet_attack_player(pet, *struck_player, now_ms);
                     } else if (const auto* missile_info = pet.ranged >= 0 ? pet_missile(*game_data->skills.get(pet.ranged), pet.variant) : nullptr; missile_info && monsters[monster_index].alive()) {
                         pet_shoot(pet, *missile_info, monsters[monster_index].unit.x, monsters[monster_index].unit.y, now_ms);
-                    } else if (monsters[monster_index].targetable() && std::hypot(monsters[monster_index].unit.x - unit.x, monsters[monster_index].unit.y - unit.y) <= kMeleeReach + 0.3f) {
+                    } else if (monsters[monster_index].targetable() && blow_reaches(*game_data, level, monster, monsters[monster_index].unit, monsters[monster_index].type)) {
                         auto target = target_of(monster_index);
                         // A Shadow swings its own gear's blow (shadow_gear_fighter); its skills are shadow_cast's. Its rolls are on its own
                         // unit seed (FUN_0057d9b0, FUN_0057b420 take the swinging unit's, the pet's and a Shadow's alike), the block
@@ -1122,7 +1148,7 @@ auto Fight::pet_attack_player(Pet& pet, Hero& struck, std::uint32_t now_ms) -> v
             pet_shoot(pet, *missile_info, struck.player.x, struck.player.y, now_ms);
             return;
         }
-        if (std::hypot(struck.player.x - monster.unit.x, struck.player.y - monster.unit.y) > kMeleeReach + 0.3f) return;
+        if (!blow_reaches(*game_data, level, monster, struck.player, -1)) return;
         const auto target = player_struck(struck);
         auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed)
                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed);
@@ -2223,7 +2249,7 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
             return;
         }
         if (!alive) { monsters[std::size_t(target)].corpse_used = true; return; }
-        if (std::hypot(monsters[std::size_t(target)].unit.x - monster.unit.x, monsters[std::size_t(target)].unit.y - monster.unit.y) <= kMeleeReach + 0.3f) {
+        if (blow_reaches(*game_data, level, monster, monsters[std::size_t(target)].unit, monsters[std::size_t(target)].type)) {
             const auto struck = target_of(std::size_t(target));
             auto blow = d2d::rules::player_blow(pet_swing(pet), struck, monster.stats.level, monster.seed, {}, nullptr, &monsters[std::size_t(target)].seed);
             add_pet_fire(pet, blow, struck.res[2]);
