@@ -78,9 +78,19 @@ auto World::cain_leaves_tristram() -> void {
 
 // The player went from level `from` to this one: each record's level-change hook (+0xac).
 auto World::act1_enter(const Level& from, const Level& into) -> void {
-        if (from.id == d2d::rules::level_ids::kRogueEncampment && into.id != d2d::rules::DenQuest::kDen) den.left_town(quests());   // FUN_00590470
+        if (into.id == d2d::rules::DenQuest::kDen) {
+            if (den.enter_den(quests())) each_in_game([&](Player&, int) { den.mark(quests()); });   // FUN_00590470
+        } else if (from.id == d2d::rules::level_ids::kRogueEncampment) {
+            const int den_log_was = den.log;
+            if (den.left_town(quests(), actor->id)) {   // FUN_00590470: marks all players before setting log 1 (0x590576)
+                const int den_log_now = den.log;
+                den.log = den_log_was;
+                each_in_game([&](Player&, int) { den.mark(quests()); });
+                den.log = den_log_now;
+            }
+        }
         if (andy.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { andy.mark(quests()); });   // FUN_00596010
-        burial.enter(quests(), from.id, into.id, actor->id);
+        if (burial.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { burial.mark(quests()); });   // FUN_00590fa0
         if (tower.enter(quests(), from.id, into.id, actor->id)) each_in_game([&](Player&, int) { tower.mark(quests()); });
         if (tools.enter(quests(), from.id)) each_in_game([&](Player&, int) { tools.mark(quests()); });   // LAB_00591810
         const int cain_was = cain.state;
@@ -155,7 +165,7 @@ auto World::act1_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
                 for (int run = 0; run < 2; ++run) flavie_line = 59 + d2d::rules::flavie_block(warn, actor->seed);
             out.push_back({ flavie_line, true });
         }
-        std::ranges::copy(den.talk(quests(), hc_idx), std::back_inserter(out));
+        std::ranges::copy(den.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(andy.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(burial.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(tower.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
@@ -169,7 +179,7 @@ auto World::act1_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
 auto World::act1_talk_closed(int hc_idx) -> void {
         den.talk_closed(hc_idx);
         andy.talk_closed(hc_idx);
-        burial.talk_closed(quests(), hc_idx);
+        if (burial.talk_closed(quests(), hc_idx)) each_in_game([&](Player&, int) { burial.mark(quests()); });
         tools.talk_closed(quests(), hc_idx);
         if (cain.talk_closed(quests(), hc_idx)) each_in_game([&](Player&, int) { cain.mark(quests()); });
     }
@@ -221,15 +231,19 @@ auto World::act1_said(int hc_idx, int message_string) -> void {
             }
         }
         const int den_was = den.state, burial_was = burial.state;
-        if (den.said(quests(), hc_idx, message_string)) {
+        if (den.said(quests(), hc_idx, message_string, actor->id)) {
             ++actor->character.stats.values[d2d::d2s::kSkillPts];
             d2d::log::info("Den of Evil: Akara's reward, a skill point");
             if (den_was != 5 && den.state == 5) chain(1);   // FUN_0058fdd0
         }
+        if (hc_idx == d2d::rules::DenQuest::kAkara && message_string == 64)
+            each_in_game([&](Player&, int) { den.mark(quests()); });   // FUN_0058fdd0 (0x58fe3f)
         if (burial.said(quests(), hc_idx, message_string, actor->id)) {
             kashya_merc();
             if (burial_was != 5 && burial.state == 5) chain(2);   // FUN_00590980
         }
+        if (hc_idx == d2d::rules::BurialQuest::kKashya && message_string == 81)
+            each_in_game([&](Player&, int) { burial.mark(quests()); });   // FUN_00590980 (0x5909ec)
     }
 
 auto World::act1_tick() -> void {

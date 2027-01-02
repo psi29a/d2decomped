@@ -90,6 +90,7 @@ void sort_messages(std::vector<QuestMsg>& messages);
 struct DenQuest {
     static constexpr int kQuest = 1, kAkara = monster_ids::kAkara, kDen = level_ids::kDenOfEvil;
     quest::Players participants;   // data list: each player who killed one of its monsters (FUN_00545200)
+    quest::Players rewarded;       // rec +0x1c: took Akara's reward, still in town (FUN_0058fdd0)
     int state = 1;      // +0xc: 1 not given, 2 given, 3 in the Den, 4 cleared, 5 rewarded
     int log = 0;        // +0xb
     bool active = true; // +9: off when the player joins with it done or closed (FUN_00546270)
@@ -110,22 +111,22 @@ struct DenQuest {
     [[nodiscard]] bool chain() const { return state == 5 || !active; }
     // The quest log's state (+0xd 4).
     [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 4); }
-    // Into the Den.
-    void enter_den(QuestBits& quest_bits);
+    // Into the Den; true when every player in the game should be marked.
+    bool enter_den(QuestBits& quest_bits);
     // What `npc` (MonStats hcIdx) says about it (FUN_0058ff90): the block
     // for the state (0x736cd0), or "successful" while the reward is due;
     // the blocks at 0x7366b0.
     struct E { int npc, string; bool greet; };
     static const std::vector<E> kBlocks[5];
-    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const;
+    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player = 0) const;
     // Whether `npc` has something to say about it — the balloon over its head: Akara, before she's given it or
     // while the reward is due.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
     // A monster died at `player`'s hand (FUN_00590260: added to the list
     // unless there).
     void took_part(int player) { if (state < 4 && active) participants.add(player); }
-    // `player` left the game: out of the list (LAB_005901f0).
-    void left(int player) { participants.remove(player); }
+    // `player` left the game: out of both lists (LAB_005901f0).
+    void left(int player) { participants.remove(player); rewarded.remove(player); }
     // A monster died; `remaining` are the Den's left (level +0x2cc - +0x2d0)
     // (FUN_00590260, at each death). 0: cleared (each player's credit
     // follows). Only once `all_up`, every populatable Den room populated (its
@@ -138,11 +139,11 @@ struct DenQuest {
     // other bit 14.
     static bool credit(QuestBits& quest_bits, bool listed);
     // The player heard `string` from `npc`.
-    bool said(QuestBits& quest_bits, int npc, int string);
+    bool said(QuestBits& quest_bits, int npc, int string, int player = 0);
     // The talk with `npc` closed: after Akara gave it, log 1.
     void talk_closed(int npc);
-    // The player left town for a level other than the Den: given, it's under way (state 3), log 1.
-    void left_town(QuestBits& quest_bits);
+    // The player left town for a level other than the Den: drops from `rewarded`; given, it's under way (state 3), log 1.
+    bool left_town(QuestBits& quest_bits, int player = 0);
 };
 
 // Sisters' Burial Grounds, one game's (a1q2.cpp, the record at
@@ -159,6 +160,7 @@ struct BurialQuest {
     int log_in = 0;     // quest steps to the kill's "return to Kashya" (timer 0xf, LAB_00590bf0), 0 not running
     bool news = false;  // the log sent to each player (FUN_00544300 flag 1, FUN_00590830) since the World last took it
     bool pending = false;    // data+3: Kashya gave it, the log waits for the talk to close
+    bool closing = true;     // +0xa8: the talk-close hook, until it fires or Blood Raven dies
     quest::Players rewarded;   // in the +0x1c list: took the reward, still in town
 
     // A player's bits for the state (LAB_00590890).
@@ -186,10 +188,10 @@ struct BurialQuest {
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
     // The player heard `string` from `npc`.
     bool said(QuestBits& quest_bits, int npc, int string, int player);
-    // The talk with `npc` closed.
-    void talk_closed(QuestBits& quest_bits, int npc);
-    // The player went from level `from` to `dest`.
-    void enter(QuestBits& quest_bits, int from, int dest, int player);
+    // The talk with `npc` closed; true when every player in the game should be marked.
+    bool talk_closed(QuestBits& quest_bits, int npc);
+    // The player went from level `from` to `dest`; true when every player in the game should be marked.
+    bool enter(QuestBits& quest_bits, int from, int dest, int player);
     // Blood Raven died.
     bool killed(QuestBits& quest_bits, bool nearby);
 };
