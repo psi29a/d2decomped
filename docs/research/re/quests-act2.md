@@ -556,7 +556,9 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
     and mode 2; already open (+0xb): mode 2.
 - **Tyrael** is the Lair's DS1 preset (`1:251`, NpcStationary) by
   objects 352 / 353; he stands there from the start, and leaves once his
-  portal is open and no player is within 12 of him (monster-ai.md).
+  portal is open and no player is under 12 off him by `FUN_006416d0`
+  (13 subtiles off on one axis still keeps him: each gap less 1 + 1;
+  monster-ai.md, `tools/emu/tyrael_holds.py`).
 - **Tyrael's door object** (153, InitFn 38, `FUN_0059dad0`): registers
   the door and initializes it in mode 0 while Duriel is alive. Duriel's
   death (`FUN_0059d050`, at `0x59d15c`) starts mode 1 on a loaded door
