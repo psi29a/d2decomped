@@ -301,6 +301,7 @@ target_sources(d2d PRIVATE
     frontend/frontend.cpp
     frontend/lobby.cpp
     frontend/roster.cpp
+    frontend/wide_select.cpp
     input/gamepad.cpp
     input/loot_chooser.cpp
     input/loot_radial.cpp
@@ -309,14 +310,20 @@ target_sources(d2d PRIVATE
     input/pad_snap.cpp
     input/pointer_events.cpp
     input/teleport_aim.cpp
+    input/touch/buzz.cpp
     input/touch/effects.cpp
+    input/touch/fade.cpp
     input/touch/gestures.cpp
     input/touch/input.cpp
+    input/touch/keyboard.cpp
+    input/touch/sign.cpp
+    input/touch/strip.cpp
     input/touch/theme.cpp
     input/touch/trade.cpp
     input/touch/ui_sound.cpp
     items/cursor.cpp
     items/equip_choice.cpp
+    items/item_compare.cpp
     items/items.cpp
     items/use_item.cpp
     load.cpp
@@ -377,11 +384,13 @@ target_sources(d2d PRIVATE
     session/touch_effects.cpp
     session/touch_items.cpp
     session/trade.cpp
+    session/touch_pixels.cpp
     session/unit_filing.cpp
     session/update.cpp
     session/use_item.cpp
     session/view.cpp
     session/walk.cpp
+    skills/point_plan.cpp
     skills/tree.cpp
     ui.cpp
     window.cpp

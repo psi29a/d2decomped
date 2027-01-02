@@ -46,11 +46,7 @@ void mark(QuestBits& quest_bits, int quest, int state, bool four = false);
 // Malah's "!" till hers is heard (FUN_00586c50).
 struct Act5Opening {
     static constexpr int kMalah = act5_detail::kMalah;
-    static inline const std::vector<act5_detail::Entry> kBlocks[3] = {   // 0x732ff8
-        { { 512, 20014, true }, { 513, 20037, true }, { 514, 20053, true }, { 515, 20065, true }, { 520, 20003, true } },
-        { { 512, 20014, true }, { 513, 20039, true }, { 514, 20054, true }, { 515, 20067, true }, { 520, 20003, true } },
-        { { 512, 20014, true }, { 513, 20038, true }, { 514, 20055, true }, { 515, 20066, true }, { 520, 20003, true } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[3];   // 0x732ff8
     // 0x732738's bits: Anya 30, Malah 31, Nihlathak 32, Qual-Kehk 33, Cain 34.
     [[nodiscard]] static int bit_of(int npc) {
         switch (npc) {
@@ -102,13 +98,7 @@ struct SiegeQuest {
     // Larzuk's socketing used (FUN_005877c0): done.
     void socketed(QuestBits& quest_bits) { quest::set(quest_bits, kQuest, 0); quest::set(quest_bits, kQuest, 1, false); }
     // Blocks (0x733308 by 0x733928; FUN_00586ff0).
-    static inline const std::vector<act5_detail::Entry> kBlocks[5] = {
-        { { 511, 20077, true } },
-        { { 511, 20078, false }, { 520, 20079, false }, { 512, 20080, false }, { 513, 20081, false }, { 514, 20082, false }, { 515, 20083, false } },
-        { { 511, 20084, false }, { 520, 20085, false }, { 512, 20086, false }, { 513, 20087, false }, { 514, 20088, false }, { 515, 20089, false } },
-        { { 511, 20090, true }, { 520, 20091, false }, { 512, 20092, false }, { 513, 20093, false }, { 514, 20094, false }, { 515, 20095, false } },
-        { { 511, 20090, false }, { 520, 20091, false }, { 512, 20092, false }, { 513, 20093, false }, { 514, 20094, false }, { 515, 20095, false } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const {
         if (quest::bit(quest_bits, kQuest, 1)) return quest::bit(quest_bits, kQuest, 5) ? std::vector<QuestMsg>{} : act5_detail::block_for(kBlocks[3], npc);
         if (quest::bit(quest_bits, kQuest, 0) || !(state < 4 || quest::bit(quest_bits, kQuest, 13)) || !open || state < 1 || state > 5) return {};
@@ -205,14 +195,7 @@ struct RescueQuest {
     struct Heard { int runes = 0; bool chain = false; };
     Heard said(QuestBits& quest_bits, int npc, int string, int player);
     // Blocks (0x733940 by 0x734270; FUN_00587d30).
-    static inline const std::vector<act5_detail::Entry> kBlocks[6] = {
-        { { 515, 20096, true } },
-        { { 511, 20100, false }, { 520, 20098, false }, { 512, 20099, false }, { 513, 20101, false }, { 514, 20102, false }, { 515, 20097, false } },
-        { { 511, 20107, false }, { 520, 20105, false }, { 512, 20106, false }, { 513, 20108, false }, { 514, 20109, false }, { 515, 20103, false } },
-        { { 511, 20113, false }, { 520, 20111, false }, { 512, 20112, false }, { 513, 20114, false }, { 514, 20115, false }, { 515, 20110, true } },
-        { { 511, 20113, false }, { 520, 20111, false }, { 512, 20112, false }, { 513, 20114, false }, { 514, 20115, false }, { 515, 20110, false } },
-        { { 515, 20104, false } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[6];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The "!": Qual-Kehk, and every prisoner till it's done.
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
@@ -262,14 +245,7 @@ struct PrisonQuest {
     static constexpr const char* kScrollCode = "tr2";
     // Anya's item (0x735f6c normal, 0x735efc nightmare, 0x735f34 hell; by
     // class, the seventh the assassin's): rare, at the player's level.
-    static inline const std::array<std::array<std::vector<const char*>, 7>, 3> kAnyaItems{ {
-        { { { "am1", "am2", "am3", "am4", "am5" }, { "ob1", "ob2", "ob3", "ob4", "ob5" }, { "ne1", "ne2", "ne3", "ne4", "ne5" }, { "pa1", "pa2", "pa3", "pa4", "pa5" },
-            { "ba1", "ba2", "ba3", "ba4", "ba5" }, { "dr1", "dr2", "dr3", "dr4", "dr5" }, { "ktr", "wrb", "axf", "ces", "clw", "btl", "skr" } } },
-        { { { "am6", "am7", "am8", "am9", "ama" }, { "ob6", "ob7", "ob8", "ob9", "oba" }, { "ne6", "ne7", "ne8", "ne9", "nea" }, { "pa6", "pa7", "pa8", "pa9", "paa" },
-            { "ba6", "ba7", "ba8", "ba9", "baa" }, { "dr6", "dr7", "dr8", "dr9", "dra" }, { "9ar", "9wb", "9xf", "9cs", "9lw", "9tw", "9qr" } } },
-        { { { "amb", "amc", "amd", "ame", "amf" }, { "obb", "obc", "obd", "obe", "obf" }, { "neb", "nec", "ned", "nee", "nef" }, { "pab", "pac", "pad", "pae", "paf" },
-            { "bab", "bac", "bad", "bae", "baf" }, { "drb", "drc", "drd", "dre", "drf" }, { "7ar", "7wb", "7xf", "7cs", "7lw", "7tw", "7qr" } } },
-    } };
+    static const std::array<std::array<std::vector<const char*>, 7>, 3> kAnyaItems;
     bool open = true;
     int state = 0, log = 0;
     bool told_heard = false;       // data +0xac
@@ -349,15 +325,7 @@ struct PrisonQuest {
         return out;
     }
     // Blocks (0x734320 by 0x734304; FUN_00589b00).
-    static inline const std::vector<act5_detail::Entry> kBlocks[7] = {
-        { { 513, 20116, true } },
-        { { 511, 20119, false }, { 520, 20118, false }, { 513, 20117, false }, { 514, 20120, false }, { 515, 20121, false } },
-        { { 511, 20124, false }, { 520, 20123, false }, { 513, 20122, false }, { 514, 20125, false }, { 515, 20126, false } },
-        { { 511, 20129, false }, { 520, 20128, false }, { 527, 20131, true }, { 513, 20127, true }, { 515, 20130, false } },
-        { { 511, 20129, false }, { 520, 20128, false }, { 515, 20130, false } },
-        { { 511, 20134, false }, { 520, 20133, false }, { 512, 20136, true }, { 513, 20132, true }, { 515, 20135, false } },
-        { { 511, 20134, false }, { 520, 20133, false }, { 512, 20136, false }, { 513, 20132, false }, { 515, 20135, false } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[7];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool carries_potion) const;
     // The "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc, bool carries_potion) const;
@@ -413,13 +381,7 @@ struct BetrayalQuest {
     // Anya's personalizing used (FUN_0058bc00): done.
     void personalized(QuestBits& quest_bits) { quest::set(quest_bits, kQuest, 0); quest::set(quest_bits, kQuest, 1, false); }
     // Blocks (0x734ac8 by 0x7350e8; FUN_0058b2c0): Prison of Ice done or due.
-    static inline const std::vector<act5_detail::Entry> kBlocks[5] = {
-        { { 512, 20137, true } },
-        { { 511, 20141, false }, { 520, 20139, false }, { 513, 20140, false }, { 515, 20142, false } },
-        { { 511, 20145, false }, { 520, 20144, false }, { 512, 20143, false }, { 513, 20146, false }, { 515, 20147, false } },
-        { { 511, 20150, false }, { 520, 20149, false }, { 512, 20148, true }, { 513, 20151, false }, { 515, 20152, false } },
-        { { 511, 20150, false }, { 520, 20149, false }, { 512, 20148, false }, { 513, 20151, false }, { 515, 20152, false } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const;
     // The "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
@@ -537,14 +499,7 @@ struct RiteQuest {
     // The stairs: whether they let the player on.
     [[nodiscard]] bool stairs_pass(const QuestBits& quest_bits) const;
     // Blocks (0x735100 by 0x7357e4; FUN_0058c440).
-    static inline const std::vector<act5_detail::Entry> kBlocks[6] = {
-        { { 515, 20153, true } },
-        { { 511, 20157, false }, { 520, 20155, false }, { 513, 20158, false }, { 515, 20154, false }, { 512, 20156, false } },
-        { { 511, 20162, false }, { 520, 20160, false }, { 512, 20161, false }, { 513, 20163, false }, { 515, 20159, false } },
-        { { 511, 20167, false }, { 520, 20165, false }, { 512, 20166, false }, { 513, 20168, false }, { 515, 20164, false } },
-        { { 537, 20002, true }, { 538, 20002, true }, { 539, 20002, true } },
-        { { 511, 20167, true }, { 520, 20165, true }, { 512, 20166, true }, { 513, 20168, true }, { 515, 20164, true } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[6];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const;
     // The "!" (FUN_0058ccf0).
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const { return npc == kQualKehk && state == 1 && !quest::bit(quest_bits, kQuest, 0); }
@@ -609,14 +564,7 @@ struct EveQuest {
     // Heard: the town's congratulations.
     static void said(QuestBits& quest_bits, int npc, int string);
     // Blocks (0x735800 by 0x735ee4; FUN_0058d9f0).
-    static inline const std::vector<act5_detail::Entry> kBlocks[6] = {
-        { { 511, 20171, false }, { 520, 20170, false }, { 513, 20172, false }, { 515, 20174, false }, { 512, 20173, false } },
-        { { 511, 20178, true }, { 520, 20177, true }, { 513, 20179, true }, { 521, 20175, true }, { 515, 20180, true }, { 512, 20176, true } },
-        { { 511, 20178, true }, { 513, 20179, true }, { 521, 20175, true }, { 515, 20180, true }, { 512, 20176, true } },
-        { { 511, 20178, false }, { 513, 20179, false }, { 521, 20175, false }, { 515, 20180, false }, { 512, 20176, false } },
-        { { 520, 20177, true } },
-        { { 520, 20177, false } },
-    };
+    static const std::vector<act5_detail::Entry> kBlocks[6];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc) const;
     // The "!": once done, each who's yet to say theirs.
     [[nodiscard]] static bool alert(const QuestBits& quest_bits, int npc);

@@ -75,6 +75,28 @@ GameData::GameData()
 GameData::GameData(GameData&&) noexcept = default;
 GameData::~GameData() = default;
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+Level::Level() = default;
+Level::Level(const Level&) = default;
+Level::Level(Level&&) noexcept = default;
+Level& Level::operator=(const Level&) = default;
+Level& Level::operator=(Level&&) noexcept = default;
+Level::~Level() = default;
+
+Spawning::LevelState::LevelState() = default;
+Spawning::LevelState::LevelState(const LevelState&) = default;
+Spawning::LevelState::LevelState(LevelState&&) noexcept = default;
+Spawning::LevelState& Spawning::LevelState::operator=(const LevelState&) = default;
+Spawning::LevelState& Spawning::LevelState::operator=(LevelState&&) noexcept = default;
+Spawning::LevelState::~LevelState() = default;
+
+Spawning::Spawning() = default;
+Spawning::Spawning(const Spawning&) = default;
+Spawning::Spawning(Spawning&&) noexcept = default;
+Spawning& Spawning::operator=(const Spawning&) = default;
+Spawning& Spawning::operator=(Spawning&&) noexcept = default;
+Spawning::~Spawning() = default;
+
 // FUN_00645270 as the draw asks it (FUN_0064fa00 -> FUN_0064f5b0) for a
 // player: the disguise list, each entry held when the player has that
 // state. Its +0xc8 bit 3 is "any held": FUN_00625a70 sets it as one goes

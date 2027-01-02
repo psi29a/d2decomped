@@ -885,6 +885,7 @@ struct World {
     // A new game: the player at (start_x, start_y) cells, or the town's start when they're negative.
     World(const GameData* loaded_data, int start_x, int start_y);
     World(const World&) = delete;
+    ~World();
 
     // What the client is told (View).
     [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;

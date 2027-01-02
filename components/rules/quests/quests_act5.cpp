@@ -36,6 +36,12 @@ void mark(QuestBits& quest_bits, int quest, int state, bool four) {
 }
 
 
+const std::vector<act5_detail::Entry> Act5Opening::kBlocks[3] = {
+    { { 512, 20014, true }, { 513, 20037, true }, { 514, 20053, true }, { 515, 20065, true }, { 520, 20003, true } },
+    { { 512, 20014, true }, { 513, 20039, true }, { 514, 20054, true }, { 515, 20067, true }, { 520, 20003, true } },
+    { { 512, 20014, true }, { 513, 20038, true }, { 514, 20055, true }, { 515, 20066, true }, { 520, 20003, true } },
+};
+
 auto Act5Opening::talk(std::uint64_t intros, int npc, int player_class) -> std::vector<QuestMsg> {
     if (bit_of(npc) < 0 || heard(intros, npc)) return {};
     int first = 7, second = 7;
@@ -52,6 +58,14 @@ auto Act5Opening::said(std::uint64_t& intros, int npc, int string) -> bool {
     intros |= std::uint64_t{ 1 } << bit_of(npc);
     return npc == kMalah;
 }
+
+const std::vector<act5_detail::Entry> SiegeQuest::kBlocks[5] = {
+    { { 511, 20077, true } },
+    { { 511, 20078, false }, { 520, 20079, false }, { 512, 20080, false }, { 513, 20081, false }, { 514, 20082, false }, { 515, 20083, false } },
+    { { 511, 20084, false }, { 520, 20085, false }, { 512, 20086, false }, { 513, 20087, false }, { 514, 20088, false }, { 515, 20089, false } },
+    { { 511, 20090, true }, { 520, 20091, false }, { 512, 20092, false }, { 513, 20093, false }, { 514, 20094, false }, { 515, 20095, false } },
+    { { 511, 20090, false }, { 520, 20091, false }, { 512, 20092, false }, { 513, 20093, false }, { 514, 20094, false }, { 515, 20095, false } },
+};
 
 // The player joins (FUN_005875f0).
 auto SiegeQuest::join(const QuestBits& quest_bits, bool malah_heard) -> void {
@@ -124,6 +138,15 @@ auto SiegeQuest::log_state(const QuestBits& quest_bits) const -> int {
     if (quest::bit(quest_bits, kQuest, 14)) return 0xc;
     return state > 4 ? 0 : log;
 }
+
+const std::vector<act5_detail::Entry> RescueQuest::kBlocks[6] = {
+    { { 515, 20096, true } },
+    { { 511, 20100, false }, { 520, 20098, false }, { 512, 20099, false }, { 513, 20101, false }, { 514, 20102, false }, { 515, 20097, false } },
+    { { 511, 20107, false }, { 520, 20105, false }, { 512, 20106, false }, { 513, 20108, false }, { 514, 20109, false }, { 515, 20103, false } },
+    { { 511, 20113, false }, { 520, 20111, false }, { 512, 20112, false }, { 513, 20114, false }, { 514, 20115, false }, { 515, 20110, true } },
+    { { 511, 20113, false }, { 520, 20111, false }, { 512, 20112, false }, { 513, 20114, false }, { 514, 20115, false }, { 515, 20110, false } },
+    { { 515, 20104, false } },
+};
 
 // A cage's portal (FUN_005888d0): the dead door's subtile + 2 on x, as
 // is (an object's make, FUN_00555230 at 0x588a13, tests no collision);
@@ -266,6 +289,25 @@ auto RescueQuest::party_share(QuestBits& quest_bits) const -> void {
     quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1);
     quest::set(quest_bits, kQuest, freed == 15 ? 5 : freed == 14 ? 6 : 7);
 }
+
+const std::array<std::array<std::vector<const char*>, 7>, 3> PrisonQuest::kAnyaItems{ {
+    { { { "am1", "am2", "am3", "am4", "am5" }, { "ob1", "ob2", "ob3", "ob4", "ob5" }, { "ne1", "ne2", "ne3", "ne4", "ne5" }, { "pa1", "pa2", "pa3", "pa4", "pa5" },
+        { "ba1", "ba2", "ba3", "ba4", "ba5" }, { "dr1", "dr2", "dr3", "dr4", "dr5" }, { "ktr", "wrb", "axf", "ces", "clw", "btl", "skr" } } },
+    { { { "am6", "am7", "am8", "am9", "ama" }, { "ob6", "ob7", "ob8", "ob9", "oba" }, { "ne6", "ne7", "ne8", "ne9", "nea" }, { "pa6", "pa7", "pa8", "pa9", "paa" },
+        { "ba6", "ba7", "ba8", "ba9", "baa" }, { "dr6", "dr7", "dr8", "dr9", "dra" }, { "9ar", "9wb", "9xf", "9cs", "9lw", "9tw", "9qr" } } },
+    { { { "amb", "amc", "amd", "ame", "amf" }, { "obb", "obc", "obd", "obe", "obf" }, { "neb", "nec", "ned", "nee", "nef" }, { "pab", "pac", "pad", "pae", "paf" },
+        { "bab", "bac", "bad", "bae", "baf" }, { "drb", "drc", "drd", "dre", "drf" }, { "7ar", "7wb", "7xf", "7cs", "7lw", "7tw", "7qr" } } },
+} };
+
+const std::vector<act5_detail::Entry> PrisonQuest::kBlocks[7] = {
+    { { 513, 20116, true } },
+    { { 511, 20119, false }, { 520, 20118, false }, { 513, 20117, false }, { 514, 20120, false }, { 515, 20121, false } },
+    { { 511, 20124, false }, { 520, 20123, false }, { 513, 20122, false }, { 514, 20125, false }, { 515, 20126, false } },
+    { { 511, 20129, false }, { 520, 20128, false }, { 527, 20131, true }, { 513, 20127, true }, { 515, 20130, false } },
+    { { 511, 20129, false }, { 520, 20128, false }, { 515, 20130, false } },
+    { { 511, 20134, false }, { 520, 20133, false }, { 512, 20136, true }, { 513, 20132, true }, { 515, 20135, false } },
+    { { 511, 20134, false }, { 520, 20133, false }, { 512, 20136, false }, { 513, 20132, false }, { 515, 20135, false } },
+};
 
 // The player joins (FUN_0058a110).
 // A later player joins (+0xd8, LAB_0058a1e0): the potion they carry
@@ -420,6 +462,14 @@ auto PrisonQuest::log_state(const QuestBits& quest_bits, bool carries_potion) co
     return state < 5 ? log : 0;
 }
 
+const std::vector<act5_detail::Entry> BetrayalQuest::kBlocks[5] = {
+    { { 512, 20137, true } },
+    { { 511, 20141, false }, { 520, 20139, false }, { 513, 20140, false }, { 515, 20142, false } },
+    { { 511, 20145, false }, { 520, 20144, false }, { 512, 20143, false }, { 513, 20146, false }, { 515, 20147, false } },
+    { { 511, 20150, false }, { 520, 20149, false }, { 512, 20148, true }, { 513, 20151, false }, { 515, 20152, false } },
+    { { 511, 20150, false }, { 520, 20149, false }, { 512, 20148, false }, { 513, 20151, false }, { 515, 20152, false } },
+};
+
 // The player joins (FUN_0058b990). Shut (+9 clear: state 5, 0x58b9a1), a
 // player without level 0x7b's waypoint (Halls of Pain: FUN_00660e00, then
 // FUN_00660e50 answering 0) sets data +0x89 (0x58b9de): Anya's think opens
@@ -493,6 +543,15 @@ auto BetrayalQuest::log_state(const QuestBits& quest_bits) const -> int {
     if (quest::bit(quest_bits, kQuest, 14)) return 0xc;
     return state < 4 ? log : 0;
 }
+
+const std::vector<act5_detail::Entry> RiteQuest::kBlocks[6] = {
+    { { 515, 20153, true } },
+    { { 511, 20157, false }, { 520, 20155, false }, { 513, 20158, false }, { 515, 20154, false }, { 512, 20156, false } },
+    { { 511, 20162, false }, { 520, 20160, false }, { 512, 20161, false }, { 513, 20163, false }, { 515, 20159, false } },
+    { { 511, 20167, false }, { 520, 20165, false }, { 512, 20166, false }, { 513, 20168, false }, { 515, 20164, false } },
+    { { 537, 20002, true }, { 538, 20002, true }, { 539, 20002, true } },
+    { { 511, 20167, true }, { 520, 20165, true }, { 512, 20166, true }, { 513, 20168, true }, { 515, 20164, true } },
+};
 
 // The player joins (LAB_0058cda0).
 auto RiteQuest::join(const QuestBits& quest_bits) -> void {
@@ -620,6 +679,15 @@ auto RiteQuest::talk(const QuestBits& quest_bits, int npc) const -> std::vector<
         }
     return {};
 }
+
+const std::vector<act5_detail::Entry> EveQuest::kBlocks[6] = {
+    { { 511, 20171, false }, { 520, 20170, false }, { 513, 20172, false }, { 515, 20174, false }, { 512, 20173, false } },
+    { { 511, 20178, true }, { 520, 20177, true }, { 513, 20179, true }, { 521, 20175, true }, { 515, 20180, true }, { 512, 20176, true } },
+    { { 511, 20178, true }, { 513, 20179, true }, { 521, 20175, true }, { 515, 20180, true }, { 512, 20176, true } },
+    { { 511, 20178, false }, { 513, 20179, false }, { 521, 20175, false }, { 515, 20180, false }, { 512, 20176, false } },
+    { { 520, 20177, true } },
+    { { 520, 20177, false } },
+};
 
 // The player joins (FUN_0058e430): done, bit 10 and the next difficulty.
 auto EveQuest::join(QuestBits& quest_bits) -> bool {

@@ -26,6 +26,8 @@ public:
 
     // The frame's time in ms; called once a frame, where the loop used to read the wall clock.
     virtual std::uint32_t now_ms() = 0;
+    // When an event stamped `wall_ms` (SDL's ms) came, on this clock; 0 where only frames have a time.
+    [[nodiscard]] virtual std::uint32_t at(std::uint64_t) const { return 0; }
 };
 
 class WallClock final : public FrameClock {
@@ -34,6 +36,7 @@ public:
 
     explicit WallClock(Read read) : read_(read), start_(read()) {}
     std::uint32_t now_ms() override { return std::uint32_t(read_() - start_); }
+    [[nodiscard]] std::uint32_t at(std::uint64_t wall_ms) const override { return std::uint32_t(wall_ms - start_); }
 
 private:
     Read read_;

@@ -22,6 +22,13 @@ inline constexpr int kElLifeDrain = 5, kElManaDrain = 6, kElStaminaDrain = 7, kE
 constexpr int el_type_of_skill(int etype) { return etype == 5 ? kElStun : etype; }
 
 struct MonType {
+    MonType();
+    MonType(const MonType&);
+    MonType(MonType&&) noexcept;
+    MonType& operator=(const MonType&);
+    MonType& operator=(MonType&&) noexcept;
+    ~MonType();
+
     std::string id, code, name_key, ai_name;         // Id, Code, NameStr, AI
     std::string montype;                        // MonType (MonUMod exclusions)
     std::string desc_key;                       // DescStr (+8): the hover bar's label word after Demon / Undead

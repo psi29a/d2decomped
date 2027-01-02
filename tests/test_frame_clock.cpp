@@ -43,6 +43,9 @@ int main() try {
     WallClock late(&fake_wall);
     g_wall = 5017;
     assert(late.now_ms() == 17);
+    // An event's own time is on the same clock, however late its frame; the stepping clock has none.
+    assert(late.at(5010) == 10);
+    assert(SteppingClock().at(5010) == 0);
 
     // SteppingClock: frame n is at n * 40 ms, and the wall moves nothing.
     SteppingClock stepping;

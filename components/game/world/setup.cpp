@@ -54,6 +54,9 @@
 
 namespace d2d::game {
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+World::~World() = default;
+
 // `level`'s units states, the ones its rooms made since (populate) added as they start.
 void grow_states(std::vector<UnitState>& states, const Level& level) {
     if (states.size() >= level.npcs.size()) return;
