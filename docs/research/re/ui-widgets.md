@@ -77,7 +77,7 @@ y1. On the second: x2 < mouse x < x2 + width, y2 − height < mouse y < y2.
 |---|---|---|
 | `+0x00` | `FUN_004bc450`: `FUN_004bbe10` (its vtable back, the cel freed by `FUN_00478a00`, `FUN_004be080`), then the delete | `FUN_004bc250`: `FUN_004bc1f0` (as `FUN_004badd0`), then the delete |
 | `+0x04` | `FUN_004bbe70`: the draw (store.md); arrow frames 2 × first held and 2 × second held + 1 | `FUN_004bc2c0` |
-| `+0x08` | `FUN_004bc050`: the wheel (the event's s16 `+0xa`): up holds the first arrow, down the second, and sets `+0x20` (0 does neither); either way the message is taken (`+0x18` = 1, `+0x1c` = 0, `FUN_00420290`), 1 | `FUN_004bc280` |
+| `+0x08` | `FUN_004bc050`: the wheel (the event's s16 `+0xa`, `RET 4`): up holds the first arrow (`+0x34` = 1, `+0x38` = 0), down the second (`+0x34` = 0, `+0x38` = 1), and sets `+0x20` = 1 (0 leaves all three untouched); either way the message is taken (`+0x18` = 1, `+0x1c` = 0, `FUN_00420290`), 1 (`tools/emu/ui_wheel_flags.py --mutation-check`) | `FUN_004bc280` |
 | `+0x0c` | `FUN_004bc0a0`: the press (store.md) | `FUN_004bc290` |
 | `+0x10` | `FUN_004bc160`: after a press (`+0x30`), `+0x40` and `+0x30` = 0, and a held arrow (the first before the second) is let go for 1; else 0 | `FUN_004bc2a0` |
 | `+0x14` .. `+0x28` | `FUN_004bc1a0`, `FUN_004bc190`, `FUN_004bc1b0`, `FUN_004bc1c0`, `FUN_004bc1d0`, `FUN_004bc1e0`: 0 | `FUN_004bc2b0`, `FUN_004bc2d0`, `FUN_004bc2f0`, `FUN_004bc2e0`, `FUN_004bc300`, `FUN_004bc310` |
