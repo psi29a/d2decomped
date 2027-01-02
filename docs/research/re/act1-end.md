@@ -819,7 +819,7 @@ run the real code (the cookie check, `FUN_006221a0` and the sprintf are hooked a
 recorded; the format string and name argument are asserted). Not compared with d2d.
 Object events (table 0x6e19b0):
 - ev1 = FUN_00581490: if mode == 1 and Mode2 (+0x141) exists, set mode 2. If HasCollision2 (+0x122) == 0, FUN_00623830.
-- ev0 = FUN_00581700: mode 1 → 2, then re-queue ev0 at +15 + rand%35 (seed FUN_00546fa0, LCG 0x6ac690c5).
+- ev0 = `FUN_00581700` (146 bytes; `ECX` game, `EDX` unit, `RET 0`): when `unit != NULL` and `mode == 1`, sets `mode = 2`; looks up room (`FUN_00620bb0`) and room seed (`FUN_00546fa0`), runs `FUN_00581680(EDI=unit, game)` (`RET 4`), steps the 64-bit LCG (`seed[0] * 0x6ac690c5 + seed[1]`), and re-queues ev0 at `game->frame (+0xa8) + 15 + (seed[0] % 35)` via `FUN_005417d0(game, unit, 0, frame, 0, 0)`. Verified by `cd tools/emu && uv run python object_ev0_timer.py --exe <game.exe> --mutation-check` (30 cases, all 8 bytecode mutations caught).
 
 ### S→C 0x63 (21 bytes)
 | off | size | field |
