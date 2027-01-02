@@ -21,7 +21,7 @@
 
 namespace {
 
-constexpr int kFrom = 1000, kVelocity = 2304, kFrames = 100;  // a run's step, 4 s of it
+constexpr int kFrom = 1000, kRunStep = 2304, kFrames = 100;  // a run's step, 4 s of it
 struct Walked { int stops = 0, turns_back = 0; float worst = 0.f, along = 0.f; };
 
 /** The stick held at `angle` in the world; each frame sends the walk anew, as the session does. */
@@ -50,7 +50,7 @@ Walked walk(float angle, Solid solid, float start_x = .5f, float start_y = .5f) 
             const int here_x = int(at_x >> 16), here_y = int(at_y >> 16);
             if (!blocked(end_x, end_y) || d2d::rules::end_walk_back(here_x, here_y, end_x, end_y, true, blocked)) path = d2d::rules::player_path(here_x, here_y, end_x, end_y, 0, false, blocked);
         }
-        if (path.empty() || !d2d::rules::walk_frame(at_x, at_y, path, point, kVelocity, blocked)) path.clear();
+        if (path.empty() || !d2d::rules::walk_frame(at_x, at_y, path, point, kRunStep, blocked)) path.clear();
         const float step_x = cells(at_x) - x, step_y = cells(at_y) - y;
         if (std::hypot(step_x, step_y) < .03f) { ++out.stops; continue; }
         if (step_x * last_x + step_y * last_y < 0.f) ++out.turns_back;
