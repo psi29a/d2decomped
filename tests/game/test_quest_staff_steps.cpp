@@ -7,11 +7,13 @@
 // three players in a World, the chests (FUN_00599c10, FUN_00599cf0,
 // FUN_00599df0). No game data.
 //   test_quest_staff_steps CASES   d2d's answers, to diff with the oracle's
+#include <act2/horadric_staff.hpp>
+#include <act2/seven_tombs.hpp>
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

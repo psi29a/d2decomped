@@ -22,6 +22,7 @@
 #include <test_data.hpp>
 #include <tome_count.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

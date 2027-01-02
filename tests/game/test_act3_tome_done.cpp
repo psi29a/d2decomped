@@ -3,11 +3,13 @@
 // The Blackened Temple's and the Guardian's told and later states go by Lam Esen's game bit 13 (word 0x11),
 // not their own: Ormus's 594 / 628 (FUN_00544760(game, 0x11, 0xd) at 0x5bb26f, 0x5bc603) and leaving the
 // docks (0x5bb1ce, 0x5bc45e) through World::act3_said / act3_enter. No game data.
+#include <act3/blackened_temple.hpp>
+#include <act3/guardian.hpp>
+#include <act3/lam_esen.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <cassert>

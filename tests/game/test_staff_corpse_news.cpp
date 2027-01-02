@@ -4,9 +4,11 @@
 // and event counts only, no real game numbers. See tools/emu/staff_corpse_news.py and
 // docs/research/re/quests-act2.md. Made-up rows (test_data.hpp): the rule, not the game's data.
 
-#include <quests.hpp>
+#include <act2/horadric_staff.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cstdio>

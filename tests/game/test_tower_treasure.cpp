@@ -4,6 +4,7 @@
 // row 332, Range 400, LevRange 1, made at level 1) lives 401 frames, so its
 // chest opens at Range - Param1 left on the 152nd frame (FUN_005af300).
 
+#include <act1/tower.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -13,10 +14,10 @@
 #include <level.hpp>
 #include <loot.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

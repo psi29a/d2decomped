@@ -14,10 +14,13 @@
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
+#include <item_gen.hpp>
 #include <log.hpp>
 #include <monster_ids.hpp>
+#include <npc.hpp>
 #include <per_level.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
+#include <replenish.hpp>
 #include <rules.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>
@@ -293,6 +296,70 @@ auto Loot::refuse(std::uint32_t now_ms) const -> void {
     static constexpr std::array<const char*, 7> kImpossible{ "amazon_impossible_1", "sorceress_impossible_1", "necromancer_impossible_1",
         "paladin_impossible_1", "barbarian_impossible_1", "druid_impossible_1", "assassin_impossible_1" };
     if (class_voice) class_voice(kImpossible[std::size_t(std::clamp(character->character_class, 0, 6))], now_ms);
+}
+
+int Loot::index_of(int id) const {
+    const auto found = std::ranges::find(ground, id, &GroundItem::id);
+    return found == ground.end() ? -1 : int(found - ground.begin());
+}
+
+bool Loot::put(const d2d::rules::Drop& dropped, float x, float y, int ilvl, d2d::rules::Rng& game_seed, std::uint32_t now_ms, bool bovine,
+         int gold_find, const Level* onto) {
+    {
+        GroundItem ground_item;
+        const auto found = find_landing(x, y, onto);
+        if (!found) return false;
+        const auto& spot = *found;
+        ground_item.x = spot.x;
+        ground_item.y = spot.y;
+        const Level* lands_on = spot.level == (onto ? onto : level) ? onto : spot.level;   // a neighbour's room: its floor
+        ground_item.now_ms = now_ms;
+        if (dropped.code == "gld") {
+            ground_item.item.code = "gld";
+            d2d::rules::Rng unit_seed{ game_seed.next() };
+            game_seed.next();
+            ground_item.gold = dropped.gold ? dropped.gold : d2d::rules::gold_amount(ilvl, dropped.mul, unit_seed) * (100 + gold_find) / 100;
+            ground_item.label = std::to_string(ground_item.gold) + " Gold";
+        } else {
+            d2d::rules::Rng unit_seed{ game_seed.next() }, item_seed{ game_seed.next() };
+            // FUN_00557450 rolls the quality (FUN_00556f60) before it takes the asked one: an
+            // expansion item's asked quality draws nothing, a classic one's roll draws all the same.
+            const bool classic = !character->header.expansion();
+            const int rolled = dropped.quality && !classic ? 0 : d2d::rules::stand_quality(game_data->rules, dropped.code, ilvl, item_seed, classic);
+            const int quality = dropped.quality ? dropped.quality : rolled;
+            ground_item.item = d2d::rules::generate_item(game_data->rules, dropped.code, ilvl, quality, item_seed, &unit_seed, &found_uniques, bovine,
+                                                        character->header.active_difficulty(), dropped.special, classic);
+            ground_item.item.identified = quality <= 3;
+            d2d::rules::replenish_arm(game_data->rules, ground_item.item);   // FUN_00558d90's end (0x559117, 0x559120)
+            const auto label = item_label(*game_data, ground_item.item, character->header.active_difficulty());
+            ground_item.label = d2d::tbl::colour_code(label.colour) + label.text;
+            ground_item.rgb = text_rgb(label.colour);
+        }
+        land(std::move(ground_item), now_ms, lands_on);
+    }
+    return true;
+}
+
+auto Loot::landing(float x, float y, const Level* onto) const -> Landing {
+    return find_landing(x, y, onto).value_or(Landing{ onto ? onto : level, x, y });
+}
+
+int Loot::units_at(int at_x, int at_y) const {
+    if (!standing) return 0;
+    const float cell_x = (float(at_x) + 0.5f) / 5, cell_y = (float(at_y) + 0.5f) / 5;
+    static constexpr UnitShape kBit1000{ 0, 0, 0x1000 };
+    static constexpr UnitShape kBit2000{ 0, 0, 0x2000 };
+    int bits = 0;
+    if (standing->at(cell_x, cell_y, kBit1000, nullptr)) bits |= 0x1000;
+    if (standing->at(cell_x, cell_y, kBit2000, nullptr)) bits |= 0x2000;
+    return bits;
+}
+
+int Loot::items_at(const Level* where, int at_x, int at_y) const {
+    const auto kept_floor = kept.find(where);
+    if (where != ground_level && kept_floor == kept.end()) return 0;
+    const auto& lying_items = where == ground_level ? ground : kept_floor->second;
+    return std::ranges::any_of(lying_items, [&](const GroundItem& lying) { return int(std::floor(lying.x * 5)) == at_x && int(std::floor(lying.y * 5)) == at_y; }) ? 0x200 : 0;
 }
 
 }  // namespace d2d::game

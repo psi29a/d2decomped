@@ -44,7 +44,8 @@
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <merc.hpp>
-#include <quests.hpp>
+#include <protocol.hpp>
+#include <quest_log.hpp>
 #include <rules.hpp>
 #include <userdir.hpp>
 #include <vendor.hpp>

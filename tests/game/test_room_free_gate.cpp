@@ -5,6 +5,9 @@
 // CairnStones missile's own, FUN_005a9930), and a town
 // (or the Arreat Summit) goes only while none of its rooms is in a player's depth-1 near set. Oracle:
 // tools/emu/room_free_gate.py. The sweeps part needs the game's MPQs.
+#include <act1/cain.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act5/prison.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

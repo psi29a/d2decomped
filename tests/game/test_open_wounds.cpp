@@ -11,6 +11,7 @@
 #include <character_store.hpp>
 #include <combat.hpp>
 #include <fight.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <rules.hpp>

@@ -24,6 +24,8 @@
 #include <replication.hpp>
 #include <rules.hpp>
 #include <sound_mix.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <chrono>

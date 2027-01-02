@@ -6,15 +6,17 @@
 // the carrier rejoins with it. After Meshif's exchange the pair is 7, 3.
 #include "session/lan_recovery.hpp"
 
+#include <act3/golden_bird.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <lan.hpp>
 #include <level.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <replication.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdint>

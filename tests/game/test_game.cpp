@@ -6,6 +6,10 @@
 // it loads GameData and plays a new character: the world, the fight, co-op.
 // test_game_rules has the checks that need no data, test_game_tables the tables'.
 
+#include <act1/cain.hpp>
+#include <act1/tower.hpp>
+#include <act3/golden_bird.hpp>
+#include <act4/terror.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <case_input.hpp>
@@ -19,6 +23,7 @@
 #include <d2s_write.hpp>
 #include <drops.hpp>
 #include <fight.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <hire.hpp>
@@ -36,7 +41,7 @@
 #include <object_ids.hpp>
 #include <price_case.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <replication.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
@@ -49,6 +54,9 @@
 #include <vendor.hpp>
 #include <wear.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

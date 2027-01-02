@@ -10,21 +10,12 @@
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
-#include <functional>
-#include <map>
 #include <optional>
-#include <queue>
-#include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -399,7 +390,7 @@ Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2
 // Cain's "Identify Items".
 bool cain_identifies(const d2d::d2s::Item& item);
 
-inline int unidentified(const std::vector<d2d::d2s::Item>& items) { return int(std::ranges::count_if(items, cain_identifies)); }
+int unidentified(const std::vector<d2d::d2s::Item>& items);
 
 int identify_all(std::vector<d2d::d2s::Item>& items);
 

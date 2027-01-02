@@ -17,6 +17,7 @@
 #include <level_ids.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

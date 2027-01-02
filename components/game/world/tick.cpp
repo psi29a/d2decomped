@@ -19,6 +19,14 @@
 #include "protocol.hpp"
 #include "spawning.hpp"
 
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act2/arcane.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act3/blade.hpp>
+#include <act5/prison.hpp>
+#include <act5/shared.hpp>
 #include <ambient_dip.hpp>
 #include <combat.hpp>
 #include <compcode.hpp>
@@ -35,10 +43,8 @@
 #include <object_ids.hpp>
 #include <player_relations.hpp>
 #include <points.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act5.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
@@ -47,6 +53,8 @@
 #include <town_npcs.hpp>
 #include <unit_size.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <array>

@@ -8,10 +8,10 @@
 #include "render/tile_blit.hpp"
 #include "scene.hpp"
 
+#include <ai/units.hpp>
 #include <cof.hpp>
 #include <dc6.hpp>
 #include <dcc.hpp>
-#include <dt1.hpp>
 #include <layer_effect.hpp>
 #include <light.hpp>
 #include <motion.hpp>
@@ -21,8 +21,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>

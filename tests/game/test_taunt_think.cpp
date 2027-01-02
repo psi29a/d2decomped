@@ -10,6 +10,7 @@
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

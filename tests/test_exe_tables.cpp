@@ -7,6 +7,12 @@
 // $D2_MPQ_DIR/bin/game.exe, else ~/Workspace/private/diablo2/bin/game.exe;
 // none (or another version) prints "SKIP: ..." and returns D2D_TEST_SKIPPED.
 // RULE: every table copied from game.exe gets an entry in kTables below.
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
 #include <install.hpp>
 
 #include <compcode.hpp>
@@ -20,8 +26,9 @@
 #include <npc_talk.hpp>
 #include <obj_preset.hpp>
 #include <outdoor.hpp>
-#include <quests.hpp>
+#include <quest_log.hpp>
 #include <room_tiles.hpp>
+#include <sequence_rows.hpp>
 #include <sequences.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>

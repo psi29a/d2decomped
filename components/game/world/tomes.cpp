@@ -9,6 +9,7 @@
 #include <item_price.hpp>
 #include <tome_count.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cstdint>

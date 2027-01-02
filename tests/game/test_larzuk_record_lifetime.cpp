@@ -4,7 +4,9 @@
 // belongs to the game-wide Spawning state, so a second Harrogath level state
 // cannot make him again.
 
-#include <quests_act5.hpp>
+
+#include <act5/marker_records.hpp>
+#include <act5/markers.hpp>
 
 #include <cassert>
 #include <cstdio>

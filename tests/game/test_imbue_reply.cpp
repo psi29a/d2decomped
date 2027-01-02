@@ -5,6 +5,7 @@
 // 0x579fc6, not imbuable 0x57a002); done, kind 6 (0x57a1b4), the reward
 // used. ev::ServiceResult carries it, and survives the view codec.
 
+#include <act1/tools.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -15,10 +16,12 @@
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <replication.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

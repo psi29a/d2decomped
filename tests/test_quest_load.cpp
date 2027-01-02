@@ -6,7 +6,7 @@
 // lines (two hex blocks each), checks those instead.
 
 #include <case_input.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <charconv>

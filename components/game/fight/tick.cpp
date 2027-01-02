@@ -30,7 +30,7 @@
 #include <motion.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>

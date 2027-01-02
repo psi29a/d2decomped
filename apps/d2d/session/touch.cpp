@@ -37,6 +37,7 @@
 #include <item_gen.hpp>
 #include <log.hpp>
 #include <points.hpp>
+#include <protocol.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <wear.hpp>

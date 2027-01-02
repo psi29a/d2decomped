@@ -5,6 +5,7 @@
 // FUN_0058a0a0 -> FUN_00589ff0: +10 to stats 39 / 41 / 43 / 45 for each
 // difficulty whose word has bit 7, in an expansion game only (0x539a1b).
 // No game data.
+#include <act5/prison.hpp>
 #include <character.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -12,8 +13,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <array>

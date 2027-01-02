@@ -3,7 +3,8 @@
 // A quest record's state write: FUN_00544350 keeps EDX's low byte at
 // +0xc, frozen from tools/emu/quest_state.py.
 
-#include <quests.hpp>
+
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdint>

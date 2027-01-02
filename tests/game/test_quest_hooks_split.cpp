@@ -7,11 +7,13 @@
 // (FUN_005537d0: the game's whole player table) reaches the mover too: a joiner opening the Forgotten Tower
 // alone (FUN_00595010, state 0 -> 2) gets bit 2. Made-up rows (test_data.hpp).
 
+#include <act1/tower.hpp>
+#include <act5/rescue.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

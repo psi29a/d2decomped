@@ -5,12 +5,12 @@
 // unit ids never fill the 32-id list (FUN_00545200): the 40th killer still
 // counts.
 
+#include <act1/den.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

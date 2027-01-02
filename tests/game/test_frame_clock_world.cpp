@@ -20,6 +20,8 @@
 #include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -34,7 +36,6 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace fs = std::filesystem;

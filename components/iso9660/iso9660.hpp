@@ -13,7 +13,6 @@
 //     sector boundary, padding (len=0) skips to the next sector.
 
 #pragma once
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

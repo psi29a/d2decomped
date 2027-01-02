@@ -15,6 +15,8 @@
 #include <rules.hpp>
 #include <tome_count.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

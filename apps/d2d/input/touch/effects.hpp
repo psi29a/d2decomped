@@ -4,6 +4,7 @@
 #include "input/touch/input.hpp"
 
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <cstddef>
 #include <cstdint>

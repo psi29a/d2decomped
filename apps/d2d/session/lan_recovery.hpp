@@ -2,10 +2,12 @@
 #pragma once
 
 #include <lan.hpp>
+#include <quest.hpp>
 #include <quest_log_send.hpp>
-#include <quests.hpp>
 #include <replication.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cstddef>

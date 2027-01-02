@@ -13,7 +13,7 @@ Traced 2026-12-17 with tools/emu/q14_send_tomb_level_info.py. 126 bytes, one cal
 | 0059d6e0..ec | `MOV EAX,[ESI+0xc0]` / `PUSH EAX` / `CALL 0x61aeb0` | the tomb level id: [game+0xc0] -> dungeon +0x48 -> act +0x94 (drlg.md:1677 "Act 2's layout") |
 | 0059d6f0 | `MOV word [EBP-0x11],AX` | a zero id leaves the payload word 0 |
 | 0059d6f6..f9 | `LEA ECX,[EAX-0x42]` / `MOV word [EBP-0x11],CX` | otherwise the payload is the id minus 0x42, kFirstTalRashasTomb (level_ids.hpp:80), truncated to a word |
-| 0059d6fd..700 | `MOV EDX,[EBX+0x18]` / `MOV [EDX+0x34],EAX` | the id is cached at record data +0x34 — SevenTombsQuest's true_tomb (quests.hpp:573) |
+| 0059d6fd..700 | `MOV EDX,[EBX+0x18]` / `MOV [EDX+0x34],EAX` | the id is cached at record data +0x34 — SevenTombsQuest's true_tomb (act2/seven_tombs.hpp) |
 | 0059d703..08 | `LEA EDX,[EBP-0x14]` / `CALL 0x53d7e0` | scmd_copy_15 queues the fifteen bytes of the frame (ECX the stream, plain RET) |
 | 0059d70d..1d | canary check, `POP EBX/ESI/EDI`, `RET` | EAX is whatever scmd_copy_15 leaves; no stack arguments |
 
@@ -27,7 +27,7 @@ pointer or a zero answer sends type 0xd with a zero payload word and caches
 nothing. The only caller is the scroll-read dispatcher FUN_00544840 at
 0x5448a2, reached when the read item's code is 'trs '; 'bkd' goes to FUN_00593cb0
 instead (quests-act1.md:348). d2d has no port of this sender; it ports the true_tomb
-slot (components/rules/quests/quests.hpp:573) and computes it at the act join
+slot (components/rules/quests/act2/seven_tombs.hpp) and computes it at the act join
 (components/game/world/quests/act2.cpp:51), and commands.cpp keeps the 'bkd'
 branch only.
 

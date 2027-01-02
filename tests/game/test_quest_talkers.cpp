@@ -8,6 +8,12 @@
 // Each listed talker is sent S->C 0x62 (FUN_0053d6d0: ev::OpenUI::shut), and for Cain and the frozen Anya the
 // callback's 0x5d after it (FUN_00592880 / FUN_00589070: ev::OpenUI::unclickable); a player not listed, nothing.
 
+#include <act1/cain.hpp>
+#include <act2/arcane.hpp>
+#include <act2/opening.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act5/prison.hpp>
+#include <act5/shared.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
@@ -17,9 +23,9 @@
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <npc_talkers.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cassert>
 #include <cstdio>

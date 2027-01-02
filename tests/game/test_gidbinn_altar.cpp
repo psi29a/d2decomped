@@ -5,12 +5,12 @@
 // a player who handed the Gidbinn in (bit 6) can use it again while bits 7
 // and 8 are clear. Its InitFn 25 (0x5b9af7) puts it in mode 2 only with a3q3
 // shut for the game (FUN_00544410 at the join: +9 clear). No game data.
+#include <act3/blade.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <cassert>

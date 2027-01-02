@@ -7,6 +7,7 @@
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
@@ -14,6 +15,7 @@
 #include <quest_music.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cassert>
 #include <cstddef>

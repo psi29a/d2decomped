@@ -4,25 +4,17 @@
 // the client draws them (items.hpp).
 #pragma once
 
-#include "character.hpp"
 #include "gamedata.hpp"
 
+#include <d2s.hpp>
 #include <d2s_items.hpp>
-#include <rules.hpp>
-#include <skills.hpp>
 #include <wear.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cctype>
-#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>

@@ -6,12 +6,15 @@
 // one as a function).
 #pragma once
 
-#include "scenario.hpp"
 #include "world_session.hpp"
+
+#include <protocol.hpp>
+#include <state_hash.hpp>
+#include <world.hpp>
+#include <world/order.hpp>
 
 #include <cstddef>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace d2d::runner {

@@ -89,7 +89,7 @@ struct ShadowUnit {
     int target = -1, owner = -1, drain = 0, monster_id = -1;
     std::vector<int> states;
     std::array<int, 6> resist{};
-    [[nodiscard]] bool in(int state) const { return std::ranges::find(states, state) != states.end(); }
+    [[nodiscard]] bool in(int state) const;
 };
 
 // FUN_005eb650: worth chasing — a monster, not dying, MonStats not npc but

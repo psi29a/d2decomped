@@ -11,6 +11,8 @@
 #include "debug.hpp"
 #include "frontend/frontend.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/pad_snap.hpp"
+#include "input/touch/input.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
 #include "render/hit_flash.hpp"
@@ -22,16 +24,16 @@
 #include "ui.hpp"
 #include "window.hpp"
 
+#include <ai/fine_format.hpp>
 #include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <devctl.hpp>
 #include <hire_list.hpp>
-#include <rules.hpp>
+#include <protocol.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>

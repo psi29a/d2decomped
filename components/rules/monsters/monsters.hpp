@@ -5,15 +5,12 @@
 // combat.hpp, what they drop in drops.hpp.
 #pragma once
 
-#include "level_ids.hpp"
 #include "montypes.hpp"
 #include "rules.hpp"
-#include "town_npcs.hpp"
 #include "uniques.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -22,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 

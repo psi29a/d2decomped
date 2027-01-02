@@ -4785,4 +4785,20 @@ auto Crowd::at(float x, float y, const UnitShape& mover, const UnitState* self) 
     return std::ranges::any_of(units, blocks) || std::ranges::any_of(held, [&](const auto& mark) { return *mark.second && blocks(mark.first); });
 }
 
+int anim_rate_pct(const Monster& monster, std::string_view mode, bool skill_attack_rate) {
+    const bool skill_mode = mode == "S1" || mode == "S2" || mode == "S3" || mode == "S4" || mode == "SQ";
+    if (mode == "A1" || mode == "A2" || (skill_attack_rate && skill_mode)) return std::clamp(100 + monster.attack_pct + monster.aura_rate + d2d::rules::effective_speed(monster.props.ias), 15, 175) - 100;
+    if (mode == "SC") return std::min(100 + d2d::rules::effective_speed(monster.props.fcr), 175) - 100;
+    return std::clamp(100 + monster.anim_pct, 15, 175) - 100;
+}
+
+float missile_speed(const GameData::MissileInfo& info, int level) {
+    return missile_speed(d2d::rules::missile_velocity(info.vel, info.vel_lev, level));
+}
+
+void freeze(Monster& monster, std::uint32_t until) {
+    monster.frozen_until = std::max(monster.frozen_until, until);
+    monster.stun_until = std::max(monster.stun_until, until);
+}
+
 }  // namespace d2d::game

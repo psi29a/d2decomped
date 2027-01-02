@@ -6,14 +6,14 @@
 // her second think: the first (2 frames after her room comes up) only homes
 // her and stands 20 frames (FUN_005e6800). With the waypoint, or out of
 // act 5, it stays shut. No game data.
+#include <act5/betrayal.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <cassert>

@@ -20,6 +20,7 @@
 #include <number_text.hpp>
 #include <palette.hpp>
 #include <wear.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

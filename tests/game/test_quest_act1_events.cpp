@@ -7,14 +7,18 @@
 // FUN_00591ac0 (the malus stand), FUN_00591960, FUN_00591790, FUN_00594e70
 // (the Moldy Tome) and FUN_00592580's spare scroll. No game data.
 //   test_quest_act1_events CASES   d2d's answers, to diff with the oracle's
+#include <act1/andariel.hpp>
+#include <act1/cain.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
 #include <d2s_items.hpp>
 #include <level.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
 #include <protocol.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <world.hpp>
 
 #include <algorithm>

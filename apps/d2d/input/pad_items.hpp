@@ -7,6 +7,8 @@
 #include "input/pad_glyph.hpp"
 #include "input/pad_snap.hpp"
 
+#include <protocol.hpp>
+
 #include <array>
 #include <cstdint>
 #include <optional>

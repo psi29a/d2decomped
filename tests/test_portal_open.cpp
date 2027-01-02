@@ -17,6 +17,7 @@
 #include <level.hpp>
 #include <npc.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

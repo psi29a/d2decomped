@@ -23,12 +23,14 @@
 #include "world.hpp"
 
 #include <rules.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace d2d::game {

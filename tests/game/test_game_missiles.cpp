@@ -5,6 +5,7 @@
 // Charged Strike's bolts, the ammo a shot takes, and what monsters cast
 // beside them (Baal's tentacles).
 
+#include <act1/cain.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>

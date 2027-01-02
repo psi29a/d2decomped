@@ -4,8 +4,10 @@
 // (FUN_0059bbc0) against game.exe's own (tools/emu/quest_act2_balloons.py).
 // No game data.
 //   test_quest_act2_balloons CASES   d2d's answers, to diff with the oracle's
+#include <act2/arcane.hpp>
+#include <act2/summoner.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
-#include <quests.hpp>
 
 #include <cstdio>
 #include <exception>

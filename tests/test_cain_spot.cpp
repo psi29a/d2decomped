@@ -2,7 +2,8 @@
 // test-links: rules
 // Tristram Cain's AI notes his spot once for the quest record (FUN_005e77a0 -> FUN_005944b0: +0x9c / +0xa0, flag +0x67);
 // a first think with it noted already takes FUN_005944f0 (camp Cain due) and leaves the spot as it was.
-#include <quests.hpp>
+
+#include <act1/cain.hpp>
 
 #include <cassert>
 #include <cstdio>

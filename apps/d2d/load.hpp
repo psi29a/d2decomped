@@ -8,7 +8,9 @@
 #include <cof.hpp>
 #include <compcode.hpp>
 #include <d2s.hpp>
+#include <fs.hpp>
 #include <mpq.hpp>
+#include <rules.hpp>
 
 #include <array>
 #include <cstddef>
@@ -16,6 +18,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>

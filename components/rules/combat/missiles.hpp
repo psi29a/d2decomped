@@ -5,9 +5,7 @@
 // tools/emu/missiles.py runs game.exe's own flights against this.
 #pragma once
 
-#include "monsters.hpp"
 #include "rules.hpp"
-#include "weather.hpp"
 
 #include <algorithm>
 #include <array>
@@ -17,6 +15,7 @@
 #include <cstdlib>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 

@@ -15,11 +15,8 @@
 #include "tile_pick.hpp"
 #include "units.hpp"
 
-#include <ds1.hpp>
-#include <level_ids.hpp>
 #include <rules.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -152,26 +149,7 @@ inline constexpr std::array<DoorRow, 34> kDoorRows = { { { 7, 0, 1, 14, 2, 5, 0 
 // bubble-sorted so a room wholly left of or above the one before it moves
 // ahead; then each close room of the levels next door (those past `own`),
 // appended and the list sorted again (FUN_0066be80, FUN_0066bda0).
-inline std::vector<std::size_t> near_rooms(const std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own) {
-    const auto& room = rooms[self];
-    std::vector<std::size_t> close_rooms;
-    auto close = [&](const BuiltRoom& other) {
-        const int gap_x = room.x < other.x ? other.x - room.width - room.x : room.x - other.width - other.x;
-        const int gap_y = room.y < other.y ? other.y - room.height - room.y : room.y - other.height - other.y;
-        return gap_x < 6 && gap_y < 6;
-    };
-    auto sort = [&] {
-        for (std::size_t k = close_rooms.size() ? close_rooms.size() - 1 : 0; k > 0; --k)
-            for (std::size_t i = 0; i + 1 < close_rooms.size(); ++i) {
-                const auto &first = rooms[close_rooms[i]], &second = rooms[close_rooms[i + 1]];
-                if (second.x + second.width <= first.x || second.y + second.height <= first.y) std::swap(close_rooms[i], close_rooms[i + 1]);
-            }
-    };
-    for (std::size_t i = 0; i < own; ++i) if (close(rooms[i])) close_rooms.push_back(i);
-    sort();
-    for (std::size_t i = own; i < rooms.size(); ++i) if (close(rooms[i])) { close_rooms.push_back(i); sort(); }
-    return close_rooms;
-}
+std::vector<std::size_t> near_rooms(const std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own);
 
 inline constexpr int kDx[4] = { 1, 0, -1, 0 }, kDy[4] = { 0, 1, 0, -1 };                        // 0x6eee14
 inline constexpr int kRow[20] = { -1, 0, 1, 2, 2, 0, 1, 3, 0, 1, 0, 1, 4, -1, 4, 0, 0, 0, 0, 0 };  // 0x6eeea0
@@ -189,130 +167,21 @@ inline constexpr int kMask[6][5] = { { -1, 0, 0, -1, 0 }, { 23, 0, 5, 21, 17 }, 
 // one area of id 1. Then FUN_0066d040 joins the room's areas to its near
 // rooms' up already (index < own: the level's own), merge_areas below.
 inline void merge_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own);
-inline void logic_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own, const std::vector<std::size_t>& nearby,
-                        const std::vector<std::uint32_t>& orients, const std::vector<std::uint32_t>& floors, std::uint32_t& next_label, bool merge = true) {
-    auto& room = rooms[self];
-    const int width = room.width + 1, height = room.height + 1;
-    std::vector<std::uint32_t> labels(std::size_t(width * height));
-    std::vector<char> walls(std::size_t(width * height));
-    auto blocks = [](const PlacedTile& tile) {                                                         // FUN_0066db20 flags
-        const bool hidden = (tile.word & 0x20000000u) || (tile.file && tile.index >= 0 && (tile.file->tiles[std::size_t(tile.index)].material & 4));
-        return tile.layer == 0 && tile.orient != 13 && tile.orient != 15 && ((tile.word >> 18) & 3) == 0 && !hidden;
-    };
-    auto mark = [&](const PlacedTile& tile) {
-        if (tile.x >= room.x && tile.y >= room.y && tile.x <= room.x + room.width && tile.y <= room.y + room.height && blocks(tile))   // FUN_0066b9d0
-            walls[std::size_t((tile.y - room.y) * width + tile.x - room.x)] = 1;
-    };
-    for (const auto& tile : room.tiles) mark(tile);
-    for (const auto other : nearby) {
-        if (other == self || !rooms[other].upper) continue;
-        for (const auto& chain : rooms[other].chains)
-            if (!chain.floor)
-                for (int i = chain.head; i != -1; i = rooms[other].tiles[std::size_t(i)].next) mark(rooms[other].tiles[std::size_t(i)]);
-    }
-    std::uint32_t label = 0;
-    auto flood = [&](auto&& again, int x, int y, int dir) -> void {                                 // FUN_0066c3d0
-        for (;;) {
-            if (x < 0 || y < 0 || x >= width || y >= height) return;                                 // FUN_0066b9d0
-            const auto cell = std::size_t(y * width + x);
-            if (labels[cell] & 0x10000000u) return;
-            if (!walls[cell]) {
-                labels[cell] = label;
-                for (int step = 0; step < 4; ++step) again(again, x + kDx[step], y + kDy[step], step);
-                return;
-            }
-            const auto orient = orients.empty() ? 0u : orients[cell] & 0xff;                       // FUN_0067c480
-            const int mask = kMask[(orient < 20 ? kRow[orient] : -1) + 1][dir + 1];
-            if (mask & 1) labels[cell] = label;
-            if ((mask & 2) && dir != 2) again(again, x + 1, y, 0);
-            if ((mask & 4) && dir != 3) again(again, x, y + 1, 1);
-            if ((mask & 8) && dir != 0) again(again, x - 1, y, 2);
-            if ((mask & 0x10) && dir != 1) again(again, x, y - 1, 3);
-            if (!(mask & 0x20)) return;
-            ++x; ++y; dir = -1;
-        }
-    };
-    const std::uint32_t first_label = next_label ? next_label : 1;
-    std::uint32_t count = first_label;
-    for (int y = 0; y < height; ++y)                                                                     // FUN_0066c580
-        for (int x = 0; x < width; ++x) {
-            const auto cell = std::size_t(y * width + x);
-            if (labels[cell] & 0x10000000u) continue;
-            label = (++count & 0xfffffffu) | 0x10000000u;
-            if ((floors[cell] & 0x1e0ff00u) == 0x1e00000u || (floors[cell] & 0x80000000u)) label |= 0x20000000u;
-            flood(flood, x, y, -1);
-        }
-    std::vector<char> claimed(std::size_t(width * height));                                                  // FUN_0066ca50
-    for (int y = 0; y < height; ++y)
-        for (int x = 0; x < width; ++x) {
-            if (claimed[std::size_t(y * width + x)]) continue;
-            const auto value = labels[std::size_t(y * width + x)], id = value & 0xfffffffu;
-            auto same = [&](int cell_x, int cell_y) { return !claimed[std::size_t(cell_y * width + cell_x)] && (labels[std::size_t(cell_y * width + cell_x)] & 0xfffffffu) == id; };
-            int right = x + 1;
-            while (right < width && same(right, y)) ++right;
-            int bottom = y + 1;
-            for (; bottom < height; ++bottom) {
-                bool row = true;
-                for (int cx = x; cx < right && row; ++cx) row = same(cx, bottom);
-                if (!row) break;
-            }
-            for (int cy = y; cy < bottom; ++cy)
-                for (int cx = x; cx < right; ++cx) claimed[std::size_t(cy * width + cx)] = 1;
-            Area area{ room.x + x, room.y + y, std::min(room.x + right, room.x + room.width), std::min(room.y + bottom, room.y + room.height), id, (value & 0x20000000u) != 0,
-                       room.x + x, room.y + y, room.x + right, room.y + bottom };
-            if (area.left >= room.x + room.width || area.top >= room.y + room.height) area.left = area.top = area.right = area.bottom = 0;
-            room.areas.insert(room.areas.begin(), area);
-        }
-    next_label = first_label + (count - first_label) + 1;                                                 // +0x1dc += labels made + 1
-    if (merge) merge_areas(rooms, self, own);
-}
+void logic_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own, const std::vector<std::size_t>& nearby,
+                        const std::vector<std::uint32_t>& orients, const std::vector<std::uint32_t>& floors, std::uint32_t& next_label, bool merge = true);
 
 // FUN_0066ceb0's record at cell (x, y) of an up room (on its rect, edges
 // included): a Logicals room's from its grid, else the whole room's (id 1).
-inline const Area* area_cell(const BuiltRoom& room, int x, int y) {
-    static constexpr Area kWhole{ 0, 0, 0, 0, 1, false };
-    if (room.areas.empty()) return &kWhole;
-    for (const auto& area : room.areas)
-        if (x >= area.full_left && y >= area.full_top && x < area.full_right && y < area.full_bottom) return &area;
-    return nullptr;
-}
+const Area* area_cell(const BuiltRoom& room, int x, int y);
 // FUN_0066c770: every area of `room` with id `from` takes `into`; if any did,
 // so do its near rooms of the level (a room without Logicals has none).
-inline void rename_areas(std::vector<BuiltRoom>& rooms, std::size_t room_index, std::size_t own, std::uint32_t from, std::uint32_t into) {
-    auto& room = rooms[room_index];
-    if (!room.upper || room.areas.empty()) return;
-    bool renamed = false;
-    for (auto& area : room.areas)
-        if (area.id == from) { area.id = into; renamed = true; }
-    if (!renamed) return;
-    for (const auto other : near_rooms(rooms, room_index, own))
-        if (other != room_index && other < own) rename_areas(rooms, other, own, from, into);
-}
+void rename_areas(std::vector<BuiltRoom>& rooms, std::size_t room_index, std::size_t own, std::uint32_t from, std::uint32_t into);
 // FUN_0066d040: for each near room of the level up already and touching
 // (FUN_0066b860 gap 1), each cell of this room's border (FUN_0066cf60, the
 // top and bottom rows, then the left and right columns, edges included)
 // that lies on that room too: two ids, both set, differing, alike in skip
 // -> this room's id becomes the other's (rename_areas).
-inline void merge_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own) {
-    auto join = [&](std::size_t other, int x, int y) {
-        const auto& there = rooms[other];
-        if (x < there.x || y < there.y || x > there.x + there.width || y > there.y + there.height) return;   // FUN_0066b9d0
-        const Area* theirs = area_cell(there, x, y);
-        const Area* ours = area_cell(rooms[self], x, y);
-        if (!theirs || !ours || !theirs->id || !ours->id || theirs->id == ours->id || theirs->skip != ours->skip) return;
-        rename_areas(rooms, self, own, ours->id, theirs->id);
-    };
-    const auto& room = rooms[self];
-    for (const auto other : near_rooms(rooms, self, own)) {
-        const auto& there = rooms[other];
-        if (other == self || other >= own || !there.upper) continue;
-        const int gap_x = room.x < there.x ? there.x - room.width - room.x : room.x - there.width - there.x;
-        const int gap_y = room.y < there.y ? there.y - room.height - room.y : room.y - there.height - there.y;
-        if (gap_x >= 1 || gap_y >= 1) continue;
-        for (int x = room.x; x <= room.x + room.width; ++x) { join(other, x, room.y); join(other, x, room.y + room.height); }
-        for (int y = room.y; y <= room.y + room.height; ++y) { join(other, room.x, y); join(other, room.x + room.width, y); }
-    }
-}
+void merge_areas(std::vector<BuiltRoom>& rooms, std::size_t self, std::size_t own);
 
 }  // namespace room_tiles_detail
 

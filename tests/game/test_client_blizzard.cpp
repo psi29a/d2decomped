@@ -23,6 +23,7 @@
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

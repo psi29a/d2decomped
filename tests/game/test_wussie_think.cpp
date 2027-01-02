@@ -6,13 +6,13 @@
 // the seed. Needs the MPQs (D2_MPQ_DIR, the 1.14d ones with
 // D2_PATCH_INSTALLER) for its MonStats row; skips without.
 
+#include <act5/rescue.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 
 #include <array>

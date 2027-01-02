@@ -43,16 +43,53 @@ add_library(rules STATIC
     items/stack_qol.cpp
     items/tome_count.cpp
     items/vendor.cpp
+    items/wear.cpp
     monsters/disguise.cpp
     monsters/mon_equip.cpp
     monsters/monsters.cpp
+    monsters/montypes.cpp
     monsters/uniques.cpp
+    quests/act1/andariel.cpp
+    quests/act1/burial_grounds.cpp
+    quests/act1/cain.cpp
+    quests/act1/chain.cpp
+    quests/act1/den.cpp
+    quests/act1/tools.cpp
+    quests/act1/tower.cpp
+    quests/act2/arcane.cpp
+    quests/act2/chain.cpp
+    quests/act2/horadric_staff.cpp
+    quests/act2/opening.cpp
+    quests/act2/palace_spots.cpp
+    quests/act2/radament.cpp
+    quests/act2/seven_tombs.cpp
+    quests/act2/summoner.cpp
+    quests/act2/tainted_sun.cpp
+    quests/act3/blackened_temple.cpp
+    quests/act3/blade.cpp
+    quests/act3/golden_bird.cpp
+    quests/act3/guardian.cpp
+    quests/act3/hratli.cpp
+    quests/act3/khalim.cpp
+    quests/act3/lam_esen.cpp
+    quests/act4/hadriel.cpp
+    quests/act4/hellforge.cpp
+    quests/act4/izual.cpp
+    quests/act4/opening.cpp
+    quests/act4/shared.cpp
+    quests/act4/terror.cpp
+    quests/act5/betrayal.cpp
+    quests/act5/eve.cpp
+    quests/act5/opening.cpp
+    quests/act5/prison.cpp
+    quests/act5/rescue.cpp
+    quests/act5/rite.cpp
+    quests/act5/shared.cpp
+    quests/act5/siege.cpp
     quests/cairn_effect.cpp
+    quests/quest.cpp
+    quests/quest_log.cpp
     quests/quest_music.cpp
-    quests/quests.cpp
-    quests/quests_act3.cpp
-    quests/quests_act4.cpp
-    quests/quests_act5.cpp
     quests/stone_scroll.cpp
     quests/town_intros.cpp
     rules.cpp

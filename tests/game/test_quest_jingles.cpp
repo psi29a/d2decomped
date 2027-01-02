@@ -9,6 +9,10 @@
 // (FUN_0065a620 over FUN_00619790's list); none on making the staff. The staff's
 // S->C 0x89 {3} itself goes to every player (ev::UniqueEvent, its light show).
 
+#include <act2/seven_tombs.hpp>
+#include <act3/khalim.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -20,12 +24,12 @@
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
+#include <protocol.hpp>
 #include <quest_music.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>
@@ -133,13 +137,13 @@ int main() try {
         give(first, "hst", false);
         world.operate(orifice, now_ms);
         assert(std::ranges::any_of(first.events, [&](const Event& event) { const auto* opened = std::get_if<ev::ServiceResult>(&event); return opened && opened->kind == 0 && opened->npc == orifice; }));
-        world.object_item({ orifice, 77, true }, now_ms);         // not on the cursor: kind 4, nothing taken
+        world.object_item(cmd::ObjectItem{ orifice, 77, true }, now_ms);         // not on the cursor: kind 4, nothing taken
         assert(heard(first, "music_quest_horadric") == 0);
         auto staff = std::ranges::find(first.character.items, std::string("hst"), &d2d::d2s::Item::code);
         staff->id = 77;
         first.held = *staff;
         first.character.items.erase(staff);
-        world.object_item({ orifice, 77, true }, now_ms + 40);
+        world.object_item(cmd::ObjectItem{ orifice, 77, true }, now_ms + 40);
     };
     place_staff(1000);
     assert(!first.held && heard(first, "music_quest_horadric") == 1 && heard(second, "music_quest_horadric") == 0);

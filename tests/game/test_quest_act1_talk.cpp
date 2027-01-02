@@ -6,10 +6,15 @@
 // FUN_005952c0, FUN_005967f0, FUN_00591d30, FUN_00591e40 and FUN_00595240.
 // No game data.
 //   test_quest_act1_talk CASES   d2d's answers, to diff with the oracle's
+#include <act1/andariel.hpp>
+#include <act1/cain.hpp>
+#include <act1/chain.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
 #include <d2s_items.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <world.hpp>
 
 #include <cstddef>

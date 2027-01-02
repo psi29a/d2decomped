@@ -2,11 +2,30 @@
 // test-links: rules
 // The Den of Evil through a game: Akara gives it, the Den's cleared, she
 // rewards once; a later game picks the state up from the flags.
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/chain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/opening.hpp>
+#include <act2/palace_spots.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act5/rescue.hpp>
+#include <act5/rite.hpp>
+#include <act5/shared.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 
 #include <algorithm>
 #include <array>
@@ -678,7 +697,7 @@ int main() try {
     // Rescue on Mount Arreat's count (FUN_00588c50): five a cage not up, and the made neither freed nor dead.
     RescueQuest soldiers;
     assert(soldiers.left() == 15);
-    soldiers.cages[0].up = true;
+    soldiers.cages[0].raised = true;
     for (int which = 0; which < RescueQuest::kPerCage; ++which) soldiers.prisoner_made(0, which, 100 + which);
     soldiers.freed = 2; soldiers.dead = 1;
     assert(soldiers.left() == 10 + 2);

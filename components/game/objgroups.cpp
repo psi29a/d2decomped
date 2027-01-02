@@ -11,6 +11,8 @@
 #include "gamedata.hpp"
 #include "level.hpp"
 #include "spawning.hpp"
+#include <act2/palace_spots.hpp>
+#include <act5/markers.hpp>
 #include <drlg.hpp>
 #include <drops.hpp>
 #include <level_builder.hpp>
@@ -21,8 +23,7 @@
 #include <montypes.hpp>
 #include <object_ids.hpp>
 #include <outdoor_data.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <txt.hpp>

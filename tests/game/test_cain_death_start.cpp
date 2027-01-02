@@ -6,13 +6,13 @@
 // idle's NU keeps it. tools/emu/cain_death_start.py runs that chain in game.exe and --dump writes
 // the facing (tests/cain_death_start_cases.inc), replayed here against World::cain_step.
 
+#include <act1/cain.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <npc.hpp>
-#include <quests.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

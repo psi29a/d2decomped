@@ -11,6 +11,7 @@
 #include <d2s_items.hpp>
 #include <held_cell.hpp>
 #include <item_gen.hpp>
+#include <protocol.hpp>
 #include <wear.hpp>
 
 #include <algorithm>

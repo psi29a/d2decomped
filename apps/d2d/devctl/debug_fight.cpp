@@ -4,6 +4,23 @@
 
 #include "debug.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
+#include <act5/rite.hpp>
+#include <act5/siege.hpp>
+#include <ai/fine_format.hpp>
 #include <d2s_items.hpp>
 #include <uniques.hpp>
 

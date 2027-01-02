@@ -6,12 +6,13 @@
 // local co-op is one party, so the second player, who killed none, gets bits
 // 13 and 1 too, not bit 14. A player already done is left alone.
 
+#include <act1/den.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

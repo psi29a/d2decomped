@@ -12,7 +12,33 @@
 #include "level.hpp"
 #include "log.hpp"
 #include "spawning.hpp"
+#include "world/quest_records.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/opening.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act3/blackened_temple.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/eve.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
 #include <ambient_dip.hpp>
 #include <cube.hpp>
 #include <d2s.hpp>
@@ -24,17 +50,16 @@
 #include <monster_ids.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
+#include <quest_log.hpp>
 #include <quest_music.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <sound_ids.hpp>
 #include <town_intros.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>
@@ -810,7 +835,7 @@ auto World::item_event(std::string_view code, std::uint32_t now_ms, bool corpse)
         // branch matrix chooses the packet state. FUN_005b81c0 resolves only
         // this event player's client, so the news belongs on the actor alone.
         using Khalim = d2d::rules::KhalimQuest;
-        if (const auto state = khalim.pickup_log_state(bits, code, khalim_parts())) actor->events.push_back(ev::QuestNews{ Khalim::kQuest, *state });
+        if (const auto state = khalim.pickup_log_state(bits, code, khalim_parts(*this))) actor->events.push_back(ev::QuestNews{ Khalim::kQuest, *state });
     }
 
 // S->C 0x52's states (FUN_00546040): each record's +0xe8 or FUN_00543f90, no act test, 0 for a record whose own
@@ -847,10 +872,14 @@ auto World::give_item(std::string_view code, std::uint32_t now_ms, int ilvl, int
         }
     }
 
-auto World::khalim_parts() const -> d2d::rules::KhalimQuest::Parts {
-        using K = d2d::rules::KhalimQuest;
-        return { carries(K::kEyeCode), carries(K::kBrainCode), carries(K::kHeartCode), carries(K::kFlailCode), carries(K::kWillCode) };
-    }
+auto khalim_parts(const World& world) -> d2d::rules::KhalimQuest::Parts {
+    using K = d2d::rules::KhalimQuest;
+    return { world.carries(K::kEyeCode), world.carries(K::kBrainCode), world.carries(K::kHeartCode), world.carries(K::kFlailCode), world.carries(K::kWillCode) };
+}
+
+auto staff_items(const World& world) -> d2d::rules::HoradricStaffQuest::Items {
+    return { world.carries("tr1"), world.carries("msf"), world.carries("box"), world.carries("vip"), world.carries("hst") };
+}
 
 // FUN_00544160: a quest item taken from the player, the cursor's first.
 // FUN_00538680: act `act` (0-based) open, the save's progression at
@@ -936,7 +965,7 @@ auto World::music_cue_near(std::string_view sound, float x, float y) -> void {
 auto World::join_more() -> void {
         if (hosted_quests) return;
         tools.join_more(carries("hdm"));          // a1q3 LAB_005919d0 (a1q4's FUN_00592b90: CainQuest)
-        staff.count(staff_items());                         // a2q2 FUN_0059e970
+        staff.count(staff_items(*this));                         // a2q2 FUN_0059e970
         d2d::rules::SevenTombsQuest::join_more(quests());   // a2q6 LAB_0059d4d0
         lam_esen.join_more(carries(d2d::rules::LamEsenQuest::kTome));   // a3q1 LAB_005b7bc0 (a3q3 / a3q4's: BladeQuest, GoldenBirdQuest)
         using Bird = d2d::rules::GoldenBirdQuest;

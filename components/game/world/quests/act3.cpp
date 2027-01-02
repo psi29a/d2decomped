@@ -8,24 +8,35 @@
 #include "log.hpp"
 #include "npc.hpp"
 #include "world.hpp"
+#include "world/quest_records.hpp"
+
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/hratli.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
+#include <d2s_items.hpp>
+#include <hire.hpp>
+#include <monster_ids.hpp>
+#include <object_ids.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
+#include <rules.hpp>
+#include <shrines.hpp>
+#include <town_intros.hpp>
+#include <uniques.hpp>
+#include <world/events.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <d2s_items.hpp>
 #include <format>
-#include <hire.hpp>
 #include <iterator>
-#include <monster_ids.hpp>
-#include <object_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <rules.hpp>
-#include <shrines.hpp>
-#include <town_intros.hpp>
 #include <tuple>
-#include <uniques.hpp>
 #include <utility>
 #include <vector>
 
@@ -45,7 +56,7 @@ void chain_onward(World& world) {
 auto World::act3_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const -> void {
         log[d2d::rules::GoldenBirdQuest::kQuest] = std::uint8_t(golden_bird.log_state(bits, carries(d2d::rules::GoldenBirdQuest::kFigurine), carries(d2d::rules::GoldenBirdQuest::kBird), !fight.remote_monsters));
         log[d2d::rules::BladeQuest::kQuest] = std::uint8_t(blade.log_state(bits, carries(d2d::rules::BladeQuest::kGidbinn)));
-        log[d2d::rules::KhalimQuest::kQuest] = std::uint8_t(khalim.log_state(bits, khalim_parts(), temple.orb_broken));
+        log[d2d::rules::KhalimQuest::kQuest] = std::uint8_t(khalim.log_state(bits, khalim_parts(*this), temple.orb_broken));
         log[d2d::rules::BlackenedTempleQuest::kQuest] = std::uint8_t(temple.log_state(bits));
         log[d2d::rules::GuardianQuest::kQuest] = std::uint8_t(guardian.log_state(bits));
         const bool party_tome = std::ranges::any_of(players, [&](const auto& player) { return same_party(*actor, *player) && carries(*player, d2d::rules::LamEsenQuest::kTome); })
@@ -63,7 +74,7 @@ auto World::act3_join() -> void {
         lam_esen = {};
         lam_esen.join(quests(), game_bits, carries(d2d::rules::LamEsenQuest::kTome), actor->id);
         khalim = {};
-        khalim.join(quests(), khalim_parts());
+        khalim.join(quests(), khalim_parts(*this));
         temple = {};
         temple.join(quests(), game_bits);
         guardian = {};
@@ -93,7 +104,7 @@ auto World::act3_enter(const Level& from, const Level& into) -> void {
 auto World::act3_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> void {
         std::ranges::copy(d2d::rules::HratliGreeting::talk(quests(), hc_idx, actor->character.header.cls), std::back_inserter(out));
         std::ranges::copy(lam_esen.talk(quests(), hc_idx, carries(d2d::rules::LamEsenQuest::kTome), actor->id), std::back_inserter(out));
-        std::ranges::copy(khalim.talk(quests(), hc_idx, khalim_parts(), !temple.orb_broken), std::back_inserter(out));
+        std::ranges::copy(khalim.talk(quests(), hc_idx, khalim_parts(*this), !temple.orb_broken), std::back_inserter(out));
         std::ranges::copy(temple.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(guardian.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(blade.talk(quests(), hc_idx, carries(d2d::rules::BladeQuest::kGidbinn), actor->id), std::back_inserter(out));
@@ -197,7 +208,7 @@ auto World::act3_alert(int hc_idx) -> bool {
         return d2d::rules::TownIntros::alert(quests(), town_intros(), hc_idx)
             || d2d::rules::HratliGreeting::alert(quests(), hc_idx)
             || lam_esen.alert(quests(), hc_idx, carries(d2d::rules::LamEsenQuest::kTome))
-            || khalim.alert(quests(), hc_idx, khalim_parts(), !temple.orb_broken)
+            || khalim.alert(quests(), hc_idx, khalim_parts(*this), !temple.orb_broken)
             || temple.alert(quests(), hc_idx)
             || guardian.alert(quests(), hc_idx)
             || blade.alert(quests(), hc_idx, carries(d2d::rules::BladeQuest::kGidbinn))

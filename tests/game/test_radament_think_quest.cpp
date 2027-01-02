@@ -6,6 +6,8 @@
 // pending, and sends ev::QuestNews{9, 2} once without triggering Izual's
 // act4_update or advancing outside Sewers Level 3 / in hosted games.
 
+#include <act2/radament.hpp>
+#include <act4/izual.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <d2s_items.hpp>
@@ -15,9 +17,10 @@
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <montypes.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <array>
 #include <cassert>

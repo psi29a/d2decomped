@@ -4,24 +4,12 @@
 // the excel-derived Tables (filled by d2d's loader, or by hand in tests).
 #pragma once
 
-#include "monster_ids.hpp"
-
-#include <d2s.hpp>
 #include <d2s_items.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cctype>
-#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <functional>
-#include <map>
-#include <optional>
 #include <span>
 #include <string>
-#include <string_view>
-#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>

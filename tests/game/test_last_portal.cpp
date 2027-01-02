@@ -5,14 +5,14 @@
 // player busy (FUN_00535060: an item in the hand) gets neither. A co-op partner's ending is theirs;
 // a LAN joiner's is left for the host to send (test_lan). Act 4's Tyrael's portal sends cinematic 5 likewise. Made-up rows (test_data.hpp).
 
+#include <act4/terror.hpp>
+#include <act5/eve.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

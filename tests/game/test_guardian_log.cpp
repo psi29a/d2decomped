@@ -4,13 +4,15 @@
 // talk's close log 2 (LAB_005bc370, armed when it opens; 0x5bc39e), into the Durance 1 log 3 (0x5bc4e2),
 // into its level 3 log 4 (0x5bc53b); out of the docks log 2 (flag 0, 0x5bc450) and the report's 0xd (flag 0,
 // 0x5bc6b1) send nothing. The marks (LAB_005bc020) set bits 2 .. 9. No game data.
+#include <act3/guardian.hpp>
+#include <act3/lam_esen.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

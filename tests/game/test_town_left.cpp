@@ -10,7 +10,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <vendor.hpp>
 #include <world.hpp>

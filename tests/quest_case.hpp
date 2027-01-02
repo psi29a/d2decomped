@@ -5,7 +5,7 @@
 #pragma once
 
 #include <log.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 
 #include <cstddef>
 #include <cstdio>

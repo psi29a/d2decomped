@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The World (world.hpp): objects: operating them, doors, explosions and traps. The rest is in
 // this directory.
+#include "quest_records.hpp"
 #include "world.hpp"
 
 #include "ai.hpp"
@@ -13,6 +14,17 @@
 #include "level.hpp"
 #include "log.hpp"
 
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
+#include <act5/eve.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
@@ -21,10 +33,8 @@
 #include <monsters.hpp>
 #include <object_ids.hpp>
 #include <protocol.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
@@ -32,6 +42,7 @@
 #include <uniques.hpp>
 #include <units.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>
@@ -341,7 +352,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             to_mode(object.op_frames ? 1 : 2);
             if (hosted_quests) return;
             each_player([&](Player&) {                         // a part for each player who wants one (LAB_00599700 ..)
-                if (const auto part = staff.chest(operate_id, quests(), staff_items()); !part.empty()) {
+                if (const auto part = staff.chest(operate_id, quests(), staff_items(*this)); !part.empty()) {
                     if (!loot.put({ .code = part }, object.x, object.y, here, fight.spawning.game, now_ms)) return;
                     staff.dropped(part);
                     if (part == "msf") loot.ground.back().item.identified = true;

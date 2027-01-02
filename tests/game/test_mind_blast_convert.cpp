@@ -13,6 +13,7 @@
 #include <character_store.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level_ids.hpp>

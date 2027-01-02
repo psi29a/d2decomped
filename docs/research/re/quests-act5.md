@@ -4,7 +4,7 @@ Conventions, flag helpers and the record layout are in `quests.md` /
 `quests-act1.md` (callbacks: +0xa0 messages, +0xa8 talk closes, +0xac level
 change (param[5] old level, [6] new), +0xc0 a bound unit dies, +0xc8 leaves,
 +0xcc heard, +0xd4 joins, +0xd8, +0xe8 log, +0xec "!", +0xf0 open / chain).
-Traced 2026-10-23..24 from the decompile; ported in `rules/quests_act5.hpp`,
+Traced 2026-10-23..24 from the decompile; ported in `rules/quests/act5`,
 `game/world/quests/act5.cpp` (thinks in `game/ai/act5.cpp`: Wussie, BaalThrone,
 BaalToStairs), played by `tests/quests_d2d.py ... 5`.
 

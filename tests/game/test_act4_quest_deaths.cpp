@@ -5,14 +5,15 @@
 // FUN_005b4da0, LAB_005b4970). World::act4_kill against game.exe's answers (tools/emu/act4_quest_deaths.py,
 // which lists the case line). Made-up rows (test_data.hpp): no game data.
 
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

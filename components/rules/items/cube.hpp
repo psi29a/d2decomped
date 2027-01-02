@@ -6,18 +6,12 @@
 // makes (FUN_00565ab0).
 #pragma once
 
-#include "drops.hpp"
-#include "replenish.hpp"
 #include "rules.hpp"
 
 #include <d2s_items.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cctype>
-#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>

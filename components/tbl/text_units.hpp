@@ -41,34 +41,13 @@ constexpr void for_each_unit(std::string_view text, Visit&& visit) {
     }
 }
 
-inline std::u16string text_units(std::string_view text) {
-    std::u16string units;
-    units.reserve(text.size());
-    for_each_unit(text, [&](char16_t unit) { units.push_back(unit); });
-    return units;
-}
+std::u16string text_units(std::string_view text);
 
 // One unit as game.exe writes it (FUN_00526190, its table at 0x7309b8): one
 // byte under 0x80, two under 0x800, else three (tools/emu/utf8_encode.py).
-inline void append_unit(std::string& text, char16_t unit) {
-    if (unit < 0x80) {
-        text.push_back(char(unit));
-    } else if (unit < 0x800) {
-        text.push_back(char(0xc0 | unit >> 6));
-        text.push_back(char(0x80 | (unit & 0x3f)));
-    } else {
-        text.push_back(char(0xe0 | unit >> 12));
-        text.push_back(char(0x80 | (unit >> 6 & 0x3f)));
-        text.push_back(char(0x80 | (unit & 0x3f)));
-    }
-}
+void append_unit(std::string& text, char16_t unit);
 
-inline std::string units_text(std::u16string_view units) {   // 0x5263e0
-    std::string text;
-    text.reserve(units.size());
-    for (const char16_t unit : units) append_unit(text, unit);
-    return text;
-}
+std::string units_text(std::u16string_view units);
 
 // The bytes of `text`'s first `count` units (all of it when it has fewer).
 constexpr std::string_view first_units(std::string_view text, std::size_t count) {
@@ -96,11 +75,7 @@ constexpr std::size_t unit_count(std::string_view text) {
 }
 
 // Drops `text`'s last unit (a backspace in an edit box).
-inline void pop_unit(std::string& text) {
-    std::size_t last = 0;
-    for (std::size_t offset = 0; offset < text.size(); offset += unit_at(text, offset).length) last = offset;
-    text.resize(last);
-}
+void pop_unit(std::string& text);
 
 // The colour code's lead unit (0xff, then 'c' and a digit), in d2d's text.
 inline constexpr std::string_view kColourLead = "\xc3\xbf";

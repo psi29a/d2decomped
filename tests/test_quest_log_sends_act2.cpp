@@ -4,8 +4,13 @@
 // flag-1 sites, and not at the flag-0 ones or their joins: Radament (FUN_005988b0), the Tainted Sun
 // (FUN_00599f50), the Arcane Sanctuary (FUN_0059ad50), the Summoner (FUN_0059bcb0) and the Seven Tombs
 // (FUN_0059c650). a2q2 has no FUN_00544300 site.
+#include <act2/arcane.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdio>

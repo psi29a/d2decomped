@@ -6,7 +6,8 @@
 // larzuk_marker_cases.inc): the maker once, at radius 5, in the room the spot
 // search hands out, and the record's made byte set when he's made.
 
-#include <quests_act5.hpp>
+
+#include <act5/markers.hpp>
 
 #include <cstdio>
 #include <exception>

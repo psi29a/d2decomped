@@ -5,6 +5,7 @@
 // missile cairnstones: Param1 (40) in and back, Range (300) less twice that
 // (220) held, in Stony Field (rules::cairn_dip, lighting.md).
 
+#include <act1/cain.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -13,10 +14,10 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <npc.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

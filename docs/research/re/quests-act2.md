@@ -86,7 +86,7 @@ and calls a2q4's hook:
   the quest-chain pattern in `quests.md` ("Quest-chain SequenceFilter"),
   chaining into a2q5 the Summoner (`nSequenceQuestId`).
 
-d2d: `rules::palace_spots` (quests.hpp, tests/test_quests.cpp); Lut
+d2d: `rules::palace_spots` (act2/palace_spots.hpp, tests/test_quests.cpp); Lut
 Gholein builds every candidate (`Npc::palace` 1..4) and
 `World::show_palace` shows them as the quest bits stand.
 It reads the game's flags (`World::game_bits`) and record 13's state

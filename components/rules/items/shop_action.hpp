@@ -10,7 +10,7 @@
 #include <d2s_items.hpp>
 #include <rules.hpp>
 
-#include <algorithm>
+#include <vector>
 
 namespace d2d::rules {
 

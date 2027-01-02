@@ -14,6 +14,8 @@
 #include "session/worn_frw.hpp"
 #include "ui.hpp"
 
+#include <act2/arcane.hpp>
+#include <act5/rescue.hpp>
 #include <ai/units.hpp>
 #include <client/ask.hpp>
 #include <client/missiles.hpp>
@@ -33,14 +35,15 @@
 #include <missiles.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <protocol.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>
@@ -282,7 +285,7 @@ void ClientSession::net_step_shows() {
     for (const auto& other : view.others) players.push_back({ .id = int(other.id), .x = other.unit.x, .y = other.unit.y });
     net_shows->step(*level, world.fight.spawning, view.monsters, players, world_ms);
     for (const auto& missile : net_shows->missiles())
-        if (missile.info && !missile.unseen) view.missiles.push_back(World::shot(missile));
+        if (missile.info && !missile.unseen) view.missiles.push_back(shot_of(missile));
     std::ranges::move(net_shows->take_cues(), std::back_inserter(cues.due));
 }
 

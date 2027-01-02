@@ -5,14 +5,20 @@
 // (FUN_005b7340), the Blade (FUN_005b8bf0), the Golden Bird (FUN_005b9e70) and the Blackened Temple
 // (FUN_005baf70), and Khalim's Will's talk close after 543 (0x5b804b; its pickups send straight, FUN_005b81c0).
 // No game data.
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
 #include <ai/units.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

@@ -7,6 +7,8 @@
 // (test_data.hpp): the rule, not the game's numbers. Mephisto's and Diablo's kills reach the party in their act
 // (FUN_005bc750, FUN_005b4da0), and a stranger there takes bit 14. A joiner's party buttons.
 
+#include <act1/tower.hpp>
+#include <act4/terror.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <d2s_items.hpp>
@@ -16,8 +18,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

@@ -5,6 +5,7 @@
 // 16-frame opening (0x59d986), or mode 2 when the staff went in in an
 // earlier game (data +0xc, 0x59d976).
 
+#include <act2/seven_tombs.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
@@ -12,7 +13,7 @@
 #include <level.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

@@ -19,6 +19,7 @@
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
+#include <protocol.hpp>
 #include <skills.hpp>
 
 #include <algorithm>

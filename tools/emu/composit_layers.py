@@ -9,7 +9,7 @@ the item's ItemsTxt bytes +0x116..+0x11b, which FUN_006315d0's column list
 names rArm, lArm, torso, legs, rspad, lspad, into six bytes in that order (all
 0 for no item). FUN_0064f500(layer, bytes) picks one of them per lit layer:
 TR torso, LG legs, RA rArm, LA lArm, S1 rspad, S2 lspad; any other layer below
-16 is fatal (line 0x274), 16 and up too (0x265). d2d's compcode.hpp `kTier`
+16 is fatal (line 0x274), 16 and up too (0x265). d2d's compcode.cpp `kTier`
 and its two lit-layer lists (`lit_layer`, `each_layer`'s `kLayer`) are compared against these tables. The ItemsTxt
 lookup is hooked to return a synthetic record; no MPQ is read.
 FUN_004630e0 also writes 0xff to all appearance layers for an empty
@@ -38,7 +38,7 @@ INSTRUCTION_LIMIT = 5000
 LAYER_NAMES = ("HD", "TR", "LG", "RA", "LA", "RH", "LH", "SH", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8")
 LIT_LAYERS = {1: "torso", 2: "legs", 3: "rArm", 4: "lArm", 8: "rspad", 9: "lspad"}
 COLUMNS = ("rArm", "lArm", "torso", "legs", "rspad", "lspad")
-D2D_COMPCODE = Path(__file__).resolve().parents[2] / "components" / "compcode" / "compcode.hpp"
+D2D_COMPCODE = Path(__file__).resolve().parents[2] / "components" / "compcode"
 D2D_TIER_COLUMNS = ("Torso", "Legs", "rArm", "lArm", "rSPad", "lSPad")
 
 
@@ -59,16 +59,16 @@ def armor_columns(exe):
 
 
 def d2d_tables():
-    """d2d's lit layers and per-layer tier column, read from compcode.hpp."""
-    source = D2D_COMPCODE.read_text()
+    """d2d's lit layers and per-layer tier column, read from components/compcode."""
+    source = "".join((D2D_COMPCODE / name).read_text() for name in ("compcode.hpp", "compcode.cpp"))
     lit = re.search(r"for \(int lit_layer : \{([^}]*)\}\)", source)
     placed = re.search(r"kLayer\[6\] = \{([^}]*)\}", source)
     tier = re.search(r"kTier\[10\] = \{([^}]*)\}", source)
-    require(lit and placed and tier, "compcode.hpp's lit-layer lists or kTier moved")
+    require(lit and placed and tier, "compcode's lit-layer lists or kTier moved")
     tiers = [int(value) for value in tier.group(1).split(",")]
     layers = [int(value) for value in lit.group(1).split(",")]
     placed_layers = [int(value) for value in placed.group(1).split(",")]
-    require(placed_layers == layers, f"compcode.hpp's kLayer {placed_layers} != lit_layer {layers}")
+    require(placed_layers == layers, f"compcode's kLayer {placed_layers} != lit_layer {layers}")
     return layers, {layer: D2D_TIER_COLUMNS[tiers[layer]].lower() for layer in layers}
 
 

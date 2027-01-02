@@ -7,11 +7,7 @@
 // going to a later mode. Regenerate with tools/emu (the dump in the doc).
 #pragma once
 
-#include <algorithm>
 #include <array>
-
-#include "object_ids.hpp"
-#include "sound_ids.hpp"
 
 namespace d2d::rules {
 

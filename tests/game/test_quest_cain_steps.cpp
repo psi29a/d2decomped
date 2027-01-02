@@ -5,14 +5,21 @@
 // balloons, the stones' order, and with three players in a World the Gibbet's
 // credit and the rescue missed at Act 2's door. No game data.
 //   test_quest_cain_steps CASES   d2d's answers, to diff with the oracle's
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/chain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <world.hpp>
 
 #include <cstdint>

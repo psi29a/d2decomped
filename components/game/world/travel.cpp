@@ -15,6 +15,13 @@
 #include "log.hpp"
 #include "npc.hpp"
 
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act3/khalim.hpp>
+#include <act5/eve.hpp>
+#include <act5/rite.hpp>
+#include <ai/fine_format.hpp>
 #include <belt_column.hpp>
 #include <click_spot.hpp>
 #include <combat.hpp>
@@ -26,14 +33,13 @@
 #include <object_ids.hpp>
 #include <player_relations.hpp>
 #include <points.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <replenish.hpp>
 #include <sound_ids.hpp>
 #include <tome_count.hpp>
 #include <town_npcs.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

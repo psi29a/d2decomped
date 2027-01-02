@@ -4,7 +4,6 @@
 #include <ai/units.hpp>
 #include <cues.hpp>
 #include <fight.hpp>
-#include <gamedata.hpp>
 #include <motion.hpp>
 
 #include <algorithm>

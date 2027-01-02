@@ -9,6 +9,7 @@
 #include <ignore_list.hpp>
 #include <party_hover.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cassert>
 #include <chrono>

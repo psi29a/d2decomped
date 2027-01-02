@@ -4,13 +4,13 @@
 // goes (FUN_00544160) and a new bkd is made (FUN_005466b0), placed in the
 // inventory's first free spot (FUN_005600a0), not where the scroll lay.
 
+#include <act1/cain.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

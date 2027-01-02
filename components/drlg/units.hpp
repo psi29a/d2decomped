@@ -6,14 +6,10 @@
 // docs/research/re/drlg.md "Preset units".
 #pragma once
 
-#include "obj_preset.hpp"
-
 #include <ds1.hpp>
 #include <object_ids.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>

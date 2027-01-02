@@ -3,12 +3,13 @@
 // A quest monster dies in the tick its player leaves the level by a portal: the kill's hooks read the level it died on, as
 // game.exe's run at the death (Duriel's FUN_0059d050 -> FUN_0059cfb0 takes the players in the Lair).
 
+#include <act2/seven_tombs.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

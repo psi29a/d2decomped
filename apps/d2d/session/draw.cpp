@@ -38,6 +38,11 @@
 #include "skills/tree_close.hpp"
 #include "ui.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/tools.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/siege.hpp>
 #include <ammo_alert.hpp>
 #include <client/missiles.hpp>
 #include <combat.hpp>
@@ -59,8 +64,7 @@
 #include <monster_ids.hpp>
 #include <panel_view.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
 #include <shrines.hpp>
@@ -68,6 +72,8 @@
 #include <text_units.hpp>
 #include <userdir.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

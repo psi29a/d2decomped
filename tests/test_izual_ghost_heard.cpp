@@ -2,8 +2,9 @@
 // test-links: rules
 // Izual's ghost heard (675): FUN_005b39a0 sets data +0x12, without which FUN_005b43f0 never lets him leave.
 // Needs no game data.
-#include <quests.hpp>
-#include <quests_act4.hpp>
+
+#include <act4/izual.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdio>

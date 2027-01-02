@@ -6,35 +6,29 @@
 #include "input/touch/quest_notice.hpp"
 #include "panels/automap.hpp"        // IWYU pragma: export
 #include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
 
-#include <ai/units.hpp>
 #include <ammo_alert.hpp>
-#include <automap_cells.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <dc6.hpp>
 #include <durability_alert.hpp>
 #include <item_text.hpp>
-#include <quests.hpp>
-#include <rules.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <use_marks.hpp>
 #include <wear.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <functional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <utility>
 #include <vector>
 
 namespace d2d::client {

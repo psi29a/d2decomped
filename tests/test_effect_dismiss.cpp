@@ -9,6 +9,7 @@
 #include <protocol.hpp>
 #include <replication.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdint>

@@ -5,6 +5,7 @@
 
 #include "monsters.hpp"
 #include "thinker.hpp"
+#include "town_npcs.hpp"
 
 #include <algorithm>
 #include <tuple>

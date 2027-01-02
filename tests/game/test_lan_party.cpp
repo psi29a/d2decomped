@@ -19,6 +19,8 @@
 #include <replication.hpp>
 #include <sound_ids.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstddef>

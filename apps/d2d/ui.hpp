@@ -13,7 +13,7 @@
 #include <edit_box.hpp>
 #include <hire_list.hpp>
 #include <palette.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <shop_action.hpp>
 

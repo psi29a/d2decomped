@@ -6,8 +6,6 @@
 // FUN_0044e100). docs/research/re/automap.md "Town miniatures".
 #pragma once
 
-#include <algorithm>
-#include <array>
 #include <vector>
 
 namespace d2d::rules {

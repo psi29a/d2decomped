@@ -2,10 +2,14 @@
 // test-links: game
 // Act 4's records send their log (S->C 0x5d as ev::QuestNews, World::act4_update) at each FUN_00544300
 // flag-1 site to every player FUN_005b3940, FUN_005b4e40 or FUN_005b59c0 passes. No game data.
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act4/shared.hpp>
+#include <act4/terror.hpp>
 #include <gamedata.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

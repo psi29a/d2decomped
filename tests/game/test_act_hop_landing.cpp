@@ -10,6 +10,7 @@
 // d2data.mpq) and D2_PATCH_INSTALLER (the 1.14d patch installer) it prints SKIP and exits D2D_TEST_SKIPPED (ctest: skipped, not passed); with
 // D2_REQUIRE_DATA=1 the same case fails (exit 1), so a re-check can not pass by skipping.
 
+#include <act1/andariel.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
@@ -19,7 +20,7 @@
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

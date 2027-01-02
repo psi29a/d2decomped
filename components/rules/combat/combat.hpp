@@ -12,6 +12,7 @@
 #include "rules.hpp"
 
 #include <d2s_items.hpp>
+#include <montypes.hpp>
 
 #include <algorithm>
 #include <array>
@@ -22,7 +23,6 @@
 #include <optional>
 #include <span>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 

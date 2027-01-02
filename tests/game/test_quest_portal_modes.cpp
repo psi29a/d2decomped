@@ -7,12 +7,12 @@
 // the game's first of each, then 2 (FUN_0058e500 sets both a5q6 fields to 1);
 // the client takes mode 1 to 2 at OP's last frame (FUN_004bcbb0).
 // Act 5's quest objects take a click (World::quest_object). No game data.
+#include <act5/eve.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <object_ids.hpp>
-#include <quests_act5.hpp>
 #include <world.hpp>
 
 #include <cassert>

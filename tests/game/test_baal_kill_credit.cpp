@@ -12,12 +12,12 @@
 // Made-up rows (test_data.hpp); split levels: the heroes stand on their own levels, the world's turn is the
 // Chamber's.
 
+#include <act5/eve.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

@@ -6,6 +6,7 @@
 #include "world.hpp"
 
 #include <player_relations.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cstddef>

@@ -13,6 +13,7 @@
 #include <world.hpp>
 
 #include <ds1.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdio>

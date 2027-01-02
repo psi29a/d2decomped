@@ -3,9 +3,14 @@
 // Act 1's records raise `news` (a log send, FUN_00544300 flag 1 -> each player's FUN_00544190) at their own
 // flag-1 sites, and not at the flag-0 ones or their joins: the Den (FUN_0058fbe0), the Burial Grounds
 // (FUN_00590830), Tools (FUN_005912e0), Cain (FUN_005920d0) and Andariel (FUN_00595b20).
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdio>

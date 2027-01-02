@@ -164,11 +164,14 @@ struct Phrase { int which = 0; };
 struct PartyScreen { int action = 0; int player = -1; std::uint32_t bits = 0; };
 }  // namespace cmd
 
-using Command = std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Pickup, cmd::Resurrect,
+// A type of its own, so a header can name it without reading the commands.
+struct Command : std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Pickup, cmd::Resurrect,
                              cmd::StatPoint, cmd::SkillPoint, cmd::SelectSkill, cmd::UseBelt, cmd::UseItem, cmd::ReadScroll,
                              cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook, cmd::Stack, cmd::ToCube,
                              cmd::OpenTrade, cmd::OpenHire, cmd::Buy, cmd::Sell, cmd::Repair, cmd::Identify, cmd::IdentifyWith, cmd::Hire, cmd::ResurrectMerc, cmd::CloseTrade, cmd::Respec,
-                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::Phrase, cmd::PartyScreen, cmd::DoorHover, cmd::QuestWatched, cmd::UpdateQuests>;
+                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::Phrase, cmd::PartyScreen, cmd::DoorHover, cmd::QuestWatched, cmd::UpdateQuests> {
+    using variant::variant;
+};
 
 // The wire form of a command (what a transport carries): its id byte —
 // game.exe's packet id where there's one to match — then its fields,
@@ -190,23 +193,13 @@ struct Out {
     Out& i32(int value) { return put(std::int32_t(value)); }
     Out& u32(std::uint32_t value) { return put(value); }
     Out& f32(float value) { return put(value); }
-    Out& str(std::string_view text) {
-        u16(int(text.size()));
-        bytes.insert(bytes.end(), text.begin(), text.end());
-        return *this;
-    }
+    Out& str(std::string_view text);
 };
 struct In {
     std::span<const std::uint8_t> bytes;
     std::size_t offset = 1;
     bool ok = true;
-    std::string str() {
-        const std::size_t length = get<std::uint16_t>();
-        if (!ok || offset + length > bytes.size()) { ok = false; return {}; }
-        std::string text(reinterpret_cast<const char*>(bytes.data() + offset), length);
-        offset += length;
-        return text;
-    }
+    std::string str();
     template <class T> T get() {
         T value{};
         if (offset + sizeof value > bytes.size()) { ok = false; return value; }
@@ -290,7 +283,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes);
 struct LocalTransport {
     std::deque<std::vector<std::uint8_t>> to_server;
     std::vector<std::uint8_t> to_client;   // the World's latest View, as its wire form (replication.hpp)
-    void send(const Command& command) { to_server.push_back(encode(command)); }
+    void send(const Command& command);
     // What the server has been sent since it last looked.
     std::vector<Command> receive();
 };

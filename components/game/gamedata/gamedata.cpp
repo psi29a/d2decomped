@@ -5,6 +5,7 @@
 #include "gamedata.hpp"
 
 #include "cof_anim.hpp"
+#include "data_folder.hpp"   // IWYU pragma: keep
 #include "game.hpp"
 #include "level.hpp"
 #include "log.hpp"
@@ -12,6 +13,7 @@
 #include "spawning.hpp"
 #include "tile_files.hpp"   // IWYU pragma: keep
 
+#include <act1/cain.hpp>
 #include <compcode.hpp>
 #include <disguise.hpp>
 #include <drlg.hpp>
@@ -26,7 +28,6 @@
 #include <outdoor.hpp>
 #include <outdoor_data.hpp>
 #include <pops.hpp>
-#include <quests.hpp>
 #include <room_tiles.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
@@ -37,6 +38,7 @@
 #include <unit_size.hpp>
 #include <units.hpp>
 #include <wav_length.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>
@@ -1335,7 +1337,13 @@ void finish_level(Level& level) {
 
 LevelDt1s load_level_dt1s(const GameData& game_data, Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets) {
     LevelDt1s dt1s;
-    dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, level.type);
+    std::vector<std::shared_ptr<const d2d::dt1::Archive>> parsed;   // held so the loop below finds them
+    const auto read_and_parse = [&](const std::string& path) {
+        auto bytes = mpqs.try_read(path);
+        if (bytes) try { parsed.push_back(game_data.tile_files->parse(path, *bytes)); } catch (const std::exception&) {}   // the loop below warns
+        return bytes;
+    };
+    dt1s.heads = d2d::drlg::load_room_dt1s(assets, read_and_parse, level.type);
     std::vector<std::pair<const d2d::drlg::Dt1File*, std::string>> files;
     for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)   // File 1..32: the row's 60-byte names (FUN_0061eb40)
         if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == level.type)
@@ -2913,6 +2921,83 @@ d2d::rules::Rng object_seed(std::uint32_t map_seed) {
     d2d::rules::Rng game{ map_seed };
     game.next();
     return d2d::rules::Rng{ game.next() };
+}
+
+std::uint32_t GameData::AnimTiming::ms_per_frame() const {
+    return 40u * 256u / std::max<std::uint32_t>(speed ? speed : cof_speed, 1);
+}
+
+std::uint32_t GameData::AnimTiming::length_ms() const {
+    return ms_per_frame() * std::max<std::uint32_t>(frames ? frames : cof_frames, 1);
+}
+
+std::uint32_t GameData::AnimTiming::action_ms() const {
+    return action >= 0 ? ms_per_frame() * std::uint32_t(action) : length_ms() / 2;
+}
+
+bool GameData::shield_code(std::string_view code) const {
+    const auto piece = item_pieces.find(std::string(code));
+    return piece != item_pieces.end() && piece->second.type == "shie";
+}
+
+int GameData::overlay_row(std::string_view name) const {
+    if (name.empty()) return -1;
+    const auto found = overlays.find(std::string(name));
+    if (found == overlays.end()) return -1;
+    const auto row = std::ranges::find(overlay_rows, &found->second);
+    return row == overlay_rows.end() ? -1 : int(row - overlay_rows.begin());
+}
+
+auto GameData::pet_type(std::string_view type) const -> const PetType* {
+    const auto found = std::ranges::find(pet_types, type, &PetType::type);
+    return found == pet_types.end() ? nullptr : &*found;
+}
+
+std::optional<std::u16string_view> lookup_string(const GameData& game_data, std::string_view key) {
+    if (auto found = game_data.patch_strings.get(key)) return found;
+    if (auto found = game_data.exp_strings.get(key))   return found;
+    if (auto found = game_data.strings.get(key))       return found;
+    return std::nullopt;
+}
+
+std::optional<std::u16string_view> lookup_string(const GameData& game_data, std::uint16_t id) {
+    // Numeric IDs are banked, not layered (char-select's 0x58cb = 22731 is
+    // expansionstring 2731 "EXPANSION CHARACTER", string.tbl 2731 "Bile"),
+    // as FUN_00524a30 reads them: 20000 up expansionstring (0x2b46 with no
+    // such table), 10000 up patchstring when it's there, else string.tbl
+    // with the id itself (past its count: its 500th, Table::get).
+    const auto shown = [](std::optional<std::u16string_view> found) { return found && !found->empty() ? found : std::nullopt; };
+    if (id >= 20000) {
+        if (!game_data.exp_strings.empty()) return shown(game_data.exp_strings.get(std::uint16_t(id - 20000)));
+        id = 0x2b46;
+    }
+    if (id >= 10000 && game_data.patched) return shown(game_data.patch_strings.get(std::uint16_t(id - 10000)));
+    return shown(game_data.strings.get(id));
+}
+
+std::string string_id(const GameData& game_data, std::uint16_t id) {
+    const auto found = lookup_string(game_data, id);
+    return found ? u16_to_utf8(*found) : std::string{};
+}
+
+int object_frame_delta(int delta, bool sync, d2d::rules::Rng seed) {
+    if (sync) return delta;
+    return std::clamp(seed(delta >> 3) + delta - (delta >> 4), 0, 0x7fff);
+}
+
+int object_frame_delta(const Npc& npc, std::size_t mode) {
+    if (npc.sync) return npc.frame_delta[mode];
+    if (!npc.client_seeded) {
+        const auto spot = std::uint32_t(npc.x * 5) << 16 | std::uint32_t(npc.y * 5);   // subtiles: never moves
+        npc.client_seed = d2d::rules::Rng{ spot };
+        npc.client_seeded = true;
+    }
+    if (npc.client_mode != int(mode)) {
+        npc.client_mode = int(mode);
+        const int delta = npc.frame_delta[mode];
+        npc.client_frame_delta = std::uint16_t(std::clamp(npc.client_seed(delta >> 3) + delta - (delta >> 4), 0, 0x7fff));
+    }
+    return npc.client_frame_delta;
 }
 
 }  // namespace d2d::game

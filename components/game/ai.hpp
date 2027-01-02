@@ -3,17 +3,16 @@
 #pragma once
 
 #include "ai/units.hpp"
-#include "game.hpp"
 #include "gamedata.hpp"
+#include "gamedata/npc.hpp"
 #include "spawning.hpp"
 
 #include <combat.hpp>
-#include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
-#include <overlays.hpp>
+#include <montypes.hpp>
 #include <rules.hpp>
-#include <town_npcs.hpp>
+#include <skills.hpp>
 #include <uniques.hpp>
 
 #include <algorithm>
@@ -22,17 +21,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <format>
-#include <functional>
 #include <initializer_list>
-#include <iterator>
-#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -124,12 +117,7 @@ inline std::uint32_t sequence_step_ms(int rate_pct) { return std::max<std::uint3
 // A monster's mode rate over its AnimData speed, % more.
 std::uint32_t get_hit_ms(const GameData::AnimTiming& timing, int fhr);
 
-inline int anim_rate_pct(const Monster& monster, std::string_view mode, bool skill_attack_rate = false) {
-    const bool skill_mode = mode == "S1" || mode == "S2" || mode == "S3" || mode == "S4" || mode == "SQ";
-    if (mode == "A1" || mode == "A2" || (skill_attack_rate && skill_mode)) return std::clamp(100 + monster.attack_pct + monster.aura_rate + d2d::rules::effective_speed(monster.props.ias), 15, 175) - 100;
-    if (mode == "SC") return std::min(100 + d2d::rules::effective_speed(monster.props.fcr), 175) - 100;
-    return std::clamp(100 + monster.anim_pct, 15, 175) - 100;
-}
+int anim_rate_pct(const Monster& monster, std::string_view mode, bool skill_attack_rate = false);
 // Its rate in a mode, the speed word FUN_00623f50 stores (rules::monster_mode_rate) on the mode's AnimData
 // speed: its walk % (walk_pct), MonStats row (the walk / run base, npc, under 0x19a), current skill's
 // UseAttackRate, MonProp IAS / FCR / FHR, attack_pct (+ aura_rate) and anim_pct. d2d's monsters have no
@@ -201,9 +189,7 @@ inline float missile_speed(int path_velocity) { return float(path_velocity) * 5 
 // FUN_005a9370's 16 ways round a spot (x 0x6e2510, y 0x6e24d0): a ring of sub-missiles.
 inline constexpr std::array<int, 16> kRingWayX{ 0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2, -1 };
 inline constexpr std::array<int, 16> kRingWayY{ 2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2, -1, 0, 1, 2, 2 };
-inline float missile_speed(const GameData::MissileInfo& info, int level) {
-    return missile_speed(d2d::rules::missile_velocity(info.vel, info.vel_lev, level));
-}
+float missile_speed(const GameData::MissileInfo& info, int level);
 std::pair<float, float> offset_target(float x, float y, int offset_x, int offset_y);
 
 // A foe of `size` at (x, y) cells is in a subtile a missile entered this frame.
@@ -401,10 +387,7 @@ void heal(Monster& monster, int points);
 // Life back in 256ths (FUN_006272b0 on stat 6), capped at max life.
 void heal_fine(Monster& monster, std::int64_t fine);
 // A freeze (FUN_0057b230: state 1 to `until`, a longer one kept): it stands till then.
-inline void freeze(Monster& monster, std::uint32_t until) {
-    monster.frozen_until = std::max(monster.frozen_until, until);
-    monster.stun_until = std::max(monster.stun_until, until);
-}
+void freeze(Monster& monster, std::uint32_t until);
 // Bone Armor's absorb on a monster: the pool takes the hit's physical; at 0 the state goes.
 int soak(Monster& monster, int physical, int damage);
 

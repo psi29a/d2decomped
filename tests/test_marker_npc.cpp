@@ -6,7 +6,8 @@
 // script (tools/emu/nihlathak_tries.py, frozen in marker_npc_cases.inc).
 // `--marker-npc FILE` diffs a whole run of the oracle instead.
 
-#include <quests_act5.hpp>
+
+#include <act5/markers.hpp>
 
 #include <cstdio>
 #include <exception>

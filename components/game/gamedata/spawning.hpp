@@ -5,28 +5,23 @@
 #pragma once
 
 #include "gamedata.hpp"
+#include "npc.hpp"
 
+#include <act5/marker_records.hpp>
 #include <monsters.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 
 #include <array>
 #include <bitset>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <set>
 #include <span>
-#include <string>
-#include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 

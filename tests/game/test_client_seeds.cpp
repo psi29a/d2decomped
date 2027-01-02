@@ -4,6 +4,7 @@
 // that room's client seed stepped once and {its low word, 666}. Each room's stream starts at its
 // room1 seed; seed_client_units seeds a level's objects in its object order.
 
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

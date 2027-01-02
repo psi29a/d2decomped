@@ -9,6 +9,7 @@
 // The deciphered scroll's read shows the order the stones then take.
 // Fight::missile_tick seeds the others the same way.
 
+#include <act1/cain.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -19,10 +20,10 @@
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

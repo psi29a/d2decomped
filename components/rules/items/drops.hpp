@@ -4,19 +4,15 @@
 // (docs/research/re/drops.md).
 #pragma once
 
-#include "replenish.hpp"
 #include "rules.hpp"
 #include "vendor.hpp"
 
-#include <algorithm>
+#include <d2s_items.hpp>
+
 #include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace d2d::rules {

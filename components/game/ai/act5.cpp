@@ -9,8 +9,8 @@
 #include "internal.hpp"
 #include "spawning.hpp"
 
+#include <act5/eve.hpp>
 #include <monsters.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <uniques.hpp>

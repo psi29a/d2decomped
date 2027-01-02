@@ -13,15 +13,31 @@
 
 #include "../test_data.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/opening.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act3/blackened_temple.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/lam_esen.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act5/prison.hpp>
 #include <character.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <cassert>

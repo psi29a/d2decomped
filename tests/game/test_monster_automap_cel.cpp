@@ -5,6 +5,7 @@
 // is its automap icon. In 1.14d only barricadetower has one, cel 1258.
 // Needs the game data.
 
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 

@@ -3,14 +3,20 @@
 // Opening the quest log asks for every quest's log state (C->S 0x40, 0x4a4052) and the answer (S->C 0x52, FUN_00546040)
 // reaches the client's log, with no act test. The states against game.exe's: quest_log_refresh_cases.inc
 // (tools/emu/quest_log_refresh.py). No game data.
+#include <act1/den.hpp>
+#include <act2/radament.hpp>
+#include <act3/khalim.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
+#include <world/quest_records.hpp>   // IWYU pragma: keep
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

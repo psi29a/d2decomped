@@ -65,14 +65,17 @@
 #include "watchdog.hpp"
 #include "window.hpp"
 
+#include <ai/fine_format.hpp>
 #include <blend.hpp>
 #include <character_name.hpp>
 #include <d2gs/refusal.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
+#include <data_folder.hpp>
 #include <devctl.hpp>
 #include <extras.hpp>
+#include <fs.hpp>
 #include <install.hpp>
 #include <join.hpp>
 #include <lan.hpp>
@@ -93,6 +96,7 @@
 #include <tcp.hpp>
 #include <userdir.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>
@@ -812,9 +816,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     if (scene) {
         // One that won't open (cut short, unreadable) goes without its videos. Under -direct a loose
         // video streams first, as Storm's open looks under the game folder before any archive.
-        if (scene->direct) video_mpqs.push_directory(scene->data_dir);
+        if (scene->direct) video_mpqs.push_directory(scene->data_folder->path);
         for (const char* name : { "d2xvideo.mpq", "d2video.mpq" })
-            if (const auto path = d2d::install::find_file(scene->data_dir, name)) {
+            if (const auto path = d2d::install::find_file(scene->data_folder->path, name)) {
                 try { video_mpqs.push(*path); }
                 catch (const std::exception& error) { d2d::log::warn("{}; its videos are skipped", error.what()); }
             }

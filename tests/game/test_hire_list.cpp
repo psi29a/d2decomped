@@ -6,6 +6,7 @@
 // 0x6ee410) cut at a '[' (FUN_0048be00). Then, with the game's MPQs
 // (D2_MPQ_DIR), each hireling's HireDesc as its hiredesc.txt row.
 
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <hire_list.hpp>

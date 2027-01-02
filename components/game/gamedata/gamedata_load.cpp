@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Definitions for gamedata_load.hpp: GameData from the MPQs.
+#include "data_folder.hpp"
+#include "fs.hpp"
 #include "gamedata_load.hpp"
 
 #include "cof_anim.hpp"
@@ -40,6 +42,7 @@
 #include <txt.hpp>
 #include <warp_label.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>
@@ -2307,7 +2310,7 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
         d2d::log::info("Opened the MPQs and strings ({} ms)", d2d::log::ms() - start_ms);
         game_data.patched = patched;
         game_data.direct = direct;
-        game_data.data_dir = data_dir;
+        game_data.data_folder = std::make_unique<const DataFolder>(data_dir);
         game_data.mpqs = std::move(mpqs);
         if (patched && !txt) serve_bin_tables(game_data);
         return game_data;

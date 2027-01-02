@@ -3,10 +3,11 @@
 // Khalim's item event FUN_005b8210 chooses a direct S->C 0x5d state and
 // FUN_005b81c0 sends it only to that event player's client. The stock matrix
 // is frozen by tools/emu/khalim_pickup_news.py.
+#include <act3/khalim.hpp>
 #include <gamedata.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

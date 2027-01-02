@@ -5,6 +5,12 @@
 
 #include "scenario.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <colour_text.hpp>

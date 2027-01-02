@@ -5,9 +5,15 @@
 // rules::join_log_sends; the Den's LAB_00590690 writes its record's log, no send), then only a 0x5d
 // (ev::QuestNews) that FUN_00544190's act test lets through. A record's log moving with no send leaves
 // it; a new game takes the join's again. No game data.
+#include <act1/den.hpp>
+#include <act2/radament.hpp>
+#include <act2/tainted_sun.hpp>
 #include <gamedata.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdio>

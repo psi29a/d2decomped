@@ -5,6 +5,14 @@
 // runs on the (n + 1)th step (issue #383). Each case sets one timer as its
 // quest would, then counts the frames and steps till it runs.
 
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act3/blade.hpp>
+#include <act3/guardian.hpp>
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
+#include <act5/betrayal.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
@@ -14,11 +22,9 @@
 #include <npc.hpp>
 #include <object_ids.hpp>
 #include <quest_clock.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

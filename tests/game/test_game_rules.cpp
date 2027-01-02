@@ -13,7 +13,7 @@
 #include <monsters.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <replication.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
@@ -21,6 +21,8 @@
 #include <skills.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

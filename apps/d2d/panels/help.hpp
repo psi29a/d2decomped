@@ -9,9 +9,6 @@
 #include "scene.hpp"
 #include "ui.hpp"
 
-#include <cstdint>
-#include <vector>
-
 namespace d2d::client {
 
 struct HelpScreen {

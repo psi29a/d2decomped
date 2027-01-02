@@ -11,13 +11,11 @@
 
 #include "ai/units.hpp"
 #include "gamedata.hpp"
-#include "inventory.hpp"
-#include "log.hpp"
-#include "loot.hpp"
+#include "gamedata/npc.hpp"
 #include "protocol.hpp"
 #include "world.hpp"
+#include "world/view.hpp"
 
-#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <overlays.hpp>
@@ -36,7 +34,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace d2d::game {

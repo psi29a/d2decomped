@@ -5,6 +5,8 @@
 // lists the case line).
 // Made-up rows (test_data.hpp): no game data.
 
+#include <act3/blackened_temple.hpp>
+#include <act3/guardian.hpp>
 #include <character.hpp>
 #include <cues.hpp>
 #include <ds1.hpp>
@@ -13,8 +15,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

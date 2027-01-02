@@ -5,6 +5,7 @@
 #pragma once
 
 #include <ai.hpp>
+#include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <cof_anim.hpp>
@@ -17,14 +18,16 @@
 #include <item_text.hpp>
 #include <level.hpp>
 #include <loot.hpp>
+#include <npc.hpp>
 #include <npc_menu.hpp>
 #include <npc_talk.hpp>
 #include <protocol.hpp>
 #include <replication.hpp>
-#include <rules.hpp>
 #include <spawning.hpp>
 #include <vendor.hpp>
 #include <world.hpp>
+#include <world/order.hpp>
+#include <world/view.hpp>
 
 #include <filesystem>   // IWYU pragma: keep (namespace fs)
 

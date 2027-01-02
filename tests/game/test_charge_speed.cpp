@@ -18,6 +18,7 @@
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <cassert>

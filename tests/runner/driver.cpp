@@ -5,6 +5,7 @@
 #include "world_session.hpp"
 
 #include <world.hpp>
+#include <world/order.hpp>
 
 #include <cstddef>
 #include <format>
