@@ -289,12 +289,18 @@ rewritten from Clear Screen's two keys (key function 0x26, controls.md;
   (cursor_pass, `FUN_004b7200`); off every line, or back onto the lit line, none.
 - `FUN_004b7570` (EAX the message, one stack flag): takes it; with the
   flag, once the dialog has been drawn 5 times (`+0x54` ≥ 5, as Esc's
-  `FUN_004b76d0`), the close callback `+0x60` and `FUN_00453ae0`.
+  `FUN_004b76d0`, which also guards against closing within 80 ms of `+0x00`),
+  the close callback `+0x60` and `FUN_00453ae0`.
 - `FUN_004b7100` (EDI dialog, ECX the step): with more than one at
   `+0x4c`, from line `+0x44` it steps (wrapping at `+0x50` lines) to the
   next selectable line (`+0x174`), plays Sounds.txt row 1 (cursor_pass,
   `FUN_004b9a00` ECX 1) and keeps it at `+0x44`. The arrow keys' handlers
-  call it with −1 (`FUN_004b7870`) and 1.
+  call it with −1 (`FUN_004b7870`, `FUN_004b7770`) and 1 (`FUN_004b78f0`,
+  `FUN_004b77f0`).
+- Oracle: `tools/emu/npc_menu_input.py --mutation-check` runs `FUN_004b7100`,
+  `FUN_004b7570`, `FUN_004b75d0`, `FUN_004b7610`, `FUN_004b76d0`,
+  `FUN_004b7770`, `FUN_004b77f0`, `FUN_004b7870` and `FUN_004b78f0` on
+  synthetic dialogs and widgets (26 cases, 18 target mutations).
 - `FUN_004b8580` (ECX dialog): its line `+0x44`, −1 for no dialog.
   Called at `0x4b1a87` and `0x4b1ad8`.
 
