@@ -5,7 +5,7 @@
     uv run python oldsave_loader.py --exe /path/to/Game.exe --mutation-check
     uv run python oldsave_loader.py --exe /path/to/Game.exe gen 2000 1 > /tmp/old.txt
     uv run python oldsave_loader.py --exe /path/to/Game.exe game /tmp/old.txt | tr -d '\\r' > /tmp/old_game.txt
-    uv run python oldsave_loader.py --exe /path/to/Game.exe inc 720 1 | tr -d '\\r' > ../tests/d2s_old_cases.inc
+    uv run python oldsave_loader.py --exe /path/to/Game.exe inc 720 1 | tr -d '\\r' > ../../tests/d2s_old_cases.inc
 
 Run unhooked (no MPQ files required):
 - bit_init (0x00410e40), bit_bytes_used (0x00410e90),

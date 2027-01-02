@@ -8,6 +8,7 @@
 #include <case_input.hpp>
 #include <d2s_old.hpp>
 
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -243,6 +244,35 @@ std::string answer(std::string_view line) {
     return out;
 }
 
+void check_merc_levels() {
+    struct LevelCase {
+        std::uint32_t exp;
+        std::uint32_t rate;
+        int want_level;
+        std::uint32_t want_floor;
+    };
+    static constexpr LevelCase kLevelCases[] = {
+        { 0u, 100000u, 1, 200000u },
+        { 1799u, 100000u, 1, 200000u },
+        { 1800u, 100000u, 2, 1200000u },
+        { 3599u, 100000u, 2, 1200000u },
+        { 3600u, 100000u, 3, 3600000u },
+        { 2939999u, 0u, 48, 2939999u },
+        { 2940000u, 0u, 49, 2940000u },
+        { 3059999u, 0u, 49, 3059999u },
+        { 3060000u, 0u, 50, 3060000u },
+        { 11642399u, 100u, 97, 92208200u },
+        { 11642400u, 100u, 98, 95079600u },
+        { 11880000u, 100u, 98, 95079600u },
+        { 0xffffffffu, 0u, 98, 0xffffffffu },
+    };
+    for (const auto& check : kLevelCases) {
+        const auto res = recompute_old_merc_exp(0, check.exp, check.rate, check.rate != 0u);
+        assert(res.level == check.want_level);
+        assert(res.exp == check.want_floor);
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -258,6 +288,7 @@ int main(int argc, char** argv) try {
         return 0;
     }
     if (argc != 1) throw std::invalid_argument("usage: test_d2s_old [CASES]");
+    check_merc_levels();
     int differ = 0;
     for (const auto& entry : kCases) {
         const auto got = answer(entry.input);
