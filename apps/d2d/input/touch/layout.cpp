@@ -97,13 +97,15 @@ Layout layout_boxes() {
         box = from_corner({ drawn.right, drawn.bottom, drawn.radius * size_of(button) });
         move_by(box, state.moved[std::size_t(button)]);
     };
+    const auto top_box = [&](float from_right, float size) { return round_box(viewport_width - safe_inset.right - from_right * scale, safe_inset.top + 104 * scale, 90 * scale * size); };
     const auto at_top = [&](int button, float from_right) {
         auto& box = out.buttons[std::size_t(button)];
-        box = round_box(viewport_width - safe_inset.right - from_right * scale, safe_inset.top + 104 * scale, 90 * scale * size_of(button));
+        box = top_box(from_right, size_of(button));
         move_by(box, state.moved[std::size_t(button)]);
     };
-    at_top(kMenu, 100);
-    at_top(kMap, 296);
+    constexpr float kMenuRight = 100, kMapRight = 296;
+    at_top(kMenu, kMenuRight);
+    at_top(kMap, kMapRight);
     at_top(kNames, 492);
     at_top(kChat, 688);
     place(kAttackButton, places.attack);
@@ -117,8 +119,15 @@ Layout layout_boxes() {
     place(kMana, grown(places.mana_full, places.mana_low, state.drained));
     if (state.rejuvenation) place(kRejuvenation, places.rejuvenation);
     if (state.weapon) {
-        place(kWeapon, places.weapon);
-        if (touching(out[kWeapon], out[kMenu], 4.f) || touching(out[kWeapon], out[kMap], 4.f)) place(kWeapon, kWeaponBeside);
+        // By the standard places alone: one the player moved or made larger mustn't change where the weapon's move counts from.
+        Box usual = from_corner(places.weapon);
+        keep_on(usual);
+        const bool no_room = std::ranges::any_of(std::array{ kMenuRight, kMapRight }, [&](float from_right) {
+            Box top = top_box(from_right, 1.f);
+            keep_on(top);
+            return touching(usual, top, 4.f);
+        });
+        place(kWeapon, no_room ? kWeaponBeside : places.weapon);
     }
     if (state.interact) place(kInteract, { places.skills[0].right + 250, places.skills[0].bottom - 30, 96 });
 
