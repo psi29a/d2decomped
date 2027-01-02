@@ -278,6 +278,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // (FUN_0045aea0; rules/panel_view.hpp). A screen x offset, as the shake's.
         panel_cam_x = panel_cam_y = 0;
         sync_panel_cam();
+        if (rain_cam_reset) { rain_cam_x = cam_x - panel_cam_x; rain_cam_y = cam_y - panel_cam_y; rain_cam_reset = false; }
         const std::pair<float, float> hero_at{ hero_x, hero_y };
         state_clock.now = frame_ms;
         std::vector<View::Shot> client_effects = den_beams;

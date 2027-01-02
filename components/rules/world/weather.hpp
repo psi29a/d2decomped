@@ -152,7 +152,7 @@ struct Rain {
     }
     // A game joined in `level`: full's base, and snow or not.
     void join(Rng& roll, int level, int act);
-    // The player reassigned: the drops and splashes go, and snow or not again.
+    // The player reassigned: the splashes and bubbles go, and snow or not again.
     void reassign(Rng& roll, int level, int act);
 
     // One client frame (FUN_00473f50): the drops fall, the splashes play,
@@ -162,6 +162,7 @@ struct Rain {
     // 2 sin(frame x 512 / 25 + its phase) across.
     void tick(Rng& roll, int width, int height, int shift_x, int shift_y, int day_type, int level = 0, int act = 0) {
         const float pace = snow ? std::max(std::abs(cos512(wind)), 0.25f) : volume() * 0.15f + 0.85f;
+        const bool had_drops = !drops.empty();
         for (auto& raindrop : drops) {                    // FUN_004732c0
             const auto speed = float(int(float(raindrop.speed) * pace));
             int dx = int(cos512(wind) * speed);
@@ -181,7 +182,7 @@ struct Rain {
             if (raindrop.x >= width) raindrop.x -= width;
             if (raindrop.x < 0) raindrop.x += width;
         }
-        ++sway;
+        if (had_drops) ++sway;
         std::erase_if(drops, [](const Drop& raindrop) { return raindrop.speed < 0; });
         for (auto& splash : splashes) { splash.x -= shift_x; splash.y -= shift_y; if (--splash.wait < 1) { ++splash.frame; splash.wait = 2; } }   // FUN_00472c80
         std::erase_if(splashes, [&](const Splash& splash) { return splash.frame >= splash_frames[std::size_t(splash.kind)]; });

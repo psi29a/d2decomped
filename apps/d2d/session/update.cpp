@@ -959,8 +959,9 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             dip_tick();
             critter_tick(frame_ms);
             // The weather keeps to the unshifted view (0x7a520c); its draw moves it by the panel's quarter.
-            const float dx = cam_x - panel_cam_x - rain_cam_x, dy = cam_y - panel_cam_y - rain_cam_y;
-            rain_cam_x = cam_x - panel_cam_x; rain_cam_y = cam_y - panel_cam_y;
+            const float dx = rain_cam_reset ? 0.f : cam_x - panel_cam_x - rain_cam_x;
+            const float dy = rain_cam_reset ? 0.f : cam_y - panel_cam_y - rain_cam_y;
+            if (!rain_cam_reset) { rain_cam_x = cam_x - panel_cam_x; rain_cam_y = cam_y - panel_cam_y; }
             ++rain.clock;                                 // the client frame (0x7a0498)
             if (level->mud) rain.tick_bubbles(int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))));
             else rain.bubbles.clear();

@@ -1157,6 +1157,7 @@ struct ClientSession {
     bool thunder_due = false;
     std::uint32_t rain_ms = 0;
     float rain_cam_x = 0, rain_cam_y = 0;          // the camera at the last weather tick
+    bool rain_cam_reset = false;                   // resync rain_cam_x/y after a warp or host reassign once draw_view snaps cam_x/y
     float panel_cam_x = 0, panel_cam_y = 0;        // the side panels' part of cam_x / cam_y (the weather scrolls without it)
     std::optional<std::pair<int, int>> cursor_move; // where a panel key put the cursor (rules::panel_view_cursor_x), for main to warp it there
     void sync_panel_cam();                         // the panels' quarter onto cam_x / cam_y (draw.cpp)
