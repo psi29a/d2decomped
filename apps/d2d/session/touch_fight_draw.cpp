@@ -27,6 +27,7 @@
 #include <hud_globe.hpp>
 #include <item_price.hpp>
 #include <skills.hpp>
+#include <text_units.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -335,7 +336,7 @@ void ClientSession::draw_touch_field(const Canvas& framebuffer, TouchPainter& pa
             const auto text = quest_text(quest_bits(), entry.quest, quest_state());
             if (text.shown != 3 && text.shown != 1) continue;
             std::string body = text.string ? string_id(*scene, std::uint16_t(text.string)) : std::string{};
-            if (body.size() > 42) body = body.substr(0, 41) + ".";
+            if (d2d::tbl::unit_count(body) > 42) body = std::string(d2d::tbl::first_units(body, 41)) + ".";
             told += body;
             cards.emplace_back(string_id(*scene, std::uint16_t(entry.name)), std::move(body));
         }
@@ -366,7 +367,7 @@ void ClientSession::draw_touch_field(const Canvas& framebuffer, TouchPainter& pa
             if (weapon) { paint.ground_disc(inside); paint.item_in_round(inside, *weapon, pressed); }
             else if (paint.has_skill_icon(skill)) paint.skill(inside, skill, refused ? Finish::Off : pressed ? Finish::Pressed : Finish::Silver);
             else if (skillpad::binds_action(skill)) paint.action(inside, skill);
-            else if (skill >= 0) paint.words_centred(small, box.centre_x(), box.centre_y() - 6.f, name_of(skill).substr(0, 7), kLightGold);
+            else if (skill >= 0) paint.words_centred(small, box.centre_x(), box.centre_y() - 6.f, d2d::tbl::first_units(name_of(skill), 7), kLightGold);
         });
         if (skill > 0 && skill == view.aura && !pressed) {   // it's on
             const bool lit = !refused && line != kEdgeGold;      // as all are with the second skills up: paler among those
