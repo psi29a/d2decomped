@@ -68,7 +68,7 @@ struct DeathTap {
 
     /** Once a frame; true as the screen comes up. */
     bool frame(bool shown, std::uint32_t now);
-    [[nodiscard]] bool ready(std::uint32_t now) const { return shown_last && now - since >= kGuardMs; }
+    [[nodiscard]] bool ready(std::uint32_t now) const { return shown_last && std::int32_t(now - since) >= std::int32_t(kGuardMs); }
     /** True for the lift that goes on. */
     bool event(std::int64_t owner, Phase phase, std::uint32_t now, bool on_button = true);
 };
