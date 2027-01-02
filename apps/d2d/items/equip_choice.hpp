@@ -17,6 +17,16 @@ struct EquipChoice {
     bool no_room = false;                         // refused only because what comes off has nowhere to go
 };
 
+// What one body slot makes of an item: on in it, or refused, and then whether only the bag's room stands in the way.
+struct WearTry {
+    bool fits = false, no_room = false;
+    int into_hand = -1;                           // what comes off into the hand, by id, or -1
+    int came_off = 0;                             // how many worn items came off
+};
+// Slots 11 and 12 are tried as the hands they become once the sets are switched.
+[[nodiscard]] WearTry wear_try(const d2d::rules::Tables& tables, const std::vector<d2d::d2s::Item>& items, int id, int slot, const d2d::rules::Wearer& wearer,
+                               int required_level, int cols, int rows);
+
 // The worn items it could replace, by id: none, one, or both hands' or rings'.
 [[nodiscard]] std::vector<int> worn_beside(const d2d::rules::Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& item);
 
