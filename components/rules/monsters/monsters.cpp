@@ -431,7 +431,7 @@ bool area_reach(int dx, int dy, int radius) {
     return std::int64_t(dx) * dx + std::int64_t(dy) * dy <= std::int64_t(radius) * radius;
 }
 
-// The plain distance (FUN_006416d0, the client's object call): the deltas in
+// The plain distance (FUN_006416d0: the client's object call, and the server's sweep for Tyrael's hold, 0x59df30): the deltas in
 // subtiles less both half sizes (FUN_00620510: a player 2, an object its
 // objects.txt SizeX), then the smaller plus twice the larger, halved.
 int unit_range(int dx, int dy, int size_a, int size_b) {
