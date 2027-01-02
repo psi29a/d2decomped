@@ -130,7 +130,13 @@ void ClientSession::draw_touch_use(const TouchPainter& paint, const touch::Box& 
     const auto& font = scene->font;
     const float width = float(font.measure(name)) + 20.f;
     const float left = std::max(touch::safe_inset.left + 4.f, std::min(box.centre_x() - width * .5f, box.x + box.width + 6.f - width));   // clear of the skills at its right
-    const touch::Box plate{ std::round(left), std::round(box.y - 30.f), std::round(width), 26.f };
+    touch::Box plate{ std::round(left), std::round(box.y - 30.f), std::round(width), 26.f };
+    // Beside the bag it goes under the button where an item's card is over it, and nowhere if the life globe is there.
+    const auto over = [&](const touch::Box& other) { return other.shown() && plate.x < other.x + other.width && plate.x + plate.width > other.x && plate.y < other.y + other.height && plate.y + plate.height > other.y; };
+    if (touch_page() == touch::Page::Bag && over(touch_bag_card().box)) {
+        plate.y = std::round(box.y + box.height + 6.f);
+        if (over(touch_bag_layout().life)) return;
+    }
     paint.plate(plate, kDimGold);
     const TouchColour colour = lying != view.ground.end() ? TouchPainter::legible(lying->rgb) : kPlain;
     paint.words_centred(font, plate.centre_x(), std::round(plate.centre_y() - float(font.line_height()) * .5f), name, colour);
