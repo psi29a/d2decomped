@@ -128,6 +128,11 @@ int main() try {
     using Ask = FlickLesson::Ask;
     FlickLesson lesson;
     assert(lesson.shows_word() && lesson.ask(true) == Ask::None);
+    assert(!lesson.saves_now(true));
+    auto fought = lesson;
+    fought.cast();
+    fought.cast();
+    assert(!fought.saves_now(false) && fought.saves_now(true) && !fought.saves_now(true));   // once, after the fight
     for (int cast = 0; cast < 10; ++cast) lesson.cast();
     assert(!lesson.shows_word() && lesson.ask(false) == Ask::None && lesson.ask(true) == Ask::RemoveButton);
     lesson.answer(Ask::RemoveButton, false);
