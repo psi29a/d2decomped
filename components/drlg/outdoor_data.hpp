@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,7 +40,8 @@ void load_unit_ids(UnitIds& ids, const d2d::txt::Table& preset, const d2d::txt::
 // Presets point into `maps`, so fill one in place and don't copy it.
 struct OutdoorAssets {
     d2d::txt::Table levels, lvl_types, lvl_warp, lvl_maze;
-    std::deque<Dt1File> dt1s;                           // loaded by load_room_dt1s
+    std::deque<Dt1File> dt1s;                           // loaded by load_room_dt1s, each level's own copies
+    std::map<std::string, const Dt1File*> dt1_by_path;  // each file's first in `dt1s`, so it's unpacked once
     std::deque<d2d::ds1::Map> maps;
     OutdoorData data;
     OutdoorAssets() = default;
@@ -110,9 +112,10 @@ template <class Read> RoomDt1s load_room_dt1s(OutdoorAssets& assets, Read&& read
         std::string path = R"(data\global\tiles\)", name;
         for (const char letter : rel) path.push_back(letter == '/' ? '\\' : letter);
         for (const char letter : rel.substr(rel.find_last_of("/\\") + 1)) name.push_back(char(std::tolower(static_cast<unsigned char>(letter))));
+        if (const auto known = assets.dt1_by_path.find(path); known != assets.dt1_by_path.end()) return &assets.dt1s.emplace_back(*known->second);
         const auto bytes = read(path);
         if (!bytes) return nullptr;
-        return &assets.dt1s.emplace_back(dt1_heads(std::move(name), *bytes));
+        return assets.dt1_by_path[path] = &assets.dt1s.emplace_back(dt1_heads(std::move(name), *bytes));
     };
     // FUN_0061eaa0's row `type`: 1.14d's Ids are the compiled row numbers. Its names were fixed by FUN_0061e4a0.
     for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)

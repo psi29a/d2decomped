@@ -1337,7 +1337,13 @@ void finish_level(Level& level) {
 
 LevelDt1s load_level_dt1s(const GameData& game_data, Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets) {
     LevelDt1s dt1s;
-    dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, level.type);
+    std::vector<std::shared_ptr<const d2d::dt1::Archive>> parsed;   // held so the loop below finds them
+    const auto read_and_parse = [&](const std::string& path) {
+        auto bytes = mpqs.try_read(path);
+        if (bytes) try { parsed.push_back(game_data.tile_files->parse(path, *bytes)); } catch (const std::exception&) {}   // the loop below warns
+        return bytes;
+    };
+    dt1s.heads = d2d::drlg::load_room_dt1s(assets, read_and_parse, level.type);
     std::vector<std::pair<const d2d::drlg::Dt1File*, std::string>> files;
     for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)   // File 1..32: the row's 60-byte names (FUN_0061eb40)
         if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == level.type)
