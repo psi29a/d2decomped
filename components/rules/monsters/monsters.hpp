@@ -5,10 +5,8 @@
 // combat.hpp, what they drop in drops.hpp.
 #pragma once
 
-#include "level_ids.hpp"
 #include "montypes.hpp"
 #include "rules.hpp"
-#include "town_npcs.hpp"
 #include "uniques.hpp"
 
 #include <algorithm>

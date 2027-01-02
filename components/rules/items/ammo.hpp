@@ -10,7 +10,6 @@
 // tools/emu/reequip.py (FUN_0057ff70; tests/test_reequip.cpp).
 #pragma once
 
-#include "replenish.hpp"
 #include "rules.hpp"
 
 #include <d2s_items.hpp>

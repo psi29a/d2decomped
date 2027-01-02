@@ -8,7 +8,6 @@
 
 #include <d2s_items.hpp>
 #include <hire.hpp>
-#include <rules.hpp>
 #include <vendor.hpp>
 #include <wear.hpp>
 

@@ -22,6 +22,7 @@
 #include <outdoor.hpp>
 #include <quests.hpp>
 #include <room_tiles.hpp>
+#include <sequence_rows.hpp>
 #include <sequences.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>

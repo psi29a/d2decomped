@@ -50,7 +50,6 @@
 #include <d2s_items.hpp>
 #include <hotkey.hpp>
 #include <item_text.hpp>
-#include <rules.hpp>
 #include <skill_button.hpp>
 #include <skill_text.hpp>
 #include <skills.hpp>

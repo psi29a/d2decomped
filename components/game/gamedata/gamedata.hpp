@@ -16,7 +16,6 @@
 #include <level_ids.hpp>
 #include <light_colour.hpp>
 #include <mon_equip.hpp>
-#include <monsters.hpp>
 #include <montypes.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>

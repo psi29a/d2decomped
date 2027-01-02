@@ -8,18 +8,14 @@
 #include "character.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
-#include "inventory.hpp"
 #include "item_text.hpp"
-#include "log.hpp"
 
 #include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
 #include <item_gen.hpp>
-#include <monster_ids.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
-#include <uniques.hpp>
 
 #include <algorithm>
 #include <array>

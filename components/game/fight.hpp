@@ -13,7 +13,6 @@
 #include "loot.hpp"
 #include "spawning.hpp"
 
-#include <chat_commands.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <hire.hpp>

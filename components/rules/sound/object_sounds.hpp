@@ -10,8 +10,6 @@
 #include <algorithm>
 #include <array>
 
-#include "object_ids.hpp"
-#include "sound_ids.hpp"
 
 namespace d2d::rules {
 

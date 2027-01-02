@@ -10,7 +10,6 @@
 #include <combat.hpp>
 #include <light_colour.hpp>
 #include <missiles.hpp>
-#include <mon_equip.hpp>
 #include <monsters.hpp>
 #include <motion.hpp>
 #include <overlays.hpp>

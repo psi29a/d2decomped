@@ -2,6 +2,8 @@
 // The bodies of sequences.hpp's functions; their notes are in the header.
 #include "sequences.hpp"
 
+#include "sequence_rows.hpp"
+
 #include <cstddef>
 #include <span>
 #include <string_view>

@@ -8,7 +8,6 @@
 #include "item_text.hpp"
 
 #include <d2s_items.hpp>
-#include <drops.hpp>
 #include <hotkey.hpp>
 #include <rules.hpp>
 #include <vendor.hpp>

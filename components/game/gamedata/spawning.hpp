@@ -6,8 +6,8 @@
 
 #include "gamedata.hpp"
 
+#include <marker_records.hpp>
 #include <monsters.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 
 #include <array>

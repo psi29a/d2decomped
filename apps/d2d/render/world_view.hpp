@@ -11,7 +11,6 @@
 #include <cof.hpp>
 #include <dc6.hpp>
 #include <dcc.hpp>
-#include <dt1.hpp>
 #include <layer_effect.hpp>
 #include <light.hpp>
 #include <motion.hpp>

@@ -4,7 +4,6 @@
 // (docs/research/re/drops.md).
 #pragma once
 
-#include "replenish.hpp"
 #include "rules.hpp"
 #include "vendor.hpp"
 

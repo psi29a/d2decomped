@@ -9,8 +9,6 @@
 // and the summary counts them, the unknown ones first.
 #pragma once
 
-#include <d2gs/wire.hpp>
-
 #include <array>
 #include <bitset>
 #include <cstdint>

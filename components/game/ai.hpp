@@ -11,9 +11,7 @@
 #include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
-#include <overlays.hpp>
 #include <rules.hpp>
-#include <town_npcs.hpp>
 #include <uniques.hpp>
 
 #include <algorithm>

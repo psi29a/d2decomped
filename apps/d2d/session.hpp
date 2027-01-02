@@ -44,7 +44,6 @@
 #include "scene.hpp"
 #include "session/host_leap.hpp"
 #include "session/host_shows.hpp"
-#include "session/lan_ignore.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -77,7 +76,6 @@
 #include <skills.hpp>
 #include <transmute_flash.hpp>
 #include <use_marks.hpp>
-#include <vendor.hpp>
 #include <warp_fade.hpp>
 #include <weather.hpp>
 

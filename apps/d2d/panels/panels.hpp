@@ -10,16 +10,13 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
-#include <ai/units.hpp>
 #include <ammo_alert.hpp>
-#include <automap_cells.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <dc6.hpp>
 #include <durability_alert.hpp>
 #include <item_text.hpp>
 #include <quests.hpp>
-#include <rules.hpp>
 #include <use_marks.hpp>
 #include <wear.hpp>
 

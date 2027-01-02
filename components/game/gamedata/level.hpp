@@ -8,7 +8,6 @@
 #include "npc.hpp"
 #include "spawning.hpp"
 
-#include <drlg.hpp>
 #include <ds1.hpp>
 #include <dt1.hpp>
 #include <level_ids.hpp>

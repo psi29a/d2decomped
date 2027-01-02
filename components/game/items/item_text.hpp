@@ -4,12 +4,9 @@
 // the client draws them (items.hpp).
 #pragma once
 
-#include "character.hpp"
 #include "gamedata.hpp"
 
 #include <d2s_items.hpp>
-#include <rules.hpp>
-#include <skills.hpp>
 #include <wear.hpp>
 
 #include <algorithm>

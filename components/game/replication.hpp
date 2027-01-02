@@ -11,13 +11,9 @@
 
 #include "ai/units.hpp"
 #include "gamedata.hpp"
-#include "inventory.hpp"
-#include "log.hpp"
-#include "loot.hpp"
 #include "protocol.hpp"
 #include "world.hpp"
 
-#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <overlays.hpp>
