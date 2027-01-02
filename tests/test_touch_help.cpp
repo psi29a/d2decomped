@@ -83,9 +83,21 @@ int main() try {
                     check(way);
                     const auto notes = help_notes(layout_boxes(), way);
                     const auto corners = std::ranges::find_if(notes, [](const HelpNote& note) { return note.name.starts_with("Chat"); });
+                    assert(corners != notes.end());
                     assert(corners->about.size() == (moved ? 3U : 1U));   // the map's own line, and the menu's, left alone by it
                 }
     }
+    // Words no screen has room for get no plate, and the others keep theirs.
+    viewport_width = 1300.f;
+    safe_inset = {};
+    layout_state = {};
+    const auto layout = layout_boxes();
+    const auto notes = help_notes(layout, SecondSkills::Both);
+    std::vector<HelpSize> sizes(notes.size(), HelpSize{ 60.f, 28.f });
+    sizes[2].width = 1400.f;
+    const auto plan = help_plan(layout, notes, sizes);
+    assert(!plan.tidy && plan.plates.size() == notes.size());
+    for (std::size_t at = 0; at < notes.size(); ++at) assert(plan.plates[at].box.shown() == (at != 2));
     std::puts("touch help: ok");
     return 0;
 } catch (const std::exception& error) {

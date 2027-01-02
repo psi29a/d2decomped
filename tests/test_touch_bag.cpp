@@ -10,6 +10,7 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -101,7 +102,8 @@ int main() try {
         assert(bag.fits() && shop.shown() && shop.alone == (screen.width < 1200.f) && shop.panel.x >= safe_inset.left - .01f);
         assert(shop.cell >= 5.3f * 600.f / screen.tall_mm);
         if (!shop.alone) assert(shop.panel.x + shop.panel.width <= bag.panel.x + .01f);
-        else assert(shop.turn[0].x >= 0.f && shop.turn[1].x + shop.turn[1].width <= bag.panel.x && shop.turn[1].y >= shop.turn[0].y + shop.turn[0].height);
+        else for (int side = 0; side < 2; ++side) assert((shop_spot(shop, shop.turn[std::size_t(side)].centre_x(), shop.turn[std::size_t(side)].centre_y()) == BagSpot{ BagPart::Turn, side }));
+        if (shop.alone) assert(shop.turn[0].x >= 0.f && shop.turn[1].x + shop.turn[1].width <= bag.panel.x && shop.turn[1].y >= shop.turn[0].y + shop.turn[0].height);
         const std::array<std::pair<Box, BagPart>, 5> parts{ { { shop.repair, BagPart::Repair }, { shop.repair_all, BagPart::RepairAll }, { shop.gamble, BagPart::Gamble }, { shop.several, BagPart::Several }, { shop.grid, BagPart::ShopCell } } };
         for (const auto& [box, part] : parts) {
             assert(shop_spot(shop, box.centre_x(), box.centre_y()).part == part);
@@ -124,11 +126,16 @@ int main() try {
     assert(!bag_layout(400.f).fits());                       // no room beside a panel there: the game's own is used
     BagPress press;
     press.begin(3, 42, { BagPart::Cell }, 100.f, 100.f, 1000);
-    assert(!press.move(104.f, 100.f) && press.quick(1200) && !press.quick(1400));
-    assert(press.move(115.f, 100.f) && !press.move(130.f, 100.f) && press.dragging && !press.quick(1100));
+    const bool early = press.move(104.f, 100.f);
+    assert(!early && press.quick(1200) && !press.quick(1400));
+    const bool begins = press.move(115.f, 100.f), again = press.move(130.f, 100.f);
+    assert(begins && !again && press.dragging && !press.quick(1100));
     DoubleTap taps;
-    assert(!taps.tap(42, 1000) && taps.tap(42, 1200) && !taps.tap(42, 1300) && !taps.tap(7, 1400) && !taps.tap(7, 2000));
-    assert(!taps.tap(-1, 3000) && !taps.tap(-1, 3100));
+    struct Tap { int item; std::uint32_t when; bool twice; };
+    for (const auto& [item, when, twice] : { Tap{ 42, 1000, false }, Tap{ 42, 1200, true }, Tap{ 42, 1300, false }, Tap{ 7, 1400, false }, Tap{ 7, 2000, false }, Tap{ -1, 3000, false }, Tap{ -1, 3100, false } }) {
+        const bool found = taps.tap(item, when);
+        assert(found == twice);
+    }
     // What's dragged is larger, under the finger, and whole on the screen; it grows from its own size.
     viewport_width = 1300.f;
     viewport_height = 600.f;

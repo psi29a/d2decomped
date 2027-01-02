@@ -27,7 +27,7 @@ struct HelpNote {
 /** The notes for what's on the screen now, by how the second skills are reached. */
 [[nodiscard]] std::vector<HelpNote> help_notes(const Layout& layout, SecondSkills way);
 
-/** `row`: the name and the line beside each other, where there's only room for that. `about`: what its lines go to. */
+/** No `box` where the screen has no room for it. `row`: the name and the line beside each other, where there's only room for that. `about`: what its lines go to. */
 struct HelpPlate { Box box{}; bool row = false; std::vector<HelpLine> lines; std::vector<Box> about; };
 struct HelpSize { float width = 0, height = 0, row_width = 0, row_height = 0; };
 /** `tidy`: no line crosses anything, and none is long. */

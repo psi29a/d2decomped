@@ -130,6 +130,39 @@ int main() try {
             for (const bool second : { true, false }) { layout_state = { .second_button = second, .hurt = 1.f }; check_apart(layout_boxes()); }
         }
     }
+    // A button made as large as it goes is still whole on the screen, one that wasn't moved too.
+    safe_inset = {};
+    for (const int button : { int(kMenu), int(kMap), int(kAttackButton), int(kSkillFirst) }) {
+        layout_state = {};
+        layout_state.sized[std::size_t(button)] = kLargest;
+        const auto large = layout_boxes()[button];
+        assert(large.x >= 0.f && large.y >= 0.f && large.x + large.width <= viewport_width && large.y + large.height <= viewport_height);
+    }
+    // With no clear place a hidden button stays where it is.
+    viewport_width = band_width = 640.f;
+    viewport_height = 480.f;
+    safe_inset = { 96.f, 96.f, 96.f, 96.f };
+    layout_state = {};
+    layout_state.moved[kChat] = { -100.f, 50.f };
+    const auto nowhere = out_from_under(kChat);
+    assert(!nowhere && layout_state.moved[kChat].x == -100.f);
+    // A place found for a button is clear of the globes as they are too, halfway grown.
+    viewport_width = 1300.f;
+    viewport_height = 600.f;
+    safe_inset = {};
+    layout_state = { .second_button = false, .drained = .5f };
+    layout_state.moved[kMana] = { -40.4486f, -78.6436f };
+    const auto half_grown = free_places();
+    for (const auto& place : half_grown) {
+        const auto globe = layout_boxes()[kMana];
+        assert(!place || std::hypot(place->centre_x() - globe.centre_x(), place->centre_y() - globe.centre_y()) >= (place->width + globe.width) * .5f);
+    }
+    // On a view narrower than a potion's button nothing breaks.
+    viewport_width = 50.f;
+    const auto narrow = belt_fan({ 0.f, 0.f, 40.f, 40.f });
+    assert(narrow[0].x == 0.f);
+    viewport_width = band_width = 800.f;
+    viewport_height = 600.f;
     // The player's own places: kept, and never off the screen.
     safe_inset = { 10, 10, 10, 10 };
     layout_state = {};

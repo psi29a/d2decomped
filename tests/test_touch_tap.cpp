@@ -26,6 +26,8 @@ int main() try {
     assert(pick_tap(player, 400, 270) == 0 && pick_tap(player, 400 + kPlayerReach, 270) == 0 && pick_tap(player, 401 + kPlayerReach, 270) == -1);
     const std::array<TapSpot, 2> beside{ TapSpot{ .x = 400, .y = 300, .height = 60, .player = true }, TapSpot{ .x = 400 + kTapReach, .y = 300, .height = 60 } };
     assert(pick_tap(beside, 400, 270) == 1 && pick_tap(beside, 399, 270) == 0);
+    const std::array<TapSpot, 2> hostile{ TapSpot{ .x = 400, .y = 300, .height = 60, .foe = true, .player = true }, TapSpot{ .x = 400 + kTapReach, .y = 300, .height = 60 } };
+    assert(pick_tap(hostile, 400, 270) == 1);                                      // even one who is a foe
     const std::array mixed{ TapSpot{ 400, 300, 20, false }, TapSpot{ 420, 300, 60, true } };
     assert(pick_tap(mixed, 407, 295) == 1);
     assert(pick_tap(mixed, 402, 295) == 0);                                       // right on the item: the item

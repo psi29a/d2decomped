@@ -33,6 +33,7 @@
 #include <number_text.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
+#include <skill_text.hpp>
 #include <vendor.hpp>
 #include <wear.hpp>
 
@@ -64,6 +65,21 @@ constexpr int kToSpare = body::kRightArmSwitch - body::kRightArm;
 constexpr float kCardLead = 3.f;                            // between the card's lines: the game's font leaves none
 constexpr float kCardWide = 233.f, kCardButton = 50.f;       // a button 6 mm high
 constexpr float kCardGap = 17.f, kCardPad = 18.f, kCardRule = 14.f;   // to the panel; above and below the words; round the line between the two items
+
+/** The words of an item's properties that help the lower they are: its requirements, and what is taken from the foe (shown as a minus). */
+std::vector<std::string> less_is_better(const d2d::game::GameData& data) {
+    std::vector<std::string> words;
+    for (std::size_t stat = 0; stat < data.stat_desc.size(); ++stat) {
+        const auto& desc = data.stat_desc[stat];
+        if (stat != std::size_t(d2d::d2s::kRequirementPercent) && desc.func != 20 && desc.func != 21) continue;
+        for (const auto& key : { desc.pos, desc.neg }) {
+            auto text = d2d::tbl::plain_text(d2d::game::skill_text::key_text(data, key));
+            while (text.ends_with('\n') || text.ends_with(' ')) text.pop_back();
+            words.push_back(std::move(text));
+        }
+    }
+    return words;
+}
 
 namespace touch_card_colours {
 constexpr std::array<int, 3> kGold{ 216, 190, 122 }, kWhite{ 255, 255, 255 }, kBetter{ 110, 220, 100 }, kWorse{ 255, 90, 80 };
@@ -332,7 +348,7 @@ auto ClientSession::touch_bag_card() const -> BagCard {
                 wrapped((touch_merc_up() ? merc_label + " has: " : "You wear: ") + name_of(worn_lines), kGold);
                 std::vector<std::string> labels;
                 for (const int id : { 3461, 11018, 3465, 3466, 3467 }) labels.push_back(d2d::tbl::plain_text(string_id(*scene, std::uint16_t(id))));   // defense, block, damage in one hand, two, thrown
-                const auto differences = item_differences(lines, worn_lines, labels);
+                const auto differences = item_differences(lines, worn_lines, labels, less_is_better(*scene));
                 for (const auto& difference : differences) {
                     const auto& colour = difference.better ? kBetter : kWorse;
                     if (font.measure(difference.worn) + font.measure(difference.change) + 36 <= int(kCardWide)) card.lines.push_back({ difference.worn, colour, difference.change });

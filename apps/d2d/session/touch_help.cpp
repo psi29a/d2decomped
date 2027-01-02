@@ -82,6 +82,7 @@ void ClientSession::draw_touch_help(const Canvas& framebuffer, TouchPainter& pai
     for (std::size_t at = 0; at < plates.size(); ++at) {
         const auto& [box, row, own_lines, about] = plates[at];
         const auto& note = notes[at];
+        if (!box.shown()) continue;
         paint.well(box);
         const float y = std::round(box.y + 6.f);
         if (row) {

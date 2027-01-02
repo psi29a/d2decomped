@@ -118,7 +118,10 @@ ShopLayout shop_layout(const BagLayout& bag) {
 }
 
 BagSpot shop_spot(const ShopLayout& shop, float x, float y) {
-    if (!shop.shown() || !shop.panel.contains(x, y)) return {};
+    if (!shop.shown()) return {};
+    for (int side = 0; side < int(shop.turn.size()); ++side)   // beside the panel, over the game
+        if (shop.turn[std::size_t(side)].contains(x, y)) return { BagPart::Turn, side };
+    if (!shop.panel.contains(x, y)) return {};
     if (shop.close.contains(x, y)) return { BagPart::ShopClose };
     if (y < shop.tabs[0].y + shop.tabs[0].height + 6.f) {    // the whole strip, as the bag's
         for (int tab = int(shop.tabs.size()) - 1; tab > 0; --tab)

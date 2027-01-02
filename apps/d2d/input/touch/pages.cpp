@@ -151,6 +151,14 @@ PageLayout page_layout(Page page) {
     return out;
 }
 
+namespace {
+// A window's left edge: in the screen's middle, or as near as the safe area lets it.
+float across_middle(float width) {
+    const float first = safe_inset.left + 6.f;
+    return std::round(std::clamp((viewport_width - width) * .5f, first, std::max(first, viewport_width - safe_inset.right - 6.f - width)));
+}
+} // namespace
+
 TalkWindow talk_window(int choices, int name_lines) {
     TalkWindow out;
     const int rows = std::max(1, (choices + 1) / 2);
@@ -158,7 +166,7 @@ TalkWindow talk_window(int choices, int name_lines) {
     const float room = viewport_height - safe_inset.top - safe_inset.bottom - 12.f - around;
     const float high = std::min(rows > 2 ? 82.f : 100.f, room / float(rows) - 5.f);   // 9 mm is 75
     const float width = std::min(560.f, viewport_width - safe_inset.left - safe_inset.right - 12.f), half = (width - 50.f - 4.f) * .5f, tall = around + float(rows) * (high + 5.f);
-    const float left = std::round((viewport_width - width) * .5f), top = std::round(std::max(safe_inset.top + 6.f, (viewport_height - tall) * .87f));
+    const float left = across_middle(width), top = std::round(std::max(safe_inset.top + 6.f, std::min((viewport_height - tall) * .87f, viewport_height - safe_inset.bottom - 6.f - tall)));
     out.window = { left, top, width, tall };
     out.name = { left + 25.f, top + 20.f, width - 50.f, name };
     for (int choice = 0; choice < choices; ++choice)
@@ -168,7 +176,7 @@ TalkWindow talk_window(int choices, int name_lines) {
 
 SpeechWindow speech_window() {
     const float width = std::min(833.f, viewport_width - safe_inset.left - safe_inset.right - 12.f), high = std::min(525.f, viewport_height - safe_inset.top - safe_inset.bottom - 12.f);
-    const float left = std::round((viewport_width - width) * .5f), top = std::round(safe_inset.top + (viewport_height - safe_inset.top - safe_inset.bottom - high) * .5f);
+    const float left = across_middle(width), top = std::round(safe_inset.top + (viewport_height - safe_inset.top - safe_inset.bottom - high) * .5f);
     return { { left, top, width, high }, { left + 25.f, top + 22.f, width - 50.f, 46.f }, { left + 25.f, top + 72.f, width - 50.f, high - 175.f }, { left + (width - 275.f) * .5f, top + high - 94.f, 275.f, 71.f } };
 }
 

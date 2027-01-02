@@ -32,8 +32,10 @@ std::vector<int> PointPlan::order(const PlanHero& hero) const {
 }
 
 bool PointPlan::holds(const PlanHero& hero) const {
-    return stats_left(hero) >= 0 && skills_left(hero) >= 0 && int(order(hero).size()) == skill_total();
+    return stats_left(hero) >= 0 && skills_left(hero) >= 0 && refused(hero) == 0;
 }
+
+int PointPlan::refused(const PlanHero& hero) const { return skill_total() - int(order(hero).size()); }
 
 bool PointPlan::add_stat(const PlanHero& hero, int id) {
     if (stats_left(hero) <= 0) return false;
@@ -52,16 +54,18 @@ bool PointPlan::add_skill(const PlanHero& hero, int index) {
 bool PointPlan::take_stat(const PlanHero& hero, int id) {
     auto& planned = stats_[std::size_t(id)];
     if (planned == 0) return false;
+    const int before = refused(hero);
     --planned;
-    if (holds(hero)) return true;
+    if (refused(hero) <= before) return true;
     ++planned;
     return false;
 }
 
 bool PointPlan::take_skill(const PlanHero& hero, int index) {
     if (index < 0 || std::size_t(index) >= skills_.size() || skills_[std::size_t(index)] == 0) return false;
+    const int before = refused(hero);
     --skills_[std::size_t(index)];
-    if (holds(hero)) return true;
+    if (refused(hero) <= before) return true;
     ++skills_[std::size_t(index)];
     return false;
 }

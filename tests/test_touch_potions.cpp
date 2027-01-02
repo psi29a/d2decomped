@@ -84,17 +84,25 @@ int main() try {
         const std::array before{ PotionEntry{ "hp4", PotionPlace::Belt, 0, 10 }, PotionEntry{ "hp2", PotionPlace::Inventory, 0, 11 },
                                  PotionEntry{ "hp5", PotionPlace::Inventory, 1, 12 }, PotionEntry{ "mp5", PotionPlace::Inventory, 2, 13 } };
         const std::span<const PotionEntry> after = std::span(before).subspan(1);
-        assert(refill.next(before, 0) == -1);
+        int next = refill.next(before, 0);
+        assert(next == -1);
         refill.drunk(before, 0, 1000);
-        assert(refill.next(before, 1100) == -1);          // still on its way
-        assert(refill.next(after, 1200) == 12 && refill.next(after, 1300) == -1);
+        next = refill.next(before, 1100);
+        assert(next == -1);                               // still on its way
+        next = refill.next(after, 1200);
+        assert(next == 12);
+        next = refill.next(after, 1300);
+        assert(next == -1);
         const std::array same{ PotionEntry{ "hp5", PotionPlace::Inventory, 1, 12 }, PotionEntry{ "hp4", PotionPlace::Inventory, 0, 14 } };
         refill.drunk(before, 0, 1000);
-        assert(refill.next(same, 1200) == 14);
+        next = refill.next(same, 1200);
+        assert(next == 14);
         refill.drunk(before, 0, 1000);
-        assert(refill.next(after, 4000) == -1);           // too late: something else took it
+        next = refill.next(after, 4000);
+        assert(next == -1);                               // too late: something else took it
         refill.drunk(before, 0, 1000);
-        assert(refill.next(std::span(before).last(1), 1200) == -1);   // no healing left
+        next = refill.next(std::span(before).last(1), 1200);
+        assert(next == -1);                               // no healing left
     }
     assert(d2d::client::touch::cures("yps", true, false) && !d2d::client::touch::cures("yps", false, true) && d2d::client::touch::cures("wms", false, true));
     return 0;

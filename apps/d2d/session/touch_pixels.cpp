@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <map>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -25,11 +24,12 @@ std::uint64_t ramps = 0;                                     // read so far
 
 bool read_ramp() {
     std::array<std::uint8_t, 256> inverse{};
-    int from = 0;
-    for (int seen = 0; seen < 256; ++seen) {
+    int from = 0, seen = 0;
+    for (auto& level_before : inverse) {
         const auto shown = [](int level) { const auto grey = std::uint8_t(level); return int(d2d::palette::Palette::ramp({ grey, grey, grey, 0xFF }).g); };
         while (from < 255 && shown(from) < seen) ++from;
-        inverse[std::size_t(seen)] = std::uint8_t(from);
+        level_before = std::uint8_t(from);
+        ++seen;
     }
     const bool changed = std::exchange(before_ramp, inverse) != inverse;
     if (changed) ++ramps;
@@ -41,9 +41,6 @@ d2d::palette::Rgba unramped(d2d::palette::Rgba colour) { return { before_ramp[co
 std::uint64_t ramp_number() { return ramps; }
 
 int ink_drop(const d2d::font::Font& font) {
-    static std::map<const d2d::font::Font*, int> drops;
-    const auto [drop, fresh] = drops.try_emplace(&font, 0);
-    if (!fresh) return drop->second;
     const auto* capital = font.find('H');
     if (!capital || capital->frame >= font.sheet().total_frames()) return 0;
     const auto& frame = font.sheet().frame(0, capital->frame);
@@ -53,8 +50,7 @@ int ink_drop(const d2d::font::Font& font) {
         bottom = int(at / frame.width);
         if (top < 0) top = bottom;
     }
-    if (top >= 0) drop->second = int(std::lround(float(top + bottom + 1 - font.line_height()) * .5f));
-    return drop->second;
+    return top < 0 ? 0 : int(std::lround(float(top + bottom + 1 - font.line_height()) * .5f));
 }
 
 d2d::dc6::Frame letters_of(const d2d::font::Font& font, std::string_view text) {
@@ -92,6 +88,8 @@ d2d::dc6::Frame minus_of(const d2d::dc6::Frame& plus, const d2d::palette::Palett
     const auto darker = [&](std::uint8_t one, std::uint8_t other) { return light(one) < light(other); };
     constexpr int kBeside = 3;                               // so many columns at its left; the pressed one's cross ends in them
     const int tip_top = share(12, high), tip_foot = share(21, high), clear = tip_top - share(8, high);
+    if (clear <= 0) return out;
+    out.picture = {};                                        // another picture now: the GPU keeps them by their number
     for (int y = tip_top; y <= tip_foot; ++y)                // there, what's above: the button's edge goes on down it
         for (int x = left - kBeside; x < left; ++x) out.pixels[place(x, y)] = plus.pixels[place(x, tip_top - 1 - (y - tip_top) % clear)];
     for (int y = top; y <= foot; ++y) {                      // what's beside the cross, from one side into the other
@@ -119,9 +117,10 @@ d2d::dc6::Frame minus_of(const d2d::dc6::Frame& plus, const d2d::palette::Palett
 d2d::dc6::Frame pressed_minus(const d2d::dc6::Frame& plus, const d2d::dc6::Frame& pressed, const d2d::palette::Palette& palette) {
     const auto rest = minus_of(plus, palette);
     const int wide = int(plus.width), high = int(plus.height);
-    constexpr int kFurthest = 3;
-    if (pressed.width != plus.width || pressed.height != plus.height || wide < 24 || high < 24) return minus_of(pressed, palette);
+    constexpr int kFurthest = 3, kLeast = 25;                // so large, that far off its middle is still on the picture
+    if (pressed.width != plus.width || pressed.height != plus.height || wide < kLeast || high < kLeast) return minus_of(pressed, palette);
     auto out = pressed;
+    out.picture = {};
     const auto place = [&](int x, int y) { return std::size_t(y * wide + x); };
     const auto light = [&](std::uint8_t index) { const auto colour = palette.entries()[index]; return 3 * int(colour.r) + 6 * int(colour.g) + int(colour.b); };
     // The plus's own middle, without the button's edge.

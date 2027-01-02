@@ -71,6 +71,16 @@ int main() try {
         const auto chat = chat_line();
         assert(chat.window.x >= 0.f && chat.window.x + chat.window.width <= viewport_width && chat.window.y + chat.window.height < viewport_height * .3f && apart(chat.say, chat.send) && chat.say.width > 150.f);
     }
+    // A cut at one side only, or a deep foot: both windows stay clear of it.
+    for (const auto& [width, high, inset] : { Screen{ 640, 480, { 96, 0, 0, 0 } }, Screen{ 640, 480, { 0, 0, 96, 0 } }, Screen{ 640, 480, { 96, 96, 96, 96 } } }) {
+        viewport_width = width;
+        viewport_height = high;
+        safe_inset = inset;
+        for (const auto& window : { talk_window(5, 1).window, speech_window().window }) {
+            assert(window.x >= safe_inset.left && window.x + window.width <= viewport_width - safe_inset.right);
+            assert(window.y >= safe_inset.top && window.y + window.height <= viewport_height - safe_inset.bottom);
+        }
+    }
     // A button does its work where it was pressed, and nothing once the finger has slid off or is another.
     PagePress press{ 4, { PagePart::Apply }, true };
     assert(press.on({ PagePart::Apply }) && !press.on({ PagePart::Reset }) && press.owns(4) && !press.owns(5));

@@ -9,14 +9,17 @@
 namespace d2d::client::touch {
 
 void Fades::update(const Moment& moment, std::uint32_t now_ms) {
-    const float step = float(std::min(now_ms - std::exchange(last_, now_ms), kFadeMs)) / float(kFadeMs);
+    const std::uint32_t passed = now_ms - std::exchange(last_, now_ms);
     for (std::size_t group = 0; group < states_.size(); ++group) {
         auto& state = states_[group];
         const float rest = rest_level(Fading(group), moment);
         if (rest >= state.level) {
             state.level = rest;
             if (rest >= 1.f) state.needed = now_ms;
-        } else if (now_ms - state.needed >= kRestMs) state.level = std::max(rest, state.level - step);
+        } else if (const std::uint32_t quiet = now_ms - state.needed; quiet >= kRestMs) {
+            const auto fading = std::min({ passed, quiet - kRestMs, kFadeMs });   // none of it from before the rest was over
+            state.level = std::max(rest, state.level - float(fading) / float(kFadeMs));
+        }
     }
 }
 

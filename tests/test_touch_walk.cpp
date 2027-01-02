@@ -109,6 +109,13 @@ int main() try {
                 }, corner.x + off_x, corner.y + off_y);
                 assert(pushed.turns_back <= 1);              // up to 90 before the hero could stand
             }
+    // Walled in, off the middle of their own subtile: no step to it.
+    for (const float off : { .125f, .5f, .875f })
+        for (const float way : { 1.f, -1.f }) {
+            d2d::client::touch::LastWalk last;
+            const auto sent = d2d::client::touch::walk_goal(std::uint32_t((kFrom + off) * 65536.f), std::uint32_t((kFrom + .5f) * 65536.f), way, 0.f, last, [](int x, int y) { return x != kFrom || y != kFrom; });
+            assert(!sent);
+        }
     std::printf("stops: %d\n", stops);
     assert(stops <= 12);                                     // 69 with a goal 30 subtiles off
     std::puts("OK: a thumb's walk keeps its line and goes round what stands in it");
