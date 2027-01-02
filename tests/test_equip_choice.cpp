@@ -44,6 +44,10 @@ d2d::rules::Tables small_tables() {
     add("cap", "helm", 2, 2, body::kHead, body::kHead);
     add("ssd", "swor", 1, 3, body::kRightArm, body::kLeftArm);
     add("buc", "shie", 2, 2, body::kRightArm, body::kLeftArm);
+    add("jav", "jave", 1, 3, body::kRightArm, body::kLeftArm);
+    tables.types["jave"].equiv = { "weap", "" };
+    tables.item_base["jav"].stackable = true;
+    tables.item_base["jav"].max_stack = 60;
     add("hp1", "hpot", 1, 1, 0, 0);
     tables.types["shie"].equiv = { "shld", "" };
     tables.types["shld"];
@@ -91,6 +95,13 @@ int main() try {
     const auto spare = [&](int id, int slot) { return d2d::client::wear_try(tables, sets, id, slot, wearer, 1, 10, 4); };
     assert(spare(1, body::kRightArmSwitch).fits && spare(1, body::kRightArmSwitch).into_hand == 4 && spare(1, body::kRightArm).into_hand == 2);
     assert(spare(3, body::kLeftArmSwitch).fits && spare(3, body::kLeftArmSwitch).into_hand == -1 && !spare(1, body::kHead).fits);
+    // A stack joins the one worn, in either set: nothing comes off.
+    std::vector<d2d::d2s::Item> stacks = { make(1, "jav"), make(2, "jav", body::kRightArm), make(3, "jav", body::kRightArmSwitch) };
+    for (auto& stack : stacks) stack.quantity = 20;
+    for (const int slot : { int(body::kRightArm), int(body::kRightArmSwitch) }) {
+        const auto joined = d2d::client::wear_try(tables, stacks, 1, slot, wearer, 1, 10, 4);
+        assert(joined.fits && joined.came_off == 0 && joined.into_hand == -1);
+    }
     std::puts("ok: hold A's slot");
     return 0;
 } catch (const std::exception& error) {

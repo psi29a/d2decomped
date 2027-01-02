@@ -66,10 +66,17 @@ int main() try {
     assert(phone.left == 34.f && phone.right == 1101.f && phone.slot[0].width == 521.f && phone.exit.width == 260.f && old.left == 34.f && old.right == 601.f);   // at 800 it is the old window
     ListSlide slide;
     slide.press(300.f, 1);
-    assert(slide.held() && slide.slide(306.f, 88.f, 4) == 1 && slide.release() && !slide.held());   // a tap
+    assert(slide.held());
+    int first = slide.slide(306.f, 88.f, 4);
+    bool tapped = slide.release();
+    assert(first == 1 && tapped && !slide.held());           // a tap
     slide.press(300.f, 1);
-    assert(slide.slide(200.f, 88.f, 4) == 2 && slide.slide(-400.f, 88.f, 4) == 4 && slide.slide(590.f, 88.f, 4) == 0 && slide.slide(300.f, 88.f, 4) == 1);
-    assert(!slide.release());                                // back where it began, it still isn't a tap
+    for (const auto& [height, row] : { std::pair{ 200.f, 2 }, std::pair{ -400.f, 4 }, std::pair{ 590.f, 0 }, std::pair{ 300.f, 1 } }) {
+        first = slide.slide(height, 88.f, 4);
+        assert(first == row);
+    }
+    tapped = slide.release();
+    assert(!tapped);                                         // back where it began, it still isn't a tap
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_touch_menus: %s\n", error.what());

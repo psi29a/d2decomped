@@ -56,6 +56,13 @@ int main() try {
     fades.wake(Fading::Skills, now);
     fades.update(town, now + 100);
     assert(fades.level(Fading::Skills) == 1.f);
+    // A long gap between two frames: none of the wait counts as fading.
+    Fades held;
+    held.update(fight, 1000);
+    held.update(quiet, 5000);
+    assert(held.level(Fading::Skills) == 1.f);
+    held.update(quiet, 5100);
+    assert(held.level(Fading::Skills) < 1.f && held.level(Fading::Skills) > .85f);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_touch_settings: %s\n", error.what());

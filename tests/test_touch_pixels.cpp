@@ -39,8 +39,8 @@ d2d::dc6::Sprite sheet() {
 }
 
 d2d::font::Font small_font() {
-    std::vector<std::byte> bytes{ std::byte{ 'W' }, std::byte{ 'o' }, std::byte{ 'o' }, std::byte{ '!' }, std::byte{ 1 } };
-    bytes.resize(12);
+    std::vector<std::byte> bytes;
+    for (const int value : { int('W'), int('o'), int('o'), int('!'), 1, 0, 0, 0, 0, 0, 0, 0 }) bytes.push_back(std::byte(value));
     for (int code = 0; code < 128; ++code) {
         std::array<std::byte, 14> record{};
         record[0] = std::byte(code);
@@ -111,7 +111,25 @@ void minus() {
         assert(light(sunk, x, 18) > 140 && light(sunk, x, 18) < 180);                                    // to here, darker
     }
     for (int y = 6; y <= 11; ++y) assert(light(sunk, 17, y) < light(rest, 17, y));                       // no part of the cross's upright
+    // Each is a picture of its own to the GPU.
+    assert(made.picture.number != plus.picture.number && rest.picture.number != plus.picture.number && sunk.picture.number != pressed.picture.number);
     assert(sunk.pixels[pixel_at(1, 1)] == pressed.pixels[pixel_at(1, 1)] && sunk.pixels[pixel_at(30, 30)] == pressed.pixels[pixel_at(30, 30)]);
+}
+
+// Of any size: nothing is read from outside it.
+void sizes() {
+    std::array<d2d::palette::Rgba, 256> colours{};
+    for (std::size_t index = 0; index < colours.size(); ++index) colours[index] = { std::uint8_t(index), 10, 10, 255 };
+    const d2d::palette::Palette palette(colours);
+    for (const std::uint32_t wide : { 1U, 20U, 24U, 25U, 32U, 40U })
+        for (std::uint32_t high = 1; high <= 40; ++high) {
+            d2d::dc6::Frame plus;
+            plus.width = wide;
+            plus.height = high;
+            for (std::uint32_t at = 0; at < wide * high; ++at) plus.pixels.push_back(std::uint8_t(100 + at % 50));
+            const auto made = d2d::client::minus_of(plus, palette), sunk = d2d::client::pressed_minus(plus, plus, palette);
+            assert(made.pixels.size() == plus.pixels.size() && sunk.pixels.size() == plus.pixels.size());
+        }
 }
 
 }  // namespace
@@ -119,6 +137,7 @@ void minus() {
 int main() try {
     letters();
     minus();
+    sizes();
     std::printf("test_touch_pixels: passed\n");
     return 0;
 } catch (const std::exception& error) {

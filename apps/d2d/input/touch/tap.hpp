@@ -35,9 +35,9 @@ struct TapSpot {
     for (std::size_t index = 0; index < spots.size(); ++index) {
         const float apart = tap_distance(spots[index], x, y);
         if (apart > (spots[index].player ? std::min(reach, kPlayerReach) : reach)) continue;
+        const float weighed = apart - (spots[index].foe ? kFoeLead : 0.f);
         // Anything else within reach comes before a player.
-        const float weighed = apart - (spots[index].foe ? kFoeLead : 0.f) + (spots[index].player ? reach + kFoeLead : 0.f);
-        if (best >= 0 && weighed >= nearest) continue;
+        if (best >= 0 && (spots[index].player != spots[std::size_t(best)].player ? spots[index].player : weighed >= nearest)) continue;
         best = int(index);
         nearest = weighed;
     }

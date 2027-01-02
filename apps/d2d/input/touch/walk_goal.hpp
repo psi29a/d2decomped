@@ -85,6 +85,7 @@ template <class Blocked>
             }
     if (goes_on(end, true, true)) return plain;                  // further round; turning back for it once, then only from further on
     rules::straight_line(here_x, here_y, end, blocked);          // up to what's in the way
+    if (end == Spot{ here_x, here_y }) return std::nullopt;
     const auto furthest = middle(end);
     const float off_x = furthest.first * kSubtiles - x, off_y = furthest.second * kSubtiles - y;
     if (off_x * way_x + off_y * way_y < kCloser || off_x * last.step_x + off_y * last.step_y < 0.f) return std::nullopt;

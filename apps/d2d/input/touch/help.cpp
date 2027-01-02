@@ -215,7 +215,8 @@ HelpPlan help_plan(const Layout& layout, std::span<const HelpNote> notes, std::s
             out[which] = std::move(best);
         }
         float sum = 0.f;
-        for (std::size_t which = 0; which < out.size(); ++which) sum += stands_on(which, out[which].box) + cost(which, out[which].box, out[which].lines, out[which].about);
+        for (std::size_t which = 0; which < out.size(); ++which)   // one the screen is too small for has no plate
+            sum += out[which].box.shown() ? stands_on(which, out[which].box) + cost(which, out[which].box, out[which].lines, out[which].about) : kOutOfPlace;
         if (sum < cheapest) { cheapest = sum; kept = { out, sum < kTidy }; }
         if (kept.tidy) break;
     }

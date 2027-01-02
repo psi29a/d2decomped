@@ -100,7 +100,7 @@ inline constexpr float kButtonReach = 10.f;
 [[nodiscard]] int chip_at(const Layout& layout, float x, float y);
 /** Whether a button, or the stick at rest for kButtonCount, stands on another. */
 [[nodiscard]] bool crowded(const Layout& layout, int button);
-/** The same with the globes small and grown whole: what's to be kept has room for both. */
+/** The same with the globes as they are, small and grown whole: what's to be kept has room for both. */
 [[nodiscard]] bool crowded_ever(int button);
 /** Whether a button hides the hero. */
 [[nodiscard]] bool over_hero(const Box& box);
@@ -108,7 +108,7 @@ inline constexpr float kButtonReach = 10.f;
 [[nodiscard]] Box arrange_place();
 /** Whether a round control reaches under it. */
 [[nodiscard]] bool under_arrange(const Box& box);
-/** For a control its player moved to where that window hides it: its standard place, or the clear one nearest that. None if it's in sight. */
+/** For a control its player moved to where that window hides it: its standard place, or the clear one nearest that. None if it's in sight, or no place is clear. */
 [[nodiscard]] std::optional<LayoutState::Offset> out_from_under(int button);
 /** Where each skill button not yet added would go: its own place, or the one nearest that is clear of all the others; none without room. */
 using FreePlaces = std::array<std::optional<Box>, kExtraSkills>;

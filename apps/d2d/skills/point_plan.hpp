@@ -31,7 +31,7 @@ public:
 
     bool add_stat(const PlanHero& hero, int id);
     bool add_skill(const PlanHero& hero, int index);
-    /** Refused while another planned point leans on it. */
+    /** Refused while another planned point leans on it. Points gone elsewhere don't stop it: a plan too large goes one by one. */
     bool take_stat(const PlanHero& hero, int id);
     bool take_skill(const PlanHero& hero, int index);
     /** The skills in an order the game takes them in, one entry a point; fewer than planned: the plan doesn't hold any more. */
@@ -40,6 +40,8 @@ public:
     void clear() { *this = {}; }
 
 private:
+    /** How many of the planned skill points the game wouldn't take, whatever the points left. */
+    [[nodiscard]] int refused(const PlanHero& hero) const;
     [[nodiscard]] int stat_total() const;
     [[nodiscard]] int skill_total() const;
 

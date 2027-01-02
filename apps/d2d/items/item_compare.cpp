@@ -20,7 +20,7 @@ namespace d2d::client {
 namespace {
 
 struct Property {
-    std::string text, shape;                                 // the shape: each number as '#'
+    std::string text, shape;                                 // the shape: each number, its sign with it, as '#'
     std::vector<int> numbers;
 };
 
@@ -33,9 +33,8 @@ Property property_of(std::string text) {
         if (!sign && !digit(text[at])) { out.shape += text[at++]; continue; }
         const std::size_t start = at++;
         while (at < text.size() && digit(text[at])) ++at;
-        const int number = std::atoi(text.substr(start, at - start).c_str());
-        out.shape += number < 0 ? "-#" : "#";
-        out.numbers.push_back(number);
+        out.shape += '#';
+        out.numbers.push_back(std::atoi(text.substr(start, at - start).c_str()));
     }
     out.text = std::move(text);
     return out;
@@ -75,13 +74,17 @@ std::vector<Property> properties_of(std::span<const d2d::game::TextLine> lines, 
 // `shape` with its one number as `change`.
 std::string changed(const std::string& shape, int change) {
     const auto spot = shape.find('#');
-    const auto from = spot > 0 && shape[spot - 1] == '-' ? spot - 1 : spot;
-    return shape.substr(0, from) + std::format("{:+}", change) + shape.substr(spot + 1);
+    return shape.substr(0, spot) + std::format("{:+}", change) + shape.substr(spot + 1);
 }
 
 }  // namespace
 
-std::vector<ItemDifference> item_differences(std::span<const d2d::game::TextLine> now, std::span<const d2d::game::TextLine> worn, std::span<const std::string> labels) {
+std::vector<ItemDifference> item_differences(std::span<const d2d::game::TextLine> now, std::span<const d2d::game::TextLine> worn, std::span<const std::string> labels,
+                                             std::span<const std::string> less_is_better) {
+    const auto helps = [&](const Property& property, int change) {
+        return (change > 0) != std::ranges::any_of(less_is_better, [&](const auto& words) { return !words.empty() && property.shape.contains(words); });
+    };
+    const auto good = [&](const Property& property) { return property.numbers.size() != 1 || helps(property, property.numbers.front()); };
     std::vector<ItemDifference> out;
     for (const auto& label : labels) {
         const auto new_value = value_of(now, label), old_value = value_of(worn, label);
@@ -95,17 +98,17 @@ std::vector<ItemDifference> item_differences(std::span<const d2d::game::TextLine
     auto lost = properties_of(worn, labels);
     for (const auto& property : gained) {
         const auto same = std::ranges::find(lost, property.shape, &Property::shape);
-        if (same == lost.end()) { out.push_back({ property.text, true, property.text, "new" }); continue; }
+        if (same == lost.end()) { out.push_back({ property.text, good(property), property.text, "new" }); continue; }
         if (property.numbers.size() == 1) {
             const int change = property.numbers.front() - same->numbers.front();
-            if (change != 0) out.push_back({ changed(property.shape, change), property.numbers.front() < 0 ? change < 0 : change > 0, same->text, std::format("{:+}", change) });
+            if (change != 0) out.push_back({ changed(property.shape, change), helps(property, change), same->text, std::format("{:+}", change) });
         } else if (property.numbers != same->numbers) {
             out.push_back({ property.text, true, property.text, "new" });
             continue;                                        // the worn one's stays, as lost
         }
         lost.erase(same);
     }
-    for (const auto& property : lost) out.push_back({ "Lose: " + property.text, false, property.text, "lost" });
+    for (const auto& property : lost) out.push_back({ "Lose: " + property.text, !good(property), property.text, "lost" });
     return out;
 }
 

@@ -81,7 +81,8 @@ WearTry wear_try(const d2d::rules::Tables& tables, const std::vector<d2d::d2s::I
         out.into_hand = hand->id;
     }
     out.fits = true;
-    out.came_off = int(worn_count) + 1 - int(std::ranges::count_if(trial, worn));
+    const bool joined = std::ranges::find(trial, id, &d2d::d2s::Item::id) == trial.end();   // a stack, onto the one worn
+    out.came_off = joined ? 0 : int(worn_count) + 1 - int(std::ranges::count_if(trial, worn));
     return out;
 }
 
@@ -97,7 +98,7 @@ EquipChoice equip_choice(const d2d::rules::Tables& tables, const std::vector<d2d
         const int there = before ? before->id : -1;
         const auto tried = wear_try(tables, items, id, slot, wearer, required_level, cols, rows);
         if (!tried.fits) { choice.no_room = choice.no_room || tried.no_room; continue; }
-        const int rank = tried.came_off == 0 ? 6 : (tried.came_off == 1 ? 2 : 0) + (there >= 0 && there == compared ? 3 : 1);
+        const int rank = tried.came_off == 0 && there < 0 ? 6 : (tried.came_off <= 1 ? 2 : 0) + (there >= 0 && there == compared ? 3 : 1);
         if (choice.slot >= 0 && rank <= best_rank) continue;
         best_rank = rank;
         choice.slot = slot;

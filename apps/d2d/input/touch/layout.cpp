@@ -42,9 +42,9 @@ bool touching(const Box& one, const Box& other, float gap) {
     return std::hypot(one.centre_x() - other.centre_x(), one.centre_y() - other.centre_y()) < (one.width + other.width) * .5f + gap;
 }
 
-// Moved by the player, but never off the safe area.
+// Moved by the player or made larger, but never off the safe area.
 void move_by(Box& box, const LayoutState::Offset& offset) {
-    if (!box.shown() || (offset.x == 0.f && offset.y == 0.f)) return;
+    if (!box.shown()) return;
     box.x = std::clamp(box.x + offset.x, safe_inset.left, std::max(safe_inset.left, viewport_width - safe_inset.right - box.width));
     box.y = std::clamp(box.y + offset.y, safe_inset.top, std::max(safe_inset.top, viewport_height - safe_inset.bottom - box.height));
 }
@@ -73,8 +73,8 @@ std::array<Box, 4> belt_fan(const Box& globe) {
     for (std::size_t column = 0; column < fan.size(); ++column) {
         const float angle = (188.f - 32.f * float(column)) * std::numbers::pi_v<float> / 180.f;   // left to right, as the belt is
         fan[column] = round_box(globe.centre_x() + std::cos(angle) * reach, globe.centre_y() - std::sin(angle) * reach, radius);
-        fan[column].x = std::clamp(fan[column].x, safe_inset.left, viewport_width - safe_inset.right - 2 * radius);
-        fan[column].y = std::clamp(fan[column].y, safe_inset.top, viewport_height - safe_inset.bottom - 2 * radius);
+        fan[column].x = std::clamp(fan[column].x, safe_inset.left, std::max(safe_inset.left, viewport_width - safe_inset.right - 2 * radius));
+        fan[column].y = std::clamp(fan[column].y, safe_inset.top, std::max(safe_inset.top, viewport_height - safe_inset.bottom - 2 * radius));
     }
     return fan;
 }
@@ -182,7 +182,7 @@ bool crowded_ever(int button) {
     });
     layout_state.hurt = hurt;
     layout_state.drained = drained;
-    return either;
+    return either || crowded(layout_boxes(), button);        // and as they are now: growing, a globe moves too
 }
 
 bool over_hero(const Box& box) {
@@ -212,8 +212,9 @@ std::optional<LayoutState::Offset> out_from_under(int button) {
     place = {};
     const Box own = box_now();
     const auto clear = [&] { const Box box = box_now(); return !under_arrange(box) && !over_hero(box) && !crowded_ever(button); };
-    LayoutState::Offset found;
-    float least = clear() ? 0.f : 1e9f;
+    std::optional<LayoutState::Offset> found;
+    if (clear()) found = place;
+    float least = found ? 0.f : 1e9f;
     for (float y = safe_inset.top; y + own.height <= viewport_height - safe_inset.bottom; y += kStep)
         for (float x = safe_inset.left; x + own.width <= viewport_width - safe_inset.right; x += kStep) {
             const float away = std::hypot(x - own.x, y - own.y);
