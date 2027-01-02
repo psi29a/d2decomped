@@ -96,6 +96,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             if (net_game->take_reassign() && level) {
                 net_moving_until = 0;
                 rain.reassign(rain.rng, level->id, d2d::rules::level_ids::act_of(level->id));
+                rain_cam_reset = true;
                 d2d::rules::automap_pause(automap_reveal.step);     // FUN_004654c0 -> FUN_00459140
                 const float to_x = (net_game->self_x + 0.5f) / 5.f - float(level->world_x), to_y = (net_game->self_y + 0.5f) / 5.f - float(level->world_y);
                 const auto inside = [](const Level& where, float cell_x, float cell_y) {
@@ -670,8 +671,18 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             hovered_npc = -1;
             // The slide carries on in the new level's cells (a warp's
             // distance still snaps).
-            prev_x += float(level_changed->from->world_x - level->world_x);
-            prev_y += float(level_changed->from->world_y - level->world_y);
+            const float shift_x = float(level_changed->from->world_x - level->world_x);
+            const float shift_y = float(level_changed->from->world_y - level->world_y);
+            prev_x += shift_x;
+            prev_y += shift_y;
+            if (level_changed->warp) {
+                rain_cam_reset = true;
+            } else {
+                cam_x += shift_x;
+                cam_y += shift_y;
+                rain_cam_x += shift_x;
+                rain_cam_y += shift_y;
+            }
             npc_menu = {}; store = {}; speech = {}; waypoint = {}; use_item = {}; menu_after_speech = -1;
             unclickable_npcs.clear();                             // its units come anew, clickable
             cairn_flash.reset();
@@ -700,6 +711,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
         if (std::holds_alternative<ev::Lightning>(event)) { rain.set_off(); return; }
         if (std::holds_alternative<ev::Reassigned>(event)) {
             rain.reassign(rain.rng, level->id, d2d::rules::level_ids::act_of(level->id));
+            rain_cam_reset = true;
             d2d::rules::automap_pause(automap_reveal.step);
             return;
         }
