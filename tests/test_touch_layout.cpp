@@ -176,6 +176,30 @@ int main() try {
         layout_state = kept;
     }
     safe_inset = {};
+    // A dragged button goes with the finger all the way, and takes no other with it, whatever edge is held back.
+    for (const float width : { 1300.f, 1067.f })
+        for (const float foot : { 0.f, 12.f, 20.f, 40.f })
+            for (const int dragged : { int(kWeapon), int(kMenu), int(kMap), int(kLife), int(kMana), int(kChat), int(kAttackButton), int(kRejuvenation) }) {
+                viewport_width = width;
+                safe_inset = { 0.f, 0.f, 0.f, foot };
+                layout_state = { .weapon = true, .rejuvenation = true, .interact = true };
+                const auto before = layout_boxes();
+                for (float gone = 0.f; gone <= 300.f; gone += 10.f) {
+                    layout_state.moved[std::size_t(dragged)] = { -gone, gone / 2 };
+                    const auto after = layout_boxes();
+                    for (const int button : kFight) {
+                        const auto& was = before[button];
+                        const float to_x = button == dragged ? std::max(was.x - gone, 0.f) : was.x;
+                        const float to_y = button == dragged ? std::min(was.y + gone / 2, viewport_height - foot - was.height) : was.y;
+                        assert(std::abs(after[button].x - to_x) < .01f && std::abs(after[button].y - to_y) < .01f);
+                    }
+                }
+                layout_state.moved[std::size_t(dragged)] = {};
+                layout_state.sized[std::size_t(dragged)] = kLargest;
+                const auto large = layout_boxes();
+                for (const int button : kFight) assert(button == dragged || (large[button].x == before[button].x && large[button].y == before[button].y));
+            }
+    safe_inset = {};
     // On a view narrower than a potion's button nothing breaks.
     viewport_width = 50.f;
     const auto narrow = belt_fan({ 0.f, 0.f, 40.f, 40.f });
@@ -201,7 +225,7 @@ int main() try {
     // Room for the life globe grown whole, though it's small now.
     layout_state.weapon = true;
     const auto full = layout_boxes();
-    layout_state.moved[kWeapon] = { 0, full[kLife].y - full[kWeapon].y - full[kWeapon].height - 3.f };
+    layout_state.moved[kWeapon] = { full[kLife].centre_x() - full[kWeapon].centre_x(), full[kLife].y - full[kWeapon].y - full[kWeapon].height - 3.f };
     assert(!crowded(layout_boxes(), kWeapon) && crowded_ever(kWeapon) && layout_state.hurt == 0.f && !crowded_ever(kMana));
     layout_state = {};
     // Its own size, round the same middle.
