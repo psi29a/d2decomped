@@ -340,7 +340,7 @@ inline constexpr std::array<std::array<int, 8>, 8> kNear{ {
 // Distance between two units of sizes `size_a` / `size_b` (MonStats2 SizeX.
 int unit_distance(int dx, int dy, int size_a, int size_b);
 
-// The plain distance.
+// The plain distance (FUN_006416d0), also Tyrael's hold: a player under 12 of him keeps him.
 int unit_range(int dx, int dy, int size_a, int size_b);
 
 // A skill's area walk: a unit dx, dy whole subtiles off its centre is in when dx^2 + dy^2 <= radius^2.

@@ -4,8 +4,8 @@
 // joined done (+0x3d) lets him, no portal yet (+0xf) keeps him, else a player within 12 keeps him.
 // `--cases FILE` is the d2d side of tools/emu/tyrael_holds.py: each case line `done portal tx ty n x y where ...`
 // (Tyrael's subtile, then each player's 16.16 place and 0 this turn's, 1 elsewhere) printed with ` | ` and 1 when
-// World::tyrael_frame lets him go; with no argument, the reader's checks. Made-up rows (test_data.hpp): no game files
-// needed.
+// World::tyrael_frame lets him go; with no argument, the reader's checks, the rim and the frozen replay. Made-up
+// rows (test_data.hpp): no game files needed.
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -27,6 +27,7 @@
 #include <fstream>
 #include <ios>
 #include <istream>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -167,6 +168,46 @@ void refused_cases() {
     std::printf("OK: the reader refuses short and long lines and cases out of range\n");
 }
 
+// The rim, one player a whole subtile off on one or both axes (FUN_006416d0: each gap less 1 + 1, then (the smaller
+// + twice the larger) / 2, under 12 keeps him): 13 off on one axis is 11 and keeps him, 14 is 12 and doesn't; (10, 8)
+// is 11, (11, 8) 12. A player elsewhere keeps him the same; a game joined done or no portal yet doesn't sweep.
+void rim_cases(Arena& arena) {
+    constexpr int kCentre = 1000;
+    const auto check = [&](int done, int portal, int dx, int dy, int where, bool expected) {
+        HoldsCase row{ .done = done, .portal = portal, .tyrael_x = kCentre, .tyrael_y = kCentre, .count = 1 + where };
+        const std::uint32_t distant = std::uint32_t(kCentre + 40) << 16;
+        row.players[0] = { .x = where ? distant : std::uint32_t(kCentre + dx) << 16, .y = where ? distant : (std::uint32_t(kCentre + dy) << 16) | 0xffffu };
+        row.players[1] = { .x = std::uint32_t(kCentre + dx) << 16, .y = (std::uint32_t(kCentre + dy) << 16) | 0x8000u, .where = 1 };
+        if (arena.leaves(row) != expected)
+            throw std::runtime_error("tyrael holds at " + std::to_string(dx) + ", " + std::to_string(dy) + " (where " + std::to_string(where) + ")");
+    };
+    for (const int where : { 0, 1 }) {
+        check(0, 1, 13, 0, where, false);
+        check(0, 1, 0, -13, where, false);
+        check(0, 1, 14, 0, where, true);
+        check(0, 1, 10, 8, where, false);
+        check(0, 1, -11, 8, where, true);
+        check(1, 1, 0, 0, where, true);
+        check(0, 0, 30, 30, where, false);
+    }
+    std::printf("OK: a player under 12 by FUN_006416d0 keeps Tyrael, this turn's or elsewhere; 13 subtiles off on one axis is in\n");
+}
+
+#include "../tyrael_holds_cases.inc"
+
+// The frozen replay (tyrael_holds.py inc 1500 1): each case as game.exe's FUN_0059df50 answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& frozen : kTyraelHoldsCases) {
+        HoldsCase row{ .done = frozen.done, .portal = frozen.portal, .tyrael_x = frozen.tyrael_x, .tyrael_y = frozen.tyrael_y, .count = frozen.count };
+        for (std::size_t k = 0; k < row.players.size(); ++k)
+            row.players[k] = { .x = frozen.players[k].x, .y = frozen.players[k].y, .where = frozen.players[k].where };
+        differ += int(arena.leaves(row) != (frozen.leaves != 0));
+    }
+    if (differ != 0) throw std::runtime_error("tyrael holds: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen Tyrael hold cases match game.exe\n", std::size(kTyraelHoldsCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -178,6 +219,8 @@ int main(int argc, char** argv) try {
     Arena arena;
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
+    rim_cases(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
