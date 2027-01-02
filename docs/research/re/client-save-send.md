@@ -72,10 +72,30 @@ in place of the size word, payload copied from the buffer head, the error counte
 a drop threshold of four, a reload to six, and a send length without the header — each of them caught on seed 1 at 300 cases. Measured 2026-12-15 on game.exe sha256 631066c1…adaaf with `cd tools/emu && .venv/bin/python client_save_send.py --exe <game.exe> --mutation-check`;
 gaps status: oracle.
 
+## Save-buffer CRC wrapper (`FUN_00531e30`)
+
+`FUN_00531e30` (114 bytes, fastcall: `ECX` save buffer, `EDX` byte length,
+`RET 0`; callers `FUN_00531eb0` and `FUN_00538ce0`) computes the save
+checksum used to test whether a client's save changed.  It reads the u32
+version word at buffer `+0x04`:
+
+- When `version > 0x5b` (unsigned `CMP EDI, 0x5b; JBE` at `0x531e42..0x531e4e`),
+  it saves the four dwords at offsets `+0x0c`, `+0x30`, `+0x34`, and `+0xab`
+  on the stack and zeroes all four in place before hashing.
+- Calls `FUN_006c99f6(ECX=buffer, EDX=length)` (IEEE CRC-32 over table
+  `0x6fd3e8`).
+- When `version > 0x5b` (unsigned), restores all four saved dwords in place
+  and returns the CRC-32 in `EAX`.  Versions `<= 0x5b` are hashed verbatim
+  without masking.
+
+Verified by `cd tools/emu && uv run python save_crc_mask.py --exe <game.exe> --mutation-check`
+(10 cases over versions `0`, `0x5b`, `0x5c`, `0x60`, `0x80000000`, `0xffffffff`
+and direct `FUN_006c99f6` buffers, catching all 9 bytecode mutations).
+
 ## Plumbing d2d does its own way
 
 Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
-| `FUN_006c99f6` | CRC-32 by the table 0x6fd3e8 (start and end inverted). Its one use is whether the save sent back to a joiner changed (0x531e30) | the system zlib's crc32 (components/screenshot, mpq) |
+| `FUN_006c99f6` | CRC-32 by the table 0x6fd3e8 (start and end inverted). Its one use is whether the save sent back to a joiner changed (`FUN_00531e30`) | the system zlib's crc32 (components/screenshot, mpq) |
