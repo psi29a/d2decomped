@@ -211,6 +211,7 @@ auto Fight::new_game(int difficulty) -> void {
         game_difficulty = difficulty;
         game_expansion = actor->character.expansion;
         spawning = start_spawning(*game_data, difficulty);
+        if (game_data->game_seed) { d2d::rules::Rng own{ ~*game_data->game_seed }; rng = d2d::rules::Rng{ own.next() }; }   // d2d's own rolls (todo.md 14)
         monsters.clear();
         made_bosses.clear();
         mon_level = nullptr;

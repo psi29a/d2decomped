@@ -83,10 +83,14 @@ void automap_icons(const GameData& game_data, const Level& level, Automap& autom
 
 void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& automap, float player_x, float player_y);
 
+// A game's seeds in the .ma file: its map's picks the file, its objects' (game +0x80) says whose list 2 is.
+struct AutomapSeeds { std::uint32_t map = 0, object = 0; };
+AutomapSeeds automap_seeds(const GameData& game_data);
+
 // The layer's saved cells into `automap` (FUN_00458750), and its new ones
 // out (FUN_004584c0); `dir` "" saves nothing.
 // `cel_counts`: MaxiMap's, then the miniatures' (read_automap's cut); -1 unchecked.
-void load_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, std::uint32_t map_seed, int layer,
+void load_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, const AutomapSeeds& seeds, int layer,
                   const std::array<int, 4>& cel_counts);
 // The cel counts load_automap checks, from the scene's cel files.
 std::array<int, 4> automap_cel_counts(const Scene& scene);
@@ -94,6 +98,6 @@ std::array<int, 4> automap_cel_counts(const Scene& scene);
 // its miniature: rules::automap_miniature's cells in list 3, and the
 // layer's cel file (FUN_004591a0).
 void automap_town(Automap& automap, const GameData& game_data, int layer);
-void save_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, std::uint32_t map_seed, int layer);
+void save_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, const AutomapSeeds& seeds, int layer);
 
 }  // namespace d2d::client

@@ -34,7 +34,7 @@ void load_game_world(GameData& data, d2d::mpq::Stack& mpqs, std::uint32_t map_se
 // A game on another map seed: act 1 laid out again, the camp rebuilt with
 // its units, the other levels dropped (they build again when wanted). The
 // World and its ClientSession must enter afterwards; nothing may point into the
-// old levels.
-void set_map_seed(GameData& data, std::uint32_t seed, int difficulty);
+// old levels. `game_seed`: GameData::game_seed, a new one each game.
+void set_map_seed(GameData& data, std::uint32_t seed, int difficulty, std::optional<std::uint32_t> game_seed = {});
 
 }  // namespace d2d::game

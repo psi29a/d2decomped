@@ -2404,7 +2404,8 @@ std::optional<GameData> load_game_data(const fs::path& data_dir, const fs::path&
 }
 
 // A new game's seed and difficulty (the mazes' room counts, LvlMaze Rooms(N) / Rooms(H)).
-void set_map_seed(GameData& game_data, std::uint32_t seed, int difficulty) {
+void set_map_seed(GameData& game_data, std::uint32_t seed, int difficulty, std::optional<std::uint32_t> game_seed) {
+    game_data.game_seed = game_seed;                    // a kept map's too
     if ((seed == game_data.map_seed && difficulty == game_data.difficulty) || !game_data.builder || !game_data.builder->act1) return;
     for (auto& [id, job] : game_data.builder->jobs) job.wait();
     game_data.builder->jobs.clear();

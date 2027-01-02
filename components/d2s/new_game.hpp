@@ -60,6 +60,12 @@ public:
         if (!forced_ && !keeps_map(save, starting)) next_ = draw_() & kMask;
         return game_map_seed(save, starting);
     }
+    // A starting game's own seed, new each time whether or not it keeps its save's map; none when one is forced (the
+    // game's is the map's then).
+    [[nodiscard]] std::optional<std::uint32_t> game_seed() const {
+        if (forced_) return std::nullopt;
+        return draw_() & kMask;
+    }
 
 private:
     static constexpr std::uint32_t kMask = 0x7fffffff;   // FUN_00650de0's

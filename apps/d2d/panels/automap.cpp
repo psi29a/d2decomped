@@ -69,12 +69,14 @@ std::array<int, 4> automap_cel_counts(const Scene& scene) {
     return { count(scene.automap_cels), count(scene.automap_miniatures[1]), count(scene.automap_miniatures[2]), count(scene.automap_miniatures[3]) };
 }
 
-void load_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, std::uint32_t map_seed, int layer,
+AutomapSeeds automap_seeds(const GameData& game_data) { return { game_data.map_seed, game::object_seed(game_data).low }; }
+
+void load_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, const AutomapSeeds& seeds, int layer,
                   const std::array<int, 4>& cel_counts) {
     if (dir.empty() || name.empty()) return;
-    const auto file = d2d::d2s::automap_file(dir, name, map_seed);
+    const auto file = d2d::d2s::automap_file(dir, name, seeds.map);
     if (file.empty()) return;
-    const auto loaded = d2d::d2s::read_automap(file, layer, game::object_seed(map_seed).low, cel_counts);
+    const auto loaded = d2d::d2s::read_automap(file, layer, seeds.object, cel_counts);
     if (loaded.cel_file != 0 && loaded.cel_file < 4) automap.cel_file = int(loaded.cel_file);
     for (std::size_t list = 0; list < loaded.lists.size(); ++list)
         for (const auto& cell : loaded.lists[list]) automap.add({ cell.cel, cell.x, cell.y, int(list), true });
@@ -98,15 +100,15 @@ void automap_town(Automap& automap, const GameData& game_data, int layer) {
 }
 
 // FUN_004584c0: the cells not yet saved, appended to the .ma file beside the save.
-void save_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, std::uint32_t map_seed, int layer) {
+void save_automap(Automap& automap, const std::filesystem::path& dir, const std::string& name, const AutomapSeeds& seeds, int layer) {
     if (dir.empty() || name.empty()) return;
     d2d::d2s::AutomapLayer fresh;
-    fresh.object_seed = game::object_seed(map_seed).low;
+    fresh.object_seed = seeds.object;
     fresh.cel_file = std::uint32_t(automap.cel_file);
     for (const auto& cell : automap.cells)
         if (!cell.saved) fresh.lists[std::size_t(cell.list)].push_back({ std::int16_t(cell.cel), std::int16_t(cell.x), std::int16_t(cell.y) });
     if (std::all_of(fresh.lists.begin(), fresh.lists.end(), [](const auto& list) { return list.empty(); })) return;
-    const auto file = d2d::d2s::automap_file(dir, name, map_seed);
+    const auto file = d2d::d2s::automap_file(dir, name, seeds.map);
     if (file.empty() || !d2d::d2s::append_automap(file, layer, fresh)) return;
     for (auto& cell : automap.cells) cell.saved = true;
 }
