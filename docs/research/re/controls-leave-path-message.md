@@ -49,6 +49,15 @@ A pointer to `FUN_004a6310` sits at `.data` VA 0x724734, with the dword 0x207 im
 base as an immediate, so the code that walks it was not located in this trace; what those leading dwords look like is a
 table of message codes paired with handlers.
 
+`FUN_004a60b0` (WM_KEYDOWN / WM_SYSKEYDOWN, `ret 4`) and `FUN_004a61a0` (WM_KEYUP / WM_SYSKEYUP, `ret 4`) are the two
+keyboard capture rows: both gate on `FUN_0044da30()` (leaving `msg+0x18 = 0`), assign through `FUN_00469c20` using row
+`DAT_007c02b0` of `DAT_00724264` and slot `DAT_007246d4`, close via `FUN_004a5d70(1)` with sound 2 (`FUN_004b9a00`),
+store any non-zero conflict word at `DAT_007c02c4` with `GetTickCount()` at `DAT_007c02c8`, and take the message via
+`FUN_00420290`. `FUN_004a60b0` skips key repeats (`msg+0xc & 0x40000000`), cancels on Escape (`0x1b`, sound 1, clearing
+`DAT_00724728 = 0`), and clears `DAT_00724728 = 0` when Enter (`0x0d`), Delete (`0x2e`), Backspace (`0x08`) or Space
+(`0x20`) is accepted (otherwise setting `DAT_00724728 = 1`); `FUN_004a61a0` ignores key-up once while `DAT_00724728 == 0`
+(setting it to 1). Oracle: `tools/emu/controls_key_assign.py --mutation-check` (13 cases, 8 target mutations).
+
 ## Oracle notes
 
 `tools/emu/controls_leave_path_message.py` runs the real function with `FUN_0044da30`, `FUN_004a6260` and `FUN_00420290`
