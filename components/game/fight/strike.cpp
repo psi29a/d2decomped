@@ -2126,7 +2126,7 @@ auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck
 // 1..max; d2d applies a minimum of one whole point during Conversion.
 auto Fight::turn_good(Monster& turned, int caster_level) -> void {
         turned.align = 2; turned.set_kind = 0; turned.chase = -1;
-        leave_party(monsters, turned);              // FUN_0056e580 (Conversion 0x5d04e4, Mind Blast 0x5d74ee)
+        take_from_party(turned);                    // FUN_0056e580 (Conversion 0x5d04e4, Mind Blast 0x5d74ee)
         turned.pet_serial = ++actor->list_serial;   // FUN_005b1900: the caster's newest in its list
         if (turned.stats.level > caster_level && turned.own_level == 0) {
             turned.own_level = turned.stats.level; turned.own_max_life = turned.stats.hit_points;
@@ -2592,7 +2592,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                             // Attract (FUN_005c3b90 -> FUN_005c31f0): evil, FUN_0056e2f0(0x13), alive.
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;
-                            leave_party(monsters, lure);   // FUN_0056e580 (0x5c3c51), after its alignment
+                            take_from_party(lure);   // FUN_0056e580 (0x5c3c51), after its alignment
                             // FUN_005c3b30 asks FUN_005c31f0 of each unit walked too: evil, swaps_ai, alive, out of town
                             // (these monsters' level is), and so the caster's enemy.
                             within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) {
@@ -2890,7 +2890,8 @@ auto Fight::charge_do(std::uint32_t at_ms, bool path_ended) -> void {
 // A moving skill's event frame (its srvdofunc):
 // Whirlwind (FUN_005d9580): when its hit timer allows (FUN_005d9320:
 // every 4..16 frames by the attack's speed), one hit (two with two
-// weapons) on the next enemy within 5 (round by id), a hostile player too;
+// weapons) on the next enemy within 5 subtiles (round by id), a hostile player too,
+// landing only in the weapon's melee reach (FUN_00622c40, `extra` 1);
 // Charge (FUN_005cf900): its do comes by frame, not by event (charge_do);
 // Leap Attack (FUN_005da7e0): takeoff, landing beside the monster, the
 // strike (FUN_005da660: knockback, a stun on it ends).
@@ -2928,15 +2929,21 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
                 actor->whirl_next = actor->whirl_next + gap < now_ms ? now_ms + gap : actor->whirl_next + gap;
                 strikes = dual ? 2 : 1;
             }
+            // The pass's pick (FUN_0056bd10 from 0x5d969f, x and y 0, radius 5) walks the units round the whirler with
+            // FUN_0056b7e0: each at its whole subtile within 5 subtiles of the whirler's (tools/emu/whirlwind_reach.py).
+            constexpr int kWhirlReach = 5;
+            const int at_x = actor->player.x.subtile(), at_y = actor->player.y.subtile();
             for (int strike = 0; strike < strikes; ++strike) {
                 std::vector<int> nearby;
                 for (std::size_t i = 0; i < monsters.size(); ++i)
-                    if (monsters[i].targetable() && std::hypot(monsters[i].unit.x - actor->player.x, monsters[i].unit.y - actor->player.y) <= 5.f) nearby.push_back(int(i));
+                    if (monsters[i].targetable() && d2d::rules::area_reach(monsters[i].unit.x.subtile() - at_x, monsters[i].unit.y.subtile() - at_y, kWhirlReach))
+                        nearby.push_back(int(i));
                 // A player hostile to it is an enemy of the pass too (FUN_00554200: may_strike), after the monsters as the
                 // other walks here; the round goes on from the one struck last, monsters then players.
                 std::vector<int> players_near;
                 for (const Hero* other : heroes)
-                    if (may_strike(*other) && std::hypot(other->player.x - actor->player.x, other->player.y - actor->player.y) <= 5.f) players_near.push_back(other->id);
+                    if (may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, kWhirlReach))
+                        players_near.push_back(other->id);
                 const bool found = !nearby.empty() || !players_near.empty();
                 if (found) {
                     const bool on_player = actor->attack_mon < 0 && actor->attack_player >= 0;
@@ -2949,7 +2956,10 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
                     else { actor->attack_mon = -1; actor->attack_player = players_near.front(); }
                     const auto* weapon = picked();                              // weapsel 2 by the flag
                     actor->blow_hand = weapon ? (weapon->slot == d2d::d2s::body_location::kLeftArm ? 1 : 0) : -1;
-                    hit(now_ms, 5.f);
+                    // The roll (FUN_0057ec10, 0x5d96ee) and the resolve (FUN_0057d4f0, 0x5d9781) each ask
+                    // FUN_00622c40(whirler, unit, 1) (0x57eca6, 0x57d584): a unit the pick found past the
+                    // weapon's melee reach, or behind a wall, is not struck (tools/emu/whirlwind_melee_gate.py).
+                    hit(now_ms);
                     actor->blow_hand = -1;
                 }
                 actor->whirl_left = !actor->whirl_left;

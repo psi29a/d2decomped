@@ -26,19 +26,28 @@ FUN_00642da0 copies the result to act +0x478. This is not the map seed
 
 ## The game's map seed
 
-- **A new game** (`FUN_0052c280`): the seed is random (QueryPerformanceCounter
-  into the game's seed), unless one was forced (`DAT_00731004`, set by
-  `FUN_0052c320`), which sets game +0x84.
+- **A new game** (`FUN_0052c280`, from `FUN_00530930` as it's made): the game
+  seed (+0xd0) is `{FUN_00650de0(QueryPerformanceCounter's low word), 666}`
+  stepped once, and the map seed (+0x7c) `FUN_00650de0` of its low word
+  (0x52c2b6..0x52c2e3). `FUN_00650de0` adds the time and GetTickCount and
+  steps an LCG three times, 31 bits kept. A forced seed (`DAT_00731004`, set
+  by `FUN_0052c320`) is both, unstepped, and sets game +0x84.
 - **A single-player join** (`FUN_0056a090`): when the game is type 3, the
   seed wasn't forced, and the save's difficulty byte for this game's
   difficulty (d2s +0xa8) has 0x80, the game takes the save's map id
-  (d2s +0xab) as its seed. So a character keeps its Act 1 layout (the camp's
-  side, where the Blood Moor goes) game after game on one difficulty.
+  (d2s +0xab) as its map seed, +0x7c alone (0x56a217). So a character keeps
+  its Act 1 layout (the camp's side, where the Blood Moor goes) game after
+  game on one difficulty, while the game seed, and the region, object, proxy
+  and quest seeds `FUN_00530930` drew from it before the join, are the new
+  game's: no drop or roll comes again with the map.
 - **Saving** (PlrSave2.cpp, `FUN_00568f20`): d2s +0xab = game +0x7c.
 
-d2d: `game_seed` (main.cpp) picks it, `set_map_seed` (load.hpp) lays act 1
-out again and rebuilds the camp, and the World writes it back on saving.
-`--seed` forces one.
+d2d: `MapSeeds` (d2s/new_game.hpp) picks both, `set_map_seed`
+(gamedata_load.hpp) lays act 1 out again and rebuilds the camp when the map
+is another, and keeps the game's own seed (`GameData::game_seed`), which
+`new_game_seed` starts the game's rolls on; the World writes the map's back
+on saving. `--seed` forces both (`test_game_seed`; game.exe's:
+`tools/emu/new_game_map.py`).
 
 
 

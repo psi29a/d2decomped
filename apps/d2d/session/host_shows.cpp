@@ -195,6 +195,7 @@ void HostShows::cast(const Monster& caster, const MonsterCast& started) {
     if (const auto* skill = game_data_.skills.get(started.skill); skill && (skill->srvstfunc == ServerStartFunction::kImpInferno || skill->srvstfunc == ServerStartFunction::kBreath)) {
         const auto& frames = skill->srvstfunc == ServerStartFunction::kBreath ? skill->calc[1] : skill->calc[0];   // ThinkCtx::use
         actor.breath_until = std::uint32_t(d2d::rules::breath_end(int(started.at_ms / kFrameMs), d2d::rules::eval_calc(game_data_.skills, frames, {}, skill->id, 1))) * kFrameMs;
+        actor.breath_state = true;                           // state 0xc, the start's: Imp Inferno's do (FUN_005d1350) reads it
     }
 }
 

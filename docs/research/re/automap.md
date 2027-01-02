@@ -509,7 +509,9 @@ dropped, otherwise the cel decides.
   left, so the map sat 40 px left and 8 up of the player (each mark on
   its cell, the map off the world).
 - devctl `debug automap` reveals the whole level.
-- Saved maps: `d2s_automap.hpp` reads and writes the files above;
+- Saved maps: `d2s_automap.hpp` reads and writes the files above, by the
+  map seed and the game's object seed (`automap_seeds`: a new one each game,
+  so a kept map's list 2 starts empty, as game.exe's);
   `load_automap` / `save_automap` (panels/automap.cpp) run on entering the game,
   on a layer change and on saving. Cells go in `rules::AutomapTree`
   (`automap_cells.hpp`), `FUN_00457b00`'s AVL tree, so a cel is dropped

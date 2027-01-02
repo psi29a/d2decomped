@@ -682,6 +682,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // Each player's side: the player and the merc, then everyone's
             // pets; the monsters (Confuse, Attract) after them.
             restamp();
+            pack_deaths();                                 // last frame's and the players' kills: before anyone thinks
             // pets .. pets_end: this side's pet foes, the next side's after them (rebind_pet_foes stops at pets_end).
             struct Side { Hero* hero; std::size_t at = 0, pets = 0, pets_end = 0; };
             std::vector<Side> sides;
@@ -734,8 +735,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 if (monster.away || !near_players(monster.unit.x, monster.unit.y)) continue;
                 const std::size_t made_from = missiles.size();
                 const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile();
+                const auto deaths_before = deaths_started_count();
                 const bool thorns_kill = monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                                         rooms_in_play, game_players(), &spawning);
+                if (deaths_started_count() != deaths_before) pack_deaths();   // one its think killed: before the next one's
                 spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
                 monster_shows(monster, now_ms);
                 // What its think made takes its unit seed off the game seed now, in the order made, as game.exe
@@ -2096,6 +2099,13 @@ auto Fight::rooms_up(const Level& here, float x, float y, bool arrived) -> void 
                 if (monster.leader == int(index)) monster.leader = int(list.size());   // its group's first: itself
                 else if (monster.leader >= 0) monster.leader = std::size_t(monster.leader) < slots.size() ? slots[std::size_t(monster.leader)] : -1;
                 slots[index] = add_monster(std::move(monster), grown);
+                // In a SetBoss party (Spawn::party): its owner and group are that leader, made before it.
+                if (const int party = spawns[index].party; party >= 0 && std::size_t(party) < slots.size() && slots[std::size_t(party)] >= 0) {
+                    auto& joined = grown == mon_level ? monsters : kept[grown];
+                    auto& made_one = joined[std::size_t(slots[index])];
+                    made_one.leader = slots[std::size_t(party)];
+                    made_one.party_owner = joined[std::size_t(made_one.leader)].id;
+                }
             }
         }
     }

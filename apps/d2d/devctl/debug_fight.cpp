@@ -77,7 +77,7 @@ void DebugVerbs::add_fight() {
         // the difficulty (set_map_seed: LvlMaze Rooms(N) / (H)), the World
         // entered with its own character (items, stats) in the act's town.
         static_cast<Character&>(session.character) = session.hero.character;
-        if (scene) set_map_seed(*scene, scene->map_seed, difficulty);
+        if (scene) set_map_seed(*scene, scene->map_seed, difficulty, scene->game_seed);
         session.enter();
         return std::string("ok\n");
     });

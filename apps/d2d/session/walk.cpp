@@ -661,11 +661,11 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             if (level_changed->from->layer != level->layer) {
                 // A layer change saves the old layer's map and loads the
                 // new one's (FUN_00458d40).
-                save_automap(automap, automap_dir(world), character.name, scene->map_seed, level_changed->from->layer);
+                save_automap(automap, automap_dir(world), character.name, automap_seeds(*scene), level_changed->from->layer);
                 const bool seen = other_automaps.count(level->layer) != 0;
                 other_automaps[level_changed->from->layer] = std::move(automap);
                 automap = std::move(other_automaps[level->layer]);
-                if (!seen) load_automap(automap, automap_dir(world), character.name, scene->map_seed, level->layer, automap_cel_counts(*scene));
+                if (!seen) load_automap(automap, automap_dir(world), character.name, automap_seeds(*scene), level->layer, automap_cel_counts(*scene));
                 if (level_changed->keep_map) automap.open = other_automaps[level_changed->from->layer].open;
             }
             hovered_npc = -1;

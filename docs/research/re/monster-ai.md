@@ -368,7 +368,7 @@ Act 3's MonAIs (levels 75..102, same table). Search type in brackets where it is
 | WillOWisp | 25 | FUN_005f39b0 | the dance: with a target within 32 past its cooldown (+0x1c, a frame), rand(1000) <= difficulty + 2: state 4, the wisps within 32 (FUN_0065a950, class 0x76, itself too): four (word 1 6) or five (5) each get word 2 0, word 3 its place + 1 (FUN_0058ec00), all standing to the next 337th frame. A step (states 6..12 by word 3 + state x 4; 5 the fives' tables) walks to the target + its point (FUN_005de490), 34 % a wander 4, while past 3 off (FUN_005dc5c0); there each 67th frame up to 3 SC casts at the target + its other point (FUN_005ddfc0 mode 7), then the next step; done: state 2, 1800 frames' cooldown. A player it's at gets stat 0x50 (magic find) (difficulty + 1) x 50 for 0x1a5e00 frames each step. Otherwise S1 (state 1), SC out of melee / A1 in it, walk in or wander. The tables live on its stack (read off game.exe in tools/emu) |
 | ThornHulk | 27 | FUN_005f4850 | out of melee runs in (7); frenzy (Skill1) for aip6 casts, then a 3-think cooldown (state2); aip1 % fights (aip4 % frenzy, aip2 % A1, else A2), else aip3 % circles 4, else stands 15. A cast waits aip5 past its end: FUN_005415a0(1) is the soonest pending event of type 1, the mode's end, which a mode start queues at now + (unit +0xdc >> 8) + 1 (the mode's frames, FUN_0054fe10 / FUN_0054fe70), so after FUN_005dead0 starts the cast the wait is aip5 − now + that frame (FUN_005de0f0) |
 | FrogDemon | 52 [5] | FUN_005f8260 | state3 0 / 1 under / 2 up: Submerge (Skill1) past 12 off; Emerge (Skill2, at itself) when it can land (FUN_005f2fc0) within aip8, or within 19 after 65 dives; up: aip2 % A2, aip1 % A1, aip3 % circles 3, else waits aip7 in melee; out of it past aip6 approaches 4 / circles 3, else aip5 % A2, aip4 % circles 4, else waits aip7. Its spot's 0xc01 (FUN_0064cb30) lets it up at first. Other think FUN_005f81d0: up with a Skill1, dives |
-| Tentacle / TentacleHead | 56 / 57 [2] | FUN_005f8f80 / FUN_005f9270 | Skill1 (Submerge) and Skill2 (Emerge, at itself) on frame timers (state2; state3 1 up, 2 under; aip3 / aip4 × 25 frames); a tentacle dies with its head (its group leader, FUN_0058f0d0) or 40 % once it's DD, Submerges 50 % when it's in S4; in melee aip1 % A1 (the head's at its second target) |
+| Tentacle / TentacleHead | 56 / 57 [2] | FUN_005f8f80 / FUN_005f9270 | Skill1 (Submerge) and Skill2 (Emerge, at itself) on frame timers (state2; state3 1 up, 2 under; aip3 / aip4 × 25 frames); a tentacle dies with no head (its owner, FUN_0058f0d0: given up as the head dies) or 40 % once the head it has is DD, Submerges 50 % when it's in S4; in melee aip1 % A1 (the head's at its second target) |
 | FetishShaman | 65 | FUN_005f9a80 | Inferno (Skill1) when the target's AI distance is under Skill1's *level* (FUN_006442a0) and state 0xc is off, its group told to attack (FUN_0058f730 command 1); a dead fetish (class 0x8d / 0x18c) within aip5 (squared): aip1 % its group sent there (command 14) and Resurrect's sequence (Skill3) when the squared distance is at most aip3 (unsquared in game.exe), else about it 10; else aip4 % circles 4. Other think FUN_005f9950: state 0xc off, toggled back |
 | ZakarumZealot | 48 | FUN_005f6e60 | spares (runs off 8, else wanders 6) a player, or a pet whose owner is one (FUN_0058f090), in act 3 (FUN_006427f0) with quest 0x15 bit 0 (FUN_0065c310); hit under aip3 % life runs off 8 once (state2 5); on 0x40 (FUN_0064cb30 at its path x / y: the one subtile, no pattern; 0x5f704c) circles 4 / walks in; out of melee aip4 % runs in (mode RN, FUN_005ded20), else walks; in melee aip2 % A2 else A1, after a swing aip1 % on, else 80 % stands 10, 20 % circles 4. Pace Run / Velocity |
 | ZakarumPriest | 49 | FUN_005f72d0 | hit or in melee under 33 % life, Skill3 (teleport) every aip5 × 4 frames to a point past the target (×2, ×4 in melee); in melee aip1 % A1; Skill1 (heal) 25 % at the last zakarum (0xeb / 0xee, friendly, not converted) under 61 % within aip6 in FUN_005dd0b0 mode 1 order (FUN_005f7240, bugs.md #22); no line to the target (FUN_005dd290, mask 4): aip1 % then aip2 % Skill4 (cooldown aip5); a line: aip4 %, Skill4, then Skill2 aip3 % (cooldown 20); else 30 % circles 4, stands 20 |
@@ -610,9 +610,12 @@ and Skill5 come from the ride.
   do 126, FUN_005d1350): a flame (srvmissilea impinfernoflame1, velocity
   Vel + VelLev x lvl / 8) at the target's spot (path set to it, facing
   it); its range calc2 + the row's Param2 (16) (FUN_00648e70 path +0x90,
-  FUN_0064a2b0 / FUN_0064a330 missile +0xe / +0x10). While the end is
-  ahead and state 0xc on: the next think event 3 frames on, else event 2
-  13 frames on (the end).
+  FUN_0064a2b0 / FUN_0064a330 missile +0xe / +0x10). Every run makes its
+  flame first; then, while the end is ahead and state 0xc on, the do
+  again 3 frames on, else event 2 (its think) 13 frames on. The do sets
+  no state: it reads what the start set. d2d: `imp_inferno`, the first
+  run on the action frame; its mode holds till the frame before that
+  think. Re-check: `tools/emu/monster_skill_dos.py`, `test_monster_skill_dos`.
 
 Checked: `mon_ais.py ImpRide,SiegeTower 3000 7 --dump
 tests/mon_ais_imp_ride_cases.inc`, all paths match `rules::mon_think`
@@ -773,7 +776,7 @@ unit's death).
   (`FUN_0056e5b0`), state 0x12. Each event row: for a monster
   `FUN_005d9320` steps its seed and gives one hit when the low bit is
   clear; the hit goes at `FUN_0056bd10(.., 5, 3, last id)`, the next unit
-  within 5 after the last one hit, rolled to hit (`FUN_0057ec10`), calc1 %
+  within 5 subtiles (whole, round the whirler's own) after the last one hit, rolled to hit (`FUN_0057ec10`), calc1 %
   more damage, the element (`FUN_0056e0c0`). The path done, it ends
   (`FUN_005d9460`).
 - **Leap Attack** (Korlic: srvstfunc 41 `FUN_005da540`, do 78
@@ -1227,6 +1230,14 @@ a fetish walks at that unit while it's about.
 `tools/emu/mon_ais_act1.py` gives Fetish scenes a command (QuillRat's
 stay without).
 
+### GenericSpawner's class (AI 129, the evil hut)
+
+`FUN_005e6190` (init) sets AI control `+0x3c` to -1. The think `FUN_005e61b0`, with a target and `+0x3c` still -1, calls `FUN_005e6020`: of its level's region's population types (`FUN_00547bb0`, count `+0x10`), the one at a step of the hut's unit seed if its MonStats has `genericSpawn` (`+0xc` bit 21), else the first that does, else 0x1f0. It always returns 1, so the think's leave when it returns 0 never runs. With no types it takes no step.
+
+The class doesn't decide the young: `FUN_0056e620` reads it (`FUN_0058f710`) only for a row with no MonStats `spawn`, and evilhut's is `imp1`. `FUN_00571f90` (`0x572101`) sends it to the client for class 0x210 (S->C `0x98`; `FUN_004b1240` writes it to the client unit's data `+0x40`; what reads that is not traced).
+
+d2d: `rules::spawner_class`, from the hut's think prep (`ai/act5.cpp`), kept in `ai_state3`; the `0x98` message isn't ported. `tools/emu/spawner_class.py` (500 cases), `test_spawner_class_cases`, `test_spawner_class`. What a player sees: nothing by itself; the hut's later unit-seed rolls fall where game.exe's do.
+
 ## AI control lifecycle and minion group management (AiGeneral.cpp)
 
 A monster's AI state is held in a 0x40-byte block allocated by `FUN_0058ebc0` (`ai_control_alloc`, `.\Ai\AiGeneral.cpp` line 0x1b). It initialises:
@@ -1241,13 +1252,16 @@ Accessors:
 - `FUN_0058eea0`: steps the circular command queue pointer (`+0x20`) forward (or backwards if `param_2 < 0`).
 - `FUN_0058ed80`: walks the circular command queue (`+0x20` / `+0x24`) and frees every entry (`line 0xc4`).
 
-Minions and Leader election:
-- `+0x34` holds a singly linked list of minion IDs `{unit_id, next*}` belonging to this leader.
-- `FUN_0058f160`: removes a minion from the leader's list (`line 0x217`) when it dies or leaves.
-- `FUN_0058f260`: disbands and frees all minions in `+0x34` (`line 0x237`), resetting each minion's owner (`+0x2c = 0xffffffff`, `+0x30 = 1`, `+0x28 = leader.flags`).
+Minion lists and a dead leader:
+- `+0x08` bit 1: the unit leads a list (dealt with as it dies); bit 2: the list passes on. `+0x28` the game (set: owned), `+0x2c` the owner's unit id, `+0x30` its type.
+- `+0x34` holds a singly linked list of minion IDs `{unit_id, next*}`; `FUN_0058f100` prepends, so the head is the last attached.
+- Who sets the bits (`FUN_0058f030`'s last two arguments): a MonStats `SetBoss` party's leader attaches to itself with bit 1, and bit 2 when its row has `BossXfer` (`FUN_005b2830`, masks `0x6ce278` / `0x6ce27c`); each of its `minion1` / `minion2` attaches to it with neither and joins its list. A unique or superunique attaches to itself with bit 1 only (`FUN_005a09e0` `0x5a0b9b`, `FUN_005a49b0` `0x5a4dd8`); their creation flags carry 0x40, so no MonStats party. A group's extra monsters each run `FUN_005b2830`, so each leads its own party.
+- `FUN_0058f160`: removes a minion from its owner's list; `FUN_0058f260`: frees the whole list, each member's `+0x2c` -1. A minion's death removes nothing: corpses stay listed.
 - `FUN_0058f350`: frees a minion node chain (`line 0x246`).
 - `FUN_0058f440` / `FUN_0058f4d0`: detaches and assigns a minion list to a leader.
-- `FUN_0058f530` / `FUN_0058f6c0`: leader death. When the leader dies, `FUN_0058f6c0` checks `FUN_005dd220()`. If true and candidates exist, `FUN_0058f530` elects the first living minion in `+0x34` as the new leader (`new_leader_id`), resets its state, updates all sibling minions' `+0x2c` to `new_leader_id`, and notifies them via `FUN_0058f100`. Otherwise, the pack is disbanded.
+- `FUN_0058f6c0` (from DT's start, `FUN_005a6520`): nothing without bit 1. Without bit 2 (`LAB_0058f660`) each listed unit still about gets `+0x2c` -1 (`+0x28` kept); the dead one's list and owner stay. With it, `FUN_0058f530` takes the first listed unit `FUN_00552f60` finds, alive or a corpse: it gets both bits and owns itself, the dead leader gets it as owner and is prepended to its list, then each other listed unit likewise in the old list's order. So the next head is the oldest of the old list. The commands (`+0x20`), monster data and boss flags aren't touched.
+
+d2d: `leader_died` (`fight/states.cpp`) from `Fight::pack_deaths`, in the order they died and before anything reads or changes a list (the thinks, a unit taken by Attract, Conversion, Mind Blast or Revive: `Fight::take_from_party`, a level crossed), as game.exe's is done inside the mode change; the new leader's two bits are `Monster::hands_on`; a party's members carry `Monster::party_owner` and their `leader` (`Spawn::party`, `objgroups.cpp`), the list's order `Monster::party_rank`. `tools/emu/pack_leader.py` (600 cases), `test_pack_leader_cases`, `test_pack_leader_death`, `test_pack_leader_order`, `test_pack_leader_taken`. What a player sees: a Fallen, Scarab or Fetish pack whose leader dies gets a new one that taunts and sends charges (when it's alive); a Fallen Shaman's, Siege Beast's or Overseer's party, and a unique's minions, stop being anyone's; a Tentacle Head's tentacles die with it at once.
 - `FUN_0058f810`: frees the AI control struct (`line 0x19d`), after cleaning up the command ring and minion list, and invoking `FUN_00666130` if `+0x38` is non-zero.
 
 ## Dialogue and chatter — FUN_005de330 (AiTatics.cpp)

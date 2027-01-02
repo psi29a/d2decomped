@@ -676,8 +676,19 @@ flag 0x2000, set by what isn't traced.
   or not; a bow, crossbow, orb or throwing potion isn't one; two broken
   one-handers are neither wielded, so component 5 is empty: one hit),
   each on FUN_0056bd10's next
-  target within **5** (round by id): toht, ResultFlags, ED calc1, the
-  element. It ends at the point.
+  target within **5 subtiles** (0x5d969f: x and y 0, so FUN_0056b7e0 walks
+  round the whirler's own path subtile, each unit at its whole subtile,
+  dx² + dy² ≤ 25; a hostile player as a monster; round by id): toht,
+  ResultFlags, ED calc1, the element. It ends at the point.
+  The roll (FUN_0057ec10, 0x5d96ee) and the resolve (FUN_0057d4f0,
+  0x5d9781) each ask FUN_00622c40(whirler, unit, 1) (0x57eca6, 0x57d584:
+  `extra` 1 for a player, 3 for a monster): a unit found past the weapon's
+  melee reach, or behind a 0x804 wall, isn't struck; FUN_0057d4f0 only drops
+  its record (0x57d678).
+  d2d: `Fight::move_event` (`rules::area_reach`, then `Fight::hit`'s
+  `melee_reach_to`), `tools/emu/whirlwind_reach.py`,
+  `tools/emu/whirlwind_melee_gate.py`, `test_whirlwind_reach`,
+  `test_player_reach --whirl-hit`.
 - **Leap Attack**, start 41 (FUN_005da540): the leap's path to the target
   (FUN_00645ca0 finds the landing spot, held with bits 0x80 till it lands),
   flags 0x1080; no spot is FUN_0056e230's plain attack in reach (paid all
@@ -993,7 +1004,11 @@ stands (range none); d2d walked up and swung instead. Not ported: the mode
   an entry with an item pays one charge and no mana (FUN_0056bec0: the
   stat on the item, else in its sockets, FUN_0065c820; left - 1, at least
   0; stat packet 0x3e). FUN_005531c0 there is the unit's client, not a
-  sound. `Fight::pay`.
+  sound. `Fight::pay`. A max outside 1..255 is refused: nothing written, 0
+  returned (0x56bf61). left is held to the max. `FUN_0056bfe0` hands that 0 on
+  and its callers drop it, after the cast: a max of 0 with charges left casts
+  for ever (bugs.md #174). `tools/emu/charge_spend.py`,
+  `d2d::game::use_charge`, test_charge_spend.
 - Usable (FUN_00647840): the entry's item still in the inventory with the
   stat nonzero, checked when the cast is paid for: an entry gone between
   the click and the swing (used up, unequipped, the weapons swapped) casts
