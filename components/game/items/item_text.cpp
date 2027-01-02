@@ -308,7 +308,14 @@ std::string item_format(std::string_view format, std::vector<std::string> args) 
     std::string out(format);
     for (std::size_t index = 0; index < args.size() && index < 10; ++index) {
         const std::string mark{ '%', char('0' + index) };
-        if (const auto found = out.find(mark); found != std::string::npos) out.replace(found, mark.size(), args[index]);
+        if (const auto found = out.find(mark); found != std::string::npos) {
+            std::string joined = out.substr(0, found) + args[index];
+            std::size_t rest = found + mark.size();
+            // FUN_004834e0 (0x483566..0x483585): collapse a duplicate space right after %N.
+            if (!joined.empty() && joined.back() == ' ' && rest < out.size() && out[rest] == ' ') ++rest;
+            joined.append(out, rest);
+            out = std::move(joined);
+        }
     }
     return out;
 }
