@@ -116,7 +116,7 @@ nothing in d2d a test can call for these; "read" means d2d's case in
 | 0x5a | FUN_0045e070 | a copy of the 40 bytes to FUN_0049eb10 | read: same packet |
 | 0x5d | FUN_0045e540 | ECX 1, a copy of the 6 bytes to FUN_004a2cb0 | read: same packet |
 | 0x8a | FUN_0045ea40 | a copy of the 6 bytes to FUN_004b3380 | read: same packet |
-| 0x3f, 0x4e, 0x74, 0x76, 0x7c, 0x91 | FUN_0045e220, FUN_0045e3d0, FUN_0045e7b0, FUN_0045e050, FUN_0045e910, FUN_0045e580 | a copy of the 8, 7, 10, 6, 6 and 26 bytes to FUN_004c4620, FUN_004b3240, FUN_00462f60, FUN_0049f8c0, FUN_004c51b0 and FUN_004b3510 | no case: ignored in a joined game |
+| 0x3f, 0x4e, 0x74, 0x76, 0x7c, 0x91 | FUN_0045e220, FUN_0045e3d0, FUN_0045e7b0, FUN_0045e050, FUN_0045e910, FUN_0045e580 | a copy of the 8, 7, 10, 6, 6 and 26 bytes to FUN_004c4620, FUN_004b3240 (10-slot recorder at 0x7c0c85), FUN_00462f60, FUN_0049f8c0, FUN_004c51b0 (client unit find + tail-jump FUN_004c2180) and FUN_004b3510; FUN_004b3240 and FUN_004c51b0 checked by `tools/emu/scmd_client_helpers.py --mutation-check` | no case: ignored in a joined game |
 
 **0x42 differs, not changed.** FUN_004c2050 (read, not run) drops the cursor's
 item only when the unit of type +1, id +2 is the client's own. d2d drops its
