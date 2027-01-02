@@ -14,6 +14,7 @@
 #include "log.hpp"
 #include "spawning.hpp"
 
+#include <act5/rescue.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -27,7 +28,6 @@
 #include <monsters.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <shrines.hpp>

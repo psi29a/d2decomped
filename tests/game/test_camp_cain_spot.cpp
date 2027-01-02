@@ -6,6 +6,7 @@
 // A character with The Search for Cain done joins (CainQuest::join: camp_due). With no spot at all
 // he isn't made and stays due.
 
+#include <act1/cain.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -17,7 +18,7 @@
 #include <npc.hpp>
 #include <obj_preset.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

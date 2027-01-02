@@ -5,12 +5,12 @@
 // tools/emu/quest_forge_share.py: three players in a World, the first
 // strikes. No game data.
 //   test_quest_forge_share CASES   d2d's answers, to diff with the oracle's
+#include <act4/hellforge.hpp>
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <object_ids.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests_act4.hpp>
 #include <world.hpp>
 
 #include <algorithm>

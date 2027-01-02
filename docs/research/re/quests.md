@@ -2,7 +2,7 @@
 
 The quest scripts are D2Game's `Quests/aNqM.cpp`, linked into game.exe.
 The asserts name the files: a1q1.cpp, the Den of Evil, is at
-`0x58fd20..0x590830`. d2d's port is `components/rules/quests/quests.hpp`
+`0x58fd20..0x590830`. d2d's port is `components/rules/quests/act1/den.hpp`
 (`DenQuest`, test_quests).
 
 ## Flags
@@ -59,7 +59,7 @@ patterns, guard bytes, independent simultaneous buffers, release order,
 and null header/payload paths. Every call is bounded and must return.
 Run `uv run python quest_buffer.py` from the oracle's directory.
 
-d2d's `rules::QuestBits` (`components/rules/quests/quests.hpp`) owns 96 bytes by
+d2d's `rules::QuestBits` (`components/rules/quests/quest.hpp`) owns 96 bytes by
 value; the save's three blocks (`components/d2s/d2s.hpp`) are initialized
 with `{}`. It has no separately allocated bit-buffer header or pool
 release calls. These helpers are verified stock behavior, rather than
@@ -376,7 +376,7 @@ loop) and `quest_timer_steps(ticks)`. On it (`World::act1_quest_step`,
 | The Gidbinn's guardians (`World::gidbinn_in`, `act3_quest_step`; one look, #394) | 0x5b9c22 | 7 |
 | Mephisto's log 4 (`GuardianQuest::log_in`) | 0x5bc9d6 | 12 |
 | The Dark Wanderer's afterglow (`World::afterglow_in`) | 0x5bd4ce | 2 |
-| The Act 1 and 2 timers in `rules/quests.hpp` | (each quest's) | (each quest's) |
+| The Act 1 and 2 timers in `rules/quests/act1` and `act2` | (each quest's) | (each quest's) |
 
 Diablo's afterglow (75 s, 90 s, 95 s, the same `FUN_005b4be0` once he's
 dead) is wall-clock time (`GetTickCount`), not the quest clock.
@@ -479,7 +479,7 @@ sends message 9 when `FUN_00599510` says so and returns 0.
 | `FUN_005b6e20` / `FUN_005b6e30` / `FUN_005b6930` | quest 39's status filter (clears the status byte, false), active filter (true for class 0xf5 until the player has spoken to it) and an empty stub |
 
 d2d has no port of these; the only one it cites is `FUN_005913c0`
-(`components/rules/quests/quests.hpp`, the Den talk close).
+(`components/rules/quests/act1/den.hpp`, the Den talk close).
 
 ## Frontier accessors (stock executable)
 

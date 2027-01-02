@@ -5,10 +5,10 @@
 // open or not; the Hellforge used at mode 0 without the soulstone
 // (FUN_005b5c10, 0x5b5eac) moves an open record from 0 to 1.
 
+#include <act3/guardian.hpp>
+#include <act4/hellforge.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdio>

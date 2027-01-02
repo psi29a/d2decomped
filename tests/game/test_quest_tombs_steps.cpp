@@ -7,15 +7,20 @@
 //   test_quest_tombs_steps CASES   d2d's answers, to diff with the oracle's
 // What d2d does otherwise is left out of the frozen cases
 // (docs/research/re/quest-oracles-verified.md).
+#include <act2/arcane.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <world.hpp>
 
 #include <algorithm>

@@ -22,6 +22,7 @@
 #include "ui.hpp"
 #include "window.hpp"
 
+#include <ai/fine_format.hpp>
 #include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <devctl.hpp>
@@ -30,7 +31,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>

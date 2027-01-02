@@ -16,22 +16,18 @@
 #include <dc6.hpp>
 #include <durability_alert.hpp>
 #include <item_text.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <use_marks.hpp>
 #include <wear.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <functional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <utility>
 #include <vector>
 
 namespace d2d::client {

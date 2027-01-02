@@ -6,12 +6,12 @@
 // FUN_005b9cd0: the stand (251) to mode 1, event 1 FrameCnt1 + 1 frames on
 // to mode 2, data +0x2c 2; a new game's stand starts in mode 2 (InitFn 39,
 // FUN_005b9d40).
+#include <act3/blade.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <town_npcs.hpp>
 #include <world.hpp>

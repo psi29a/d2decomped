@@ -5,6 +5,7 @@
 // The headless runner's setup operations on the game's own tables (needs the game data, skips without): each of the eight
 // operations has a case that reads the state back and a bad value is an error that names the operation. The seal and the
 // other rules that need no game table run without the data in test_runner_rules.
+#include <act1/den.hpp>
 #include <character.hpp>
 #include <colour_text.hpp>
 #include <d2s_items.hpp>

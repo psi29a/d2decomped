@@ -2,8 +2,8 @@
 #pragma once
 
 #include <lan.hpp>
+#include <quest.hpp>
 #include <quest_log_send.hpp>
-#include <quests.hpp>
 #include <replication.hpp>
 #include <world.hpp>
 

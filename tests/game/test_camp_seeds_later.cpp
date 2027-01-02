@@ -6,6 +6,7 @@
 // up keeps its stream. Needs the game's MPQs (D2_MPQ_DIR) and the 1.14d patch
 // (D2_PATCH_INSTALLER).
 
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

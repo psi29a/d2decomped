@@ -4,14 +4,17 @@
 // records reach past the player at hand: three players in a World, as
 // game.exe's own functions answer (tools/emu/quest_act1_events.py and
 // quest_act1_talk.py hold the random cases). No game data.
+#include <act1/andariel.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
 #include <d2s_items.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
 #include <protocol.hpp>
+#include <quest.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <world.hpp>
 
 #include <cstdio>

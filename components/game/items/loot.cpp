@@ -17,7 +17,7 @@
 #include <log.hpp>
 #include <monster_ids.hpp>
 #include <per_level.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>

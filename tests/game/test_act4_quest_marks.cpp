@@ -4,14 +4,15 @@
 // only the one who spoke: FUN_005b39a0 and FUN_005b4670 run FUN_005537d0 with LAB_005b3860 / LAB_005b4560.
 // Made-up rows (test_data.hpp).
 
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

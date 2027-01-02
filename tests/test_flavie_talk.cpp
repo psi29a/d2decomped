@@ -6,7 +6,7 @@
 // oracle's `game` lines, checks those instead.
 
 #include <case_input.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 
 #include <cassert>

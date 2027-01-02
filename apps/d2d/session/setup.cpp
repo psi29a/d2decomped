@@ -28,8 +28,9 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <quest_log_send.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
 #include <spawning.hpp>

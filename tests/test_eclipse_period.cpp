@@ -5,8 +5,8 @@
 // from tools/emu/eclipse_period.py. With a file of `low high ticks
 // low_after high_after` lines (eclipse_period.py game), checks those.
 
+#include <act2/tainted_sun.hpp>
 #include <case_input.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <vendor.hpp>
 

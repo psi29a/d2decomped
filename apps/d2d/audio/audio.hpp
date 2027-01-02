@@ -8,6 +8,7 @@
 #include "load_ahead.hpp"
 #include "platform.hpp"
 
+#include <data_folder.hpp>
 #include <install.hpp>
 #include <log.hpp>
 #include <mpq.hpp>
@@ -520,9 +521,9 @@ struct Audio {
             for (const auto& attempt : sound_reads(snd.file, snd.music)) {
                 if (wav) break;
                 if (attempt.from_music) {
-                    if (music_mpqs_dir != game_data.data_dir) {
+                    if (music_mpqs_dir != game_data.data_folder->path) {
                         music_mpqs = {};
-                        music_mpqs_dir = game_data.data_dir;
+                        music_mpqs_dir = game_data.data_folder->path;
                         if (game_data.direct) music_mpqs.push_directory(music_mpqs_dir);   // -direct: a loose track first
                         for (const char* name : { "d2xmusic.mpq", "d2music.mpq" })
                             if (const auto mpq = d2d::install::find_file(music_mpqs_dir, name)) {
@@ -683,7 +684,7 @@ struct Audio {
         music_job_loop = loop;
         music_job_stereo = false;                // a fixed-path song has no row; play_music sets a row's
         if (music_job.valid()) music_dropped.push_back(std::move(music_job));
-        music_job = std::async(std::launch::async, [dir = game_data.data_dir, song_path = std::move(path)]() -> std::optional<Loaded> {
+        music_job = std::async(std::launch::async, [dir = game_data.data_folder->path, song_path = std::move(path)]() -> std::optional<Loaded> {
             // An MPQ that won't open is left out, one that won't read is no
             // song (update's get() would rethrow it on the main thread).
             try {

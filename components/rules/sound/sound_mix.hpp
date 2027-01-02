@@ -4,9 +4,6 @@
 // "Distance"). Checked against game.exe in tools/emu/sound_falloff.py.
 #pragma once
 
-#include <algorithm>
-#include <cmath>
-
 namespace d2d::rules {
 
 // Sounds.txt Falloff 0..4: full volume within `near_px`, silent (stopped)

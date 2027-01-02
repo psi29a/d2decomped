@@ -3,11 +3,11 @@
 // The Tainted Sun's altar (FUN_0059a7e0, 0x59ab46) and the shaft's chest set
 // a part's identified flag (0x10) on the item FUN_00559a30 made, none when it
 // found no floor: what lies on the ground already stays as it was. No game data.
+#include <act2/tainted_sun.hpp>
 #include <items/loot.hpp>
 #include <level_ids.hpp>
 #include <object_ids.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
 #include <world.hpp>
 
 #include <algorithm>

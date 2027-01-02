@@ -510,7 +510,7 @@ Implemented:
 - `add_object` (~477) reads OperateFn, InitFn 1 and 3, and PreOperate.
 - `World::operate` (components/game/world/objects.cpp) handles op 2 and op 4. Interact
   also accepts 23 (waypoint), 32 (stash) and 15 (portal).
-- `rules/quests.hpp` has DenQuest only.
+- `rules/quests/act1/den.hpp` has DenQuest only.
 
 Gaps, most important first:
 

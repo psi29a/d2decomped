@@ -10,6 +10,7 @@
 #include <character_store.hpp>
 #include <d2s.hpp>
 #include <fight.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

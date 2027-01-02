@@ -2,9 +2,14 @@
 // test-links: game
 // Act 5's records send their log (S->C 0x5d as ev::QuestNews, World::act5_update) at each FUN_00544300
 // flag-1 site to every player FUN_00586c80 .. FUN_0058d770 passes. No game data.
+#include <act5/betrayal.hpp>
+#include <act5/eve.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
+#include <act5/rite.hpp>
+#include <act5/siege.hpp>
 #include <gamedata.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <algorithm>

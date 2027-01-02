@@ -10,15 +10,16 @@
 // 7); walled in, it can't set off: sight forced, then 70 % wanders 4, else
 // stands 10 (walk_failed), each on its seed. Needs the data; SKIPs without it.
 
+#include <act5/rescue.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 
 #include <array>

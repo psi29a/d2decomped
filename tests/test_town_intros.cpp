@@ -4,7 +4,7 @@
 // in other words: tests/town_intros_cases.inc is game.exe's own
 // (tools/emu/town_intros.py). Then the order an NPC's lines play in
 // (FUN_006616e0).
-#include <quests.hpp>
+#include <quest.hpp>
 #include <town_intros.hpp>
 
 #include <cstdint>

@@ -23,16 +23,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <format>
 #include <functional>
 #include <initializer_list>
-#include <iterator>
 #include <memory>
 #include <optional>
-#include <span>
-#include <string>
 #include <string_view>
-#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -826,10 +821,3 @@ struct Missile {
 };
 
 }  // namespace d2d::game
-
-// A Fine prints as its cells (the logs, devctl). Any context: libc++ 18
-// (the Android NDK's) tests formattable with one that isn't format_context.
-template <>
-struct std::formatter<d2d::game::Fine> : std::formatter<float> {
-    auto format(d2d::game::Fine fine, auto& context) const { return std::formatter<float>::format(float(fine), context); }
-};

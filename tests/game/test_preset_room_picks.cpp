@@ -7,6 +7,7 @@
 // (orientation, style, sequence) where the list has one, else (10, 0, 0).
 // The miniature towns get no DT1s. Needs the game's MPQs (D2_MPQ_DIR).
 
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

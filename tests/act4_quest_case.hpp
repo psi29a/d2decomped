@@ -3,9 +3,10 @@
 // frozen cases or, with --cases FILE, the oracle's case file.
 #pragma once
 
-#include <quests.hpp>
 
 #include "case_input.hpp"
+
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstddef>

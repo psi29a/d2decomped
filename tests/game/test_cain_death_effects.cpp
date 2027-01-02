@@ -5,12 +5,12 @@
 // corpse-grid stamp; the first-think path's immediate NU restores the ordinary footprint
 // separately. tools/emu/cain_death_effects.py writes the dimensions replayed here.
 
+#include <act1/cain.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <npc.hpp>
-#include <quests.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

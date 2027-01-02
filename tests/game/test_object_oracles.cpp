@@ -6,6 +6,7 @@
 // (FUN_00585e00) and a coded extra drop (FUN_00585970).
 // Made-up rows (test_data.hpp) on synthetic levels.
 
+#include <act1/tower.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
@@ -16,7 +17,6 @@
 #include <npc.hpp>
 #include <object_ids.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <test_data.hpp>
 #include <world.hpp>

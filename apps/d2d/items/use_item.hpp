@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace d2d::d2s { struct Item; }
 namespace d2d::client { class Canvas; struct Scene; }

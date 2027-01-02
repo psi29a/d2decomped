@@ -4,10 +4,10 @@
 // entry is taken, or none with a merc already (the expansion: a dead one too). Asheara's (World::act3_said, the
 // same FUN_00579180 at 0x5b94ce) by its merc rule alone. Not compared: the list's reroll. Needs no game data.
 // --cases FILE: the answers to the case lines of tools/emu/npc_free_merc.py.
+#include <act3/blade.hpp>
 #include <d2s_items.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests_act3.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

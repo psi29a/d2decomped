@@ -4,6 +4,7 @@
 // for each player in the game carrying neither it nor Khalim's Will
 // (LAB_005b8810 counts them into a3q2's data +0xc); no quest bit is read.
 
+#include <act3/khalim.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -14,8 +15,7 @@
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>

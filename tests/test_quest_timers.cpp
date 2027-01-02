@@ -3,11 +3,11 @@
 // Quest timers moved onto the quest clock (issue #383), counted in quest
 // steps (rules/quest_clock.hpp), each against its game.exe callback. No
 // game data.
+#include <act3/guardian.hpp>
+#include <act4/terror.hpp>
+#include <act5/prison.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
 
 #include <cassert>
 #include <cstdio>

@@ -5,6 +5,11 @@
 // join) runs only the +0xd8s (join_more). Expected values: tools/emu/
 // quest_joins.py (plain: +0xd4, `--d8`: +0xd8).
 
+#include <act1/tools.hpp>
+#include <act3/lam_esen.hpp>
+#include <act4/hellforge.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/prison.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -13,9 +18,7 @@
 #include <level.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>

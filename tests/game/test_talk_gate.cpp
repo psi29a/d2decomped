@@ -6,6 +6,7 @@
 // (FUN_00564d50, C->S 0x12). Warriv's caravan (FUN_005467e0) sets the movie flag with S->C 0x61 {2};
 // it goes off on C->S 0x48 (FUN_005350b0). The real World; the data's part needs the game files.
 
+#include <act1/andariel.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
@@ -16,7 +17,7 @@
 #include <npc.hpp>
 #include <object_ids.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

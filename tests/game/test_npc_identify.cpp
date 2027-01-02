@@ -6,7 +6,7 @@
 // --cases FILE: the answers to the case lines of tools/emu/npc_identify.py.
 #include <d2s_items.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

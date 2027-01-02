@@ -7,12 +7,12 @@
 // the noted spot. tools/emu/quest_cain_first_think.py checks game.exe's side; its --dump rows
 // (tests/cain_first_think_cases.inc) are replayed here against cain_step.
 
+#include <act1/cain.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <npc.hpp>
-#include <quests.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

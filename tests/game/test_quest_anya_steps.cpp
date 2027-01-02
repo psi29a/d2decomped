@@ -6,6 +6,11 @@
 // object, Nihlathak in the Halls of Vaught, Anya back in Harrogath and the item
 // she gives. No game data.
 //   test_quest_anya_steps CASES   d2d's answers, to diff with the oracle's
+#include <act1/chain.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
+#include <act5/siege.hpp>
 #include <ai/units.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -15,10 +20,9 @@
 #include <level_builder.hpp>
 #include <level_ids.hpp>
 #include <npc.hpp>
+#include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <txt.hpp>
 

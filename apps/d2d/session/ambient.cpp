@@ -8,6 +8,7 @@
 #include "render/ingame.hpp"
 #include "scene.hpp"
 
+#include <act1/den.hpp>
 #include <ambient_dip.hpp>
 #include <critters.hpp>
 #include <cues.hpp>
@@ -19,7 +20,6 @@
 #include <object_ids.hpp>
 #include <outdoor.hpp>
 #include <outdoor_data.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <uniques.hpp>

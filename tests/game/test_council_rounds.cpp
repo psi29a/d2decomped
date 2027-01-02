@@ -21,6 +21,8 @@
 // the flail round stays open and the same code is asked again; there the ground is blocked so no drop lands, only
 // the two flags are compared (the copies are the game's asked drops, not what lay on the ground). Without D2_MPQ_DIR and D2_PATCH_INSTALLER it prints SKIP (exit
 // D2D_TEST_SKIPPED); with D2_REQUIRE_DATA=1 the same case fails.
+#include <act3/blackened_temple.hpp>
+#include <act3/khalim.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -30,8 +32,7 @@
 #include <install.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

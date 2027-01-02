@@ -4,6 +4,7 @@
 // draws: the client adds its sprites on top (apps/d2d load.hpp).
 #pragma once
 
+#include "fs.hpp"
 #include "game.hpp"
 #include "gamedata.hpp"
 

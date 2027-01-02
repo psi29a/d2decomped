@@ -21,6 +21,7 @@
 #include <dc6.hpp>
 #include <dcc.hpp>
 #include <font.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <language.hpp>

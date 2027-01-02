@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Act 4's quests at the World's quest hooks (world.hpp: World::actN_*;
-// rules/quests_act4.hpp, docs/research/re/quests-act4.md).
+// rules/quests/act4, docs/research/re/quests-act4.md).
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "fight.hpp"
@@ -11,14 +11,20 @@
 #include "world.hpp"
 #include <algorithm>
 #include <array>
+#include <act4/hadriel.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act4/opening.hpp>
+#include <act4/shared.hpp>
+#include <act4/terror.hpp>
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
+#include <quest_log.hpp>
 #include <quest_music.hpp>
-#include <quests.hpp>
-#include <quests_act4.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
 #include <uniques.hpp>

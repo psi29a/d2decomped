@@ -15,8 +15,6 @@
 
 #include <d2s_items.hpp>
 
-#include <algorithm>
-#include <cstdint>
 #include <optional>
 
 namespace d2d::rules {

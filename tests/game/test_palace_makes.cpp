@@ -10,7 +10,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 

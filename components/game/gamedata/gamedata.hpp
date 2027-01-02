@@ -27,22 +27,18 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <functional>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -56,6 +52,7 @@ namespace d2d::game {
 inline std::atomic<bool> wait_for_level_builds{false};
 
 struct ActLayouts;
+struct DataFolder;
 struct Level;
 struct LevelWarp;
 
@@ -455,7 +452,7 @@ struct GameData : ScreenLayouts {
     };
     std::unordered_map<std::string, MonSound> mon_sounds;
     std::vector<Sound> sounds;
-    fs::path data_dir;                                  // the MPQs' folder
+    std::unique_ptr<const DataFolder> data_folder;      // the MPQs', set once it's loaded
     // CharStats WalkVelocity / RunVelocity by d2s class. Running adds
     // run*100/walk - 100 to velocitypercent (FUN_00620e80): +50%.
     std::array<int, 7> walk_velocity{ 6, 6, 6, 6, 6, 6, 6 }, run_velocity{ 9, 9, 9, 9, 9, 9, 9 };

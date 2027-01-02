@@ -14,6 +14,8 @@
 #include "session/worn_frw.hpp"
 #include "ui.hpp"
 
+#include <act2/arcane.hpp>
+#include <act5/rescue.hpp>
 #include <ai/units.hpp>
 #include <client/ask.hpp>
 #include <client/missiles.hpp>
@@ -33,8 +35,7 @@
 #include <missiles.hpp>
 #include <monster_ids.hpp>
 #include <monsters.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <skills.hpp>

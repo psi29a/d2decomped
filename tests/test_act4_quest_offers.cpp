@@ -4,10 +4,13 @@
 // callbacks (FUN_005b3bb0, FUN_005b4790 through FUN_00543790, FUN_005452c0) and the "!" callbacks
 // (FUN_005b37f0, FUN_005b4450). rules::IzualQuest and rules::TerrorQuest against game.exe's answers
 // (tools/emu/act4_quest_offers.py). Needs no game data.
-#include <quests.hpp>
-#include <quests_act4.hpp>
 
 #include "act4_quest_case.hpp"
+
+#include <act4/izual.hpp>
+#include <act4/opening.hpp>
+#include <act4/terror.hpp>
+#include <quest.hpp>
 
 #include <cstdio>
 #include <exception>

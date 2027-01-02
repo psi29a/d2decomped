@@ -10,6 +10,7 @@
 //   (FUN_006416d0) for both <= 25 range and < aip1 entry, plus search type 1.
 // Zero-MPQ regression test using d2d::test::TestData.
 
+#include <act5/eve.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
@@ -19,7 +20,6 @@
 #include <montypes.hpp>
 #include <npc.hpp>
 #include <outdoor.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>

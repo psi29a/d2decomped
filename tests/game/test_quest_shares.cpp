@@ -6,6 +6,14 @@
 // (FUN_005b9130), the Council's count (FUN_005bb550). Act 1: the Cow King
 // (FUN_00593e70). Act 5: the Ancients for a party member in Harrogath
 // (FUN_0058c6d0). The log's done animation kept (FUN_0054c9c0). No game data.
+#include <act1/cain.hpp>
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
+#include <act5/rite.hpp>
 #include <character.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
@@ -13,9 +21,8 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

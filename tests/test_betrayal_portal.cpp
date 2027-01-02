@@ -4,8 +4,9 @@
 // shut and without the Halls of Pain waypoint gets data +0x89 (FUN_0058b990,
 // 0x58b9de), and Anya's think opens her portal again in act 5 only
 // (FUN_0058bc80; tools/emu/quest_arreat_portal.py checks it in game.exe).
-#include <quests.hpp>
-#include <quests_act5.hpp>
+
+#include <act5/betrayal.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdio>

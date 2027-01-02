@@ -15,6 +15,12 @@
 #include "log.hpp"
 #include "protocol.hpp"
 
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act4/terror.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/rescue.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
 #include <compcode.hpp>
@@ -27,8 +33,9 @@
 #include <merc_sheet.hpp>
 #include <monsters.hpp>
 #include <player_relations.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <quest_log_send.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <wear.hpp>

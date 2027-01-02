@@ -16,6 +16,17 @@
 #include "npc_menu.hpp"
 #include "protocol.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/cain.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act3/golden_bird.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/prison.hpp>
+#include <act5/siege.hpp>
 #include <belt_column.hpp>
 #include <combat.hpp>
 #include <d2s_items.hpp>
@@ -30,9 +41,7 @@
 #include <object_ids.hpp>
 #include <player_relations.hpp>
 #include <points.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
 #include <set_list.hpp>

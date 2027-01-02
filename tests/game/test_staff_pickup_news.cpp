@@ -8,11 +8,12 @@
 // The staff, a read scroll, a done quest and a record FUN_00544410 closed send none.
 // tools/emu/staff_pickup_news.py and staff_corpse_news.py check game.exe's side. Needs the game data.
 
+#include <act2/horadric_staff.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

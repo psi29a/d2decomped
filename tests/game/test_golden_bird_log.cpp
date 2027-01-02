@@ -4,10 +4,10 @@
 // player carrying neither item: the carrier's death log 1 (0x5bac45), the pickups 3 / 1 (0x5ba73d,
 // 0x5ba75d), and on the talk's close (LAB_005ba0b0, armed by FUN_005ba320) Cain's 2 then 4 (0x5ba114,
 // 0x5ba134), Alkor's 5 (0x5ba0e9), Meshif's 3 (0x5ba15c). No game data.
+#include <act3/golden_bird.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <cassert>

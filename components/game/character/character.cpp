@@ -4,6 +4,7 @@
 
 #include "gamedata.hpp"
 
+#include <act5/prison.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -11,7 +12,6 @@
 #include <item_gen.hpp>
 #include <item_price.hpp>
 #include <per_level.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <set_list.hpp>
 #include <skills.hpp>

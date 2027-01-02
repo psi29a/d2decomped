@@ -4,7 +4,6 @@
 
 #include "ambient_dip.hpp"
 
-#include <algorithm>
 #include <optional>
 #include <utility>
 

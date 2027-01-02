@@ -4,13 +4,14 @@
 // put that finds no floor makes no ring; d2d then leaves the claim open (quest
 // bits, rewarded, state), so a later talk can still give it.
 
+#include <act1/cain.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

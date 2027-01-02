@@ -17,6 +17,7 @@
 #include "loot.hpp"
 #include "protocol.hpp"
 
+#include <act1/chain.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
@@ -27,11 +28,8 @@
 #include <object_ids.hpp>
 #include <overlays.hpp>
 #include <player_relations.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <shake.hpp>
@@ -39,7 +37,6 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
@@ -58,7 +55,40 @@
 #include <variant>
 #include <vector>
 
+namespace d2d::rules {
+struct ActTwoOpening;
+struct AndyQuest;
+struct ArcaneQuest;
+struct BetrayalQuest;
+struct BlackenedTempleQuest;
+struct BladeQuest;
+struct BurialQuest;
+struct CainQuest;
+struct DenQuest;
+struct EveQuest;
+struct GoldenBirdQuest;
+struct GuardianQuest;
+struct HellforgeQuest;
+struct HoradricStaffQuest;
+struct IzualQuest;
+struct KhalimQuest;
+struct LamEsenQuest;
+struct PrisonQuest;
+struct RadamentQuest;
+struct RescueQuest;
+struct RiteQuest;
+struct SevenTombsQuest;
+struct SiegeQuest;
+struct SummonerQuest;
+struct TaintedSunQuest;
+struct TerrorQuest;
+struct ToolsQuest;
+struct TowerQuest;
+}  // namespace d2d::rules
+
 namespace d2d::game {
+
+struct QuestRecords;
 
 struct CharacterStore;
 
@@ -88,7 +118,7 @@ struct Quake { d2d::rules::Quake quake; };                 // the screen shakes 
 struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::andariel; };
 // Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
 // UI" and the NPC interaction).
-// A talk carries the NPC's quest messages for the player (quests.hpp).
+// A talk carries the NPC's quest messages for the player (quest.hpp).
 struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire, shut, unclickable } kind = stash; int npc = -1; std::vector<d2d::rules::QuestMsg> quest; };
 // An object's message for the player (S->C 0x27 mode 2: the Moldy Tome's
 // 127): the speech box plays it, and the client answers it heard.
@@ -669,30 +699,32 @@ struct World {
     // The player's act (0-based): the act of the level they're on.
     [[nodiscard]] int act() const { return level_act(level); }
     d2d::rules::QuestClock quest_clock;    // the quest timers' clock: a step every 20 frames (FUN_0052d870)
-    d2d::rules::DenQuest den;              // this game's Den of Evil
-    d2d::rules::AndyQuest andy;            // and Sisters to the Slaughter
-    d2d::rules::BurialQuest burial;        // and Sisters' Burial Grounds
-    d2d::rules::TowerQuest tower;          // and the Forgotten Tower
-    d2d::rules::ToolsQuest tools;          // and Tools of the Trade
-    d2d::rules::CainQuest cain;            // and The Search for Cain
-    d2d::rules::ActTwoOpening opening2;    // and Act 2's opening
-    d2d::rules::RadamentQuest radament;    // and Radament's Lair
-    d2d::rules::LamEsenQuest lam_esen;     // Act 3's (quests_act3.hpp)
-    d2d::rules::GoldenBirdQuest golden_bird;
-    d2d::rules::BladeQuest blade;
-    d2d::rules::KhalimQuest khalim;
-    d2d::rules::BlackenedTempleQuest temple;
-    d2d::rules::GuardianQuest guardian;    // its +0xc 2: Mephisto dead (the hellgate, the bridge)
-    d2d::rules::IzualQuest izual;          // Act 4's (quests_act4.hpp)
-    d2d::rules::HellforgeQuest hellforge;
-    d2d::rules::TerrorQuest terror;
-    d2d::rules::SiegeQuest siege;          // Act 5's (quests_act5.hpp)
-    d2d::rules::RescueQuest rescue;
-    d2d::rules::PrisonQuest prison;
+    // The quests' records, held apart (world/quest_records.hpp): a file reads only the quests it uses.
+    std::unique_ptr<QuestRecords> quest_records;
+    d2d::rules::DenQuest& den;              // this game's Den of Evil
+    d2d::rules::AndyQuest& andy;            // and Sisters to the Slaughter
+    d2d::rules::BurialQuest& burial;        // and Sisters' Burial Grounds
+    d2d::rules::TowerQuest& tower;          // and the Forgotten Tower
+    d2d::rules::ToolsQuest& tools;          // and Tools of the Trade
+    d2d::rules::CainQuest& cain;            // and The Search for Cain
+    d2d::rules::ActTwoOpening& opening2;    // and Act 2's opening
+    d2d::rules::RadamentQuest& radament;    // and Radament's Lair
+    d2d::rules::LamEsenQuest& lam_esen;     // Act 3's
+    d2d::rules::GoldenBirdQuest& golden_bird;
+    d2d::rules::BladeQuest& blade;
+    d2d::rules::KhalimQuest& khalim;
+    d2d::rules::BlackenedTempleQuest& temple;
+    d2d::rules::GuardianQuest& guardian;    // its +0xc 2: Mephisto dead (the hellgate, the bridge)
+    d2d::rules::IzualQuest& izual;          // Act 4's
+    d2d::rules::HellforgeQuest& hellforge;
+    d2d::rules::TerrorQuest& terror;
+    d2d::rules::SiegeQuest& siege;          // Act 5's
+    d2d::rules::RescueQuest& rescue;
+    d2d::rules::PrisonQuest& prison;
     bool frozen_kept = false;              // Anya's home found talkers on the frozen one: her unit stays till the Frozen River's last player is out (frozen_river_left)
-    d2d::rules::BetrayalQuest betrayal;
-    d2d::rules::RiteQuest rite;
-    d2d::rules::EveQuest eve;
+    d2d::rules::BetrayalQuest& betrayal;
+    d2d::rules::RiteQuest& rite;
+    d2d::rules::EveQuest& eve;
     std::uint32_t tyrael_at = 0;           // a5q6: Baal's light fading (missile 625's end, FUN_0058e920): Tyrael
     std::pair<float, float> baal_fell{};   // where Baal died (cells)
     int ubers_dead = 0;                    // the Tristram ubers dead (FUN_005e0070: game +0x1df0 / +0x1dec / +0x1de8), a bit each
@@ -734,7 +766,6 @@ struct World {
     // FUN_005b5750 -> FUN_00545c30) at the flash's spot, subtiles.
     struct SealBoss { int superunique, x, y; std::uint32_t at; };
     std::vector<SealBoss> seal_bosses;
-    [[nodiscard]] d2d::rules::KhalimQuest::Parts khalim_parts() const;
     int gidbinn_in = 0;                    // quest steps to a3q3's timer: 7 ticks from the altar's use (0x5b9c22 -> FUN_005b9a30), 0 none
     bool gidbinn_due = false;              // that timer has run: the guardians are due
     int gidbinn_altar = -1;                // the altar's Level::npcs index
@@ -745,14 +776,13 @@ struct World {
     OrmusWalk ormus_walk{};
     const Level* ormus_at = nullptr;       // the level whose Ormus reached the stand (FUN_005b9cd0 due there), null none
     ObjectEvent stand_on{};                // the stand's event 1 (FUN_005b9cd0 -> FUN_00581490: mode 1 -> 2), npc -1 none
-    d2d::rules::TaintedSunQuest tainted;   // and the Tainted Sun
-    d2d::rules::HoradricStaffQuest staff;  // and the Horadric Staff
-    d2d::rules::ArcaneQuest arcane;        // and the Arcane Sanctuary
-    d2d::rules::SummonerQuest summoner;    // and the Summoner
-    d2d::rules::SevenTombsQuest tombs;     // and the Seven Tombs
+    d2d::rules::TaintedSunQuest& tainted;   // and the Tainted Sun
+    d2d::rules::HoradricStaffQuest& staff;  // and the Horadric Staff
+    d2d::rules::ArcaneQuest& arcane;        // and the Arcane Sanctuary
+    d2d::rules::SummonerQuest& summoner;    // and the Summoner
+    d2d::rules::SevenTombsQuest& tombs;     // and the Seven Tombs
     int flavie_line = 59;                  // Flavie's RogueSignpostGossip as last rolled
     int guard_line = 186;                  // the palace guard's line as last rolled (the talk's, for what's heard)
-    [[nodiscard]] d2d::rules::HoradricStaffQuest::Items staff_items() const { return { carries("tr1"), carries("msf"), carries("box"), carries("vip"), carries("hst") }; }
     d2d::rules::QuestBits game_bits{};
     // A joined game: the host runs the quests. d2d's records hear nothing,
     // reward nothing and drop nothing; the client shows the host's.

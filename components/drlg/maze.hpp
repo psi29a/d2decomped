@@ -10,12 +10,8 @@
 
 #include <rules.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cstddef>
-#include <optional>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 

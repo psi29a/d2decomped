@@ -5,6 +5,10 @@
 // which lists the case line). An event is the jingle and the class line its unit event starts.
 // Made-up rows (test_data.hpp): no game data.
 
+#include <act5/betrayal.hpp>
+#include <act5/eve.hpp>
+#include <act5/rite.hpp>
+#include <act5/siege.hpp>
 #include <character.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -13,8 +17,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

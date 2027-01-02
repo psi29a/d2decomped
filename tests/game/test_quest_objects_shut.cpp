@@ -5,6 +5,7 @@
 // heard with nobody by it (FUN_005e73a0 -> FUN_005b4440), and the Chaos Sanctuary's seals noted for its rooms
 // (FUN_0054ebc0). Made-up levels (test_data.hpp).
 
+#include <act4/izual.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
@@ -14,7 +15,6 @@
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests_act4.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

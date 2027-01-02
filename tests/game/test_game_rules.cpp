@@ -13,7 +13,7 @@
 #include <monsters.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <replication.hpp>
 #include <rules.hpp>
 #include <shake.hpp>

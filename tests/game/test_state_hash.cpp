@@ -12,6 +12,13 @@
 
 #include "ai/units.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/opening.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>

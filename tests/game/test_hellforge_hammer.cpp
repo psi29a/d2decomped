@@ -5,13 +5,13 @@
 // inventory; the soulstone (quest 23, a4q1's) doesn't
 // (tools/emu/quest_item_events.py).
 
+#include <act4/hellforge.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <quests_act4.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

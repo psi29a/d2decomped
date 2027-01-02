@@ -14,7 +14,7 @@ object in EDX, EDX 0x6e2068, the pushed line word 0x45f) and asks scmd_copy_15
 (FUN_0053d7e0) to queue fifteen bytes of that frame. When FUN_0061aeb0 over
 [game+0xc0] answers a tomb level id, the payload word becomes that id minus
 0x42 (kFirstTalRashasTomb) and the id is cached at [record data + 0x34]
-(SevenTombsQuest's true_tomb, components/rules/quests/quests.hpp:573); a zero
+(SevenTombsQuest's true_tomb, components/rules/quests/act2/seven_tombs.hpp); a zero
 answer stores a zero payload word and no cache write. The only caller is the
 scroll-read dispatcher FUN_00544840 at 0x5448a2 (item code 'trs '; 'bkd' goes
 to FUN_00593cb0 instead, quests-act1.md:348).

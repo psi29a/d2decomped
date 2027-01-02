@@ -4,6 +4,7 @@
 
 #include "debug.hpp"
 
+#include <ai/fine_format.hpp>
 #include <join.hpp>
 
 #include <algorithm>

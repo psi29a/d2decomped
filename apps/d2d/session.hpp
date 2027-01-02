@@ -69,7 +69,8 @@
 #include <outdoor.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
 #include <shrines.hpp>

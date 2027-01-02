@@ -9,6 +9,7 @@
 #include <character.hpp>
 #include <d2s_items.hpp>
 #include <drops.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <item_gen.hpp>

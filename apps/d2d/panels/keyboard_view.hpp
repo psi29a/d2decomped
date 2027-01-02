@@ -8,7 +8,6 @@
 
 #include <palette.hpp>
 
-#include <string>
 #include <string_view>
 
 namespace d2d::client {

@@ -17,7 +17,7 @@
 #include <join.hpp>
 #include <net_log.hpp>
 #include <overlays.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <shake.hpp>
 #include <tcp.hpp>
 

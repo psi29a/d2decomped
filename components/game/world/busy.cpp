@@ -3,8 +3,8 @@
 // movie flag that makes them so. docs/research/re/town-npcs.md "A busy player".
 #include "world.hpp"
 
+#include <act5/eve.hpp>
 #include <level.hpp>
-#include <quests_act5.hpp>
 
 #include <algorithm>
 #include <utility>

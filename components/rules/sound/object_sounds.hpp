@@ -7,7 +7,6 @@
 // going to a later mode. Regenerate with tools/emu (the dump in the doc).
 #pragma once
 
-#include <algorithm>
 #include <array>
 
 

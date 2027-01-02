@@ -5,7 +5,8 @@
 // tools/emu/quest_players.py. Each row checks the answer, the count and
 // the ids in order (FNV-1a), so the 32-id cap and the swap-in remove show.
 
-#include <quests.hpp>
+
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstddef>

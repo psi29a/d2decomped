@@ -9,7 +9,6 @@
 #include <light_colour.hpp>
 #include <palette.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>

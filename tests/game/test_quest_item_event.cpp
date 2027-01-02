@@ -7,15 +7,16 @@
 // save as it loads (FUN_0056a830 places it through FUN_00531210;
 // tools/emu/d2s_corpse_load.py).
 
+#include <act1/cain.hpp>
+#include <act3/golden_bird.hpp>
+#include <act4/hellforge.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

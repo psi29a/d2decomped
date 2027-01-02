@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
 // Hadriel's lines and "!" (FUN_005b6940, FUN_005b69f0): the Hellforge while it's ahead, then Diablo while he lives.
-#include <quests.hpp>
-#include <quests_act4.hpp>
+
+#include <act4/hadriel.hpp>
+#include <quest.hpp>
 
 #include <cassert>
 #include <cstdio>

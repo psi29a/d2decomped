@@ -6,7 +6,7 @@
 // does not run ClientSession.
 #include "netgame.hpp"
 
-#include <quests.hpp>
+#include <act2/arcane.hpp>
 
 #include <cassert>
 #include <cstdint>

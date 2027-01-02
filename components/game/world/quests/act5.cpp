@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Act 5's quests at the World's quest hooks (world.hpp: World::actN_*;
-// rules/quests_act5.hpp, docs/research/re/quests-act5.md).
+// rules/quests/act5, docs/research/re/quests-act5.md).
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "character.hpp"
@@ -11,6 +11,14 @@
 #include "world.hpp"
 #include <algorithm>
 #include <cmath>
+#include <act5/betrayal.hpp>
+#include <act5/eve.hpp>
+#include <act5/opening.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
+#include <act5/rite.hpp>
+#include <act5/shared.hpp>
+#include <act5/siege.hpp>
 #include <combat.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -20,10 +28,10 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
+#include <quest_log.hpp>
 #include <quest_music.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
 #include <rules.hpp>
 #include <sound_ids.hpp>
 #include <tuple>

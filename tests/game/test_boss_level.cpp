@@ -10,6 +10,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <monsters.hpp>

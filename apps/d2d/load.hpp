@@ -8,6 +8,7 @@
 #include <cof.hpp>
 #include <compcode.hpp>
 #include <d2s.hpp>
+#include <fs.hpp>
 #include <mpq.hpp>
 
 #include <array>

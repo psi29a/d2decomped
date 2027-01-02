@@ -4,6 +4,7 @@
 // the bridge's own room (its room's units, room +0x74) within 18 of it
 // (FUN_00641530) raises it a step; one as near in the next room doesn't.
 
+#include <act3/guardian.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>

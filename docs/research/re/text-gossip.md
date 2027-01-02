@@ -60,6 +60,6 @@ jump.
 `bugs.md` 46 said 164 fell between the two searches and got 0xe8c; the
 disassembly and the run say otherwise, and d2d's `rules::quest_name` had the
 same mistake (fixed with a test). `quest_name.py` runs the function on all
-65536 messages against the runs in `quests.hpp` (527 have a name).
+65536 messages against the runs in `quest_log.cpp` (527 have a name).
 
 Re-check: `cd tools/emu && uv run python text_list.py`, `uv run python quest_name.py`.

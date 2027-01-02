@@ -9,17 +9,11 @@
 #include <d2s_items.hpp>
 #include <wear.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cctype>
-#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>

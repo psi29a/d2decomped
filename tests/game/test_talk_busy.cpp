@@ -6,6 +6,7 @@
 // A refused talk doesn't open (FUN_00572c10 sends the menu only for a talker it adds).
 // The real World::tick and CainQuest; the World's part needs the data.
 
+#include <act1/cain.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <gamedata.hpp>
@@ -15,7 +16,7 @@
 #include <npc.hpp>
 #include <npc_talkers.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

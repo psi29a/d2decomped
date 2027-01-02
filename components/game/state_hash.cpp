@@ -5,6 +5,13 @@
 #include "ai/units.hpp"
 #include "state_hash.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/opening.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <d2s_items.hpp>
@@ -12,7 +19,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <loot.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <vendor.hpp>
 #include <world.hpp>

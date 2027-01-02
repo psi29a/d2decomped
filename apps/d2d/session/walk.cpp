@@ -31,8 +31,8 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
+#include <quest.hpp>
 #include <quest_log_send.hpp>
-#include <quests.hpp>
 #include <shake.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>

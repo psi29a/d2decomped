@@ -4,6 +4,7 @@
 // (FUN_0056d130, object 0x3b) opens at x + 6, y + 6, linked only to its
 // twin in the camp; nobody's own, so the opener's own town portal stays.
 
+#include <act1/cain.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -13,7 +14,6 @@
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>

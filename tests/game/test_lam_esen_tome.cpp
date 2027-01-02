@@ -6,6 +6,7 @@
 // quest_item_events.py), through the real World's events: item_event and a
 // cmd::Drop of the tome in hand. Shut (+9 clear), only the list's removal.
 
+#include <act3/lam_esen.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -13,7 +14,6 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <protocol.hpp>
-#include <quests_act3.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

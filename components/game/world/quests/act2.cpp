@@ -7,10 +7,20 @@
 #include "level.hpp"
 #include "log.hpp"
 #include "world.hpp"
+#include "world/quest_records.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <act1/cain.hpp>
+#include <act2/arcane.hpp>
+#include <act2/chain.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/opening.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
 #include <drlg.hpp>
 #include <format>
 #include <iterator>
@@ -19,8 +29,9 @@
 #include <object_ids.hpp>
 #include <optional>
 #include <outdoor_data.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <quest_music.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
 #include <tuple>
@@ -60,7 +71,7 @@ void tyrael_credit(World& world) {
 auto World::act2_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const -> void {
         log[d2d::rules::RadamentQuest::kQuest] = std::uint8_t(radament.log_state(bits));
         log[d2d::rules::TaintedSunQuest::kQuest] = std::uint8_t(tainted.log_state(bits));
-        log[d2d::rules::HoradricStaffQuest::kQuest] = std::uint8_t(staff.log_state(bits, staff_items(), tainted.used));
+        log[d2d::rules::HoradricStaffQuest::kQuest] = std::uint8_t(staff.log_state(bits, staff_items(*this), tainted.used));
         log[d2d::rules::ArcaneQuest::kQuest] = std::uint8_t(arcane.log_state(bits));
         log[d2d::rules::SummonerQuest::kQuest] = std::uint8_t(summoner.log_state(bits));
         log[d2d::rules::SevenTombsQuest::kQuest] = std::uint8_t(tombs.log_state(bits));
@@ -82,7 +93,7 @@ auto World::act2_join() -> void {
         { auto act = d2d::drlg::act_seed(game_data->map_seed); tombs.true_tomb = d2d::drlg::roll_act2_tombs(act).boss; }   // FUN_0061aeb0 -> FUN_00642230: act +0x94
         tombs.join(quests());
         staff = {};
-        staff.join(quests(), staff_items(), !tombs.open || tombs.staff_placed);   // FUN_0059e850 asks record 0xe
+        staff.join(quests(), staff_items(*this), !tombs.open || tombs.staff_placed);   // FUN_0059e850 asks record 0xe
         d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);   // Act 2's root (FUN_00546270 at 0x546455)
     }
 
@@ -102,7 +113,7 @@ auto World::act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
         std::ranges::copy(opening2.talk(quests(), hc_idx, actor->id, cain.missed), std::back_inserter(out));
         std::ranges::copy(radament.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(tainted.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
-        std::ranges::copy(staff.talk(quests(), hc_idx, staff_items(), actor->id), std::back_inserter(out));
+        std::ranges::copy(staff.talk(quests(), hc_idx, staff_items(*this), actor->id), std::back_inserter(out));
         std::ranges::copy(arcane.talk(quests(), hc_idx, [&] {          // the guard's line: one roll a talk on the quest seed
                               if (fresh) guard_line = 187 + int(fight.spawning.quests.next() % 3);
                               return std::uint32_t(guard_line - 187);
@@ -221,7 +232,7 @@ auto World::act2_alert(int hc_idx) -> bool {
         return d2d::rules::ActTwoOpening::alert(quests(), hc_idx)
             || radament.alert(quests(), hc_idx)
             || tainted.alert(quests(), hc_idx)
-            || d2d::rules::HoradricStaffQuest::alert(quests(), hc_idx, staff_items())
+            || d2d::rules::HoradricStaffQuest::alert(quests(), hc_idx, staff_items(*this))
             || arcane.alert(quests(), hc_idx)
             || d2d::rules::SummonerQuest::alert(quests(), hc_idx)
             || tombs.alert(quests(), hc_idx);

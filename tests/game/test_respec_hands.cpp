@@ -12,7 +12,7 @@
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <protocol.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>
 #include <world.hpp>

@@ -21,6 +21,8 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
 #include <automap_marks.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
@@ -40,7 +42,6 @@
 #include <object_label.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
-#include <quests.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <spawning.hpp>

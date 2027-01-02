@@ -13,6 +13,7 @@
 #include <character_store.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>

@@ -7,6 +7,7 @@
 // game data.
 
 #include <d2s_items.hpp>
+#include <fs.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <item_text.hpp>

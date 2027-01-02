@@ -8,14 +8,15 @@
 #include "scene.hpp"
 #include "screen.hpp"
 
+#include <act5/betrayal.hpp>
 #include <box_pieces.hpp>
 #include <dc6.hpp>
 #include <hire.hpp>
 #include <hire_list.hpp>
 #include <monster_ids.hpp>
 #include <palette.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <rules.hpp>
 
 #include <algorithm>

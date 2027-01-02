@@ -10,6 +10,7 @@
 // there, and he goes at his first think, however near a player stands
 // (FUN_0059df50 returns before the sweep); the load has cleared bit 13.
 
+#include <act2/seven_tombs.hpp>
 #include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -18,7 +19,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <npc.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>

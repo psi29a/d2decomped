@@ -12,7 +12,6 @@
 #include "missiles.hpp"
 
 #include <array>
-#include <cstddef>
 #include <string_view>
 
 namespace d2d::rules {

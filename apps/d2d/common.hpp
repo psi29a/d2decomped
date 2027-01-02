@@ -14,10 +14,8 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 // Set to 1 by d2d_sigint_handler on SIGINT/SIGTERM; polled each frame.

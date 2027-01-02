@@ -4,12 +4,12 @@
 // ("ice ", FUN_00558110 at 0x58abec) she speaks her 20131 to the clicker
 // (0x58abfb: FUN_005456a0, S->C 0x27, the speech box, as the Moldy Tome's);
 // with it she thaws and says nothing. No game data.
+#include <act5/prison.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
-#include <quests.hpp>
-#include <quests_act5.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <algorithm>

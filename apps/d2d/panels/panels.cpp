@@ -25,7 +25,8 @@
 #include <language.hpp>
 #include <number_text.hpp>
 #include <palette.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <rules.hpp>
 #include <screen_size.hpp>
 #include <skills.hpp>

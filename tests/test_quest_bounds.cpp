@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // Act III quest IDs must fit every quest-state representation.
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <world.hpp>
 
 #include <cassert>

@@ -2,6 +2,7 @@
 // Definitions for world.hpp: the World, the game server and its 25 Hz tick.
 // This part: players: join, leave, a new game, ghosts and the merc. The rest of the World
 // (world.hpp) is in this directory, by subsystem.
+#include "quest_records.hpp"
 #include "world.hpp"
 
 #include "ai.hpp"
@@ -16,6 +17,35 @@
 #include "log.hpp"
 #include "npc.hpp"
 
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/opening.hpp>
+#include <act2/palace_spots.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/eve.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
+#include <act5/rite.hpp>
+#include <act5/siege.hpp>
 #include <d2s_items.hpp>
 #include <hotkey.hpp>
 #include <item_gen.hpp>
@@ -25,8 +55,8 @@
 #include <obj_preset.hpp>
 #include <object_ids.hpp>
 #include <player_relations.hpp>
+#include <quest.hpp>
 #include <quest_clock.hpp>
-#include <quests.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
 #include <set_list.hpp>
@@ -73,7 +103,8 @@ int waypoint_index(const GameData& game_data, int level_id) {
 
 // At --start-cam-x/y, else the town start (Level::start), else the map's middle; then
 // the nearest free spot, so a game never starts inside a tent.
-World::World(const GameData* loaded_data, int start_x, int start_y) : game_data(loaded_data), level(loaded_data ? &loaded_data->town : nullptr) {
+World::World(const GameData* loaded_data, int start_x, int start_y) : game_data(loaded_data), level(loaded_data ? &loaded_data->town : nullptr),
+      quest_records(std::make_unique<QuestRecords>()), den(quest_records->den), andy(quest_records->andy), burial(quest_records->burial), tower(quest_records->tower), tools(quest_records->tools), cain(quest_records->cain), opening2(quest_records->opening2), radament(quest_records->radament), lam_esen(quest_records->lam_esen), golden_bird(quest_records->golden_bird), blade(quest_records->blade), khalim(quest_records->khalim), temple(quest_records->temple), guardian(quest_records->guardian), izual(quest_records->izual), hellforge(quest_records->hellforge), terror(quest_records->terror), siege(quest_records->siege), rescue(quest_records->rescue), prison(quest_records->prison), betrayal(quest_records->betrayal), rite(quest_records->rite), eve(quest_records->eve), tainted(quest_records->tainted), staff(quest_records->staff), arcane(quest_records->arcane), summoner(quest_records->summoner), tombs(quest_records->tombs) {
     act_as(add_player());
     loot.gold_sharers = [this] {
         std::vector<Character*> others;

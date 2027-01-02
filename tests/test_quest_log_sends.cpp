@@ -2,10 +2,36 @@
 // test-links: rules
 // Which quests' log sends the World makes itself (FUN_00544300's flag-1 sites -> FUN_00544190 -> S->C 0x5d as ev::QuestNews):
 // the client reads no send into a change of the View's log for those (rules::quest_log_sent_by_event), and does for the others.
-#include <quests.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
-#include <quests_act5.hpp>
+
+#include <act1/andariel.hpp>
+#include <act1/burial_grounds.hpp>
+#include <act1/cain.hpp>
+#include <act1/den.hpp>
+#include <act1/tools.hpp>
+#include <act1/tower.hpp>
+#include <act2/arcane.hpp>
+#include <act2/horadric_staff.hpp>
+#include <act2/radament.hpp>
+#include <act2/seven_tombs.hpp>
+#include <act2/summoner.hpp>
+#include <act2/tainted_sun.hpp>
+#include <act3/blackened_temple.hpp>
+#include <act3/blade.hpp>
+#include <act3/golden_bird.hpp>
+#include <act3/guardian.hpp>
+#include <act3/khalim.hpp>
+#include <act3/lam_esen.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
+#include <act5/betrayal.hpp>
+#include <act5/eve.hpp>
+#include <act5/prison.hpp>
+#include <act5/rescue.hpp>
+#include <act5/rite.hpp>
+#include <act5/siege.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 
 #include <cassert>
 #include <cstdio>

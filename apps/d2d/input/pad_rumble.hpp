@@ -4,7 +4,6 @@
 
 #include "input/gamepad_map.hpp"
 
-#include <algorithm>
 #include <cstdint>
 #include <span>
 #include <unordered_set>

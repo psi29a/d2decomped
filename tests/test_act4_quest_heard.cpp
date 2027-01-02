@@ -3,10 +3,12 @@
 // Act 4's heard lines (FUN_005b39a0, FUN_005b4670), Terror's End's join (FUN_005b5080) and the player
 // marks (LAB_005b3860, LAB_005b4560). rules::IzualQuest and rules::TerrorQuest against game.exe's answers
 // (tools/emu/act4_quest_heard.py). Needs no game data.
-#include <quests.hpp>
-#include <quests_act4.hpp>
 
 #include "act4_quest_case.hpp"
+
+#include <act4/izual.hpp>
+#include <act4/terror.hpp>
+#include <quest.hpp>
 
 #include <cstdio>
 #include <exception>

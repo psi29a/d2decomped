@@ -15,9 +15,6 @@
 #include "thinks/thinker.hpp"
 #include "thinks/unplaced.hpp"
 
-#include <algorithm>
-#include <array>
-#include <span>
 #include <string_view>
 
 namespace d2d::rules {

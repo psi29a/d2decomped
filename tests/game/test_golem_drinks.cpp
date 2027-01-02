@@ -4,13 +4,13 @@
 // drinker gets. The Den's count (FUN_00547dd0): the evil ones alone. A purse over the level's cap lost whole by a drop
 // (FUN_00530ea0). Made-up rows (test_data.hpp).
 
+#include <act1/den.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <points.hpp>
-#include <quests.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 

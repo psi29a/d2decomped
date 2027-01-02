@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The game's base: the `fs` alias and the iso geometry. Every file
-// includes what else it uses itself.
+// The iso geometry.
 #pragma once
 
-#include <filesystem>   // IWYU pragma: keep (namespace fs)
-
 namespace d2d::game {
-
-namespace fs = std::filesystem;
 
 // D2 iso-diamond tile dimensions. Each cell footprint = 160x80; each
 // step in x moves (+80, +40) on screen, each step in y moves (-80, +40).

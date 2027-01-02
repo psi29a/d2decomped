@@ -9,7 +9,6 @@
 #include <d2s_items.hpp>
 #include <wear.hpp>
 
-#include <cstdint>
 #include <optional>
 #include <utility>
 #include <vector>

@@ -4,13 +4,14 @@
 // talk's close log 2 (LAB_005bb0c0, armed entering the Causeway at state 0; 0x5bb0ee), each Council member
 // made (FUN_005bb550: log 1 / 3 at 0x5bb5ec, state 4 / 5), out of the docks (0x5bb1c0), the last death
 // (0x5bbdb3) and Cain's (0x5bb35c); the marks (LAB_005badc0) set bits 2 and 3. No game data.
+#include <act3/blackened_temple.hpp>
+#include <act3/golden_bird.hpp>
 #include <ai/units.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
-#include <quests.hpp>
-#include <quests_act3.hpp>
+#include <quest.hpp>
 #include <world.hpp>
 
 #include <cassert>

@@ -7,14 +7,9 @@
 #include <level_ids.hpp>
 #include <rules.hpp>
 
-#include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <limits>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace d2d::drlg {

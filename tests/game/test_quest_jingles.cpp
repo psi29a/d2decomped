@@ -9,6 +9,10 @@
 // (FUN_0065a620 over FUN_00619790's list); none on making the staff. The staff's
 // S->C 0x89 {3} itself goes to every player (ev::UniqueEvent, its light show).
 
+#include <act2/seven_tombs.hpp>
+#include <act3/khalim.hpp>
+#include <act4/hellforge.hpp>
+#include <act4/izual.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -21,8 +25,6 @@
 #include <npc.hpp>
 #include <object_ids.hpp>
 #include <quest_music.hpp>
-#include <quests_act3.hpp>
-#include <quests_act4.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>

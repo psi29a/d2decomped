@@ -5,12 +5,12 @@
 // eye's and the brain's (FUN_005b8860, FUN_005b8940, FUN_005b8a20): who gets
 // a part, the gold and the quest seed. No game data.
 //   test_quest_khalim_chests CASES   d2d's answers, to diff with the oracle's
+#include <act3/khalim.hpp>
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <object_ids.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
-#include <quests_act3.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 

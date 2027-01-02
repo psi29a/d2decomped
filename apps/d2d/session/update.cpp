@@ -53,7 +53,8 @@
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <points.hpp>
-#include <quests.hpp>
+#include <quest.hpp>
+#include <quest_log.hpp>
 #include <rules.hpp>
 #include <screenshot.hpp>
 #include <shake.hpp>

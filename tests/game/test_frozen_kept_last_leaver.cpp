@@ -3,12 +3,12 @@
 // Frozen Anya's unit stays (frozen_kept, FUN_005890b0 left it) till her level
 // is empty: one player leaving the Frozen River while another stays must not
 // clear it; the last one out does, by a warp, a respawn or leaving the game. No game data.
+#include <act5/shared.hpp>
 #include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <quests_act5.hpp>
 #include <world.hpp>
 
 #include <cassert>

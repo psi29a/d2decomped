@@ -7,6 +7,7 @@
 #include "panels/panels.hpp"
 #include "session.hpp"
 
+#include <ai/fine_format.hpp>
 #include <d2s_items.hpp>
 #include <drlg.hpp>
 #include <dt1.hpp>
