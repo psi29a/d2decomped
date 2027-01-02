@@ -147,6 +147,7 @@ auto Fight::add_monster(Monster monster, const Level* where) -> int {
 // go to the next level's list, run on its own turn (take_turn).
 auto Fight::monsters_cross(const Level* destination, float dx, float dy, std::span<const UnitState* const> movers) -> void {
         if (remote_monsters || !mon_level || mon_level != level || destination == mon_level || in_town(mon_level) || in_town(destination)) return;
+        pack_deaths();                                     // while the members are all here: a copy left behind is `gone`
         std::vector<bool> carried(monsters.size(), false);
         for (std::size_t index = 0; index < monsters.size(); ++index) {
             const auto& monster = monsters[index];

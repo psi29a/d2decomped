@@ -118,6 +118,15 @@ struct Act5Ai : ThinkCtx {
         input.self_size = type_info.size; input.target_size = target->size;
     }
     void baal_taunt() { input.target_still = target->neutral; }
+    // The evil hut's class (FUN_005e61b0: at its first think with a target, AI control +0x3c still -1): picked from
+    // its level's region by FUN_005e6020, a step of its unit seed; ai_state3 holds it + 2 (the think uses +0x14 /
+    // +0x18 only). Its Nest's young are MonStats spawn's (FUN_0056e620 takes +0x3c only for a row with none), so
+    // the class itself reaches only the client (FUN_00571f90, S->C 0x98).
+    void generic_spawner() {
+        if (!targeted || monster.ai_state3 != 0 || !spawning || std::size_t(level.id) >= spawning->regions.size()) return;
+        const auto& region = spawning->regions[std::size_t(level.id)];
+        monster.ai_state3 = d2d::rules::spawner_class(game_data.monsters, region, monster.seed) + 2;
+    }
     // The putrid defiler's find (FUN_005dd0b0 mode 1 with FUN_005efa50):
     // the first monster Impregnate takes (FUN_005d2140) within 25
     // (FUN_005dc380), in near-room then newest-unit order; in reach
@@ -459,6 +468,7 @@ constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "SuccubusWitch", .prep = &part_as<Act5Ai, &Act5Ai::succubus> },
     { .ai_name = "Overseer", .prep = &part_as<Act5Ai, &Act5Ai::overseer>, .aim = &part_as<ThinkCtx, &ThinkCtx::aim_kin> },
     { .ai_name = "MinionSpawner", .prep = &part_as<Act5Ai, &Act5Ai::minion_spawner> },
+    { .ai_name = "GenericSpawner", .prep = &part_as<Act5Ai, &Act5Ai::generic_spawner> },
     { .ai_name = "SiegeTower", .prep = &part_as<Act5Ai, &Act5Ai::siege_tower> },
     { .ai_name = "Imp", .prep = &part_as<Act5Ai, &Act5Ai::imp>, .aim = &part_as<Act5Ai, &Act5Ai::imp_aim> },
     { .ai_name = "PutridDefiler", .prep = &part_as<Act5Ai, &Act5Ai::putrid_defiler>, .aim = &part_as<ThinkCtx, &ThinkCtx::aim_kin> },

@@ -47,6 +47,8 @@ struct MonType {
     std::array<int, 3> level{};                 // Level, Level(N), Level(H)
     int velocity = 0, run = 0;
     bool spawnable = false, killable = false, melee = false, open_doors = false;   // isSpawn (MonStats flag bit 0), killable, isMelee, opendoors
+    bool generic_spawn = false;                 // genericSpawn (MonStats flag 0x200000): a generic spawner's to take
+    bool set_boss = false, boss_xfer = false;   // SetBoss, BossXfer (MonStats flags 0x10, 0x20): a party's leader
     bool no_multishot = false;                  // nomultishot (MonStats +0xe bit 1): FUN_005a03e0 refuses the Multiple Shots mod
     int align = 0;                                // Align (MonStats +0x4c): 1 good, 2 neutral
     bool ranged = false;                        // rangedtype

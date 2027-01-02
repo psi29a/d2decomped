@@ -122,17 +122,50 @@ bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState 
 // monster). When that owner is the unit itself, FUN_0058f260 walks its member list (+0x34): each member's
 // +0x2c becomes -1 (+0x30 1, +0x28 the owner's), and the list empties. Otherwise FUN_0058f160 finds the unit
 // in its owner's list by id, resets it the same way and unlinks it. No owner found: nothing.
-// d2d's party is Monster::party_owner (the owner's Monster::id); the owner's own stays.
+// d2d's party is Monster::party_owner (the owner's Monster::id); the owner's own stays. By id, not by place: a unit
+// that left the level and came back has a `gone` copy of the same id before it.
 void leave_party(std::span<Monster> monsters, Monster& unit) {
     if (unit.party_owner < 0) return;
-    const auto owner = std::ranges::find(monsters, unit.party_owner, &Monster::id);
-    if (owner == monsters.end()) return;
-    if (&*owner != &unit) {
-        unit.party_owner = -1;
+    if (unit.party_owner != unit.id) {
+        if (std::ranges::contains(monsters, unit.party_owner, &Monster::id)) unit.party_owner = -1;
         return;
     }
     for (auto& member : monsters)
-        if (&member != &unit && member.party_owner == unit.id) member.party_owner = -1;
+        if (member.id != unit.id && member.party_owner == unit.id) member.party_owner = -1;
+}
+
+// DT's start (FUN_005a6520 -> FUN_0058f6c0). The unit's AI control +8 bit 1 says it leads a list: a MonStats
+// SetBoss party's leader, its own owner (FUN_005b2830), and a unique or superunique (FUN_005a09e0, FUN_005a49b0).
+// Bit 2 (BossXfer, the party leader's only) hands the list on (FUN_0058f530): to its first unit still about,
+// alive or dead (FUN_00552f60), which gets both bits (`hands_on`) and owns itself; its list is the dead leader, then each other member prepended
+// in turn. Without it (LAB_0058f660) each member's owner id becomes -1; the leader keeps its own.
+// d2d: the list is the units whose party_owner is the leader's id, the head the highest party_rank (else id), and
+// a member's `leader` (its group, the think's) goes with its owner.
+void leader_died(std::span<Monster> monsters, Monster& dead, bool boss_xfer) {
+    const bool own = dead.party_owner == dead.id;
+    if (!own && dead.boss != d2d::rules::Boss::unique && dead.boss != d2d::rules::Boss::superunique) return;
+    const auto rank = [](const Monster& unit) { return unit.party_rank ? unit.party_rank : unit.id; };
+    std::vector<Monster*> list;
+    for (auto& member : monsters)
+        if (&member != &dead && !member.gone && member.party_owner == dead.id) list.push_back(&member);
+    if (!own || (!boss_xfer && !dead.hands_on)) {
+        for (auto* member : list) member->party_owner = member->leader = -1;
+        return;
+    }
+    if (list.empty()) return;
+    std::ranges::sort(list, std::greater{}, [&](const Monster* member) { return rank(*member); });
+    auto& heir = *list.front();
+    const int index = int(&heir - monsters.data());
+    int place = rank(heir);
+    heir.party_owner = heir.id;
+    heir.hands_on = true;
+    heir.leader = index;
+    list.front() = &dead;                                // the old leader goes in first
+    for (auto* member : list) {
+        member->party_owner = heir.id;
+        member->leader = index;
+        member->party_rank = ++place;
+    }
 }
 
 void put_slow(const GameData& game_data, Monster& monster, int slow, std::uint32_t now_ms) {

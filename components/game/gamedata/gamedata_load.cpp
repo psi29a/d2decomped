@@ -249,6 +249,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         type_info.sparse = num(text("sparsePopulate")); type_info.rarity = num(text("Rarity"));
         type_info.tc_quest_id = num(text("TCQuestId")); type_info.tc_quest_cp = num(text("TCQuestCP"));
         type_info.no_ratio = text("noRatio") == "1"; type_info.death_dmg = text("deathDmg") == "1"; type_info.never_count = text("neverCount") == "1";
+        type_info.generic_spawn = text("genericSpawn") == "1"; type_info.set_boss = text("SetBoss") == "1"; type_info.boss_xfer = text("BossXfer") == "1";
         type_info.boss_column = text("boss") == "1"; type_info.prime_evil = text("primeevil") == "1"; type_info.crit = num(text("Crit"));
         type_info.tc_fixed = type_info.no_ratio || type_info.boss_column;
         type_info.minion = { row(text("minion1")), row(text("minion2")) };

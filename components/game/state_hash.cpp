@@ -223,6 +223,7 @@ void put_monster_more(Stream& out, const Monster& monster) {
     put_unit(out, monster.landing_mark);
 }
 
+// A monster's state, its place in a pack's list (FUN_0058f100) included.
 void put_monster(Stream& out, const Monster& monster) {
     out.i(monster.id); out.i(monster.type);
     out.rng(monster.seed);
@@ -231,7 +232,7 @@ void put_monster(Stream& out, const Monster& monster) {
     out.i(monster.hit_points); out.i(monster.life_frac); out.i(monster.max_life_frac); out.i(monster.life_fine());
     out.i(monster.align); out.i(monster.row_align); out.i(monster.difficulty); out.i(monster.players); out.i(monster.level_id);
     out.i(monster.chase); out.i(monster.searched); out.i(monster.leader); out.b(monster.leader_lost);
-    out.i(monster.party_owner); out.i(monster.owner_born); out.i(monster.set_kind); out.i(monster.set_id); out.t(monster.set_until);
+    out.i(monster.party_owner); out.i(monster.party_rank); out.b(monster.hands_on); out.b(monster.list_seq == monster.death_seq); out.i(monster.owner_born); out.i(monster.set_kind); out.i(monster.set_id); out.t(monster.set_until);
     out.b(monster.aware); out.b(monster.struck); out.b(monster.lifeless); out.b(monster.fleeing); out.b(monster.rising);
     out.b(monster.afraid); out.b(monster.wandering); out.b(monster.at_point); out.b(monster.listed);
     out.b(monster.gone); out.b(monster.buried); out.b(monster.aloft); out.b(monster.riding); out.b(monster.killable);
@@ -478,6 +479,7 @@ std::uint64_t StateHash::section(std::string_view name) const {
     return 0;
 }
 
+// The world's hash at `tick`, spawns' parties (FUN_005b2830) included.
 StateHash hash_state(const game::World& world, const game::GameData& data, std::uint32_t start_ms, int tick) {
     Stream out(start_ms);
     out.data = &data;
@@ -616,7 +618,7 @@ StateHash hash_state(const game::World& world, const game::GameData& data, std::
             out.i(id);
             out.count(state->spawns.size());
             for (const auto& spawn : state->spawns) {
-                out.i(spawn.type); out.i(spawn.x); out.i(spawn.y); out.i(spawn.leader); out.i(spawn.super); out.i(int(spawn.boss));
+                out.i(spawn.type); out.i(spawn.x); out.i(spawn.y); out.i(spawn.leader); out.i(spawn.party); out.i(spawn.super); out.i(int(spawn.boss));
                 out.count(spawn.mods.size()); for (const int mod : spawn.mods) out.i(mod);
                 out.i(spawn.name_seed); out.u(spawn.seed);
                 out.count(spawn.path.size()); for (const auto& [x, y] : spawn.path) { out.i(x); out.i(y); }
