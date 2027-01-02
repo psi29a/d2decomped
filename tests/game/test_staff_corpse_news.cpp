@@ -8,6 +8,7 @@
 #include <quest.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cstdio>

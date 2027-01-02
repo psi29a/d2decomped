@@ -11,12 +11,14 @@
 
 #include <d2s_items.hpp>
 #include <overlays.hpp>
+#include <palette.hpp>
 #include <weather.hpp>
 
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {

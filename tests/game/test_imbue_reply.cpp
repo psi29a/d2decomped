@@ -20,6 +20,8 @@
 #include <replication.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

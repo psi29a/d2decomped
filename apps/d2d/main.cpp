@@ -96,6 +96,7 @@
 #include <tcp.hpp>
 #include <userdir.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

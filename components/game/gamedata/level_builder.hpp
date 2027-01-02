@@ -8,6 +8,7 @@
 #include "level.hpp"
 
 #include <drlg.hpp>
+#include <montypes.hpp>
 #include <mpq.hpp>
 #include <outdoor.hpp>
 #include <outdoor_data.hpp>

@@ -24,6 +24,7 @@
 #include <quest_clock.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

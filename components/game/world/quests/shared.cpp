@@ -59,6 +59,7 @@
 #include <sound_ids.hpp>
 #include <town_intros.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

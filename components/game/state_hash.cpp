@@ -4,6 +4,7 @@
 // the fields below one by one; the list of what is not covered is in state_hash.hpp).
 #include "ai/units.hpp"
 #include "state_hash.hpp"
+#include "world/events.hpp"
 
 #include <act1/andariel.hpp>
 #include <act1/burial_grounds.hpp>

@@ -2,6 +2,7 @@
 // The bodies of shadows.hpp's functions; their notes are in the header.
 #include "shadows.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <span>

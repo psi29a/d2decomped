@@ -29,6 +29,7 @@
 #include <sound_ids.hpp>
 #include <userdir.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

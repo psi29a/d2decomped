@@ -8,10 +8,7 @@
 #include "log.hpp"
 #include "world.hpp"
 #include "world/quest_records.hpp"
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
+
 #include <act1/cain.hpp>
 #include <act2/arcane.hpp>
 #include <act2/chain.hpp>
@@ -22,22 +19,28 @@
 #include <act2/summoner.hpp>
 #include <act2/tainted_sun.hpp>
 #include <drlg.hpp>
-#include <format>
-#include <iterator>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
-#include <optional>
 #include <outdoor_data.hpp>
 #include <quest.hpp>
 #include <quest_log.hpp>
 #include <quest_music.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
+#include <vendor.hpp>
+#include <world/events.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <iterator>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
-#include <vendor.hpp>
 
 namespace d2d::game {
 

@@ -50,6 +50,7 @@
 #include <warp_label.hpp>
 #include <weather.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

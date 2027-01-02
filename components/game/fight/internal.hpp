@@ -6,6 +6,7 @@
 #include "gamedata.hpp"
 #include "spawning.hpp"
 
+#include <combat.hpp>
 #include <merc.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>

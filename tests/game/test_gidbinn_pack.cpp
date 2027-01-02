@@ -11,7 +11,6 @@
 // comparison is seed by seed, not a set of outcomes. Without D2_MPQ_DIR and D2_PATCH_INSTALLER it prints SKIP (exit D2D_TEST_SKIPPED);
 // with D2_REQUIRE_DATA=1 the same case fails.
 #include <act3/blade.hpp>
-#include <act3/guardian.hpp>
 #include <case_input.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -19,9 +18,9 @@
 #include <gamedata_load.hpp>
 #include <install.hpp>
 #include <level.hpp>
-#include <uniques.hpp>
 #include <object_ids.hpp>
 #include <rules.hpp>
+#include <uniques.hpp>
 #include <world.hpp>
 
 #include <algorithm>

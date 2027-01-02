@@ -20,6 +20,7 @@
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

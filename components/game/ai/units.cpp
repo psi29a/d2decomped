@@ -9,19 +9,10 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <vector>
 
 namespace d2d::game {
-
-Fine::operator float() const {
-    float cells = float(std::int32_t(raw)) / (65536.f * 5);
-    while (int(std::floor(cells * 5)) > subtile()) cells = std::nextafter(cells, cells - 1);
-    while (int(std::floor(cells * 5)) < subtile()) cells = std::nextafter(cells, cells + 1);
-    return cells;
-}
 
 d2d::rules::MonStats Monster::swing_stats() const {
     static constexpr std::array<int, 6> kRandType{ -2, 0, 1, 4, 2, 3 };   // kind -> d2d's El type (fire, ltng, cold, pois, mag)

@@ -5,6 +5,9 @@
 
 #include "driver.hpp"
 
+#include <ai/units.hpp>
+#include <protocol.hpp>
+
 #include <vector>
 
 namespace d2d::runner {

@@ -7,6 +7,7 @@
 #include <monsters.hpp>
 #include <search_enemy.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cstdint>

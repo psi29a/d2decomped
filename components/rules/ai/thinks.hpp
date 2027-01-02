@@ -7,13 +7,7 @@
 
 #include "monsters.hpp"
 #include "rules.hpp"
-#include "thinks/act1.hpp"
-#include "thinks/act2.hpp"
-#include "thinks/act3.hpp"
-#include "thinks/act4.hpp"
-#include "thinks/act5.hpp"
 #include "thinks/thinker.hpp"
-#include "thinks/unplaced.hpp"
 
 #include <string_view>
 

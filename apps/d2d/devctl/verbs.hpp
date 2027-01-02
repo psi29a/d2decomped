@@ -11,6 +11,8 @@
 #include "debug.hpp"
 #include "frontend/frontend.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/pad_snap.hpp"
+#include "input/touch/input.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
 #include "render/hit_flash.hpp"
@@ -27,6 +29,7 @@
 #include <d2s_items.hpp>
 #include <devctl.hpp>
 #include <hire_list.hpp>
+#include <protocol.hpp>
 #include <wear.hpp>
 
 #include <algorithm>

@@ -9,8 +9,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 #include "world.hpp"
-#include <algorithm>
-#include <array>
+
 #include <act4/hadriel.hpp>
 #include <act4/hellforge.hpp>
 #include <act4/izual.hpp>
@@ -28,7 +27,10 @@
 #include <rules.hpp>
 #include <shake.hpp>
 #include <uniques.hpp>
+#include <world/events.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

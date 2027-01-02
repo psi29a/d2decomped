@@ -3,6 +3,7 @@
 // scene's fonts, at the size and in the look the session set for this frame.
 #pragma once
 
+#include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
 #include "render/canvas.hpp"
 #include "scene.hpp"

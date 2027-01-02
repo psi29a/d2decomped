@@ -72,6 +72,8 @@
 #include <text_units.hpp>
 #include <userdir.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

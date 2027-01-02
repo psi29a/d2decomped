@@ -6,6 +6,7 @@
 #include "session/lan_left.hpp"
 
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cstdio>
 #include <exception>

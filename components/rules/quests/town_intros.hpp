@@ -4,7 +4,6 @@
 // intro bits). Act 5's are Act5Opening's.
 #pragma once
 
-
 #include <monster_ids.hpp>
 #include <quest.hpp>
 

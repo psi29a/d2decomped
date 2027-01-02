@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 

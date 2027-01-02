@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // std::format of a Fine, apart from units.hpp: <format> is dear to read.
+// IWYU pragma: always_keep (a formatter: clang-tidy sees no use of it)
 #pragma once
 
 #include "units.hpp"

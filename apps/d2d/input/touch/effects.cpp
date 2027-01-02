@@ -2,6 +2,8 @@
 #include "input/touch/effects.hpp"
 #include "input/touch/input.hpp"
 
+#include <world/view.hpp>
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

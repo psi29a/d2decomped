@@ -31,6 +31,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
+#include <protocol.hpp>
 #include <quest.hpp>
 #include <quest_log_send.hpp>
 #include <shake.hpp>
@@ -39,6 +40,8 @@
 #include <warp_fade.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

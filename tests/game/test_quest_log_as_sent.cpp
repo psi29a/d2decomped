@@ -12,6 +12,8 @@
 #include <quest.hpp>
 #include <quest_log.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdio>

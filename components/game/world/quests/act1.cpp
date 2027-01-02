@@ -6,10 +6,7 @@
 #include "level.hpp"
 #include "log.hpp"
 #include "world.hpp"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+
 #include <act1/andariel.hpp>
 #include <act1/burial_grounds.hpp>
 #include <act1/cain.hpp>
@@ -22,16 +19,22 @@
 #include <act3/khalim.hpp>
 #include <act5/eve.hpp>
 #include <d2s_items.hpp>
-#include <format>
 #include <item_gen.hpp>
-#include <iterator>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
-#include <string_view>
 #include <quest.hpp>
 #include <quest_log.hpp>
 #include <town_intros.hpp>
+#include <world/events.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <iterator>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>

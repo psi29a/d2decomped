@@ -25,6 +25,7 @@
 #include <npc_talkers.hpp>
 #include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cassert>
 #include <cstdio>

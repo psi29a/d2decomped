@@ -17,6 +17,7 @@
 #include <rules.hpp>
 #include <spawning.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <cassert>

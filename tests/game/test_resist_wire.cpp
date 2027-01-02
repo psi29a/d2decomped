@@ -12,6 +12,7 @@
 #include <replication.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstddef>

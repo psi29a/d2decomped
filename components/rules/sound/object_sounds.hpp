@@ -9,7 +9,6 @@
 
 #include <array>
 
-
 namespace d2d::rules {
 
 struct ObjectSounds {

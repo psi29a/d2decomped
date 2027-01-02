@@ -18,10 +18,12 @@
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
+#include <protocol.hpp>
 #include <quest.hpp>
 #include <quest_case.hpp>
 #include <quest_party.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>
@@ -100,7 +102,7 @@ Numbers staff(std::span<const int> fields) {
     std::erase_if(placer.character.items, [](const auto& item) { return item.code == "hst"; });
     placer.held = part("hst");
     placer.held->id = 5;
-    world.object_item({ .npc = 0, .item = 5, .place = true }, 1000);
+    world.object_item(cmd::ObjectItem{ .npc = 0, .item = 5, .place = true }, 1000);
     Numbers out{ fields[1] ? 0 : world.tombs.open_in, world.tombs.staff_placed };
     for (std::size_t index = 0; index < 3; ++index) {
         int left = 0;

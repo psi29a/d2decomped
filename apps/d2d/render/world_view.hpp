@@ -8,6 +8,7 @@
 #include "render/tile_blit.hpp"
 #include "scene.hpp"
 
+#include <ai/units.hpp>
 #include <cof.hpp>
 #include <dc6.hpp>
 #include <dcc.hpp>

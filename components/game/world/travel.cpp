@@ -39,6 +39,7 @@
 #include <tome_count.hpp>
 #include <town_npcs.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

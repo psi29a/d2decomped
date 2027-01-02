@@ -2,10 +2,10 @@
 // GameData's runtime side: levels built on demand (the level builder),
 // their populations, the COF timings the World reads. A translation unit
 // of its own; load.hpp fills GameData at start.
-#include "data_folder.hpp"
 #include "gamedata.hpp"
 
 #include "cof_anim.hpp"
+#include "data_folder.hpp"   // IWYU pragma: keep
 #include "game.hpp"
 #include "level.hpp"
 #include "log.hpp"
@@ -14,7 +14,6 @@
 #include "tile_files.hpp"   // IWYU pragma: keep
 
 #include <act1/cain.hpp>
-#include <act2/horadric_staff.hpp>
 #include <compcode.hpp>
 #include <disguise.hpp>
 #include <drlg.hpp>
@@ -39,6 +38,7 @@
 #include <unit_size.hpp>
 #include <units.hpp>
 #include <wav_length.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

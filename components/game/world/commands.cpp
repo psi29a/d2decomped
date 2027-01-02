@@ -54,6 +54,7 @@
 #include <vendor.hpp>
 #include <waypoint_refusal.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

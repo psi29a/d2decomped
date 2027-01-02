@@ -4,6 +4,7 @@
 #pragma once
 
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <cstdint>
 #include <iosfwd>

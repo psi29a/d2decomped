@@ -5,7 +5,6 @@
 #pragma once
 
 #include "fs.hpp"
-#include "game.hpp"
 #include "gamedata.hpp"
 
 #include <cstdint>

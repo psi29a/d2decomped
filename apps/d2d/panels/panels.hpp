@@ -6,6 +6,7 @@
 #include "input/touch/quest_notice.hpp"
 #include "panels/automap.hpp"        // IWYU pragma: export
 #include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"

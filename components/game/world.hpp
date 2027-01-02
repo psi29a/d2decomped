@@ -17,7 +17,6 @@
 #include "gamedata/spawning.hpp"
 #include "inventory.hpp"
 #include "loot.hpp"
-#include "protocol.hpp"
 
 #include <act1/chain.hpp>
 #include <d2s.hpp>
@@ -26,18 +25,13 @@
 #include <hire.hpp>
 #include <hostile_toggle.hpp>
 #include <light.hpp>
-#include <motion.hpp>
 #include <npc_talkers.hpp>
-#include <overlays.hpp>
 #include <player_relations.hpp>
 #include <quest.hpp>
 #include <quest_clock.hpp>
 #include <rules.hpp>
-#include <sequences.hpp>
-#include <shake.hpp>
 #include <tome_count.hpp>
 
-#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstddef>
@@ -55,7 +49,6 @@
 #include <tuple>
 #include <unordered_map>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace d2d::rules {
@@ -91,7 +84,18 @@ struct TowerQuest;
 
 namespace d2d::game {
 
+struct Command;
+struct Event;
+struct Order;
 struct QuestRecords;
+struct View;
+
+namespace cmd {
+struct ObjectItem;
+}  // namespace cmd
+namespace ev {
+struct Message;
+}  // namespace ev
 
 struct CharacterStore;
 
@@ -102,259 +106,21 @@ int waypoint_index(const GameData& game_data, int level_id);
 // -1 means its client-side animation does not reach the transition frame.
 int object_op_ticks(const Npc& npc);
 
-// What the server tells the client (the S -> C side, network.md).
-namespace ev {
-// The player's level changed (`from`): a crossing or warp (`keep_map`:
-// the automap stays open) or a respawn. `warp`: put there at once, as the
-// host's S->C 0x15 with flag 1 (FUN_00554ea0's 0x10000), not a walk over an edge.
-// warp_skill: the player's current skill (skill list +0x10) has Skills.txt warp, which skips the warp's fade.
-struct LevelChanged { const Level* from = nullptr; bool keep_map = false; bool warp = false; bool warp_skill = false; };
-// The player put somewhere at once in its level (a Teleport, Dragon Flight:
-// FUN_00554ea0's flag 0x10000, the host's S->C 0x15).
-struct Reassigned {};
-// A Thunder Storm bolt struck (its client do 84, FUN_004e3c50): the
-// weather's lightning (FUN_00472c50).
-struct Lightning {};
-// Client control missile effects, started once on receipt (FUN_0046ba50,
-// FUN_0046b290); carried by the native view codec too.
-struct Quake { d2d::rules::Quake quake; };                 // the screen shakes (FUN_00476a80): a show's (client/shows.cpp)
-struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::andariel; };
-// Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
-// UI" and the NPC interaction).
-// A talk carries the NPC's quest messages for the player (quest.hpp).
-struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire, shut, unclickable } kind = stash; int npc = -1; std::vector<d2d::rules::QuestMsg> quest; };
-// An object's message for the player (S->C 0x27 mode 2: the Moldy Tome's
-// 127): the speech box plays it, and the client answers it heard.
-struct Speech { int npc = -1; int string = 0; };
-// A quest's log state sent again (S->C 0x5d, no flags): the Quest Log button.
-struct QuestNews { int quest = 0; int state = -1; };   // S->C 0x5d's quest and state byte (the record's log); -1 the View's
-// Every quest's log state (S->C 0x52), cmd::UpdateQuests' answer.
-struct QuestLogs { d2d::rules::QuestLogStates states{}; };
-// A quest's music sequence (rules::QuestMusic): the level's song fades out
-// now, `sound` plays `jingle_ms` on, the song comes back `back_ms` on (from
-// its Block 1 cue with `from_block`); 0 / 0: the sound at once, the song on.
-struct MusicCue { int sound = 0; int jingle_ms = 0, back_ms = 0; bool from_block = false; };
-// A store buy or sale the server refused, or a merc resurrect's answer (S->C 0x2a's
-// result, rules::Trade); `npc` the resurrect's NPC (-1: the store's).
-struct TradeResult { d2d::rules::Trade result = d2d::rules::Trade::no_gold; int npc = -1; };
-// The ambient's dip to black starts (FUN_0046ae50, rules::AmbientDip): its
-// frames and the level it's for.
-struct AmbientDip { int fade_in = 0, hold = 0, back = 0, level = 0; };
-// The item panel (S->C 0x58 {unit, kind}, FUN_004c0550): 0 an object's
-// opens (the orifice, FUN_0059dc70); for an open one 1 shuts it, 4 takes
-// the wait box down, 5 the item's gone in (FUN_005852e0), 6 an NPC's
-// service done / 7 refused (FUN_00579d60).
-struct ServiceResult { int npc = -1; int kind = 1; };
-// The Cairn Stones' order, each stone 0..4 (StoneAlpha..StoneLambda), for
-// the deciphered scroll (S->C 0x50 subtype 4, FUN_00593cb0).
-struct StoneOrder { std::array<int, 5> order{}; };
-// A line for everyone in the game, wherever they are (a LAN game's chat
-// and news): typed chat, who joined or left, who was slain; or for one
-// player, a party line (S->C 0x5a event 7, FUN_005a5690: `sub` its type,
-// FUN_0049e8f0's table; `name` the player it names) or the hostility
-// cooldown notice (S->C 0x5a event 0x10, FUN_00566d90).
-// speaker: a chat line's player id on the host (World::hand_out_announced), not on the wire.
-struct Message { enum Kind : std::uint8_t { chat, joined, left, slain, party, hostile_cooldown } kind = chat; std::string name, text; int sub = 0, speaker = -1; };
-// A unique event (S->C 0x89 {event}, FUN_00545760 to every client): the
-// client's quest event table 0x7129d8 runs it; 3, the staff in the orifice
-// (FUN_0059dd80): its light show (0x46b100).
-struct UniqueEvent { int event = 0; };
-// An item's use cursor (S->C 0x3f, FUN_005be130: books.txt pSpell 1's first step): an Identify scroll or tome
-// read through its skill; the client picks the item to identify with it (C->S 0x27, FUN_005be230).
-struct UseCursor { int item = -1; };
-}  // namespace ev
-using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake, ev::QuestLogs>;
-
-using QuestNoticeSerials = std::array<std::uint64_t, d2d::rules::kQuestLogCount>;
-
-// Latest recoverable panel events for this LAN player. Serial zero means
-// there is no event to recover for that panel.
-struct LanPanelEvents {
-    std::uint64_t stash = 0, orifice = 0;
-    int orifice_npc = -1, orifice_kind = -1;
-};
-
-// What a client is told after each tick (the S -> C side, network.md):
-// everything it draws and clicks on. In-process these are copies; a LAN
-// host sends them as bytes (encode_view, replication.cpp): a monster's
-// look and state only (wire::monster_look / monster_state); the character
-// in sections: its header (5), its stats and skills (7), and one for its
-// items, the item in hand and the store (6), resent whole when any of them
-// changes. Levels are pointers into the shared GameData: the map seed gives
-// every machine the same map, but a joiner's rooms (and so its NPC lists)
-// may come up otherwise (npc_keys).
-struct View {
-    const Level* level = nullptr;
-    UnitState player;
-    float path_target_x = 0, path_target_y = 0;  // player's path +0x10 / +0x12 (SP1), for FUN_006238c0's facing
-    bool running = false, dead = false;
-    bool poisoned = false;                 // a monster's poison on the player (the life globe's green, state 2)
-    bool chilled = false;                  // a monster's cold on the player (state 11, its blue)
-    bool stamina_blue = false;             // a stambarblue state on the player (staminapot, shrine_stamina): the stamina bar full and blue (FUN_004975b0)
-    bool stamina_shrine = false;           // state 0x88 (shrine_stamina) on it: the stamina text blue too
-    bool uninterruptable = false;          // state 0x36 on it (Fight::uninterruptable: a whirl, a leap): the grid's items red
-    // With a healthpot / manapot (state 100 / 0x6a) on the player: the
-    // client's stat 0x4a / 0x1a, the percent of the max at the potion's end
-    // plus the gear's regen, for the globes' preview (FUN_00496f80 /
-    // FUN_00497110; rules::life_end_percent); 0 without.
-    int life_preview = 0, mana_preview = 0;
-    int curse = -1;                        // a monster's curse on the player (Fight::curses): its skill, -1 none
-    d2d::rules::OneShots one_shots;        // the player's one-shot overlays (Hero::one_shots)
-    bool stunned = false;                  // a monster's Smite on the player (state 21)
-    int pmode = -1;                        // Fight::pmode: A1, GH, BL, DT, DD ... (-1 none)
-    float prate = 1.f;
-    // A get-hit as the client draws it (FUN_00463390): the server's end, a knockback slide (drawn GH, not stepped), the FHR.
-    std::uint32_t pmode_until = 0;
-    bool knocked = false;
-    int fhr = 0;
-    int walk_percent = 100;                // a walk's / run's % (World::walk_percent): its animation's rate
-    bool hostile_to_us = false;            // a player in the game hostile to ours (relation bit 8 their way: FUN_0047a560's roster walk)
-    int armor_pool = 0, armor_max = 0;    // Bone / Cyclone Armor's stats 0x84 / 0x85 (256ths): its layers' tier (rules::ArmorOverlays)
-    // Maul's or Feral Rage's charges showing (States setfunc 16, rules::stacked_overlay_rows): stat 169 and calc2; 0 none.
-    struct Stacks { int count = 0, max = 0; bool operator==(const Stacks&) const = default; };
-    Stacks stacks{};
-    int stance_rate = 100;                 // a stand's (NU, TN) animation %: Hero::other_rate, 15..175 (FUN_00623f50)
-    std::vector<d2d::rules::SeqFrame> seq;   // an SQ skill's frames while it plays
-    std::uint32_t seq_frame_ms = 40;
-    int seq_loop = 0;                          // rules::seq_row's
-    GameData::Appearance gfx{};               // what the character wears
-    // fhr: its faster hit recovery (merc_fighter), for its get-hit's drawn frame; states: its aura states (Fight::aura_states_on)
-    // id: its Monster::id; type: its MonStats row (the client's searches, input.cpp)
-    struct Merc { UnitState unit; const Npc* npc = nullptr; std::string_view mode; int fhr = 0; d2d::rules::OneShots one_shots; std::vector<std::string_view> states; int id = -1, type = -1; };
-    std::optional<Merc> merc;
-    // The Hireling screen's numbers (FUN_0048a990): level, experience and the
-    // next level's, strength, dexterity, damage, defense, the resistances
-    // (fire, lightning, cold, poison), life now and its most; its MonStats row.
-    struct MercSheet {
-        int level = 0, str = 0, dex = 0, min = 0, max = 0, defense = 0, life = 0, max_life = 0, cls = 0;
-        std::int64_t exp = 0, next = 0;
-        std::array<int, 4> res{};
-        // Each value's text colour, in the screen's order: experience, level,
-        // next, strength, dexterity, damage, defense, fire, cold, lightning,
-        // poison, life.
-        std::array<int, 12> colour{};
-    };
-    std::optional<MercSheet> merc_sheet;
-    std::vector<d2d::d2s::Item> merc_items;   // what the merc wears, for the Hireling screen's slots
-    // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
-    struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
-                 std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; int fade = -1; };   // fade: rules::fade_effect of its stat 181 and items; fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
-    std::vector<Pet> pets;                 // the player's summons on this level
-    std::vector<Pet> party_pets;           // the other players' mercs ("hireable") and summons on it (local co-op; life unused)
-    std::vector<Monster> monsters;         // the level's
-    // motion_z: in pixels, negative up (gfx.md "The motion record": draw z = -z); a client spark's (client/sparks.hpp).
-    struct Shot { const GameData::MissileInfo* info = nullptr; float x = 0, y = 0; int dir = 0; std::uint32_t born = 0; int sound = 0; int anim_rate = 0; int motion_z = 0;
-                  std::uint32_t dies = 0;      // when its Range runs out (a ground fire's frames left, rules::ground_fire_frame), 0 unknown
-                  std::optional<d2d::rules::Rng> client_seed;   // its client unit's seed as made (Missile::client_seed), none yet
-                  d2d::rules::MotionRecord motion;              // its motion record as launched (Missile::motion)
-                  int light = -1;                               // its light radius now (Missile::light), -1 its row's
-                  std::uint32_t host_born = 0; };               // `born` as the host stamped it: a LAN joiner moves `born`, not this
-    std::vector<Shot> missiles;
-    std::uint32_t clock_ms = 0;            // the host's World clock the missiles' born / dies are on (a LAN joiner moves them onto its own)
-    int attack = -1, attack_skill = 0;     // the monster the player's attacking (unit id), with what
-    std::vector<Loot::GroundItem> ground;  // the level's floor
-    struct Fire { float x, y; const Npc* npc; std::uint32_t born = 0; };   // born: its mode's start (0: from the clock)
-    std::vector<Fire> fires;
-    // The player's town portal where they stand (which 0: where it was cast,
-    // 1: its twin in town), leading to level `to`.
-    // closed_ms: an object 189's mode 4 (rules::CainQuest::portal_mode), 0 not due.
-    struct Portal {
-        float x = 0, y = 0;
-        int destination = 0;
-        std::uint32_t born = 0;
-        int which = 0;
-        std::uint32_t closed_ms = 0;
-        // Client only, never sent. A new assignment starts its own animation.
-        struct Animation {
-            std::uint32_t start = 0, opening_ms = 0;
-            std::uint16_t opening = 0, open = 0;
-        } animation{};
-    };
-    std::vector<Portal> portals;
-    // The player's corpses where they stand: their look when they fell.
-    struct Corpse { float x = 0, y = 0; int dir = 0; GameData::Appearance gfx{}; int which = 0; };
-    std::vector<Corpse> corpses;
-    // A joined game's other players (a game.exe host's 0x59 / 0x0f): not
-    // replicated, the client sets them after each View (apps/d2d netgame).
-    struct OtherPlayer { UnitState unit; int cls = 0; std::string name; std::uint32_t id = 0; GameData::Appearance gfx{}; int mode = -1; bool running = false;
-                        std::vector<std::string_view> states; bool ghost = false, hostile = false, dead = false; int walk_percent = 100; d2d::rules::OneShots one_shots; Stacks stacks{}; };   // id: the host's unit; mode: an act, -1 walk / stand; states: the host's on it (States.txt names); ghost: local co-op's dead; hostile: relation flag 8 from this client; dead: a joined game's, dying or dead on the host (0x0d command 8 / 9; not replicated); walk_percent: as View's (a joined game's: its class's run or walk and chill, no FRW); flash: as View's
-    std::vector<OtherPlayer> others;
-    // The Party screen's roster: every other player in the game, on any level, as game.exe's
-    // client keeps them (S->C 0x5b, 0x8b, 0x8c, 0x8d; party.md "The roster"): the party button's
-    // state toward them (0x8b), our relation flags toward them (0x8c: 1 loot, 2 not heard, 4
-    // squelched, 8 hostile), and a party member's level and life % (0x7f goes to the party alone,
-    // FUN_005406a0), for the portraits.
-    struct RosterRow { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = -1, area = 0, button = 0, life = 100; std::uint32_t flags = 0, their_flags = 0; };
-    std::vector<RosterRow> roster;
-    int party = -1;                        // our own party (-1 none)
-    // Local co-op's death (docs/design/local-coop.md): the screen's player a
-    // ghost; everyone dead (the death screen, Esc back to town); the bodies
-    // on the level (a player's id, what they wore, the Resurrect channel's
-    // share done and how many channel on it).
-    bool ghost = false, all_dead = false;
-    struct Body { float x = 0, y = 0; int dir = 0; GameData::Appearance gfx{}; int id = 0, cls = 0; float raised = 0; int raisers = 0; };
-    std::vector<Body> bodies;
-    // The level's NPCs as they patrol, then each Level::nearby level's in
-    // that order (its npcs.size() each, its own cells).
-    std::vector<UnitState> npc_states;
-    // Who each npc_states entry is: the host's Level::npcs in its order (the
-    // level's, then each nearby level's). A machine drawing another's game
-    // (a LAN joiner) lays its own lists out as these say: its rooms came up
-    // in another order, or not at all (ClientSession::lan_take_npcs, lan-host.md).
-    struct NpcKey { int level = 0, hc_idx = -1, object_id = 0; float x = 0, y = 0; int palace = 0, quest = 0; };
-    std::vector<NpcKey> npc_keys;
-    std::vector<std::pair<int, int>> boost;   // the shrine boost's stats while it lasts
-    struct Effect { int kind = 0, code = 0; std::uint64_t instance = 0; std::uint32_t remaining_ms = 0; bool dismissible = false; };
-    std::vector<Effect> effects;
-    int boost_code = 0;                    // ... its Shrines.txt Code (its state: rules::shrine_state)
-    std::vector<std::pair<int, int>> tome_counts;   // the player's scroll and tome skills and their counts (Hero::tomes, S->C 0x22)
-    int aura = 0;                          // the aura that's on
-    std::vector<std::string_view> aura_states;   // the player's aura states: its own aura's, then those it stands in (Fight::aura_states_on)
-    int gold_lost = 0;                     // goldlost (175) of the last death: the death screen's line
-    std::array<int, 2> hand_status{};      // the left / right skill's status (Player::hand_status)
-    std::vector<int> buffs;                // skills whose state is on the player (their aurastate: Frozen Armor, Shout ...)
-    d2d::rules::Day day;                   // the time of day (lighting, day/night sounds)
-    bool den_cleared = false;              // the Den of Evil cleared in this game (its quest state, S→C 0x02)
-    bool diablo_red = false;               // Diablo's release (S→C 0x89 event 12) until event 13 (classic, his death): rules::release_light
-    int light_bonus = 0;                   // item_lightradius (stat 89) from what's worn: the player's light grows by it
-    std::vector<std::pair<int, int>> stat_sum;   // the player's stats the calcs read (gear, passives, masteries, states: Fight::psum), the non-zero ones
-    PanelStats panel;                      // the char panel's numbers as the server has them: gear, passives, states, the skill blocks (FUN_004eda20)
-    d2d::rules::QuestLogStates quest_log{};      // log states as the server sends them, by quest (FUN_00544190)
-    QuestNoticeSerials quest_notices{};        // LAN: the latest QuestNews serial for each quest
-    LanPanelEvents lan_panels{};
-    d2d::rules::QuestGameFlags game_quests{};    // the game's quest flags (FUN_00544720): 13 done in this game, 15 closed at the first join
-    int den_left = 0;                            // the Den's monsters left (the quest log)
-    int arreat_left = 0;                         // Rescue on Mount Arreat's soldiers left (the quest log)
-    // The player's own character (what only its owner is told): header,
-    // stats, items with their unit ids, the item in hand; the open store's
-    // stock and the hire list.
-    bool has_character = false;
-    d2d::d2s::Header header;
-    d2d::d2s::Stats stats;
-    std::vector<d2d::d2s::Item> items;
-    // FUN_004680a0 returns stock's raw client cursor-item pointer; the typed
-    // optional is its d2d counterpart, tested directly at each call site.
-    std::optional<d2d::d2s::Item> held;
-    std::optional<Store> store;
-    std::vector<d2d::rules::MercOffer> hire_offers;
-    std::vector<Cues::Cue> sounds;         // the world's sounds cued since the last View
-    std::vector<Event> events;             // what the World said since the last View
-    // A monster by unit id: its index in `monsters`, or -1.
-    [[nodiscard]] int monster(int id) const;
-};
-
 // The game's step: game.exe's frame, 1000 / 25 ms (FUN_0052fc20,
 // docs/research/re/network.md).
 constexpr std::uint32_t kTickMs = 40;
-
-// A command and the player who sent it (Fight::Hero::id).
-struct Order { int player = 0; Command command; };
 
 struct World {
     // A player in the game (docs/design/local-coop.md): their fight (Hero:
     // unit, character, merc, combat), where they're headed, what they hold
     // and have open, what the World told them.
     struct Player : Fight::Hero {
+        Player();
+        Player(const Player&);
+        Player(Player&&) noexcept;
+        Player& operator=(const Player&);
+        Player& operator=(Player&&) noexcept;
+        ~Player();
         bool  running = false;                 // run / walk (game.exe's 0x53 / 0x54)
         int   take_warp = -1;                  // the warp of `level` the player is walking to
         bool  walk_pending = false;            // a walk to an item or warp may be issued once more when it ends (unit +0x150, FUN_00548a50)
@@ -528,43 +294,9 @@ struct World {
     // (FUN_00540510; local co-op is one party), each member in `act`
     // neither done nor due getting `party_bits`; then `heard` for the rest
     // (bit 14 to those neither done nor due).
-    template <class Near, class TookPart, class Heard>
-    void kill_credit(int quest, int in_act, std::initializer_list<int> party_bits, Near&& is_near, TookPart&& took_part, Heard&& heard) {
-        namespace quest_bit = d2d::rules::quest;
-        std::vector<int> passed, parties_credited;
-        each_player([&](Player& player) {
-            if (!is_near(player)) return;
-            took_part(player);
-            passed.push_back(player.id);
-            if (quest_bit::bit(quests(), quest, 13) && player.party >= 0) parties_credited.push_back(player.party);
-        });
-        each_in_game([&](Player& player, int their_act) {      // the party: in the act, wherever in it (another level's turn too)
-            if (!std::ranges::contains(parties_credited, player.party) || their_act != in_act || std::ranges::contains(passed, player.id)) return;
-            auto& bits = quests();
-            if (quest_bit::bit(bits, quest, 0) || quest_bit::bit(bits, quest, 1)) return;
-            for (const int bit : party_bits) quest_bit::set(bits, quest, bit);
-        });
-        each_in_game([&](Player& player, int) { if (!std::ranges::contains(passed, player.id)) heard(player); });
-    }
-    template <class Step> void credit_party(Step&& step) {
-        if (players.size() == 1) { step(); return; }
-        Player& mover = *actor;
-        const auto difficulty = std::size_t(std::clamp(mover.character.header.active_difficulty(), 0, 2));
-        const auto before = mover.character.header.quests[difficulty];
-        step();
-        const auto& after = mover.character.header.quests[difficulty];
-        for (auto& other : players) {
-            if (other.get() == &mover || !same_party(*other, mover)) continue;
-            auto& theirs = other->character.header.quests[difficulty];
-            for (std::size_t word = 0; word + 1 < theirs.size(); word += 2) {
-                const int quest = int(word / 2);
-                if (std::ranges::contains(kOwnCredit, quest)) continue;
-                if (d2d::rules::quest::bit(theirs, quest, 0) || d2d::rules::quest::bit(theirs, quest, 1)) continue;
-                theirs[word] |= std::uint8_t(after[word] & ~before[word]);
-                theirs[word + 1] |= std::uint8_t(after[word + 1] & ~before[word + 1]);
-            }
-        }
-    }
+    void kill_credit(int quest, int in_act, std::initializer_list<int> party_bits, const std::function<bool(Player&)>& is_near,
+                     const std::function<void(Player&)>& took_part, const std::function<void(Player&)>& heard);
+    void credit_party(const std::function<void()>& step);
     // One screen (local co-op): a move that spreads the party further than
     // kLeashWidth x kLeashHeight screen pixels is undone, for whoever made
     // it (they stand where they were, `before` the moves): the commands'
@@ -885,7 +617,6 @@ struct World {
     // What the client is told (View).
     [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;
     [[nodiscard]] View view() const;
-    [[nodiscard]] static View::Shot shot(const Missile& missile);
 
     // The character to the CharacterStore: the save's header with what the game changed (level, when last
     // played, the gear's look), its stats and items.

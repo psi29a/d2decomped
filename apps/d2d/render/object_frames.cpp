@@ -10,6 +10,7 @@
 #include <object_ids.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cstddef>

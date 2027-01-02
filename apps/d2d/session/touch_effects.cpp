@@ -11,6 +11,7 @@
 #include "scene.hpp"
 #include "wear.hpp"
 
+#include <protocol.hpp>
 #include <skill_text.hpp>
 #include <skills.hpp>
 

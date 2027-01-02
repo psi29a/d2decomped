@@ -8,6 +8,7 @@
 #include <player_relations.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdio>

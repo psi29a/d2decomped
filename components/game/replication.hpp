@@ -11,8 +11,10 @@
 
 #include "ai/units.hpp"
 #include "gamedata.hpp"
+#include "gamedata/npc.hpp"
 #include "protocol.hpp"
 #include "world.hpp"
+#include "world/view.hpp"
 
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>

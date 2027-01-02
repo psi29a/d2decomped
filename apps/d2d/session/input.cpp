@@ -43,12 +43,14 @@
 #include <monsters.hpp>
 #include <object_ids.hpp>
 #include <object_sounds.hpp>
+#include <protocol.hpp>
 #include <rules.hpp>
 #include <search_enemy.hpp>
 #include <search_facing.hpp>
 #include <search_walk.hpp>
 #include <skills.hpp>
 #include <transmute_flash.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>
@@ -66,7 +68,6 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace d2d::client {

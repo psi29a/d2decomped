@@ -20,6 +20,7 @@
 #include <rules.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cassert>
 #include <cstddef>

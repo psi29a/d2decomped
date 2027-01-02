@@ -6,6 +6,9 @@
 
 #include "game_api.hpp"
 
+#include <ai/units.hpp>
+#include <world/view.hpp>
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

@@ -42,6 +42,7 @@
 #include <uniques.hpp>
 #include <units.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

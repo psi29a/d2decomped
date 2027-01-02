@@ -6,6 +6,7 @@
 #include "scene.hpp"
 #include "ui.hpp"
 
+#include "render/canvas.hpp"
 #include <d2s_items.hpp>
 #include <hire.hpp>
 #include <vendor.hpp>

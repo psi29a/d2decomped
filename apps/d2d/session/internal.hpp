@@ -2,7 +2,7 @@
 // What the session/ files share: no part of the client's API.
 #pragma once
 
-#include "session.hpp"
+#include "render/canvas.hpp"
 
 #include <cstdint>
 #include <filesystem>

@@ -6,7 +6,6 @@
 // (single and 3-player), said (single and 3-player), talk_closed, and
 // hand-in credit/chain. No game data.
 //   test_quest_lam_esen_steps CASES   d2d's answers, to diff with the oracle's
-#include <act1/chain.hpp>
 #include <act3/blackened_temple.hpp>
 #include <act3/blade.hpp>
 #include <act3/guardian.hpp>

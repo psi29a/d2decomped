@@ -17,6 +17,7 @@
 #include <item_gen.hpp>
 #include <log.hpp>
 #include <monster_ids.hpp>
+#include <npc.hpp>
 #include <per_level.hpp>
 #include <quest.hpp>
 #include <replenish.hpp>

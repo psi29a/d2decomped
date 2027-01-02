@@ -17,6 +17,7 @@
 #include <level_ids.hpp>
 #include <monsters.hpp>
 #include <palette.hpp>
+#include <protocol.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 

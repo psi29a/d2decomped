@@ -39,6 +39,8 @@
 #include <rules.hpp>
 #include <skills.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>
@@ -88,7 +90,12 @@ Rush rush_of(const GameData& game_data, const World::Player& player, std::uint32
 
 }  // namespace
 
-auto World::shot(const Missile& missile) -> View::Shot {
+int View::monster(int id) const {
+    const auto found = std::ranges::find(monsters, id, &Monster::id);
+    return id < 0 || found == monsters.end() ? -1 : int(found - monsters.begin());
+}
+
+auto shot_of(const Missile& missile) -> View::Shot {
     return { missile.look ? missile.look : missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
              missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt, missile.motion, missile.light, missile.born };
 }
@@ -337,7 +344,7 @@ auto World::view() const -> View {
                 }
             for (const auto& missile : fight.missiles)
                 if (missile.info && !missile.unseen)   // the server's alone (Blizzard's shards): the client shows its own
-                    view.missiles.push_back(shot(missile));
+                    view.missiles.push_back(shot_of(missile));
         }
         if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < fight.monsters.size()) view.attack = fight.monsters[std::size_t(actor->attack_mon)].id;
         view.attack_skill = actor->attack_skill;

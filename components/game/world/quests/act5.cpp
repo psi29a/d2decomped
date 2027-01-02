@@ -9,8 +9,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 #include "world.hpp"
-#include <algorithm>
-#include <cmath>
+
 #include <act5/betrayal.hpp>
 #include <act5/eve.hpp>
 #include <act5/opening.hpp>
@@ -20,10 +19,7 @@
 #include <act5/shared.hpp>
 #include <act5/siege.hpp>
 #include <combat.hpp>
-#include <cstddef>
-#include <cstdint>
 #include <d2s_items.hpp>
-#include <iterator>
 #include <level_ids.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
@@ -34,10 +30,17 @@
 #include <quest_music.hpp>
 #include <rules.hpp>
 #include <sound_ids.hpp>
+#include <vendor.hpp>
+#include <world/events.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <tuple>
 #include <utility>
 #include <vector>
-#include <vendor.hpp>
 
 namespace d2d::game {
 

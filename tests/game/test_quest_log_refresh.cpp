@@ -3,24 +3,9 @@
 // Opening the quest log asks for every quest's log state (C->S 0x40, 0x4a4052) and the answer (S->C 0x52, FUN_00546040)
 // reaches the client's log, with no act test. The states against game.exe's: quest_log_refresh_cases.inc
 // (tools/emu/quest_log_refresh.py). No game data.
-#include <act1/andariel.hpp>
-#include <act1/burial_grounds.hpp>
-#include <act1/cain.hpp>
 #include <act1/den.hpp>
-#include <act1/tower.hpp>
-#include <act2/arcane.hpp>
 #include <act2/radament.hpp>
-#include <act2/summoner.hpp>
-#include <act2/tainted_sun.hpp>
-#include <act3/blackened_temple.hpp>
-#include <act3/guardian.hpp>
 #include <act3/khalim.hpp>
-#include <act4/hellforge.hpp>
-#include <act4/izual.hpp>
-#include <act4/terror.hpp>
-#include <act5/eve.hpp>
-#include <act5/rescue.hpp>
-#include <act5/rite.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -28,7 +13,10 @@
 #include <protocol.hpp>
 #include <quest.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
 #include <world/quest_records.hpp>   // IWYU pragma: keep
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

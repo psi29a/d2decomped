@@ -17,6 +17,7 @@
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <cassert>

@@ -8,6 +8,7 @@
 #include <party_hover.hpp>
 #include <player_relations.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <string_view>
 

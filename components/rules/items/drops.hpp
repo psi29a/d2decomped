@@ -7,6 +7,8 @@
 #include "rules.hpp"
 #include "vendor.hpp"
 
+#include <d2s_items.hpp>
+
 #include <array>
 #include <functional>
 #include <optional>

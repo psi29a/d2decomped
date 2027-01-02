@@ -7,6 +7,8 @@
 #include <gamedata.hpp>
 #include <replication.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cstdio>

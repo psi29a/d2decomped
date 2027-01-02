@@ -9,11 +9,13 @@
 
 #include <d2s_items.hpp>
 #include <drops.hpp>
+#include <hotkey.hpp>
 #include <rules.hpp>
 #include <set_list.hpp>
 #include <vendor.hpp>
 #include <wear.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <utility>

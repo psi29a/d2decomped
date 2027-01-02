@@ -27,14 +27,8 @@
 // no entry for the bound item (or 0 charges); nothing clears 0x7c06c8 then.
 #pragma once
 
-#include <algorithm>
-#include <array>
-#include <functional>
-#include <optional>
-#include <ranges>
-#include <string>
-
 #include "common.hpp"
+#include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
 #include "items/items.hpp"
 #include "panels/pad_prompt.hpp"
@@ -45,23 +39,28 @@
 #include "skills/pad.hpp"
 #include "ui.hpp"
 
+#include <SDL3/SDL_keycode.h>
 #include <character.hpp>
 #include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <hotkey.hpp>
 #include <item_text.hpp>
+#include <palette.hpp>
 #include <skill_button.hpp>
 #include <skill_text.hpp>
 #include <skills.hpp>
 #include <wear.hpp>
 
-#include <SDL3/SDL_keycode.h>
-
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 

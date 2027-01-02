@@ -6,6 +6,7 @@
 
 #include "gamedata.hpp"
 
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <wear.hpp>
 

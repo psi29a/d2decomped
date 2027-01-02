@@ -125,7 +125,7 @@ Focused days, one developer or agent. Each lands alone, tree green.
 ### M6. ClientModel and drawing the host's world — 4 days
 
 - Files: `components/net/client_model`; `components/game/gamedata` (Act 1
-  at the host's map seed from 0x03); `components/game/world.hpp` (View:
+  at the host's map seed from 0x03); `components/game/world/view.hpp` (View:
   other players, monster life byte, chat lines); `apps/d2d/town.{hpp,cpp}`
   (the View source), `world_view.cpp`.
 - Units by (type, id): 0x59 / 0x15 players, 0xac monsters and NPCs (merc

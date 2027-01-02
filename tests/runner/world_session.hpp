@@ -13,12 +13,14 @@
 #include <level.hpp>
 #include <state_hash.hpp>
 #include <world.hpp>
+#include <world/order.hpp>
 
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace d2d::runner {

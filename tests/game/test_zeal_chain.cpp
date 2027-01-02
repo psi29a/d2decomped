@@ -7,7 +7,6 @@
 // frames and one whole swing. Dragon Talon's kicks after them. Through the REAL Fight on three Fallen in the
 // Blood Moor. Needs the game data.
 
-#include <act1/chain.hpp>
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>

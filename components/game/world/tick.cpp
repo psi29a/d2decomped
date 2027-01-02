@@ -53,6 +53,8 @@
 #include <town_npcs.hpp>
 #include <unit_size.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <array>

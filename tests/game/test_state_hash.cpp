@@ -12,13 +12,6 @@
 
 #include "ai/units.hpp"
 
-#include <act1/andariel.hpp>
-#include <act1/burial_grounds.hpp>
-#include <act1/cain.hpp>
-#include <act1/den.hpp>
-#include <act1/tools.hpp>
-#include <act1/tower.hpp>
-#include <act2/opening.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s_items.hpp>
@@ -37,6 +30,9 @@
 #include <spawning.hpp>
 #include <state_hash.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/order.hpp>
+#include <world/quest_records.hpp>   // IWYU pragma: keep
 
 #include <algorithm>
 #include <array>
@@ -925,7 +921,7 @@ int main() try {
         events.push_back(ev::UseCursor{ 8 });
         events.push_back(ev::Quake{ { 5, 6, 7, 8 } });
         events.push_back(ev::QuestLogs{});
-        static_assert(std::variant_size_v<Event> == 17, "a new Event alternative needs a line in take_event_lines and a case here");
+        static_assert(std::variant_size_v<Event::variant> == 17, "a new Event alternative needs a line in take_event_lines and a case here");
         const auto lines = take_event_lines(world, 41);
         check(lines.size() == 17, "event lines: one line per event");
         check(events.empty(), "event lines: the players' lists are emptied");

@@ -6,7 +6,9 @@
 #include "panels/panels.hpp"
 #include "scene.hpp"
 
+#include "render/canvas.hpp"
 #include <d2s_items.hpp>
+#include <protocol.hpp>
 #include <wear.hpp>
 
 #include <optional>

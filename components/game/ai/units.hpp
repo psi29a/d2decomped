@@ -50,7 +50,12 @@ struct Fine {
         return fine;
     }
     [[nodiscard]] int subtile() const { return std::int32_t(raw) >> 16; }
-    operator float() const;
+    operator float() const {
+        float cells = float(std::int32_t(raw)) / (65536.f * 5);
+        while (int(std::floor(cells * 5)) > subtile()) cells = std::nextafter(cells, cells - 1);
+        while (int(std::floor(cells * 5)) < subtile()) cells = std::nextafter(cells, cells + 1);
+        return cells;
+    }
     // Moved by cells in 16.16, so the place keeps the bits a float can't hold.
     Fine& operator+=(float cells) { raw += Fine(cells).raw; return *this; }
     Fine& operator-=(float cells) { raw -= Fine(cells).raw; return *this; }

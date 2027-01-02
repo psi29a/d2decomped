@@ -17,6 +17,7 @@
 #include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <cassert>

@@ -15,6 +15,7 @@
 #include <quest_music.hpp>
 #include <rules.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cassert>
 #include <cstddef>

@@ -114,7 +114,7 @@ from the engine.
 
 - The events multiplayer needs anyway (multiplayer.md "Still to change":
   hit, death, drop), plus miss, block, kill, quest step, state on and
-  off. They join the `Event` variant in `components/game/world.hpp`.
+  off. They join the `Event` variant in `components/game/world/events.hpp`.
 - Emitted in tick order, so the same run gives the same event log.
 - #849's combat journal maps onto this.
 

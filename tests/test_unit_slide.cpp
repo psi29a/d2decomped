@@ -8,6 +8,7 @@
 #include "render/unit_slide.hpp"
 
 #include <world.hpp>
+#include <world/view.hpp>
 
 #include <cassert>
 #include <cmath>

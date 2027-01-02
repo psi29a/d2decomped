@@ -22,6 +22,7 @@
 #include <rules.hpp>
 #include <state_hash.hpp>
 #include <world.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <array>

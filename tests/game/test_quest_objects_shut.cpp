@@ -15,6 +15,7 @@
 #include <level_ids.hpp>
 #include <npc.hpp>
 #include <object_ids.hpp>
+#include <protocol.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
@@ -63,7 +64,7 @@ int main() try {
         world.operate(0, kNow, -1);
         assert(world.operated.contains({ &tomb, 0 }));
         if (dropped) world.drop_talker(world.actor->id);
-        else world.object_item({ .npc = 0, .place = false }, kNow);
+        else world.object_item(cmd::ObjectItem{ .npc = 0, .place = false }, kNow);
         assert(!world.operated.contains({ &tomb, 0 }));
     }
     std::puts("OK: the orifice shuts with its panel");

@@ -6,7 +6,6 @@
 // (single and 3-player), and Shenk's death (3-player rooms, parties, voices).
 // No game data.
 //   test_quest_siege_steps CASES   d2d's answers, to diff with the oracle's
-#include <act1/chain.hpp>
 #include <act5/opening.hpp>
 #include <act5/rescue.hpp>
 #include <act5/siege.hpp>

@@ -4,7 +4,7 @@ What a d2d client needs to join a TCP/IP game hosted by the original
 1.14d game.exe (and, later, to host one): the server → client packets a
 host sends during Act 1 play, the client → server packets d2d would
 send, what game.exe's client works out for itself, and how it all maps
-onto d2d's `View` (world.hpp) and `Command` (protocol.hpp).
+onto d2d's `View` (world/view.hpp) and `Command` (protocol.hpp).
 
 Research notes, 2026-09-30. Read network.md first: it has the server
 loop, the C→S dispatcher and both size tables. The join handshake (0x00
@@ -1206,7 +1206,7 @@ walking monster; how the own walk is paced against the server's frames.
 
 ## Mapping onto d2d's View
 
-What game.exe's host sends for each part of d2d's `View` (world.hpp)
+What game.exe's host sends for each part of d2d's `View` (world/view.hpp)
 and `Event`s, and where the View can't hold it. "Client" means game.exe
 works it out locally; d2d's View gets it from its own World today.
 

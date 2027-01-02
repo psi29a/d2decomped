@@ -9,6 +9,7 @@
 #include "frontend/roster.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/hold_confirm.hpp"
+#include "input/keyconfig.hpp"
 #include "input/loot_chooser.hpp"
 #include "input/pad_hints.hpp"
 #include "input/pad_hold.hpp"
@@ -51,6 +52,7 @@
 #include "skills/pad.hpp"
 #include "ui.hpp"
 
+#include <ai/units.hpp>
 #include <ambient_dip.hpp>
 #include <births.hpp>
 #include <chat_history.hpp>
@@ -62,6 +64,7 @@
 #include <game_clock.hpp>
 #include <hire.hpp>
 #include <hotkey.hpp>
+#include <ignore_list.hpp>
 #include <lan.hpp>
 #include <light.hpp>
 #include <loading_screen.hpp>
@@ -69,19 +72,24 @@
 #include <outdoor.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
+#include <protocol.hpp>
 #include <quest.hpp>
-#include <quest_log.hpp>
 #include <rules.hpp>
+#include <sequences.hpp>
 #include <shake.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
 #include <transmute_flash.hpp>
+#include <units.hpp>
 #include <use_marks.hpp>
 #include <warp_fade.hpp>
 #include <weather.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>

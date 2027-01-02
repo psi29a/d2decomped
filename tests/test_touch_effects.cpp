@@ -7,6 +7,8 @@
 #include "input/touch/input.hpp"
 #include "world.hpp"
 
+#include <world/view.hpp>
+
 #include <cassert>
 #include <cstdint>
 #include <cstdio>

@@ -5,12 +5,14 @@
 #include "rules.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace d2d::rules {
 

@@ -10,6 +10,7 @@
 #include "ui.hpp"
 
 #include <d2s_items.hpp>
+#include <world/view.hpp>
 
 #include <array>
 #include <optional>

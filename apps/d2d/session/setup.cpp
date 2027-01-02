@@ -28,6 +28,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
+#include <protocol.hpp>
 #include <quest.hpp>
 #include <quest_log.hpp>
 #include <quest_log_send.hpp>
@@ -35,6 +36,7 @@
 #include <shake.hpp>
 #include <spawning.hpp>
 #include <userdir.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

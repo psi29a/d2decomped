@@ -17,35 +17,9 @@
 #include "log.hpp"
 #include "npc.hpp"
 
-#include <act1/andariel.hpp>
-#include <act1/burial_grounds.hpp>
 #include <act1/cain.hpp>
-#include <act1/den.hpp>
-#include <act1/tools.hpp>
-#include <act1/tower.hpp>
-#include <act2/arcane.hpp>
-#include <act2/horadric_staff.hpp>
-#include <act2/opening.hpp>
 #include <act2/palace_spots.hpp>
-#include <act2/radament.hpp>
 #include <act2/seven_tombs.hpp>
-#include <act2/summoner.hpp>
-#include <act2/tainted_sun.hpp>
-#include <act3/blackened_temple.hpp>
-#include <act3/blade.hpp>
-#include <act3/golden_bird.hpp>
-#include <act3/guardian.hpp>
-#include <act3/khalim.hpp>
-#include <act3/lam_esen.hpp>
-#include <act4/hellforge.hpp>
-#include <act4/izual.hpp>
-#include <act4/terror.hpp>
-#include <act5/betrayal.hpp>
-#include <act5/eve.hpp>
-#include <act5/prison.hpp>
-#include <act5/rescue.hpp>
-#include <act5/rite.hpp>
-#include <act5/siege.hpp>
 #include <d2s_items.hpp>
 #include <hotkey.hpp>
 #include <item_gen.hpp>
@@ -64,6 +38,7 @@
 #include <tome_count.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

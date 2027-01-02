@@ -42,6 +42,7 @@
 #include <txt.hpp>
 #include <warp_label.hpp>
 #include <wear.hpp>
+#include <world/events.hpp>
 
 #include <algorithm>
 #include <array>

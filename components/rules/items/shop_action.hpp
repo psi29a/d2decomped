@@ -10,6 +10,8 @@
 #include <d2s_items.hpp>
 #include <rules.hpp>
 
+#include <vector>
+
 namespace d2d::rules {
 
 // What an NPC class's click means (FUN_004b3870's two switch tables, bytes

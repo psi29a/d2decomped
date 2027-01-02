@@ -53,6 +53,7 @@
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <points.hpp>
+#include <protocol.hpp>
 #include <quest.hpp>
 #include <quest_log.hpp>
 #include <rules.hpp>
@@ -68,6 +69,7 @@
 #include <voice_subtitle.hpp>
 #include <wear.hpp>
 #include <weather.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

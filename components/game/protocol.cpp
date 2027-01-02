@@ -6,9 +6,12 @@
 
 #include <sound_ids.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <variant>
 #include <vector>

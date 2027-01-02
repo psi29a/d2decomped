@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "fight.hpp"
+#include "fight/hero.hpp"
 
 #include <skills.hpp>
 
@@ -14,7 +15,7 @@ bool runs(const d2d::rules::Skill& skill, ServerStartFunction start, ServerDoFun
     return skill.srvstfunc == start && skill.srvdofunc == action;
 }
 
-void Fight::Hero::stop_leap() {
+void FightHero::stop_leap() {
     if (landing_held && !leap && seq_loop == 0) { smove = {}; seq = {}; pmode = -1; attack_mon = attack_player = -1; }
     landing_held = false;
 }

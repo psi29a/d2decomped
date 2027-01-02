@@ -9,6 +9,8 @@
 #include "loot.hpp"
 #include "protocol.hpp"
 #include "world.hpp"
+#include "world/events.hpp"
+#include "world/view.hpp"
 
 #include <d2s.hpp>
 #include <d2s_items.hpp>

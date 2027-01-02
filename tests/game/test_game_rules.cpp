@@ -21,6 +21,8 @@
 #include <skills.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
+#include <world/events.hpp>
+#include <world/view.hpp>
 
 #include <algorithm>
 #include <array>

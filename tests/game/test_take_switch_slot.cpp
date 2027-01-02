@@ -12,6 +12,7 @@
 #include <rules.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
+#include <world/order.hpp>
 
 #include <algorithm>
 #include <cassert>

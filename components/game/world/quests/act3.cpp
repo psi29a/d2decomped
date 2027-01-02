@@ -9,11 +9,7 @@
 #include "npc.hpp"
 #include "world.hpp"
 #include "world/quest_records.hpp"
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
+
 #include <act3/blackened_temple.hpp>
 #include <act3/blade.hpp>
 #include <act3/golden_bird.hpp>
@@ -22,9 +18,7 @@
 #include <act3/khalim.hpp>
 #include <act3/lam_esen.hpp>
 #include <d2s_items.hpp>
-#include <format>
 #include <hire.hpp>
-#include <iterator>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
 #include <quest.hpp>
@@ -32,8 +26,17 @@
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <town_intros.hpp>
-#include <tuple>
 #include <uniques.hpp>
+#include <world/events.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <iterator>
+#include <tuple>
 #include <utility>
 #include <vector>
 

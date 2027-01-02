@@ -3,6 +3,7 @@
 #pragma once
 
 #include <world.hpp>
+#include <world/events.hpp>
 
 #include <cstdint>
 #include <string>
