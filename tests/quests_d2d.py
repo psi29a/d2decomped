@@ -52,8 +52,10 @@ def log_text():
         return text.read()
 
 
+FRAMES_A_SECOND = 250   # one 40 ms tick each: ten times real time
 proc = subprocess.Popen([d2d, "--headless", "--seed", "3", "--data", data, "--devctl", sock_path, "--start-screen", "ingame",
-                         "--start-class", "0", "--start-name", "Quester", "--no-save", "--no-video"], env=env, stdout=log, stderr=log)
+                         "--start-class", "0", "--start-name", "Quester", "--no-save", "--no-video",
+                         "--frame-clock", "stepping", "--fps-cap", str(FRAMES_A_SECOND)], env=env, stdout=log, stderr=log)
 
 
 def cmd(line):
@@ -108,11 +110,20 @@ def game_deadline(seconds):
     return expired
 
 
+POLL = 1 / FRAMES_A_SECOND
+
+
 def until(what, test, seconds=20):
     expired = game_deadline(seconds)
     while not test():
         assert not expired(), f"timed out: {what}"
-        time.sleep(0.2)
+        time.sleep(POLL)
+
+
+def play_on(seconds):
+    """Let `seconds` of the game's clock pass."""
+    end = game_clock() + seconds * 1000
+    until(f"{seconds} s of the game's clock", lambda: game_clock() >= end, seconds * 2)
 
 
 def level():
@@ -144,7 +155,7 @@ def warp_to_room(lvlprest):
     assert room, f"no LvlPrest {lvlprest} room on level {level()}"
     cmd(f"debug warp {room[0][1]} {room[0][2]}")
     cmd("debug kill")
-    time.sleep(1)                                   # its rooms come up
+    play_on(1)                                   # its rooms come up
     cmd("debug kill")
 
 
@@ -160,7 +171,7 @@ def find_npc(name):
     for spot in [None] + [(x, y) for y in range(4, int(height), 10) for x in range(4, int(width), 10)]:
         if spot:
             cmd(f"debug warp {spot[0]} {spot[1]}")
-            time.sleep(0.2)
+            play_on(0.2)
         npc = [l.split("\t") for l in cmd("npcs").splitlines() if l.split("\t")[0].endswith(name)]
         if npc: return npc
     raise AssertionError(f"{name} not on level {level()}")
@@ -169,7 +180,7 @@ def find_npc(name):
 def cut_speech(name):
     """Esc on the speech (not in its first 100 ms), then on the menu it leaves (FUN_004a1770).
     The World hears of it a tick later, and gives the talk's quest then."""
-    time.sleep(0.15)
+    play_on(0.15)
     cmd("key Escape")
     until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
     if state()["menu"] != "0":
@@ -214,14 +225,14 @@ def sweep(width, height):
     for y in range(4, height, 8):
         for x in range(4, width, 8):
             cmd(f"debug warp {x} {y}")
-            time.sleep(0.25)
+            play_on(0.25)
             cmd("debug kill")
 
 
 def click_line(line):
     """Click on a line of `menu`'s. A menu takes no click in its first 80 ms (kMenuDeafMs), and `until`
     can see it before that."""
-    time.sleep(0.15)
+    play_on(0.15)
     cmd(f"click {line[1]} {line[2]}")
 
 
@@ -236,13 +247,13 @@ def use_item_panel(x, y):
     item at x, y up from the inventory, into the slot, then the first button.
     Its presses come 400 ms apart at least (FUN_004bfc50)."""
     until("the item panel open", lambda: state()["useitem"] == "1")
-    time.sleep(0.5)
+    play_on(0.5)
     cmd(f"click {x} {y}")
     until("the item in hand", lambda: state()["held"] != "-")
-    time.sleep(0.5)
+    play_on(0.5)
     cmd(f"click {0xa7} {0xa0}")                         # the slot
     until("the item placed", lambda: state()["useitem"] == "2")
-    time.sleep(0.5)
+    play_on(0.5)
     cmd(f"click {0x8a} {0xf0}")                         # imbue / add sockets / personalize
 
 
@@ -259,14 +270,14 @@ def service(name, slot, done, what):
     until(what, done)
     until("the panel shut", lambda: state()["useitem"] == "0")
     cmd("key I")                                      # the panel took the inventory with it
-    time.sleep(0.3)
+    play_on(0.3)
     cmd(f"click {x} {y}")                             # worn again
-    time.sleep(0.3)
+    play_on(0.3)
     for spot in range(40):                            # else into the pack
         if state()["held"] == "-":
             break
         cmd(f"cmd grid {spot % 10} {spot // 10}")
-        time.sleep(0.3)
+        play_on(0.3)
     assert state()["held"] == "-", f"the {item.group(1)} found no room"
     return item.group(1)
 
@@ -310,7 +321,7 @@ def pick_up(code, seconds=20):
 
 def operate(index, seconds=4):
     cmd(f"cmd interact {index}")
-    time.sleep(seconds)
+    play_on(seconds)
 
 
 def speech_button():
@@ -320,15 +331,15 @@ def speech_button():
     until("the quest log opens", lambda: state()["quests"] == "1")
     cmd(speech)
     until("the message replays", lambda: state()["quest_replay"] == "1")
-    time.sleep(1)                                   # past the box's first 100 ms, in which a press cuts nothing
+    play_on(1)                                   # past the box's first 100 ms, in which a press cuts nothing
     assert state()["quest_replay"] == "1" and state()["voice"] != "0", f"the replay is silent: {state()['voice']}"
     cmd(close)
     until("a press cuts the replay", lambda: state()["quest_replay"] == "0")
-    time.sleep(0.3)
+    play_on(0.3)
     assert state()["quests"] == "1", "the press that cut the replay shut the log too"
     cmd(speech)
     until("the message replays again", lambda: state()["quest_replay"] == "1")
-    time.sleep(0.3)
+    play_on(0.3)
     cmd("key Escape")
     until("Esc cuts the replay", lambda: state()["quest_replay"] == "0")
     assert state()["quests"] == "1", "the Esc that cut the replay shut the log too"
@@ -442,7 +453,7 @@ def act1():
     assert "Charsi imbued the " + weapon.group(1) in log_text(), "not the axe"
     for col in range(10):                             # back into the pack, as a player would place it
         cmd(f"cmd grid {col} 0")
-        time.sleep(0.3)
+        play_on(0.3)
         if state()["held"] == "-":
             break
     assert state()["held"] == "-", "the axe found no room"
@@ -462,7 +473,7 @@ def act1():
     until("Andariel's quake reaches the camera and loop", quake_on, 10)
     go(2)                                               # the Blood Moor cleared: within the act it stays so
     assert state()['quake'] == '0,0,0,0,0', 'level change left a quake playing'
-    time.sleep(1)
+    play_on(1)
     assert not alive(), f"the Blood Moor wasn't cleared: {len(alive())} left"
     go(1)
     open_menu("Warriv")
@@ -481,7 +492,7 @@ def act1():
     # until the game ends (FUN_0052c7f0), so the Blood Moor is still clear.
     cmd("debug goto 2")
     until("back in the Blood Moor", lambda: level() == 2)
-    time.sleep(2)
+    play_on(2)
     assert not alive(), f"the Blood Moor came back after the trip east: {len(alive())} alive"
     print("OK: an act left stays as it was (the Blood Moor still clear)")
 
@@ -609,9 +620,9 @@ def act2():
     cmd("debug kill")
     operate(chest_room[0][0])                        # its item panel opens (S->C 0x58 kind 0)
     cmd(f"cmd hand {item_id('hst')}")
-    time.sleep(1)
+    play_on(1)
     cmd(f"cmd place {chest_room[0][0]}")             # C->S 0x44 3
-    time.sleep(2)
+    play_on(2)
     assert bits(10) & 1 and "[hst " not in cmd("items"), f"the orifice didn't take the staff: {bits(10):#x}"
     until("the way down to Duriel", lambda: any(line.startswith("6\t") for line in cmd("debug portals").splitlines()), 20)   # its timer: 18 ticks, 19 quest steps (15.2 s)
     take_portal(6, 73)
@@ -643,7 +654,7 @@ def act3():
     cmd("debug warp 22 190")                            # some 40 subtiles off: he waits
     until("the Dark Wanderer made", lambda: wanderer() is not None, 30)
     start = wanderer()
-    time.sleep(2)
+    play_on(2)
     assert wanderer() == start, f"the Dark Wanderer moved with no one near: {start} -> {wanderer()}"
     cmd(f"debug warp {int(start[0])} {int(start[1]) + 2}")
     until("the Dark Wanderer sets off north", lambda: wanderer() is None or wanderer()[1] < start[1] - 0.3, 20)
@@ -677,7 +688,7 @@ def act3():
     for lid in (76, 77, 78, 80, 81):
         if "the jade figurine drops on level" in log_text(): break
         go(lid)
-        time.sleep(1)
+        play_on(1)
         cmd("debug kill")
     dropped = re.search(r"the jade figurine drops on level (\d+)", log_text())
     assert dropped, "no boss dropped the jade figurine"
@@ -703,13 +714,13 @@ def act3():
     go(75)
     talk_until("Hratli", lambda: bits(0x13) & 8, "Hratli didn't tell of the Gidbinn")
     go(78)
-    cmd("debug warp 21 52"); time.sleep(1); cmd("debug kill")   # map seed 3: the altar's room (16, 48), 27 / 22 subtiles in
+    cmd("debug warp 21 52"); play_on(1); cmd("debug kill")   # map seed 3: the altar's room (16, 48), 27 / 22 subtiles in
     altar = object_index(252)
     altar_at = [o for o in presets()[0] if o[0] == altar][0]
     cmd(f"debug warp {altar_at[2]} {altar_at[3]}"); cmd("debug kill")
     operate(altar)
     until("the guardians", lambda: "the guardians come" in log_text(), 10)
-    time.sleep(1)
+    play_on(1)
     cmd("debug kill")
     until("the Gidbinn drops", lambda: "the Gidbinn drops" in log_text(), 10)
     pick_up("g33")
@@ -717,7 +728,7 @@ def act3():
     talk_until("Ormus", lambda: bits(0x13) & 0x40, "Ormus didn't take the Gidbinn")
     talk_until("Ormus", lambda: bits(0x13) & 0x100, "no ring from Ormus")
     assert re.search(r"^\[rin ", cmd("items"), re.MULTILINE), "no ring in the inventory"
-    cmd("debug warp 7 18"); time.sleep(1)                # Asheara's room comes up (map seed 3: room (0, 16))
+    cmd("debug warp 7 18"); play_on(1)                # Asheara's room comes up (map seed 3: room (0, 16))
     talk_until("Asheara", lambda: bits(0x13) & 0x80, "no free mercenary")
     assert bits(0x13) & 1, f"the Blade not done: {bits(0x13):#x}"
     print("OK: the Blade of the Old Religion (a3q3)")
@@ -731,10 +742,10 @@ def act3():
         return [l.split("\t") for l in cmd("debug objects").splitlines() if l.split("\t")[3:4] == [f"op{op}"]]
     def khalim_chest(lid, op, code, near):
         go(lid)
-        cmd(f"debug warp {near[0]} {near[1]}"); time.sleep(1)   # its room comes up (map seed 3)
+        cmd(f"debug warp {near[0]} {near[1]}"); play_on(1)   # its room comes up (map seed 3)
         chest = objects(op)
         assert chest, f"no OperateFn {op} on level {lid}: {cmd('debug objects')!r}"
-        cmd(f"debug warp {chest[0][1]} {chest[0][2]}"); time.sleep(1); cmd("debug kill")
+        cmd(f"debug warp {chest[0][1]} {chest[0][2]}"); play_on(1); cmd("debug kill")
         cmd(f"debug operate {chest[0][0]}")
         pick_up(code)
     go(77)
@@ -743,16 +754,16 @@ def act3():
     khalim_chest(85, 58, "qey", (21, 26))
     khalim_chest(91, 59, "qbr", (3, 3))
     go(92)
-    cmd("debug warp 54 30"); time.sleep(1)           # the lever's room (48, 24)
+    cmd("debug warp 54 30"); play_on(1)           # the lever's room (48, 24)
     lever = objects(45)
     assert lever, "no sewers lever"
     cmd(f"debug operate {lever[0][0]}")
     until("the stairs open", lambda: "the sewers' stairs open" in log_text(), 5)
     khalim_chest(93, 57, "qhr", (8, 3))
     go(83)
-    cmd("debug warp 27 19"); time.sleep(2)
+    cmd("debug warp 27 19"); play_on(2)
     for _ in range(5):
-        cmd("debug kill"); time.sleep(1)
+        cmd("debug kill"); play_on(1)
         if "the Council is dead" in log_text(): break
     until("the Council dead", lambda: "the Council is dead" in log_text(), 10)
     assert bits(0x15) & 0x10, f"no bit 4 for the Council: {bits(0x15):#x}"
@@ -804,7 +815,7 @@ def act4():
     def kill_until(what, done, seconds=30):
         expired = game_deadline(seconds)
         while not expired() and not done():
-            cmd("debug kill"); time.sleep(1)
+            cmd("debug kill"); play_on(1)
         assert done(), f"{what}: {log_text()[-2000:]}"
     # a4q0: Tyrael's welcome (664) sets word 0x18 bit 0.
     talk_until("Tyrael", lambda: bits(0x18) & 1, "the welcome not heard")
@@ -817,7 +828,7 @@ def act4():
     cmd("debug warp 20 14")                              # his room (16, 8), him at 18, 18 in it (map seed 3: drlg-dump 3 105 units)
     until("Izual made", lambda: any(l.startswith("izual\t") for l in cmd("monsters").splitlines()), 30)
     izual = [l.split("\t") for l in cmd("monsters").splitlines() if l.startswith("izual\t")][0]
-    cmd(f"debug warp {int(float(izual[1]))} {int(float(izual[2])) + 3}"); time.sleep(1)
+    cmd(f"debug warp {int(float(izual[1]))} {int(float(izual[2])) + 3}"); play_on(1)
     # His first think (FUN_005b4390): the Fallen Angel's log sent again (the Quest Log button).
     until("Izual's first think", lambda: "Izual's first think" in log_text(), 10)
     kill_until("Izual dead", lambda: "The Fallen Angel: Izual is dead" in log_text())
@@ -835,10 +846,10 @@ def act4():
     talk_until("Cain", lambda: "[mss " in cmd("items"), "no soulstone")
     cmd("debug goto 107")
     until("on the River of Flame", lambda: level() == 107, 60)
-    cmd("debug warp 35 84"); time.sleep(1)               # the forge's room (32, 80), Hephasto there too (map seed 3)
+    cmd("debug warp 35 84"); play_on(1)               # the forge's room (32, 80), Hephasto there too (map seed 3)
     forge = objects(49)
     assert forge, f"no Hellforge: {cmd('debug objects')!r}"
-    cmd(f"debug warp {forge[0][1]} {forge[0][2]}"); time.sleep(1)
+    cmd(f"debug warp {forge[0][1]} {forge[0][2]}"); play_on(1)
     kill_until("Hephasto dead", lambda: "Hephasto drops the hammer" in log_text())
     cmd("debug equip hfh 4")
     cmd(f"debug warp {forge[0][1]} {forge[0][2]}")
@@ -859,17 +870,17 @@ def act4():
     cmd("debug goto 108")
     until("in the Chaos Sanctuary", lambda: level() == 108, 60)
     for arm in ((55, 32), (36, 60), (84, 60), (60, 60)):   # the seals' rooms (map seed 3: drlg-dump 3 108 units): N, W, E, the heart
-        cmd(f"debug warp {arm[0]} {arm[1]}"); time.sleep(0.5); cmd("debug kill")
+        cmd(f"debug warp {arm[0]} {arm[1]}"); play_on(0.5); cmd("debug kill")
     seals = [o for op in (52, 54, 55, 56) for o in objects(op)]
     assert len(seals) == 5, f"seals: {seals}"
     for seal in seals:
-        cmd(f"debug warp {seal[1]} {seal[2]}"); time.sleep(0.5)
+        cmd(f"debug warp {seal[1]} {seal[2]}"); play_on(0.5)
         cmd(f"debug operate {seal[0]}")
     # Each boss comes about a second after its seal, Lord De Seis two rooms off: with no one near him his room is freed and he's
     # put away (FUN_005431f0), so go to each and kill it there.
     def kill_bosses():
         for boss in [row for row in alive() if row[7] == "superunique"]:
-            cmd(f"debug warp {int(float(boss[1]))} {int(float(boss[2]))}"); time.sleep(0.5); cmd("debug kill")
+            cmd(f"debug warp {int(float(boss[1]))} {int(float(boss[2]))}"); play_on(0.5); cmd("debug kill")
         return "the seals are broken" in log_text()
     until("the seals broken", kill_bosses, 30)
     # The release's quake (shake.hpp: 6 to 10 s) and taunt (10 s) come before Diablo does.
@@ -879,7 +890,7 @@ def act4():
     # Only players in his room or one next to it take part (FUN_005b5140): by him first.
     until("Diablo made", lambda: any(l.startswith("diablo\t") for l in cmd("monsters").splitlines()), 30)
     diablo = [l.split("\t") for l in cmd("monsters").splitlines() if l.startswith("diablo\t")][0]
-    cmd(f"debug warp {int(float(diablo[1]))} {int(float(diablo[2])) + 3}"); time.sleep(1)
+    cmd(f"debug warp {int(float(diablo[1]))} {int(float(diablo[2])) + 3}"); play_on(1)
     kill_until("Diablo dead", lambda: "Diablo is dead" in log_text())
     assert bits(0x1a) & 0x2001 == 0x2001, f"word 0x1a: {bits(0x1a):#x}"
     go(103)
@@ -887,7 +898,7 @@ def act4():
     until("the portal", lambda: "Tyrael opens the way" in log_text(), 5)
     portal = objects(73)                                    # Tyrael's last portal (OperateFn 73) to Harrogath
     assert portal, "no portal to Harrogath"
-    cmd(f"debug warp {portal[0][1]} {portal[0][2]}"); time.sleep(0.5)
+    cmd(f"debug warp {portal[0][1]} {portal[0][2]}"); play_on(0.5)
     cmd(f"debug operate {portal[0][0]}")
     until("in Harrogath", lambda: level() == 109, 30)
     assert bits(0x1c) & 0x2001 == 0x2001, f"word 0x1c: {bits(0x1c):#x}"
@@ -917,14 +928,14 @@ def act5():
     assert a5("s")[0] == 3, f"a5q1 out of town: {a5('s')}"
     width = int(float(cmd("debug level").split()[4]))
     for x in range(4, width, 8):
-        cmd(f"debug warp {x} 24"); time.sleep(0.2)
+        cmd(f"debug warp {x} 24"); play_on(0.2)
         shenk = [l.split("\t") for l in cmd("monsters").splitlines() if l.split("\t")[7:8] == ["superunique"]]
         if shenk: break
     assert shenk, "no Shenk on the Bloody Foothills"
-    cmd(f"debug warp {int(float(shenk[0][1]))} {int(float(shenk[0][2])) + 2}"); time.sleep(0.5)
+    cmd(f"debug warp {int(float(shenk[0][1]))} {int(float(shenk[0][2])) + 2}"); play_on(0.5)
     expired = game_deadline(30)
     while not expired() and "Shenk is dead" not in log_text():
-        cmd("debug kill"); time.sleep(0.5)
+        cmd("debug kill"); play_on(0.5)
     assert bits(0x23) & 0x2002 == 0x2002, f"word 0x23: {bits(0x23):#x}"
     go(109)
     talk_until("Larzuk", lambda: bits(0x23) & 0x20, "the siege not rewarded")
@@ -942,7 +953,7 @@ def act5():
     until("in the Frigid Highlands", lambda: level() == 111, 60)
     cages = [(39, 38), (23, 86), (39, 118)]             # object 473 (map seed 3: drlg-dump 3 111 units), its door 2 east
     for n, cage in enumerate(cages):
-        cmd(f"debug warp {cage[0]} {cage[1] + 2}"); time.sleep(1)
+        cmd(f"debug warp {cage[0]} {cage[1] + 2}"); play_on(1)
         until(f"cage {n} up", lambda: log_text().count("Rescue on Mount Arreat: cage") >= n + 1, 10)
         cmd("debug kill spare act5pow within 12")
         until(f"cage {n}'s portal", lambda: log_text().count("'s portal (") >= n + 1, 10)
@@ -962,12 +973,12 @@ def act5():
     def fana():
         found = [l.split("\t") for l in cmd("debug objects").splitlines() if l.split("\t")[3:4] == ["op67"]]
         assert found, f"no frozen Anya: {cmd('debug objects')!r}"
-        cmd(f"debug warp {found[0][1]} {float(found[0][2]) + 1}"); time.sleep(0.5)
-        cmd(f"debug operate {found[0][0]}"); time.sleep(0.5)
+        cmd(f"debug warp {found[0][1]} {float(found[0][2]) + 1}"); play_on(0.5)
+        cmd(f"debug operate {found[0][0]}"); play_on(0.5)
     talk_until("Malah", lambda: bits(0x25) & 4, "the prison not given")
     cmd("debug goto 114")
     until("on the Frozen River", lambda: level() == 114, 60)
-    cmd("debug warp 36 13"); time.sleep(0.5); cmd("debug kill within 15")
+    cmd("debug warp 36 13"); play_on(0.5); cmd("debug kill within 15")
     until("frozen Anya", lambda: "Prison of Ice: frozen Anya" in log_text(), 10)
     fana()
     assert a5("s")[2] == 4, f"a5q3 no potion: {a5('s')}"
@@ -991,11 +1002,11 @@ def act5():
     until("Anya's portal", lambda: "Anya opens the way" in log_text(), 5)
     cmd("debug goto 124")
     until("in the Halls of Vaught", lambda: level() == 124, 60)
-    cmd("debug warp 4 43"); time.sleep(1)
+    cmd("debug warp 4 43"); play_on(1)
     until("Nihlathak comes", lambda: "(superunique 60)" in log_text(), 10)
     expired = game_deadline(30)
     while not expired() and "Nihlathak is dead" not in log_text():
-        cmd("debug kill within 20"); time.sleep(0.5)
+        cmd("debug kill within 20"); play_on(0.5)
     assert bits(0x26) & 0x2002 == 0x2002, f"word 0x26: {bits(0x26):#x}"
     go(109)
     talk_until("Anya", lambda: bits(0x26) & 0x10, "the betrayal not rewarded")
@@ -1013,22 +1024,22 @@ def act5():
     talk_until("Qual-Kehk", lambda: bits(0x27) & 4, "the rite not given")
     cmd("debug goto 120")
     until("on the Arreat Summit", lambda: level() == 120, 60)
-    cmd("debug warp 10 17"); time.sleep(1); cmd("debug kill within 30")
+    cmd("debug warp 10 17"); play_on(1); cmd("debug kill within 30")
     altar = objects(65)
     assert altar, f"no altar: {cmd('debug objects')!r}"
-    cmd(f"debug warp {altar[0][1]} {float(altar[0][2]) + 1}"); time.sleep(0.5)
+    cmd(f"debug warp {altar[0][1]} {float(altar[0][2]) + 1}"); play_on(0.5)
     cmd(f"debug operate {altar[0][0]}")
     until("the Ancients", lambda: all(f"(superunique {n})" in log_text() for n in (43, 44, 45)), 10)
     expired = game_deadline(30)
     while not expired() and "the Ancients are dead" not in log_text():
-        cmd("debug kill within 30"); time.sleep(0.5)
+        cmd("debug kill within 30"); play_on(0.5)
     assert bits(0x27) & 0x2001 == 0x2001, f"word 0x27: {bits(0x27):#x} {a5('s')}"
     assert "Rite of Passage: +" in log_text(), "no experience"
     until("the statues back", lambda: log_text().count("Rite of Passage: statue ") == 3, 5)
     stairs = objects(66)
     assert stairs, "no stairs"
-    cmd(f"debug warp {stairs[0][1]} {float(stairs[0][2]) + 1}"); time.sleep(0.5)
-    cmd(f"debug operate {stairs[0][0]}"); time.sleep(2.5)  # they open over FrameCnt1 (50 frames), then lead down
+    cmd(f"debug warp {stairs[0][1]} {float(stairs[0][2]) + 1}"); play_on(0.5)
+    cmd(f"debug operate {stairs[0][0]}"); play_on(2.5)  # they open over FrameCnt1 (50 frames), then lead down
     cmd(f"debug operate {stairs[0][0]}")
     until("in the Worldstone Keep", lambda: level() == 128, 30)
     print("OK: Rite of Passage (a5q5)")
@@ -1039,11 +1050,11 @@ def act5():
     assert a5("s")[4] == 5 and bits(0x28) & 4, f"a5q6 open: {a5('s')} {bits(0x28):#x}"
     cmd("debug goto 131")
     until("on the Throne of Destruction", lambda: level() == 131, 60)
-    cmd("debug warp 18 12"); time.sleep(1)
+    cmd("debug warp 18 12"); play_on(1)
     expired = game_deadline(240)
     stepped_up = False
     while not expired() and "Baal goes into the Worldstone Chamber" not in log_text():
-        cmd("debug kill spare baalthrone within 60"); time.sleep(1)
+        cmd("debug kill spare baalthrone within 60"); play_on(1)
         # Off his throne he walks only with a foe within 35 subtiles (BaalToStairs' search type 1, 0x73d2b8).
         if not stepped_up and "Baal leaves his throne" in log_text():
             cmd("debug warp 18 6"); stepped_up = True
@@ -1051,20 +1062,20 @@ def act5():
     assert log_text().count("Eve of Destruction: wave") == 5, "five waves"
     portal = objects(70)
     assert portal, "no Chamber portal"
-    cmd(f"debug warp {portal[0][1]} {float(portal[0][2]) + 1}"); time.sleep(0.5)
+    cmd(f"debug warp {portal[0][1]} {float(portal[0][2]) + 1}"); play_on(0.5)
     cmd(f"debug operate {portal[0][0]}")
     until("in the Worldstone Chamber", lambda: level() == 132, 30)
-    cmd("debug warp 27 34"); time.sleep(1)
+    cmd("debug warp 27 34"); play_on(1)
     expired = game_deadline(30)
     while not expired() and "Baal is dead" not in log_text():
-        cmd("debug kill within 40"); time.sleep(0.5)
+        cmd("debug kill within 40"); play_on(0.5)
     assert bits(0x28) & 0x2001 == 0x2001, f"word 0x28: {bits(0x28):#x}"
     assert "gold for Baal's killer, 1 pile" in log_text(), "no gold for Baal's killer"
     until("Tyrael comes", lambda: "Tyrael comes" in log_text(), 40)
     talk_until("Tyrael", lambda: "Tyrael opens the way home" in log_text(), "no last portal")
     last = objects(72)
     assert last, "no last portal"
-    cmd(f"debug warp {last[0][1]} {float(last[0][2]) + 1}"); time.sleep(0.5)
+    cmd(f"debug warp {last[0][1]} {float(last[0][2]) + 1}"); play_on(0.5)
     cmd(f"debug operate {last[0][0]}")
     until("home", lambda: level() == 109, 30)
     assert bits(0x28) & 0x400, f"word 0x28: {bits(0x28):#x}"
