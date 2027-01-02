@@ -73,7 +73,8 @@ The index this function reads is written by `inv_tab_last_used` (`FUN_00487cc0`)
 the last tab of `DAT_00722160` whose slot is set (names.tsv). The three callers: `npc_menu_state3`
 (`FUN_004b2900`) runs it right after `inv_tab_last_used` (frontier-ring.md); `FUN_004b2940` is the function
 `npc_item_watch_a` tail-calls (frontier-ring.md); `FUN_004b53f0` is a store answer handler that also calls
-`inv_tab_last_used` (store.md, unnamed-frontier.md).
+`inv_tab_last_used` (store.md, unnamed-frontier.md). Both `FUN_004b2900` and `FUN_004b2940` are checked by
+`tools/emu/npc_menu_state3.py --mutation-check` (5 cases, 7 target mutations).
 
 The cursor coordinates come from `FUN_00468730` and `FUN_00468740`, one instruction each, returning
 `DAT_0x7a6ab0` and `DAT_0x7a6aac` (cursor-in-offset-rect.md). The page byte `DAT_007bcc04`, the grid

@@ -498,6 +498,30 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             if (bin_id < game_data->mon_bin.size()) return int(game_data->mon_bin[bin_id]);
             return game_data->mon_bin.empty() ? int(bin_id) : -1;
         };
+        const auto* type_info = actor->merc->type >= 0 && std::size_t(actor->merc->type) < game_data->monsters.types.size()
+                              ? &game_data->monsters.types[std::size_t(actor->merc->type)] : nullptr;
+        auto sub = [](float cells) { return int(std::floor(cells * 5)); };
+        auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
+        // FUN_00622c40(merc, target, extra): FUN_00641530's distance within MeleeRng + extra + 1 and no 0x804 wall on
+        // the line (at 0 or less always, a tentacle or its head within MeleeRng + 8). The think asks with 0.
+        const auto in_melee = [&](const Monster& target, int extra) {
+            if (!type_info) return false;
+            const int at_x = sub(unit.x), at_y = sub(unit.y), foe_x = sub(target.unit.x), foe_y = sub(target.unit.y);
+            const auto* target_type = target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size()
+                                    ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
+            const int target_size = target_type ? target_type->size : 0;
+            const int target_base = target_type ? target_type->base : -1;
+            const bool tentacle = target_base >= 0 && (target_base == bin_base(0x102) || target_base == bin_base(0x105));
+            const auto wall804 = [&](int wall_x, int wall_y) { return level->blocked(centre(wall_x), centre(wall_y), 0x804); };
+            return d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - at_x, foe_y - at_y, type_info->size, target_size),
+                                           type_info->melee_rng, tentacle, extra,
+                                           [&] { return d2d::rules::sight_blocked(at_x, at_y, type_info->size, foe_x, foe_y, target_size, wall804); });
+        };
+        // The blow lands in reach as a monster's does: FUN_0057ec10 and FUN_0057d4f0 ask FUN_00622c40 with `extra` 3 for
+        // an attacker of type 1 (0x57ec82, 0x57d577), on the plain blow's record (FUN_005a5490, from the action event
+        // FUN_005a7670) and in Attack's, Bash's, Stun's and Jab's dos (do 1 0x56f1da, do 2 0x56f44a, do 7 0x5db3f8).
+        // Out of it FUN_0057d4f0 drops the record and nothing lands (tools/emu/merc_hit_reach.py).
+        constexpr int kMonsterBlowExtra = 3;
         if (actor->merc_seq && actor->merc->mode != "NU" && actor->merc->mode != "WL" && actor->merc->mode != "RN") {   // an SQ skill: a hit at each event-1 frame
             const auto frame_ms = sequence_step_ms(unit.rate_pct);
             const int reached = std::min(int((now_ms - unit.mode_ms) / frame_ms), int(actor->merc_seq->size()) - 1);
@@ -507,7 +531,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 if (!valid_target()) continue;
                 auto& target = monsters[std::size_t(actor->merc_target)];
                 const auto* skill = actor->merc_skill >= 0 ? game_data->skills.get(actor->merc_skill) : nullptr;
-                if (mode_live(target) && std::hypot(target.unit.x - unit.x, target.unit.y - unit.y) <= kMeleeReach + 0.3f) {
+                if (mode_live(target) && in_melee(target, kMonsterBlowExtra)) {
                     const auto swing_with = skill ? skill_swing(*skill, std::max(actor->merc_skill_level, 1), merc_calc_env(), false) : d2d::rules::Swing{};
                     merc_strike(std::size_t(actor->merc_target), swing_with, now_ms);
                 }
@@ -554,7 +578,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                     seed_pierce(missile, true);                             // FUN_0059f940: the maker's, for every missile of a Pierce row
                     seed_made(missile);
                     missiles.push_back(std::move(missile));
-                } else if (mode_live(target) && distance <= kMeleeReach + 0.3f) {
+                } else if (mode_live(target) && in_melee(target, kMonsterBlowExtra)) {
                     // A melee skill (Bash, Stun; Jab only off its sequence) builds
                     // its hit as the player's do (skill_swing) at the merc's skill
                     // level. act2hire's Jab plays seq_act2guardjab above, a hit at
@@ -568,10 +592,6 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             set("NU");
             actor->merc->next_act = now_ms;
         }
-        const auto* type_info = actor->merc->type >= 0 && std::size_t(actor->merc->type) < game_data->monsters.types.size()
-                              ? &game_data->monsters.types[std::size_t(actor->merc->type)] : nullptr;
-        auto sub = [](float cells) { return int(std::floor(cells * 5)); };
-        auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
         const int size = actor->merc_npc->size_x > 0 ? actor->merc_npc->size_x : 1;
         // The attack think's two tests on a foe: its gap (merc_gap) and in melee (FUN_00622c40). FUN_005e5050 runs at
         // the foe while the gap is over 2 or it isn't in melee, so the run ends by the same two: a looser one (the
@@ -583,13 +603,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             const auto* target_type = target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size()
                                     ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
             const int target_size = target_type ? target_type->size : 0;
-            const int target_base = target_type ? target_type->base : -1;
-            const bool tentacle = target_base >= 0 && (target_base == bin_base(0x102) || target_base == bin_base(0x105));
-            const auto wall804 = [&](int wall_x, int wall_y) { return level->blocked(centre(wall_x), centre(wall_y), 0x804); };
-            const bool melee = type_info && d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - at_x, foe_y - at_y, type_info->size, target_size),
-                                                                    type_info->melee_rng, tentacle, 0,
-                                                                    [&] { return d2d::rules::sight_blocked(at_x, at_y, type_info->size, foe_x, foe_y, target_size, wall804); });
-            return FoeReach{ .gap = d2d::rules::merc_gap(at_x, at_y, size, foe_x, foe_y), .range = d2d::rules::unit_range(foe_x - at_x, foe_y - at_y, type_info->size, target_size), .melee = melee };
+            return FoeReach{ .gap = d2d::rules::merc_gap(at_x, at_y, size, foe_x, foe_y), .range = d2d::rules::unit_range(foe_x - at_x, foe_y - at_y, type_info->size, target_size), .melee = in_melee(target, 0) };
         };
         if ((actor->merc->mode == "WL" || actor->merc->mode == "RN") && actor->merc_chase) {       // at a foe: in reach (or it's gone), think again
             bool done = !valid_target() || !mode_live(monsters[std::size_t(actor->merc_target)]);

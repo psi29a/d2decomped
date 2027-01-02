@@ -173,11 +173,14 @@ menu sounds, frontier-ring.md):
   `menu_music` in d2d.cfg; `tools/emu/menu_music_key.py`,
   tests/test_menu_music.cpp.
 
-**`FUN_00515c60`** (ECX = a sample, EDX = a target, stack = a time) asserts
+**`FUN_00515c60`** (ECX = a sample, EDX = a target, stack = a time, `RET 4`) asserts
 the sample (line 0x39e). Once sound is up (`FUN_00513b50`), under the lock
 `0x88174c` it sets +0x4c = 1, +0x50 = the current volume (+0x38), +0x54 =
 the target, +0x58 = `GetTickCount()` and +0x5c = that + the time: a volume
-ramp from now to now + time.
+ramp from now to now + time. Verified by
+`cd tools/emu && uv run python sample_volume_ramp.py --exe <game.exe> --mutation-check`
+(5 cases covering sound-off, fade-out, fade-in, zero duration, and 32-bit
+tick wraparound, catching all 8 bytecode mutations).
 
 ### Mouse buttons (`FUN_004fa860`)
 

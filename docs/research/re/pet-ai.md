@@ -508,8 +508,8 @@ finishers take their bonus and release them; the AIs see a charge-up's
 aurastate on it with its count. A Shadow moves as an Assassin: its state
 `shadowwarrior` (States gfxtype 2, gfxclass 6) makes `FUN_00645270` read
 it as player class 6, so CharStats Walk / RunVelocity (its MonStats
-Velocity is 0). A pet's walk at its foe ends in melee as its think tests
-it (`FUN_00622c40`: MeleeRng + 1).
+Velocity is 0). A pet's walk at its foe ends at it (`FUN_006503f0` at
+stop 0: "Where a pet's walk at its foe ends").
 Its self states (Burst of Speed, Fade, Venom, Cloak of Shadows, Blade
 Shield: `Pet::buffs`, auralen frames) give it their aurastats (speed,
 resists, Venom's poison on its blows; Cloak blinds the monsters round it)
@@ -532,6 +532,115 @@ hit and block checks do not run in this helper. d2d passes `Monster::seed`
 only for this roll (`Fight::pets_turn` and `Fight::pet_think_turn`); its hit
 and block rolls remain on `Fight::rng`. `tools/emu/pet_damage_seed.py` runs
 the helper natively and checks the same split.
+
+### Where a pet's blow lands
+
+A pet is a monster (unit type 1), so its blow lands as any monster's:
+`FUN_0057ec10` and `FUN_0057d4f0` ask `FUN_00622c40(pet, foe, 3)` (the
+`extra` is 3 for an attacker of type 1, 1 for a player: 0x57ec82,
+0x57d577). Nothing there looks at the owner. Each melee pet's swing is
+`FUN_005ddf90(4, foe)`: NecroPet 0x5e4a5b, the Spirit Wolf 0x5ed1d3,
+Fenris 0x5ed677, the Grizzly 0x5ed93d, the Raven 0x5ecdda. The Shadows'
+thinks (`FUN_005eafa0`, `FUN_005eb970`) don't call it: a Shadow Warrior
+swings through skill 0 (Attack, do 1 `FUN_0056f070`: `FUN_0057d4f0` at
+0x56f1da, the same extra), after `FUN_00647280(unit, 0, 1)` adds it. Its request
+(`FUN_005a7e60`) clears the unit's current skill (`FUN_00620210(unit,
+0)`), and no melee pet has a MissA1, so the action event `FUN_005a7670`
+runs `FUN_005a5490` (the record, `FUN_0057ec10`) and then `FUN_0057d4f0`
+(0x5a7792). The Grizzly's Maul (BearSmite: start 32, do 2
+`FUN_0056f1f0`) runs `FUN_0057d4f0` at 0x56f44a on its start's record.
+Out of reach, `FUN_0057d4f0` drops the record (0x57d670) and nothing
+lands. In reach means the unit distance `FUN_00641530` is within
+the pet's MeleeRng + 4 (`FUN_00622870`) and no wall of mask 0x804 cuts
+the line. Run on game.exe's own tables, `FUN_00622870` and
+`FUN_00620510` give MonStats2's MeleeRng and SizeX for the twelve melee
+pets named here: SizeX 2, the Raven's 0, and a player 2. MeleeRng is 0 for the
+golems, skeletons, the Valkyrie, the Raven and the Shadows, 1 for the
+Spirit Wolf and Fenris, and 2 for the Grizzly.
+
+In d2d `blow_reaches` (`components/game/fight/pets.cpp`) is that test, for
+`Fight::pets_turn`'s swing, `Fight::pet_cast`'s blow (the Maul) and
+`Fight::pet_attack_player`. `tools/emu/pet_hit_reach.py` runs
+`FUN_005a5490` and `FUN_0057d4f0`, and `test_pet_hit_reach` runs d2d's
+side. Not covered: the Shadows' skill blows (`Fight::shadow_cast`, each
+its own do) and a revived monster's blow (`monster_update`).
+
+### When a pet's think calls its foe in melee
+
+A pet's think reads "in melee" from `FUN_00622c40(pet, foe, 0)`, with
+`extra` 0. The search `FUN_005dd7f0` hands out that test at 0x5ddc0f,
+with edi the searcher and esi its foe. The pet is the searcher in two
+calls. The pre-think `FUN_005b1650` case 2 (MonAI kind 2: the Raven, the
+Shadows, Vines, the Cycle of Life) calls it at 0x5b16b9 and keeps the flag
+in AI control +0x18; the Raven reads it there (0x5ecd4e) to choose a swing
+(0x5ecdda) or a walk. The kind-0 thinks call `FUN_005dde50`, which passes
+ecx / edx on to it: NecroPet 0x5e495d, the Spirit Wolf 0x5ed00d, Fenris
+0x5ed3cd, the Grizzly 0x5ed89d. Those thinks' own `FUN_005dd7f0` calls
+search round the owner (`FUN_0058f0d0`) and their melee outs aren't read.
+`FUN_005ddc30`, the second-foe search, does the same at 0x5ddcda (the Vines
+call it at 0x5ec78e with the pet). Fenris (0x5ed5ef), the Cycle of Life
+(0x5eca22) and the Shadow Master (0x5ec594, 0x5ec5d0) ask it themselves,
+also with extra 0; the pet is in esi from 0x5ed2b0 / 0x5ec8d1 on.
+
+In melee means `FUN_00641530`'s distance, from the pet's own SizeX, is
+within MeleeRng + 1 and no wall of mask 0x804 cuts the line. At 0 or less
+it is always in melee. A tentacle or its head (BaseId 0x102 / 0x105) is in
+melee under MeleeRng + 8, and no line is asked. So a foe behind a wall is
+not in melee: the think walks at it. NecroPet also drops a foe it has no
+clear line to (`FUN_005dc640`, 0x5e4997) before it reads the flag.
+`FUN_005dc640` passes when any of three lines is clear, so a foe can be
+kept while the straight line to it is cut.
+
+In d2d `think_melee` (`components/game/fight/pets.cpp`, with
+`blow_reaches` on `pet_reaches`) gives `necropet_turn`'s foe and
+`pet_think_turn`'s foe, driver, second foe, the flag for each unit, and
+the Shadow Master's units. `tools/emu/pet_think_melee.py` runs
+`FUN_00622c40` (and `FUN_005dc640` with `--necro`). `test_pet_think_melee`
+runs the Raven's and NecroPet's thinks in `Fight::pets_turn`.
+
+### Where a pet's walk at its foe ends
+
+Not where its think would call the foe in melee. A pet think's walk at a
+unit goes through `FUN_005deb60` with 1 as its fifth word (its walks to a
+point, `FUN_005de200` and `FUN_005defe0`, pass it no unit):
+
+- `FUN_005dec80` (mode 2): the Raven 0x5ece0f, the Cycle of Life 0x5ecb42;
+- `FUN_005ded20` (mode 0xf): the Spirit Wolf 0x5ed219, Fenris 0x5ed639 /
+  0x5ed6b8, the ShadowWarrior 0x5eb369, the ShadowMaster 0x5ebea3;
+- `FUN_005ded40` (mode 2): NecroPet 0x5e4a90;
+- `FUN_005ded00` (mode 0xf): the ShadowMaster 0x5ebbf6.
+
+`FUN_005deb60` hands that word to `FUN_00649070(path, 1)` (0x5deb98),
+which sets the path's stop distance +0x93 to 1 - 1 = 0 (0x649087). The
+Grizzly's `FUN_005deca0` (0x5ed996) makes the same call itself (0x5decb2).
+`FUN_005a7c20` makes the unit the path's target (`FUN_00648b90`,
+0x5a7ce4).
+
+The walk queues no think of its own. The driver `FUN_005b1740` queues
+none. The Raven's walk branch (0x5ece0a..0x5ece1a) and the Spirit Wolf's
+(0x5ed1f7..0x5ed224) queue none. Fenris's 0x5ed639 writes AI state and
+returns, queuing none. The other walk calls return straight after, all
+but the ShadowMaster's 0x5ebbf6, which wasn't read further. A walk's flag
+bits don't act on a walk that starts: `FUN_005deb60` jumps past them when
+`FUN_005a7c20` succeeds (0x5debcc..0x5debd0). So NecroPet's flags 7 (bit 4:
+`FUN_00540e60(game, unit, 2, 0)` at 0x5debe3, which drops a queued think)
+act only on a walk that fails to start. This doesn't rule out a think
+queued before the walk set off; that isn't traced, and d2d's pet walk
+has none.
+
+So the walk goes on until the frame's chase check `FUN_006503f0` (from
+`FUN_00650840`, monster-ai.md "Each frame") stops it:
+`FUN_00641530(target, pet) <= 0` (0x650452..0x650460). It also ends at its
+path's end or a blocked step, and the think comes at that end. At 0 or less
+`FUN_00622c40` is always in melee, so the think then reads its foe in melee.
+
+d2d: `Fight::pet_walking` leaves the end to `walk_on`'s
+`rules::chase_check` at stop 0. It stops a chase early only when its foe is
+gone. Before, it also stopped one where `think_melee` held: a Spirit Wolf
+(MeleeRng 1) up to 2 off, a pet at a Tentacle Head up to MeleeRng + 7 off.
+`tools/emu/pet_walk_end.py` runs `FUN_00649070` and `FUN_006503f0` on a
+pet's path. `test_pet_walk_end` runs the Raven's and NecroPet's walks in
+`Fight::pets_turn`.
 
 ## A summon's stats (FUN_005c4470)
 

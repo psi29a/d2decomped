@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links:
 // test-includes: apps/d2d
+// test-sources: apps/d2d/input/touch/flick.cpp apps/d2d/input/touch/input.cpp apps/d2d/input/touch/layout.cpp
 // Actual touch adapter: independent fingers, latched page/skill, safe cancellation.
 #include "input/touch/feedback.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
 #include "skills/pad.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <utility>
@@ -21,126 +24,91 @@
 int main() try {
     using namespace d2d::client::touch;
     Input input;
-    const auto initial = layout_boxes();
+    const auto field = layout_boxes();
+    const float stick_x = field.move_visual.centre_x(), stick_y = field.move_visual.centre_y();
+    const float skill_x = field.skill(0).centre_x(), skill_y = field.skill(0).centre_y();
+    const float attack_x = field[kAttackButton].centre_x(), attack_y = field[kAttackButton].centre_y();
+    const float page_x = field[kPage].centre_x(), page_y = field[kPage].centre_y();
     const Target fire{ 54, 7, 5, 6, false, true };
-    input.event(1, Phase::Down, 126, 462);
-    input.event(1, Phase::Move, 191, 462);
+    // The knob is with the thumb from the first; the hero sets off a little further out and goes on till it's nearly back.
+    input.event(1, Phase::Down, stick_x, stick_y);
+    input.event(1, Phase::Move, stick_x + kStickStart - 1, stick_y);
+    assert(input.move_x == 0 && input.knob_x > 0);
+    input.event(1, Phase::Move, stick_x + kStickStart + 1, stick_y);
+    assert(input.move_x == input.knob_x && input.move_x > 0 && input.tilt < .55f);
+    input.event(1, Phase::Move, stick_x + kStickStop + 1, stick_y);
+    assert(input.move_x > 0);
+    input.event(1, Phase::Move, stick_x + kStickStop - 1, stick_y);
+    assert(input.move_x == 0);
+    input.event(1, Phase::Move, stick_x + kStickRuns, stick_y);
+    assert(input.tilt == 1);
+    // A thumb gone far takes the stick along: back by its radius and a little is the other way already.
+    input.event(1, Phase::Move, stick_x + 200, stick_y);
+    assert(std::abs(input.stick_x - (stick_x + 200 - kStickOuter)) < .01f && input.stick_y == stick_y && input.move_x == 1);
+    input.event(1, Phase::Move, stick_x + 200 - kStickOuter - 20, stick_y);
+    assert(input.move_x < 0);
+    input.event(1, Phase::Up, stick_x, stick_y);
+    input.event(1, Phase::Down, stick_x, stick_y);
+    input.event(1, Phase::Move, stick_x + 65, stick_y);
     assert(input.move_x == 1 && input.move_y == 0);
-    input.event(2, Phase::Down, 598, 530, fire);
-    input.event(2, Phase::Move, 630, 500);
+    input.event(2, Phase::Down, skill_x, skill_y, fire);
+    input.event(2, Phase::Move, skill_x + 32, skill_y - 30);
     assert(input.aiming && input.dragged && input.casts.empty());
-    input.event(3, Phase::Down, initial.page.x + 20, initial.page.y + 20);
-    assert(input.alternate && input.move_x == 1 && input.preview.skill == 54);
-    input.event(2, Phase::Cancel, 610, 450);
+    input.event(3, Phase::Down, page_x, page_y);
+    input.event(3, Phase::Up, page_x, page_y);
+    assert(input.alternate && input.move_x == 1 && input.preview.skill == 54);   // the skill in hand stays it
+    input.event(2, Phase::Cancel, skill_x, skill_y - 80);
     assert(!input.aiming && input.casts.empty() && input.move_x == 1);
-    input.event(2, Phase::Down, 598, 530, fire);
+    input.event(2, Phase::Down, skill_x, skill_y, fire);
     input.event(2, Phase::Up, 380, 170);
-    assert(input.casts.size() == 1 && input.casts[0].skill == 54); // old cancel strip still casts
+    assert(input.casts.size() == 1 && input.casts[0].skill == 54); // however far the drag
     input.frame();
-    input.event(2, Phase::Down, 598, 530, fire);
-    input.event(2, Phase::Up, -1, 170);
-    assert(input.casts.empty()); // lift off the 800x600 band
-    assert(input.feedback.sample(0, 0).kind == FeedbackKind::Cancelled);
-    input.event(2, Phase::Down, 598, 530, fire);
-    input.event(2, Phase::Up, 380, 600);
-    assert(input.casts.empty());
-    input.event(2, Phase::Down, 598, 530, fire);
-    input.event(1, Phase::Up, 191, 462);
+    for (const auto& [off_x, off_y] : { std::pair{ -1.f, 170.f }, std::pair{ 380.f, 600.f } }) {
+        input.event(2, Phase::Down, skill_x, skill_y, fire);
+        input.event(2, Phase::Up, off_x, off_y);
+        assert(input.casts.empty()); // lifted off the screen
+        assert(input.feedback.sample(0, 0).kind == FeedbackKind::Cancelled);
+    }
+    input.event(2, Phase::Down, skill_x, skill_y, fire);
+    input.event(1, Phase::Up, stick_x + 65, stick_y);
     assert(input.aiming && input.casts.empty() && input.move_x == 0);
-    input.event(2, Phase::Up, 598, 530);
+    input.event(2, Phase::Up, skill_x, skill_y);
     assert(input.casts.size() == 1 && input.casts[0].skill == 54 && input.casts[0].unit == 7);
     input.frame();
-    input.event(1, Phase::Down, 126, 462);
-    input.event(1, Phase::Move, 171, 462);
+    input.event(1, Phase::Down, stick_x, stick_y);
+    input.event(1, Phase::Move, stick_x + 45, stick_y);
     assert(input.move_held());
     input.release_finger(1);
     assert(!input.move_held() && input.move_x == 0 && input.move_y == 0);
-    input.event(1, Phase::Down, 126, 462);
-    input.event(1, Phase::Move, 171, 462);
-    input.event(2, Phase::Down, 598, 530, fire, true);
+    input.event(1, Phase::Down, stick_x, stick_y);
+    input.event(1, Phase::Move, stick_x + 45, stick_y);
+    input.event(2, Phase::Down, skill_x, skill_y, fire, true);
     assert(input.casts.empty()); // even self casts are cancellable until lift
-    input.event(2, Phase::Cancel, 598, 530);
+    input.event(2, Phase::Cancel, skill_x, skill_y);
     assert(input.casts.empty() && input.move_x > 0);
-    input.event(2, Phase::Down, 598, 530, fire);
+    input.event(2, Phase::Down, skill_x, skill_y, fire);
     input.clear(); // a panel/focus change invalidates all pending gestures
-    input.event(2, Phase::Up, 598, 530);
+    input.event(2, Phase::Up, skill_x, skill_y);
     assert(input.casts.empty() && input.move_x == 0 && !input.aiming);
-    input.event(3, Phase::Down, 736, 536);
-    assert(input.attack_press && input.attack_down);
-    input.frame();
-    assert(!input.attack_press && input.attack_down);
-    input.event(3, Phase::Up, 736, 536);
-    assert(!input.attack_down);
-    // Single-pointer adapters have a separate valid owner, not the no-finger sentinel.
+    // The mouse stands in for a finger as -2, not as the no-finger sentinel.
+    for (const std::int64_t finger : { std::int64_t(3), std::int64_t(-2) }) {
+        input.clear();
+        input.event(finger, Phase::Down, attack_x, attack_y);
+        assert(input.attack_press && input.attack_down);
+        input.frame();
+        assert(!input.attack_press && input.attack_down);
+        input.event(finger, Phase::Up, attack_x, attack_y);
+        assert(!input.attack_down);
+    }
     input.clear();
-    input.event(-2, Phase::Down, 736, 536);
-    assert(input.attack_down);
-    input.event(-2, Phase::Up, 736, 536);
-    assert(!input.attack_down);
-    input.clear();
-    input.event(-2, Phase::Down, 126, 462);
-    input.event(-2, Phase::Move, 191, 462);
-    assert(input.move_held() && input.move_x == 1);
-    assert(!chrome_hit(400, 300));
-    assert(!chrome_hit(200, 200));
-    assert(chrome_hit(initial.interact.x + 20, initial.interact.y + 20, true)); // kInteract only blocks field taps when visible
-    // layout_boxes positions depend on safe_inset and kUiScale only, not on pad_field().
-    safe_inset = {};
-    const auto field = layout_boxes();
-    assert(std::abs(field.skills_bar.y - field.menu.y) < 1.f);
-    assert(field.skills_bar.x >= field.menu.x + field.menu.width + ui_scale(kChipGap) - 1.f);
-    assert(std::abs(field.quest.y - field.bind.y) < 1.f);
-    assert(field.quest.y >= field.menu.y + field.menu.height + ui_scale(kChipGap) - 1.f);
-    assert(std::abs(field.bind.x - field.skills_bar.x) < 1.f);
-    assert(field.menu.y < 12.f);
-    assert(field.move.contains(field.move_visual.x + field.move_visual.width * .5f, field.move_visual.y + field.move_visual.height * .5f));
-    assert(field.menu.x < 20.f && field.done.x + field.done.width > 740.f);
-    assert(field.attack.x + field.attack.width > 790.f && field.attack.y + field.attack.height > 590.f);
-    assert(bind_slot_at(field, field.skills[0].x + 2.f, field.skills[0].y + 2.f) == 0);
-    assert(bind_slot_at(field, field.skills[3].x + 2.f, field.skills[3].y + 2.f) == 3);
-    assert(bind_slot_at(field, field.attack.x + 8.f, field.attack.y + 8.f) == kAttackBind);
+    assert(!chrome_hit(400, 300) && chrome_hit(skill_x, skill_y) && chrome_hit(stick_x, stick_y));
+    layout_state.interact = true;
+    const auto near_something = layout_boxes();
+    assert(chrome_hit(near_something[kInteract].centre_x(), near_something[kInteract].centre_y()));   // Get is a control only while it's there
+    layout_state.interact = false;
+    for (int slot = 0; slot < kArcSkills; ++slot) assert(bind_slot_at(field, field.skill(slot).centre_x(), field.skill(slot).centre_y()) == slot);
+    assert(bind_slot_at(field, attack_x, attack_y) == kAttackBind);
     assert(bind_slot_at(field, 400.f, 300.f) == -1);
-    const auto centre = [](Box box) { return std::pair{ box.x + box.width * .5f, box.y + box.height * .5f }; };
-    const auto gap = [&](Box left, Box right) {
-        const auto [left_x, left_y] = centre(left);
-        const auto [right_x, right_y] = centre(right);
-        return std::hypot(left_x - right_x, left_y - right_y) - left.width * .5f - right.width * .5f;
-    };
-    assert(gap(field.attack, field.page) >= 8.f);
-    float skill_top = field.skills[0].y;
-    for (const auto& skill : field.skills) {
-        skill_top = std::min(skill_top, skill.y);
-        assert(gap(field.attack, skill) >= 8.f);
-        assert(gap(field.page, skill) >= 8.f);
-        for (const auto& belt : field.belts) assert(gap(skill, belt) >= 8.f);
-    }
-    for (int i = 0; i < 4; ++i)
-        for (int j = i + 1; j < 4; ++j) assert(gap(field.skills[std::size_t(i)], field.skills[std::size_t(j)]) >= 8.f);
-    for (const auto& belt : field.belts) {
-        assert(belt.x >= 0.f && belt.y >= 0.f);
-        assert(belt.x + belt.width <= 800.f && belt.y + belt.height <= 600.f);
-        assert(belt.y + 1.f >= field.map.y + field.map.height);
-        assert(belt.x + belt.width > 400.f);
-    }
-    (void)skill_top;
-    assert(std::abs(field.belts[0].x - field.belts[2].x) < 1.f);
-    assert(std::abs(field.belts[1].x - field.belts[3].x) < 1.f);
-    assert(field.belts[1].x >= field.belts[0].x + field.belts[0].width - 1.f);
-    assert(std::abs(field.belts[0].y - field.belts[1].y) < 1.f);
-    const float chip_h = ui_scale(kChipSize);
-    const float gap_bars = bar_gap();
-    assert(gap_bars >= 0.25f * chip_h && gap_bars <= 0.5f * chip_h);
-    assert(field.quest_track.y + 1.f >= field.bind.y + field.bind.height + gap_bars + kBarBlockH);
-    assert(std::abs(field.belts[1].x - (field.belt_more.x - ui_scale(kBeltSize) - ui_scale(kBeltGap))) < 1.f);
-    const auto overlap = [](Box left, Box right) {
-        return left.x < right.x + right.width && right.x < left.x + left.width && left.y < right.y + right.height && right.y < left.y + left.height;
-    };
-    assert(!overlap(field.map, field.belts[1]));
-    assert(!overlap(field.map, field.belts[3]));
-    assert(chip_hit(field.menu.x + 2.f, field.menu.y + 2.f));
-    assert(chip_hit(field.bind.x + 2.f, field.bind.y + 2.f));
-    assert(!chip_hit(field.move.x + 8.f, field.move.y + 8.f));
-    assert(!chrome_hit(400, 80, false, false));
     assert(touch_interface_visible(true, LastDevice::Touch));
     assert(!touch_interface_visible(true, LastDevice::Gamepad));
     assert(touch_hud_visible(true, LastDevice::Touch, false));
@@ -179,34 +147,10 @@ int main() try {
     assert(identify.open && identify.identifying_target && !identify.show_use);
     assert(identify.hit(identify.confirm.x + 1.f, identify.confirm.y + 1.f) == ItemAction::Confirm);
     assert(identify.hit(identify.use.x + 1.f, identify.use.y + 1.f) == ItemAction::None);
-    input.clear();
-    input.belt_expanded = true;
-    input.event(4, Phase::Down, field.belts[0].x + 2.f, field.belts[0].y + 2.f, {}, false, false, 1000);
-    assert(input.belt < 0 && !input.belt_quick && input.belt_armed == 0);
-    input.event(4, Phase::Up, field.belts[0].x + 2.f, field.belts[0].y + 2.f, {}, false, false, 1010);
-    input.event(5, Phase::Down, field.belts[0].x + 2.f, field.belts[0].y + 2.f, {}, false, false, 1200);
-    assert(input.belt == 0 && input.belt_quick);
-    input.frame();
-    input.event(6, Phase::Down, field.belts[1].x + 2.f, field.belts[1].y + 2.f, {}, false, false, 2000);
-    assert(input.belt < 0 && !input.belt_quick && input.belt_armed == 1);
-    input.clear();
-    input.event(9, Phase::Down, field.done.x + 2.f, field.done.y + 2.f);
-    assert(input.done);
-    input.frame();
-    input.alternate = false;
-    input.event(8, Phase::Down, field.page.x + 2.f, field.page.y + 2.f);
-    assert(input.alternate);
     assert(deliberate_double_tap(10.f, 10.f, 12.f, 11.f, 1000, 1250));
     assert(!deliberate_double_tap(10.f, 10.f, 12.f, 11.f, 1000, 1000 + kMoveDoubleTapMs + 1));
     assert(!deliberate_double_tap(10.f, 10.f, 10.f + kMoveTapSlop + 4.f, 10.f, 1000, 1200));
-    assert(tree_learn_confirm().contains(20.f, 500.f) && tree_learn_cancel().contains(140.f, 500.f));
-    assert(!tree_learn_confirm().contains(140.f, 500.f));
-    assert(tree_preview_chrome_hit(20.f, 500.f, true, false));
-    assert(tree_preview_chrome_hit(140.f, 500.f, true, false));
-    assert(tree_preview_chrome_hit(20.f, 560.f, false, true));
-    assert(!tree_preview_chrome_hit(400.f, 300.f, true, true));
     input.clear();
-    const float stick_x = field.move.x + 40.f, stick_y = field.move.y + 40.f;
     input.event(1, Phase::Down, stick_x, stick_y, {}, false, false, 3000);
     input.event(1, Phase::Up, stick_x, stick_y, {}, false, false, 3050);
     assert(!input.run_toggle);
@@ -230,18 +174,36 @@ int main() try {
     input.event(1, Phase::Down, stick_x, stick_y, {}, false, false, 5050 + kMoveDoubleTapMs + 40);
     assert(!input.run_toggle);
     input.clear();
-    input.event(7, Phase::Down, field.attack.x + 8.f, field.attack.y + 8.f, {}, false, true);
+    // A tap in the stick's area but off its resting place is the world's; on it, or dragged, or held, it isn't.
+    const float open_x = field.move.x + field.move.width - 20.f, open_y = field.move.y + 20.f;
+    const auto press = [&](float x, float y, float drag, std::uint32_t held_ms) {
+        input.clear();
+        input.event(1, Phase::Down, x, y, {}, false, false, 7000);
+        assert(input.stick_x == x && input.stick_y == y);
+        if (drag > 0) input.event(1, Phase::Move, x - drag, y, {}, false, false, 7010);
+        input.event(1, Phase::Up, x, y, {}, false, false, 7000 + held_ms);
+        return input.field_tap;
+    };
+    assert(press(open_x, open_y, 0.f, 80) && input.field_tap_x == open_x && input.field_tap_y == open_y);
+    input.frame();
+    assert(!input.field_tap);
+    assert(!press(open_x, open_y, 60.f, 80) && !press(open_x, open_y, 0.f, 900) && !press(stick_x, stick_y, 0.f, 80));
+    input.clear();
+    input.event(1, Phase::Down, open_x, open_y, {}, false, false, 9000);
+    input.event(1, Phase::Up, open_x, open_y, {}, false, false, 9050);
+    input.event(1, Phase::Down, open_x, open_y, {}, false, false, 9200);
+    assert(!input.run_toggle);   // two quick taps on a foe are two attacks
+    input.clear();
+    input.event(7, Phase::Down, attack_x, attack_y, {}, false, true);
     assert(input.destination == kAttackBind);
     input.frame();
     const Target attack_fire{ 54, 7, 5, 6, false, true };
-    input.event(7, Phase::Down, field.attack.x + 8.f, field.attack.y + 8.f, attack_fire);
+    input.event(7, Phase::Down, attack_x, attack_y, attack_fire);
     assert(input.attack_down && input.aiming && !input.dragged);
-    input.event(7, Phase::Move, field.attack.x - 40.f, field.attack.y - 40.f, attack_fire);
+    input.event(7, Phase::Move, attack_x - 90.f, attack_y - 90.f, attack_fire);
     assert(input.aiming && input.dragged);
-    input.event(7, Phase::Up, field.attack.x - 40.f, field.attack.y - 40.f, attack_fire);
+    input.event(7, Phase::Up, attack_x - 90.f, attack_y - 90.f, attack_fire);
     assert(input.casts.size() == 1 && input.casts[0].skill == 54 && !input.attack_down);
-    assert(kBarBlockH >= 64.f);
-    assert(field.quest_track.y + 1.f >= field.bind.y + field.bind.height + gap_bars + kBarBlockH);
     assert(!swipe_aims(false, true, false));
     assert(swipe_aims(true, true, true));
     assert(swipe_aims(true, false, false));
@@ -261,50 +223,57 @@ int main() try {
         const auto none = bind_wheel_pick(40.f, 0.f, 0, 0, 0);
         assert(!none.hit);
     }
-    // Potion release must come from its owner and stay inside the original target.
-    PotionPress potion;
-    const float potion_x = field.healing.x + 20.f, potion_y = field.healing.y + 20.f;
-    assert(potion.event(1, Phase::Down, potion_x, potion_y, field) == PotionButton::None);
-    assert(potion.event(2, Phase::Up, potion_x, potion_y, field) == PotionButton::None && potion.owns(1));
-    assert(potion.event(1, Phase::Up, potion_x, potion_y, field) == PotionButton::Healing);
-    potion.event(1, Phase::Down, potion_x, potion_y, field);
-    potion.event(1, Phase::Move, 0.f, 0.f, field);
-    assert(potion.event(1, Phase::Up, potion_x, potion_y, field) == PotionButton::None);
-    potion.event(1, Phase::Down, potion_x, potion_y, field);
-    assert(potion.event(1, Phase::Cancel, potion_x, potion_y, field) == PotionButton::None && !potion.owns(1));
-    input.potion_press.event(1, Phase::Down, potion_x, potion_y, field);
-    input.belt_expanded = true;
+    // A globe's release must come from its owner, on the globe.
+    GlobePress globe;
+    const float life_x = field[kLife].centre_x(), life_y = field[kLife].centre_y();
+    assert(globe.event(1, Phase::Down, life_x, life_y, field, 1000).button == -1);
+    assert(globe.event(2, Phase::Up, life_x, life_y, field, 1050).button == -1 && globe.owns(1));
+    assert(globe.event(1, Phase::Up, life_x, life_y, field, 1100).button == kLife);
+    globe.event(1, Phase::Down, life_x, life_y, field, 2000);
+    globe.event(1, Phase::Move, 0.f, 0.f, field, 2050);
+    assert(globe.event(1, Phase::Up, life_x, life_y, field, 2100).button == -1);
+    globe.event(1, Phase::Down, life_x, life_y, field, 3000);
+    assert(globe.event(1, Phase::Cancel, life_x, life_y, field, 3050).button == -1 && !globe.owns(1));
+    // Held, it opens the belt's columns: one taken by letting go on it, none by letting go elsewhere.
+    const auto fan = belt_fan(field[kLife]);
+    for (const int column : { 0, 3, -1 }) {
+        globe.event(1, Phase::Down, life_x, life_y, field, 4000);
+        globe.update(4200);
+        assert(!globe.fan_open());
+        globe.update(4300);
+        assert(globe.fan_open());
+        const float to_x = column < 0 ? life_x : fan[std::size_t(column)].centre_x(), to_y = column < 0 ? life_y : fan[std::size_t(column)].centre_y();
+        globe.event(1, Phase::Move, to_x, to_y, field, 4400);
+        assert(globe.column() == column);
+        const auto tap = globe.event(1, Phase::Up, to_x, to_y, field, 4500);
+        assert(tap.column == column && tap.button == (column < 0 ? -1 : int(kLife)) && !globe.fan_open());
+    }
+    input.globe_press.event(1, Phase::Down, life_x, life_y, field, 5000);
     input.clear();
-    assert(!input.potion_press.owns(1) && !input.belt_expanded);
-    assert(!chrome_hit(field.belts[0].x + 2, field.belts[0].y + 2));
-    assert(chrome_hit(field.belts[0].x + 2, field.belts[0].y + 2, false, true, true));
-    input.event(2, Phase::Down, field.skills[0].x + 20, field.skills[0].y + 20, fire, false, false, 100);
+    assert(!input.globe_press.owns(1));
+    input.event(2, Phase::Down, skill_x, skill_y, fire, false, false, 100);
     assert(input.feedback.sample(0, 100).kind == FeedbackKind::Pressed);
     input.event(2, Phase::Cancel, 0, 0, {}, false, false, 150);
     assert(input.feedback.sample(0, 150).kind == FeedbackKind::Cancelled);
     input.clear();
     assert(!input.feedback.sample(0, 150).active);
-    input.event(2, Phase::Down, field.skills[0].x + 20, field.skills[0].y + 20, {}, false, false, 500);
-    input.event(2, Phase::Up, field.skills[0].x + 20, field.skills[0].y + 20, {}, false, false, 550);
+    input.event(2, Phase::Down, skill_x, skill_y, {}, false, false, 500);
+    input.event(2, Phase::Up, skill_x, skill_y, {}, false, false, 550);
     assert(input.casts.empty() && input.feedback.sample(0, 550).kind == FeedbackKind::Rejected);
     input.clear();
-    input.event(2, Phase::Down, field.skills[0].x + 20, field.skills[0].y + 20, fire, false, false, 800);
-    input.event(2, Phase::Up, field.skills[0].x + 20, field.skills[0].y + 20, {}, false, false, 850);
+    input.event(2, Phase::Down, skill_x, skill_y, fire, false, false, 800);
+    input.event(2, Phase::Up, skill_x, skill_y, {}, false, false, 850);
     assert(input.casts.size() == 1 && input.feedback.sample(0, 850).kind == FeedbackKind::Accepted);
     input.clear();
-    // Insets supported by the SDL mapping must keep all thumb targets separate.
-    for (float inset : { 0.f, 20.f, 48.f }) {
-        safe_inset = { inset, inset, inset, inset };
-        const auto safe = layout_boxes();
-        assert(!overlap(safe.move, safe.healing) && !overlap(safe.move, safe.mana));
-        for (const auto& skill : safe.skills) {
-            assert(!overlap(skill, safe.healing) && !overlap(skill, safe.mana));
-            assert(skill.x >= inset && skill.y >= inset);
-            assert(skill.x + skill.width <= 800.f - inset && skill.y + skill.height <= 600.f - inset);
-        }
-        assert(safe.belt_more.x + safe.belt_more.width <= 800.f - inset);
-    }
-    safe_inset = {};
+    // A page that opens lets go of the skill, not of the stick.
+    const auto& stick = field.move_visual;
+    input.event(1, Phase::Down, stick.centre_x(), stick.centre_y(), {}, false, false, 900);
+    input.event(1, Phase::Move, stick.centre_x() + 60.f, stick.centre_y(), {}, false, false, 910);
+    input.event(2, Phase::Down, skill_x, skill_y, fire, false, false, 920);
+    input.clear_buttons();
+    assert(input.moves(1) && input.move_x > 0.f && !input.owns_skill(2));
+    input.clear();
+    assert(!input.move_held() && input.move_x == 0.f);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_touch_input: %s\n", error.what());

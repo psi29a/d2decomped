@@ -1166,4 +1166,29 @@ auto ClientSession::net_quests(std::uint32_t frame_ms) -> void {
         net_game->npc_alerts.clear();
     }
 
+/** What's in the hand, into our offer of the trade that's on (C->S 0x18, buffer 2). */
+void ClientSession::trade_offer(int column, int row) {
+    if (!net_game || !hero.held) return;
+    const std::uint32_t held_id = net_cursor ? net_cursor : net_game->host_item(*hero.held);
+    if (!held_id) return;
+    net_game->send_items({ d2d::net::d2gs::c2s::cursor_to_grid(held_id, std::uint32_t(column), std::uint32_t(row), 2) });
+    auto offered = *hero.held;
+    offered.location = d2d::d2s::item_location::kStored;
+    offered.panel = 101;
+    offered.column = column;
+    offered.row = row;
+    offered.id = int(held_id);
+    net_game->trade.ours.push_back(std::move(offered));
+    hero.held.reset();
+    net_cursor = 0;
+}
+
+auto ClientSession::trade_partner() const -> std::string {
+    if (!net_game) return {};
+    const auto& trade = net_game->trade;
+    if (!trade.with_name.empty()) return trade.with_name;
+    const auto partner = net_game->units.find(trade.with);
+    return partner == net_game->units.end() || partner->second.name.empty() ? "Another player" : partner->second.name;
+}
+
 }  // namespace d2d::client

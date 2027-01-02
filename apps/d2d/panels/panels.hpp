@@ -475,6 +475,10 @@ inline int quest_slot_at(int mouse_x, int mouse_y) {
     }
     return -1;
 }
+// A done quest's animation, a step on when it's due; true as its sound starts.
+bool quest_done_step(QuestLog& quest_log, int quest, std::uint32_t now_ms);
+// What the log writes under a quest's name.
+[[nodiscard]] std::string quest_words(const Scene& scene, const QuestText& picked);
 // Returns true when a done animation starts (the caller plays
 // cursor_questdone, Sounds.txt 14).
 bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits,

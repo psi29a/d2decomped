@@ -1022,6 +1022,25 @@ void quest_log_notify(QuestLog& quest_log, int quest) {
     }
 }
 
+bool quest_done_step(QuestLog& quest_log, int quest, std::uint32_t now_ms) {
+    const auto quest_index = std::size_t(quest);
+    bool sound = false;
+    if (!quest_log.frame_ms[quest_index]) quest_log.frame_ms[quest_index] = now_ms;
+    if (now_ms - quest_log.frame_ms[quest_index] > 100) {
+        quest_log.frame_ms[quest_index] = now_ms;
+        sound = ++quest_log.frame[quest_index] == 1;
+    }
+    if (quest_log.frame[quest_index] > 24) { quest_log.frame[quest_index] = 24; quest_log.watch(quest); }
+    return sound;
+}
+
+std::string quest_words(const Scene& scene, const QuestText& picked) {
+    std::string text = string_id(scene, std::uint16_t(picked.string));
+    if (const auto format_at = text.find("%d"); picked.count >= 0 && format_at != std::string::npos) text.replace(format_at, 2, std::to_string(picked.count));   // a format line (FUN_005269d0)
+    else if (picked.count >= 0) text += std::to_string(picked.count);
+    return text;
+}
+
 bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits,
                     const QuestState& quest_state, std::uint32_t now_ms, bool expansion, int mouse_x, int mouse_y) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -1059,12 +1078,7 @@ bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& que
         const auto& icon = scene.quest_icons[std::size_t(entry.icon)];
         const auto quest_index = std::size_t(entry.quest);
         if (text.shown == 0 && !quest_log.seen[quest_index]) {   // the done animation
-            if (!quest_log.frame_ms[quest_index]) quest_log.frame_ms[quest_index] = now_ms;
-            if (now_ms - quest_log.frame_ms[quest_index] > 100) {
-                quest_log.frame_ms[quest_index] = now_ms;
-                if (++quest_log.frame[quest_index] == 1) sound = true;
-            }
-            if (quest_log.frame[quest_index] > 24) { quest_log.frame[quest_index] = 24; quest_log.watch(entry.quest); }
+            sound = quest_done_step(quest_log, entry.quest, now_ms) || sound;
             bottom(icon, std::uint32_t(quest_log.frame[quest_index]), slot.x, slot.y);
         } else if (text.shown <= 1) {
             if (held) bottom(scene.quest_done, std::uint32_t(entry.icon), slot.x, slot.y - 1);
@@ -1092,9 +1106,8 @@ bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& que
     if (quest_log.replaying()) {
         if (d2d::rules::speech_option(g_npc_speech).text) draw_quest_replay(framebuffer, scene, quest_log.replay, now_ms);
     } else if (picked.string) {
-        std::string text = string_id(scene, std::uint16_t(picked.string)), row;
-        if (const auto format_at = text.find("%d"); picked.count >= 0 && format_at != std::string::npos) text.replace(format_at, 2, std::to_string(picked.count));   // a format line (FUN_005269d0)
-        else if (picked.count >= 0) text += std::to_string(picked.count);
+        const std::string text = quest_words(scene, picked);
+        std::string row;
         int y = 270;
         std::size_t start = 0;
         while (start < text.size()) {

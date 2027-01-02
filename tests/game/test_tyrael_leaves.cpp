@@ -65,6 +65,7 @@ int main() try {
     populate_level(*data, world.fight.spawning, *lair);         // its rooms up: Tyrael made (as test_game's Tristram)
     const auto tyrael = std::ranges::find(lair->npcs, Tombs::kTyrael, &Npc::hc_idx);
     if (tyrael == lair->npcs.end()) { std::printf("SKIP: no Tyrael in the Lair once populated\n"); return D2D_TEST_SKIPPED; }
+    assert(tyrael->size_x == 2);                                    // MonStats2 row 251 SizeX: his size in FUN_006416d0
     world.level = lair;
     world.npc_states = npc_start(*lair);
     world.actor->player.x = tyrael->x + 4;                          // 20 subtiles off: out of his 12

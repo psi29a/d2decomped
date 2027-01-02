@@ -134,7 +134,13 @@ ECX. d2d calls the caller the plain attack (`components/rules/combat/skills.hpp:
   RET (`0x5d3b92`, `0x5d3ca1`) with ECX the unit and EDX the buffer.
 - `FUN_0063a7b0(unit, id)` — a state test, `RET 8`; combat.md reads it as the `meleeonly` set for
   id 0x26.
-- `FUN_0056c2d0` (`skill_target_flag`) and `FUN_005d5220` — frontier-ring.md and function-ids.md.
+- `FUN_0056c2d0` (`skill_target_flag`, 55 bytes, `ECX` game, `EDX` unit, one unused stack word,
+  `RET 4`): sets bit `0x40` on `unit + 0xc4` when `unit != NULL`, calls
+  `FUN_00553540(game, unit)` (`RET 8`), returns 0 when that answers null, otherwise calls
+  `FUN_0057d4f0(ECX=game, EDX=unit, target, 0)` (`RET 8`) and returns 1. Verified by
+  `cd tools/emu && uv run python skill_target_flag.py --exe /path/to/game.exe --mutation-check`
+  (5 cases covering null/non-null unit and null/non-null target, catching all 8 bytecode mutations).
+- `FUN_005d5220` — frontier-ring.md and function-ids.md.
 
 ## Callers
 

@@ -8,7 +8,6 @@
 #include "log.hpp"
 #include "world.hpp"
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <drlg.hpp>
@@ -16,6 +15,7 @@
 #include <iterator>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
+#include <monsters.hpp>
 #include <object_ids.hpp>
 #include <optional>
 #include <outdoor_data.hpp>
@@ -194,9 +194,16 @@ auto World::tyrael_frame() -> void {
             const auto& npc = level->npcs[i];
             if (npc.hc_idx != d2d::rules::SevenTombsQuest::kTyrael) continue;
             // Every player on the Lair: this turn's, and one ticked in an earlier turn that came here since (elsewhere).
+            // The sweep's FUN_006416d0(player, Tyrael) < 12 (0x59df41): their path subtiles, each axis less half of
+            // each one's size (FUN_00620510: a player 2, Tyrael his MonStats2 SizeX), rules::unit_range
+            // (tools/emu/tyrael_holds.py).
+            constexpr int kHold = 12, kPlayerSize = 2;
+            const int at_x = npc_states[i].x.subtile(), at_y = npc_states[i].y.subtile();
             const auto holds = [&](const Player& player) {
                 if (level_of(player) != level) return false;
-                return player.talking[0] == int(i) || (!tombs.tyrael_done && std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
+                return player.talking[0] == int(i)
+                    || (!tombs.tyrael_done
+                        && d2d::rules::unit_range(player.player.x.subtile() - at_x, player.player.y.subtile() - at_y, kPlayerSize, npc.size_x) < kHold);
             };
             const bool held = std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
                            || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); });

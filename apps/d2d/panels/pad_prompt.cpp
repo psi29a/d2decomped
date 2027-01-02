@@ -160,6 +160,10 @@ struct Shape { float cover = 0, light = 1; };
 }  // namespace
 
 bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action, int left, int top, int side, int light, bool named) {
+    return draw_action_icon(framebuffer, scene, action, left, top, side, light, named, {});
+}
+
+bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action, int left, int top, int side, int light, bool named, const IconCut& cut) {
     if (scene.generic_skill_icons.frames_per_direction() == 0) return false;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto& stone = scene.generic_skill_icons.frame(0, 0);
@@ -179,7 +183,7 @@ bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action,
     const auto* picture = art ? &art->frame(0, cel) : nullptr;
     const int width = int(stone.width), height = int(stone.height);
     if (width <= 0 || height <= 0 || (picture && (picture->width == 0 || picture->height == 0))) return false;
-    const float room = named ? 30.f : 36.f;             // the shape's, inside the stone's edge; a name takes the foot
+    const float room = named ? 30.f : cut.round && action == skillpad::kInteract ? 41.f : 36.f;   // the shape's, inside the stone's edge; a name takes the foot
     const float zoom = picture ? room / float(std::max(picture->width, picture->height)) : 1.f;
     // The picture's own pixel: a button's is its black figure, the others' whatever they cover.
     const auto dot = [&](int column, int row) -> Shape {
@@ -214,15 +218,21 @@ bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action,
     };
     constexpr Light kInk{ 236.f, 230.f, 214.f };        // the skill icons' figures
     const int fine = std::max(1, width / std::max(side, 1));
+    constexpr int kRaised = 5;
     const auto icon = [&] {
         Sketch sketch(0, 0, side, side);
-        for (int row = 0; row < side; ++row) for (int col = 0; col < side; ++col) {
+        for (int row = 0; row < side; ++row) for (int col = std::max(cut.from, 0); col < std::min(cut.to, side); ++col) {
+            if (cut.round && std::hypot(float(col) + .5f - float(side) * .5f, float(row) + .5f - float(side) * .5f) > float(side) * .5f) continue;
             Light sum{};
             for (int part_y = 0; part_y < fine; ++part_y)
                 for (int part_x = 0; part_x < fine; ++part_x) {
                     const int x = std::min((col * fine + part_x) * width / (side * fine), width - 1), y = std::min((row * fine + part_y) * height / (side * fine), height - 1);
-                    const Light ground = icon_stone(stone, pal, x, y);
-                    const Shape figure = shape(float(x) + 0.5f, float(y) + 0.5f), shadow = shape(float(x) - 1.5f, float(y) - 1.5f);
+                    // A round button's stone goes to its rim: the square icon's raised edge is left out.
+                    const Light ground = cut.round ? icon_stone(stone, pal, kRaised + x * (width - 2 * kRaised) / width, kRaised + y * (height - 2 * kRaised) / height) : icon_stone(stone, pal, x, y);
+                    // Larger than the stone, a thumb's figure keeps its own round edge.
+                    const bool grown = cut.thumb && side > width;
+                    const float at_x = grown ? (float(col) + .5f) * float(width) / float(side) : float(x) + 0.5f, at_y = grown ? (float(row) + .5f) * float(height) / float(side) : float(y) + 0.5f;
+                    const Shape figure = shape(at_x, at_y), shadow = shape(at_x - 2.f, at_y - 2.f);
                     for (std::size_t channel = 0; channel < 3; ++channel)
                         sum[channel] += std::lerp(ground[channel] * (1.f - 0.65f * shadow.cover), kInk[channel] * figure.light, figure.cover);
                 }
@@ -232,7 +242,7 @@ bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action,
         return sketch.stamp();
     };
     static StampBook icons(256);
-    framebuffer.stamp(icons.of({ std::uint64_t(action), std::uint64_t(side), std::uint64_t(light) << 1 | std::uint64_t(named), stone.picture.number, picture ? picture->picture.number : 0, fingerprint(pal) }, icon), left, top);
+    framebuffer.stamp(icons.of({ std::uint64_t(action), std::uint64_t(side), std::uint64_t(light) << 1 | std::uint64_t(named) | std::uint64_t(cut.round) << 8 | std::uint64_t(cut.thumb) << 9 | std::uint64_t(std::clamp(cut.from, 0, side)) << 16 | std::uint64_t(std::clamp(cut.to, 0, side)) << 32, stone.picture.number, picture ? picture->picture.number : 0, fingerprint(pal) }, icon), left, top, cut.share);
     return true;
 }
 

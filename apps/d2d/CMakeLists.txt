@@ -298,6 +298,7 @@ target_sources(d2d PRIVATE
     devctl/debug_net.cpp
     frontend/credits_rules.cpp
     frontend/edit_field.cpp
+    frontend/finger_menus.cpp
     frontend/frontend.cpp
     frontend/lobby.cpp
     frontend/roster.cpp
@@ -310,13 +311,24 @@ target_sources(d2d PRIVATE
     input/pad_snap.cpp
     input/pointer_events.cpp
     input/teleport_aim.cpp
+    input/touch/bag.cpp
+    input/touch/barter.cpp
     input/touch/buzz.cpp
+    input/touch/controls.cpp
     input/touch/effects.cpp
     input/touch/fade.cpp
+    input/touch/flick.cpp
     input/touch/gestures.cpp
+    input/touch/help.cpp
     input/touch/input.cpp
     input/touch/keyboard.cpp
+    input/touch/layout.cpp
+    input/touch/loot_wheel.cpp
+    input/touch/menus.cpp
+    input/touch/pages.cpp
+    input/touch/settings.cpp
     input/touch/sign.cpp
+    input/touch/skill_list.cpp
     input/touch/strip.cpp
     input/touch/theme.cpp
     input/touch/trade.cpp
@@ -378,11 +390,33 @@ target_sources(d2d PRIVATE
     session/skillpad.cpp
     session/staff_show.cpp
     session/touch.cpp
+    session/touch_arrange.cpp
+    session/touch_bag.cpp
+    session/touch_bag_draw.cpp
+    session/touch_barter.cpp
     session/touch_combat.cpp
+    session/touch_controls.cpp
     session/touch_draw.cpp
     session/touch_effects.cpp
+    session/touch_fight.cpp
+    session/touch_fight_draw.cpp
+    session/touch_help.cpp
+    session/touch_hold.cpp
     session/touch_items.cpp
+    session/touch_list.cpp
+    session/touch_list_draw.cpp
+    session/touch_pages.cpp
+    session/touch_pages_draw.cpp
+    session/touch_paint.cpp
     session/touch_pixels.cpp
+    session/touch_points.cpp
+    session/touch_round.cpp
+    session/touch_shop.cpp
+    session/touch_stone.cpp
+    session/touch_tap.cpp
+    session/touch_town.cpp
+    session/touch_use.cpp
+    session/touch_work.cpp
     session/unit_filing.cpp
     session/update.cpp
     session/use_item.cpp

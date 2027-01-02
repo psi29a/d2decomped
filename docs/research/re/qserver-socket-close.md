@@ -14,6 +14,8 @@ here is T488 of the workspace TODO.md. Re-check with
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_0052b570` | `qserver_socket_close` | One stack word x, no this-call register, `ret 4`. Pushes the server handle from `DAT_00882d08`, then x, the source string `.\SRC\Server.cpp` at `0x6e0474` and the reason `0x1d4`, and calls `qs_disconnect` (`FUN_006c06b0`, cdecl `ret 0x10`: a0 the server, a1 the client id, a2 the source string, a3 the reason — qserver.md "Disconnect by client id", tailing `FUN_006c0420` `qs_close_client`). The answer is ignored; nothing of this call writes memory. Run: `cd tools/emu && .venv/bin/python qserver_socket_close.py --exe /path/to/game.exe --mutation-check` | not compared |
+| `FUN_0052cc10` | `client_b0_and_close` | Fastcall `ECX` client id, `ret 0` (16 bytes): calls `FUN_0053b220(ECX)` to send the 1-byte `0xb0` system packet, then calls `FUN_0052b570(client_id)` to close the QServer socket. Run: `cd tools/emu && uv run python s2c_b0_flush.py --exe /path/to/game.exe --mutation-check` | not compared |
+| `FUN_0053b220` | `s2c_b0_flush` | Fastcall `ECX` client id, `ret 0` (26 bytes): stores `0xb0` in a 1-byte stack local and calls `FUN_0052b330(0, client_id, &byte_b0, 1)` (`ret 0x10`), returning its status in `EAX`. Run: `cd tools/emu && uv run python s2c_b0_flush.py --exe /path/to/game.exe --mutation-check` | not compared |
 
 ## The reading
 

@@ -33,6 +33,7 @@ std::vector<std::string_view> game_menu_images();
 struct GameMenu {
     enum Action { kNone, kClose, kExit, kControls };
     bool open = false;
+    bool by_touch = false;                 // lines as high as a finger, across the screen, a slider's drag begun anywhere on its own
     bool expansion = true;                 // the video / automap menus' LoD rows (FUN_00408f20)
     int menu = 0, sel = 0;                 // 0x7bc93c's menu, 0x7bc938
     bool held = false, drag = false;       // the left button / a slider (0x7bc948 / 0x7bc94c)
@@ -66,12 +67,19 @@ struct GameMenu {
     [[nodiscard]] std::vector<int> rows() const;
     [[nodiscard]] int top() const;
     [[nodiscard]] int step() const;
+    /** By touch, a line's top and how high it is; `line` counts what's shown. */
+    struct Line { int top = 0, high = 0; };
+    [[nodiscard]] Line line(int index) const;
     [[nodiscard]] int hit(int mouse_y) const;      // FUN_0047d520
     [[nodiscard]] bool enabled(int row) const;
     [[nodiscard]] bool in_extras() const { return menu >= 5; }   // D2D Options or one of its pages
 private:
     Action activate(const Scene& scene, Audio& audio);                  // FUN_0047d5c0
     void slide(const Scene& scene, Audio& audio, int mouse_x, int mouse_y);   // FUN_0047d670
+    [[nodiscard]] int row_top(int index) const;       // where its pictures' own row begins
+    [[nodiscard]] int spread() const { return by_touch ? 160 : 0; }   // how much further out a line's words go
+    int slide_x = 0, slide_from = 0;               // by touch: where a drag beside the bar began, and the value then
+    bool beside_bar = false;
     void changed(Audio& audio, int row);           // a row's select function
     bool choose(int row, int steps);               // a kChoices row a value on or back; false: it has no other
 };

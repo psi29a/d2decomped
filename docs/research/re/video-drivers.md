@@ -11,7 +11,13 @@ the 3D drivers fill (the "3D only" features). Re-check:
   Gamma / Contrast functions below; `... video_driver_helpers.py --exe
   /path/to/Game.exe --mutation-check` checks `FUN_004f5570`, `FUN_004f5190`,
   `FUN_004f5230`, `FUN_004f5d60`, `FUN_004f5d90` and `FUN_004f5dd0` (22
-  synthetic cases, 13 mutations; no d2d parity claim).
+  synthetic cases, 13 mutations; no d2d parity claim); `... renderer_thunks.py
+  --exe /path/to/Game.exe --mutation-check` checks `FUN_004f51e0`,
+  `FUN_004f5200`, `FUN_004f5290`, `FUN_004f59b0`, `FUN_004f5e00`,
+  `FUN_004f5e40`, `FUN_004f5e80`, `FUN_004f6080`, `FUN_004f60f0`,
+  `FUN_004f6250`, `FUN_004f6280`, `FUN_004f63b0`, `FUN_004f63d0`,
+  `FUN_004f6410`, `FUN_004f65f0` and `FUN_004f6890` (21 synthetic cases, 32
+  mutations; no d2d parity claim).
 - `tools/ghidra/fn.py <address>` for a thunk or a driver function. 26 of
   GDI's 54 entries, 22 of DirectDraw's, 18 of Glide's and 21 of
   Direct3D's are only ever reached through the table, so Ghidra made no

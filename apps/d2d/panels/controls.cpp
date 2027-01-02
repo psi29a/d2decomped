@@ -79,6 +79,11 @@ std::string pad_action_name(pad::Action action) {
 }
 
 const d2d::palette::Palette& palette(const Scene& scene) { return scene.act_pal.entries().empty() ? scene.pal : scene.act_pal; }
+std::string key_words(const Scene& scene, std::uint16_t key) {
+    const std::uint16_t id = keys::name_id(key);
+    return id ? string_id(scene, id) : std::string(1, char(key & 0xff));
+}
+
 const d2d::font::Font& font(const Scene& scene) { return scene.font_chat.line_height() > 0 ? scene.font_chat : scene.font; }
 
 }  // namespace
@@ -161,6 +166,7 @@ void ControlsUI::show(const keys::Table& keys_now, const pad::Config& pad_now, b
     message = 0;
     pad_message.clear();
     press = kNone;
+    asked_button = kNoButton;
 }
 
 int ControlsUI::count() const { return pad_page ? kPadCount : click_lead() + int(keys::rows(expansion).size()); }
@@ -233,12 +239,14 @@ void ControlsUI::button(const Scene& scene, int which, Result& result) {
     else if (which == 2) {
         if (!pad::clashes(pad.bindings).empty()) { pad_message = "Two actions share a button"; message = 0; message_ms = now_; return; }
         result = kAccept;
-    } else if (which == 3) {
-        pad_page = !pad_page;
-        editing = false;
-        sel = scroll = 0;
-        column = 1;
-    }
+    } else if (which == 3) turn_page(!pad_page);
+}
+
+void ControlsUI::turn_page(bool to_pad) {
+    pad_page = to_pad;
+    editing = false;
+    sel = scroll = 0;
+    column = 1;
 }
 
 // The pad page's edit: a setting steps, a preset applies, an action takes
@@ -336,15 +344,88 @@ void ControlsUI::key(const Scene& scene, std::uint16_t key, std::uint32_t now_ms
         if (key == 0x1b) { button(scene, 0, result); return; }
         if (row_action(sel) == keys::kSeparator) return;
         if (key == 0x2e) {
-            if (pad_page) { if (kPadRows[std::size_t(sel)].kind == kPadAction) pad.bindings[pad::Action(kPadRows[std::size_t(sel)].index)][column == 1 ? 0 : 1] = pad::Bindings::kNone; }
-            else if (const int action = row_action(sel); action >= keys::kClickBase) clicks[std::size_t(action - keys::kClickBase)][std::size_t(column)] = keys::kNone;
-            else keys::clear(table, action, column);
+            clear_selected();
             return;
         }
         editing = true;
         latch = false;
         if (pad_page) pad_edit(pad::Button::Count, now_ms);
     }
+}
+
+void ControlsUI::clear_selected() {
+    if (pad_page) { if (kPadRows[std::size_t(sel)].kind == kPadAction) pad.bindings[pad::Action(kPadRows[std::size_t(sel)].index)][column == 1 ? 0 : 1] = pad::Bindings::kNone; }
+    else if (const int action = row_action(sel); action >= keys::kClickBase) clicks[std::size_t(action - keys::kClickBase)][std::size_t(column)] = keys::kNone;
+    else keys::clear(table, action, column);
+}
+
+std::vector<int> ControlsUI::lines() const {
+    std::vector<int> out;
+    for (int row = 0; row < count(); ++row) if (row_action(row) != keys::kSeparator) out.push_back(row);
+    return out;
+}
+
+void ControlsUI::pick(int row, int at_column, std::uint32_t now_ms) {
+    if (row_action(row) == keys::kSeparator) return;
+    sel = row;
+    column = at_column;
+    editing = true;
+    message = 0;
+    pad_message.clear();
+    if (pad_page) pad_edit(pad::Button::Count, now_ms);
+}
+
+std::string ControlsUI::row_name(const Scene& scene, int row) const {
+    static constexpr std::string_view kClickNames[] = { "Attack / Use", "Right-hand Skill" };   // d2d's rows
+    if (pad_page) return std::string(kPadRows[std::size_t(row)].name);
+    const int action = row_action(row);
+    return action >= keys::kClickBase ? std::string(kClickNames[std::size_t(action - keys::kClickBase)])
+                                      : string_id(scene, keys::rows(expansion)[std::size_t(row - click_lead())].name);
+}
+
+std::uint16_t ControlsUI::row_key(int row, int slot) const {
+    const int action = row_action(row);
+    return action >= keys::kClickBase ? clicks[std::size_t(action - keys::kClickBase)][std::size_t(slot)] : keys::key_of(table, action, slot);
+}
+
+std::string ControlsUI::pad_words(const Scene& scene, int row, int slot) const {
+    const auto& pad_row = kPadRows[std::size_t(row)];
+    if (pad_row.kind == kSetting) {
+        if (slot == 0) return "";
+        if (pad_row.index == 0) return pad.swap_sticks ? "On" : "Off";
+        if (pad_row.index == 1) return pad.swap_confirm ? "On" : "Off";
+        if (pad_row.index == 2) return std::to_string(int(std::lround(pad.deadzone * 100))) + "%";
+        return std::to_string(int(std::lround(pad.cursor_speed)));
+    }
+    if (pad_row.kind == kChoice) {
+        const auto& choice = pad::kChoices[std::size_t(pad_row.index)];
+        return slot == 0 ? std::string{} : std::string(choice.values[std::size_t(std::clamp(pad.*choice.field, 0, choice.count() - 1))]);
+    }
+    if (pad_row.kind != kPadAction) return "";
+    const auto button = pad.bindings[pad::Action(pad_row.index)][slot == 1 ? 0 : 1];
+    return button == pad::Bindings::kNone ? string_id(scene, 0xeb2) : pad::glyph(button);
+}
+
+ControlsUI::Line ControlsUI::line(const Scene& scene, int row) const {
+    Line out{ .name = row_name(scene, row), .words = {} };
+    const auto kind = pad_page ? kPadRows[std::size_t(row)].kind : kPadAction;
+    out.single = kind != kPadAction;
+    for (const int slot : { 1, 0 }) {
+        const auto other = std::size_t(1 - slot);
+        if (pad_page) {
+            out.words[other] = kind == kPreset && slot == 1 ? "Use" : pad_words(scene, row, slot);
+            out.set[other] = kind != kPadAction || pad.bindings[pad::Action(kPadRows[std::size_t(row)].index)][other] != pad::Bindings::kNone;
+        } else {
+            const auto key_there = row_key(row, slot);
+            out.words[other] = key_words(scene, key_there);
+            out.set[other] = key_there != keys::kNone;
+        }
+    }
+    return out;
+}
+
+std::string ControlsUI::told(const Scene& scene, std::uint32_t now_ms) const {
+    return now_ms >= message_ms + 2000 ? std::string{} : message ? string_id(scene, message) : pad_message;
 }
 
 // The hit leaves are FUN_004a47c0, FUN_004a47f0, FUN_004a4860,
@@ -423,7 +504,13 @@ ControlsUI::Result ControlsUI::input(const Scene& scene, const std::vector<std::
     if (editing && pad_page && pad_press != pad::Button::Count && pad_press != pad::Button::Start) { pad_edit(pad_press, now_ms); return result; }
     if (editing && pad_page && pad_press == pad::Button::Start) { editing = false; return result; }
     for (const auto key_now : keys_now) key(scene, key_now, now_ms, result);
-    if (result == kStay) mouse_frame(scene, mouse, now_ms, result);
+    if (const int asked = std::exchange(asked_button, kNoButton); asked != kNoButton && result == kStay) button(scene, asked, result);
+    if (result == kStay) {
+        // By touch the old panel's places aren't there: only the wheel, which may be the key asked for.
+        Mouse wheel;
+        wheel.wheel = editing ? mouse.wheel : 0;
+        mouse_frame(scene, by_touch ? wheel : mouse, now_ms, result);
+    }
     if (result != kStay) { open = false; editing = false; }
     return result;
 }
@@ -447,27 +534,6 @@ void ControlsUI::draw(const Canvas& framebuffer, const Scene& scene, std::uint32
     draw_box_frame(framebuffer, scene, panel_left(), panel_top() + 3, ui_width() - panel_left() - 3, panel_top() + 0x170);       // FUN_00452e50
     draw_box_frame(framebuffer, scene, panel_left(), panel_top() + 0x143, ui_width() - panel_left() - 3, panel_top() + 0x170);
     for (int i = 0; i < 3; ++i) text(string_id(scene, std::uint16_t(0xf51 + i)), panel_left() + 0x12 + key_column() * i, panel_top() + 0x1e, 4);
-    const auto key_text = [&](std::uint16_t key) -> std::string {
-        const std::uint16_t id = keys::name_id(key);
-        return id ? string_id(scene, id) : std::string(1, char(key & 0xff));
-    };
-    const auto pad_text = [&](int row, int slot) -> std::string {
-        const auto& pad_row = kPadRows[std::size_t(row)];
-        if (pad_row.kind == kSetting) {
-            if (slot == 0) return "";
-            if (pad_row.index == 0) return pad.swap_sticks ? "On" : "Off";
-            if (pad_row.index == 1) return pad.swap_confirm ? "On" : "Off";
-            if (pad_row.index == 2) return std::to_string(int(std::lround(pad.deadzone * 100))) + "%";
-            return std::to_string(int(std::lround(pad.cursor_speed)));
-        }
-        if (pad_row.kind == kChoice) {
-            const auto& choice = pad::kChoices[std::size_t(pad_row.index)];
-            return slot == 0 ? std::string{} : std::string(choice.values[std::size_t(std::clamp(pad.*choice.field, 0, choice.count() - 1))]);
-        }
-        if (pad_row.kind != kPadAction) return "";
-        const auto button = pad.bindings[pad::Action(pad_row.index)][slot == 1 ? 0 : 1];
-        return button == pad::Bindings::kNone ? string_id(scene, 0xeb2) : pad::glyph(button);
-    };
     // The edited key blinks by the frame count (0x7c02d0), at the client's 25 a second on any display.
     const bool blink_off = editing && (now_ms / 40 & 0xf) <= 4;
     for (int i = 0; i < kShown && scroll + i < count(); ++i) {
@@ -479,25 +545,20 @@ void ControlsUI::draw(const Canvas& framebuffer, const Scene& scene, std::uint32
             darken(panel_left() + 0x12, baseline - 0x11, key_column() * 3, 0x12);
             name_colour = editing ? 3 : 0;
         }
-        static constexpr std::string_view kClickNames[] = { "Attack / Use", "Right-hand Skill" };   // d2d's rows
-        const std::string name = pad_page                       ? std::string(kPadRows[std::size_t(row)].name)
-                               : action >= keys::kClickBase     ? std::string(kClickNames[std::size_t(action - keys::kClickBase)])
-                                                                : string_id(scene, keys::rows(expansion)[std::size_t(row - click_lead())].name);
-        text(name, panel_left() + 0x1e, baseline, name_colour);
+        text(row_name(scene, row), panel_left() + 0x1e, baseline, name_colour);
         for (const int slot : { 1, 0 }) {
             if (row == sel && blink_off && column == slot) continue;
             int colour;                                                     // FUN_004a4fa0
             std::string words;
             if (pad_page) {
-                words = pad_text(row, slot);
+                words = pad_words(scene, row, slot);
                 colour = row == sel && (editing || slot == column) ? 3 : 4;
             } else {
                 const bool click = action >= keys::kClickBase;
-                const auto key_at = [&](int which) { return click ? clicks[std::size_t(action - keys::kClickBase)][std::size_t(which)] : keys::key_of(table, action, which); };
-                const std::uint16_t key = key_at(slot);
-                words = key_text(key);
+                const std::uint16_t key = row_key(row, slot);
+                words = key_words(scene, key);
                 colour = row == sel && (editing || slot == column) ? 3
-                       : !click && key_at(0) == keys::kNone && key_at(1) == keys::kNone ? 1   // a click row has its own mouse button: never red
+                       : !click && row_key(row, 0) == keys::kNone && row_key(row, 1) == keys::kNone ? 1   // a click row has its own mouse button: never red
                        : key != keys::kNone ? 4 : 5;
             }
             const int left = panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column());
@@ -521,8 +582,7 @@ void ControlsUI::draw(const Canvas& framebuffer, const Scene& scene, std::uint32
     if (pad_page && scene.font_small.line_height() > 0)
         scene.font_small.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_left() + 0x1e, 6, "Button layout is every character. Skills are this character's wheel.", 199, 179, 119);
     // A refusal, 2 s, red, centred under the panel.
-    if (now_ms < message_ms + 2000 && (message || !pad_message.empty())) {
-        const std::string words = message ? string_id(scene, message) : pad_message;
+    if (const auto words = told(scene, now_ms); !words.empty()) {
         text(words, ui_width() / 2 - text_font.measure(words) / 2, panel_top() + 399, 1);
     }
 }

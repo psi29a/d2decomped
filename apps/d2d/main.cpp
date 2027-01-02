@@ -24,6 +24,7 @@
 #include "frontend/create_rules.hpp"
 #include "frontend/edit_field.hpp"
 #include "frontend/edit_input.hpp"
+#include "frontend/finger_menus.hpp"
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
 #include "frontend/menu_hand.hpp"
@@ -41,7 +42,12 @@
 #include "input/pad_keyboard.hpp"
 #include "input/pad_rumble.hpp"
 #include "input/pointer_events.hpp"
+#include "input/touch/buzz.hpp"
+#include "input/touch/feel.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/keyboard.hpp"
+#include "input/touch/layout.hpp"
+#include "input/touch/pages.hpp"
 #include "items/cursor.hpp"
 #include "items/loot_rank.hpp"
 #include "load.hpp"
@@ -769,7 +775,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         SDL_PumpEvents();
         SDL_Event event;
         while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT) > 0) quit = true;
-        if (boot_title) render_title(framebuffer, *scene, boot_title->buttons, std::uint32_t(SDL_GetTicks()), boot_title->version);
+        if (boot_title) render_title(framebuffer, *scene, g_touch_controls ? std::span<const Button>{} : std::span<const Button>(boot_title->buttons), std::uint32_t(SDL_GetTicks()), boot_title->version);
         SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), int(kScreenWidth * 4));
         SDL_RenderClear(win.renderer);
         SDL_RenderTexture(win.renderer, win.texture, nullptr, nullptr);
@@ -798,7 +804,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     audio.apply_volume();
     if (scene)
         g_on_button_press = [&] { audio.play_file(audio.ui_sounds, *scene, R"(data\global\sfx\cursor\button.wav)"); };
-    struct ClearHook { ~ClearHook() { g_on_button_press = nullptr; } } clear_hook;   // audio dies with this scope
+    touch::Buzz buzz;
+    if (scene) g_on_touch_feel = [&](touch::Feel what) { buzz.feel(what, g_pad_config.rumble); };
+    struct ClearHook { ~ClearHook() { g_on_button_press = nullptr; g_on_touch_feel = nullptr; } } clear_hook;   // audio dies with this scope
 
     Screen screen = g_start_screen.empty() ? Screen::Title
                                             : parse_screen(g_start_screen);
@@ -898,12 +906,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     pad::Button pad_menu_button = pad::Button::Count;   // X, Y or View on character select's list, just pressed
     pad::Rumbler rumbler;
     bool pad_in_use = false, pad_was_field = false, pad_cursor_hidden = false;   // the pad was the last to act; its field mode
-    TitleUI title = scene ? title_ui(*scene, g_coop_lobby) : TitleUI{};
+    bool finger_menus = g_touch_controls;                    // the menus as a finger has them
+    TitleUI title = scene ? title_ui(*scene, g_coop_lobby, finger_menus) : TitleUI{};
     Lobby lobby;                                  // local co-op's lobby on character select
-    TitleUI other_multiplayer = scene ? other_multiplayer_ui(*scene) : TitleUI{};
+    TitleUI other_multiplayer = scene ? other_multiplayer_ui(*scene, finger_menus) : TitleUI{};
     CreditsUI credits;
     std::uint32_t credits_since = 0;
     TcpIpUI tcpip;
+    FingerMenus finger;                           // the other menus' places for a finger
 
     // Char-create UI. Positions from RE'd master-table records; labels
     // from string.tbl by ID (0x13ed = EXIT, 0x13ee = OK per record +0x18).
@@ -1056,7 +1066,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (!session.game_menu.contrast_picked)
                 d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), enabled ? d2d::palette::kContrastMin : d2d::palette::kContrastMax);
         }
-        if (scene && kExtraFlags[index].second == &g_coop_lobby) title = title_ui(*scene, g_coop_lobby);   // its button's words
+        if (scene && kExtraFlags[index].second == &g_coop_lobby) title = title_ui(*scene, g_coop_lobby, finger_menus);   // its button's words
     };
     // D2D Options' values (extras::kChoices): as they run now, then each as the menu changes it. Those that count from the
     // next start are only kept.
@@ -1194,13 +1204,20 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         const std::uint32_t frame_start_ms = std::uint32_t(frame_start_ns / 1'000'000);
         // Toggled inside the `input` timing window, so any IME cost of the
         // switch itself shows up there.
-        if (const bool want = screen == Screen::CharCreate || (screen == Screen::InGame && (session.chat_typing || session.coop_typing() || session.gold_box))
+        if (text_active && !session.touch_type_again && session.touch_quick_chat() && !SDL_TextInputActive(win.window)) session.chat_typing.reset();   // the phone's keyboard was put away: the line goes with it
+        if (std::exchange(session.touch_type_again, false) && !SDL_TextInputActive(win.window)) text_active = false;
+        if (!(screen == Screen::CharCreate && character.selected >= 0 && character.ask == CreateAnswer::made) && !(screen == Screen::TcpIp && tcpip.box_open)) finger.typing = false;
+        if (text_active && finger.typing && !SDL_TextInputActive(win.window)) finger.typing = text_active = false;   // put away: a tap on the box brings it back
+        if (const bool want = (screen == Screen::CharCreate && (!finger.on() || finger.typing)) || (screen == Screen::InGame && (session.chat_typing || session.coop_typing() || session.gold_box))
                                || (screen == Screen::CharSelect && lobby.typing())
-                           || (screen == Screen::TcpIp && tcpip.box_open); want != text_active) {
+                           || (screen == Screen::TcpIp && tcpip.box_open && (!finger.on() || finger.typing)); want != text_active) {
             if (want) {
                 // The field being typed in, so Steam's keyboard opens clear of it.
                 const int side = screen == Screen::InGame ? win.ui_offset() : 0;
-                const SDL_Rect field = screen == Screen::CharCreate ? SDL_Rect{ 318, 494, 157, 16 }
+                const bool chats = screen == Screen::InGame && session.last_device == touch::LastDevice::Touch && session.chat_typing.has_value(), by_touch = chats || finger.typing;
+                const auto say = chats ? touch::chat_line().say : finger.typing ? finger.field() : touch::Box{};
+                const SDL_Rect field = by_touch                    ? SDL_Rect{ int(say.x), int(say.y), int(say.width), int(say.height) }
+                                     : screen == Screen::CharCreate ? SDL_Rect{ 318, 494, 157, 16 }
                                      : screen == Screen::TcpIp      ? SDL_Rect{ 300, 248, 213, 20 }
                                      : session.gold_box                 ? SDL_Rect{ 258 + side, 212, 100, 16 }        // the gold box's amount
                                      : SDL_Rect{ 0x7f + side, ui_height() - 0x67, ui_width() - 0xff, 0x2f };   // the chat line
@@ -1236,6 +1253,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             SDL_Event next;
             return SDL_PeepEvents(&next, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) == 1 && waits_for_next_frame(mouse, next.type);
         };
+        // A touch's own time, so a slow frame changes no tap, hold or slide.
+        const auto touched_at = [&frame_clock](std::uint64_t moved_ns) { return frame_clock->at(moved_ns / 1'000'000); };
         while (!press_waits() && SDL_PollEvent(&event)) {
             // SDL3 doesn't rescale event coords under logical presentation;
             // convert so the mouse lands in 800x600 game pixels.
@@ -1255,11 +1274,13 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) event.button.x -= view_off;
             else if (event.type == SDL_EVENT_MOUSE_WHEEL) event.wheel.mouse_x -= view_off;
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && screen == Screen::InGame) { session.pad.teleport.clear(); session.loot_chooser.clear(); session.touch_effect.cancel(); session.touch_get_hold.clear(); session.cancel_touch_item(); }
+            if (session.touch_enabled && screen != Screen::InGame && event.type == SDL_EVENT_FINGER_DOWN) session.last_device = touch::LastDevice::Touch;
             if (session.touch_enabled && screen == Screen::InGame) {
                 if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                     session.touch_cancel_skill_chase(); session.touch_stop_skill_chase(false);
                     session.touch_teleport.clear(); session.touch_skill_hold.clear();
                     session.touch_input.clear(); session.touch_item_finger = -1; session.touch_fingers = 0;
+                    session.touch_list.let_go();
                     session.touch_pointer = {}; session.touch_sheet = {}; session.touch_item_drag = false;
                 }
                 if ((event.type == SDL_EVENT_MOUSE_MOTION && event.motion.which == SDL_TOUCH_MOUSEID) ||
@@ -1272,18 +1293,20 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) && event.button.button == SDL_BUTTON_LEFT) {
                     const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
                     if ((down && touch_last) || (!down && (touch_last || pointer_held))) {
+                        session.touch_input.event_ms = touched_at(event.button.timestamp);
                         const auto phase = down ? touch::Phase::Down : touch::Phase::Up;
                         if (session.touch_event(-2, phase, touch::to_viewport_x(event.button.x), event.button.y)) continue;
                     }
                 }
                 if ((touch_last || pointer_held) && event.type == SDL_EVENT_MOUSE_MOTION && (event.motion.state & SDL_BUTTON_LMASK))
-                    if (session.touch_event(-2, touch::Phase::Move, touch::to_viewport_x(event.motion.x), event.motion.y)) continue;
+                    if (session.touch_input.event_ms = touched_at(event.motion.timestamp); session.touch_event(-2, touch::Phase::Move, touch::to_viewport_x(event.motion.x), event.motion.y)) continue;
                 if (event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_UP ||
                     event.type == SDL_EVENT_FINGER_MOTION || event.type == SDL_EVENT_FINGER_CANCELED) {
                     session.last_device = touch::LastDevice::Touch;
                     const auto phase = event.type == SDL_EVENT_FINGER_DOWN ? touch::Phase::Down : event.type == SDL_EVENT_FINGER_UP ? touch::Phase::Up
                                      : event.type == SDL_EVENT_FINGER_MOTION ? touch::Phase::Move : touch::Phase::Cancel;
                     const float touch_x = event.tfinger.x, touch_y = event.tfinger.y;
+                    session.touch_input.event_ms = touched_at(event.tfinger.timestamp);
                     if (session.touch_event(std::int64_t(event.tfinger.fingerID), phase, touch_x, touch_y)) continue;
                     mouse.x = int(touch::to_legacy_x(touch_x)); mouse.y = int(touch_y);
                     if (phase == touch::Phase::Down) { mouse.down = true; mouse.press_this_frame = true; attack_key_down = false; }
@@ -1304,7 +1327,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     session.last_device = touch::LastDevice::MouseKeyboard;
                 } else if (moved_only) continue;                // the pad's cursor stays on its item
             }
-            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !back_key
+            const bool phone_types = session.last_device == touch::LastDevice::Touch && (session.chat_typing || finger.typing);   // the screen's own keyboard
+            // What shuts the window beside the bag puts its item back, as Back does: the fingers' panel stays for that.
+            const bool shuts_work = event.type == SDL_EVENT_KEY_DOWN && (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_SPACE) && screen == Screen::InGame && session.touch_work().shown();
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !back_key && !phone_types && !shuts_work
                 && (!pad_in_use || pad::mouse_takes_over(g_pad_config.input_mode, false, screen == Screen::InGame, gamepads.connected()))) {
                 pad_in_use = false;
                 session.last_device = touch::LastDevice::MouseKeyboard;
@@ -1595,8 +1621,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             pad_focus_key = pad_focus ? pad_focus->key : 0;
             if (screen != Screen::CharSelect) roster_navigation = false;
             // A pad lights what it's on; the hand is the mouse's. What it carries is still drawn, and an identify's scroll.
-            pad_cursor_hidden = (pad_in_use && session.last_device == touch::LastDevice::Gamepad) || pad_field || keyboard.is_open()
-                || (session.touch_enabled && session.last_device == touch::LastDevice::Touch && !session.held);
+            pad_cursor_hidden = (pad_in_use && session.last_device == touch::LastDevice::Gamepad) || pad_field || keyboard.is_open() || (screen == Screen::InGame && session.controls.open && session.controls.by_touch)
+                || (session.touch_enabled && session.last_device == touch::LastDevice::Touch);
             session.pad_playing = pad_in_use && session.last_device == touch::LastDevice::Gamepad;
             // The button labels of the pad playing the UI: a co-op partner's while they have the screen.
             const int label_pad = seats.label_pad(coop_game, ui_seat);
@@ -1615,8 +1641,15 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 if (session.held && session.held->quality == kUnique) carried.push_back(session.held->id);
             }
             if (const auto shake = rumbler.step(ui_seat, in_play ? int(session.character.stats.get(d2d::d2s::kLife)) : 0, in_play ? int(session.character.stats.get(d2d::d2s::kMaxLife)) : 0, dropped, carried);
-                shake.strength > 0.f && pad_in_use)
+                shake.strength > 0.f && session.touch_enabled && session.last_device == touch::LastDevice::Touch)   // a phone shakes as a pad would
+                buzz.shake(shake.strength * pad::rumble_scale(g_pad_config.rumble), shake.length_ms);
+            else if (shake.strength > 0.f && pad_in_use)
                 gamepads.rumble(coop_game ? SDL_JoystickID(std::max(seats.pad(ui_seat), 0)) : gamepads.primary() ? gamepads.primary()->id : 0, shake.strength * pad::rumble_scale(g_pad_config.rumble), shake.length_ms);
+            if (const bool by_finger = session.touch_enabled && session.last_device == touch::LastDevice::Touch; scene && by_finger != finger_menus && !mouse.down) {
+                finger_menus = by_finger;
+                title = title_ui(*scene, g_coop_lobby, by_finger);
+                other_multiplayer = other_multiplayer_ui(*scene, by_finger);
+            }
             // The menus' buttons, for the d-pad's hops and the shoulders' steps.
             const auto menu_buttons = [&] {
                 std::vector<pad::Point> points;
@@ -1759,7 +1792,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             resolution_read = in_game || (resolution_read && screen == Screen::Video);
             const int ui_w = in_game ? ui_width() : int(kScreenWidth), want_h = in_game ? ui_height() : int(kScreenHeight);
             int want = ui_w;
-            if (g_widescreen && in_game) {
+            // The larger menus of a finger go beside their old picture. Co-op's lobby has its own places on it.
+            const bool finger_screen = finger_menus && scene && FingerMenus::has(screen) && lobby.seats.empty();
+            if (g_widescreen && (in_game || finger_screen)) {
                 int pixels_w = 0, pixels_h = 0;
                 SDL_GetWindowSizeInPixels(win.window, &pixels_w, &pixels_h);
                 want = g_forced_view_w > 0 ? std::max(g_forced_view_w, ui_w)
@@ -1780,6 +1815,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 }
             }
             apply_safe_inset(win);
+            int window_w = 0, window_h = 0;
+            const int covered = finger.typing && SDL_GetWindowSizeInPixels(win.window, &window_w, &window_h) ? touch::keyboard_covers() : 0;
+            finger.begin(finger_screen, g_view_width, float(want_h) * (1.f - (window_h > 0 ? float(covered) / float(window_h) : 0.f)));
         }
         const std::uint32_t t_after_input = std::uint32_t(SDL_GetTicks());
         current_phase.store(std::uint32_t(MainPhase::Render),
@@ -1873,6 +1911,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             case Screen::Cinematics: {
                 if (prev_screen != Screen::Cinematics)             // entering: refresh what's unlocked
                     cin_ui = cinematics_ui(*scene, cinematics_unlocked(read_seen()));
+                if (finger.on()) finger.place(cin_ui);
                 for (int i = 0; i < 7; ++i) {
                     auto& entry = cin_ui.entry[std::size_t(i)];
                     if (i >= cin_ui.unlocked) { entry.hovered = entry.pressed = false; continue; }
@@ -1887,21 +1926,25 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                 }
                 if (update_button(cin_ui.cancel, mouse, screen, quit)) { quit = false; screen = Screen::Title; }
-                render_cinematics(framebuffer, *scene, cin_ui);
+                if (finger.on()) finger.draw(framebuffer, *scene, cin_ui);
+                else render_cinematics(framebuffer, *scene, cin_ui);
                 break;
             }
-            case Screen::Endgame:
+            case Screen::Endgame: {
                 // FUN_0044e770: OK pressed and released on it (FUN_0044e460 /
                 // FUN_0044e4f0) -> the main menu.
                 if (prev_screen != Screen::Endgame || !endgame.background.frames_per_direction()) endgame = endgame_ui(*scene, session.hero.character.header);
-                if (mouse.press_this_frame && endgame_on_ok(mouse.x, mouse.y)) endgame.pressed = true;
+                const bool on_ok = finger.on() ? finger.on_ending(mouse) : endgame_on_ok(mouse.x, mouse.y);
+                if (mouse.press_this_frame && on_ok) endgame.pressed = true;
                 if (mouse.release_this_frame) {
-                    if (endgame.pressed && endgame_on_ok(mouse.x, mouse.y)) screen = Screen::Title;
+                    if (endgame.pressed && on_ok) screen = Screen::Title;
                     endgame.pressed = false;
                 }
                 if (prev_screen == Screen::Endgame && mouse.any_key) screen = Screen::Title;     // 0x44d360: any key but a held one's repeat
-                render_endgame(framebuffer, *scene, endgame);
+                if (finger.on()) finger.draw(framebuffer, *scene, endgame);
+                else render_endgame(framebuffer, *scene, endgame);
                 break;
+            }
             case Screen::Title:
                 if (prev_screen == Screen::Video) {                 // Esc skipped the videos
                     audio.video_stop();
@@ -1945,6 +1988,13 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     std::thread(std::move(look)).detach();
                     tcpip.looked_ms = now_ms;
                 }
+                if (finger.on()) finger.place(tcpip);
+                const auto show_tcpip = [&](bool connecting) {
+                    if (finger.on()) { finger.draw(framebuffer, *scene, tcpip, now_ms, connecting); return; }
+                    render_tcpip(framebuffer, *scene, tcpip, now_ms);
+                    if (connecting) render_connecting(framebuffer, *scene);
+                    else render_tcpip_popup(framebuffer, *scene, tcpip);
+                };
                 auto clicked = [&](Button& button) {
                     Screen stay = screen;
                     update_button(button, mouse, stay, quit);
@@ -1956,7 +2006,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     update_button(tcpip.popup_ok, mouse, stay, quit);
                     if (tcpip.popup_ok.clicked || escape) tcpip.popup.clear();
                 } else if (tcpip.box_open) {
-                    const bool enter = drive_edit_field(tcpip.edit, edits_this_frame, mouse, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0, now_ms, scene->font_formal12).entered;
+                    if (finger.on()) finger.drive_address(mouse);
+                    bool enter = drive_edit_field(tcpip.edit, edits_this_frame, finger.on() ? Mouse{} : mouse, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0, now_ms, scene->font_formal12).entered;
+                    if (enter && finger.typing) enter = finger.typing = false;   // the phone's Done only puts its keyboard away
                     const std::string address = edit_text(tcpip.edit);
                     const bool ok = clicked(tcpip.box_ok) || enter;
                     if (clicked(tcpip.box_cancel) || escape) tcpip.box_open = false;
@@ -1974,8 +2026,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         // FUN_0042f6e0 replaces the edit box with its PLEASE WAIT popup.
                         // Present it now: both connects below are synchronous, so the main
                         // loop cannot reach its usual presentation until they return.
-                        render_tcpip(framebuffer, *scene, tcpip, now_ms);
-                        render_connecting(framebuffer, *scene);
+                        show_tcpip(true);
                         SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
                         SDL_RenderClear(win.renderer);
                         SDL_RenderTexture(win.renderer, win.texture, nullptr, nullptr);
@@ -2002,10 +2053,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                     update_button(tcpip.cancel, mouse, screen, quit);
                     if (escape) screen = Screen::OtherMultiplayer;
-                    if (join) { tcpip.box_open = true; set_edit_text(tcpip.edit, g_last_tcp_ip, scene->font_formal12); tcpip.edit.box.select_all(); }
+                    if (join) { tcpip.box_open = true; finger.typing = finger.on(); set_edit_text(tcpip.edit, g_last_tcp_ip, scene->font_formal12); tcpip.edit.box.select_all(); }
                 }
-                render_tcpip(framebuffer, *scene, tcpip, now_ms);
-                render_tcpip_popup(framebuffer, *scene, tcpip);
+                show_tcpip(false);
                 break;
             }
             case Screen::Credits:
@@ -2013,10 +2063,17 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     credits = credits_ui(*scene);
                     credits_since = now_ms;
                 }
+                if (finger.on()) finger.place(credits);
                 update_button(credits.exit, mouse, screen, quit);
-                render_credits(framebuffer, *scene, credits, now_ms - credits_since);
+                if (finger.on()) finger.draw(framebuffer, *scene, credits, now_ms - credits_since);
+                else render_credits(framebuffer, *scene, credits, now_ms - credits_since);
                 break;
             case Screen::CharSelect: {
+                if (finger.on()) finger.place(csu);
+                const auto show_roster = [&] {
+                    if (finger.on()) finger.draw(framebuffer, *scene, csu, now_ms);
+                    else render_charselect(framebuffer, *scene, csu, now_ms);
+                };
                 if (!csu.popup.empty()) {   // a failed join's popup takes the input until OK
                     Screen stay = screen;
                     update_button(csu.popup_ok, mouse, stay, quit);
@@ -2025,7 +2082,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         csu.popup.clear();
                         screen = csu.popup_return;
                     }
-                    render_charselect(framebuffer, *scene, csu, now_ms);
+                    show_roster();
                     break;
                 }
                 if (csu.confirm_convert) {   // CONVERT's YES / NO takes the input
@@ -2063,7 +2120,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         }
                         d2d::log::info("charselect: convert {} to expansion: {}", path.filename().string(), done ? "done" : "failed");
                     }
-                    render_charselect(framebuffer, *scene, csu, now_ms);
+                    show_roster();
                     break;
                 }
                 if (csu.confirm_delete) {   // DELETE's YES / NO takes the input
@@ -2084,7 +2141,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         csu.selected = scene->saves.empty() ? -1 : 0;
                         csu.scroll = 0;
                     }
-                    render_charselect(framebuffer, *scene, csu, now_ms);
+                    show_roster();
                     break;
                 }
                 int chosen_difficulty = -1;
@@ -2099,7 +2156,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             chosen_difficulty = index;
                     if (chosen_difficulty < 0) {
                         if (std::ranges::find(keys_this_frame, SDLK_ESCAPE) != keys_this_frame.end()) csu.pick_difficulty = false;
-                        render_charselect(framebuffer, *scene, csu, now_ms);
+                        show_roster();
                         break;
                     }
                     csu.pick_difficulty = false;
@@ -2110,7 +2167,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const int max_scroll = charselect_max_scroll(count);
                 int rows = -mouse.wheel;   // wheel up = scroll toward the top
                 bool play = std::exchange(made_joins, false);
-                if (mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) {   // a pick's click stays in the box, off the slots under it
+                if (finger.on()) play = finger.drive_roster(csu, count, mouse, now_ms) || play;
+                else if (mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) {   // a pick's click stays in the box, off the slots under it
                     const int slot = charselect_slot_at(mouse.x, mouse.y);
                     if (slot >= 0 && csu.scroll + slot < count) {
                         // A second press on the same character within
@@ -2128,7 +2186,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 csu.bar.height = kScrollH;
                 csu.bar.row = csu.scroll / 2;
                 csu.bar.last = max_scroll / 2;
-                if ((mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) || csu.bar.thumb_held) {
+                if (!finger.on() && ((mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) || csu.bar.thumb_held)) {
                     csu.bar.press(mouse.x, mouse.y);
                     csu.scroll = 2 * csu.bar.row;                                // 0x439df0
                 }
@@ -2315,7 +2373,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                 }
                 if (lobby.typing()) lobby.text(text_this_frame, backspace_this_frame);   // a partner's new character's name
-                render_charselect(framebuffer, *scene, csu, now_ms);
+                show_roster();
                 if (!lobby.seats.empty()) lobby.draw(framebuffer, *scene);
                 break;
             }
@@ -2446,6 +2504,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 if (!scene) { screen = Screen::CharSelect; break; }
                 if (prev_screen == Screen::CharSelect || prev_screen == Screen::Title) anew();
                 if (prev_screen != Screen::CharCreate) set_edit_text(character.edit, character.name, scene->font_formal12);
+                if (finger.on()) finger.place(character);
                 const bool escape = std::ranges::contains(keys_this_frame, SDL_Keycode(SDLK_ESCAPE));
                 const auto clicked = [&](Button& button) {
                     Screen stay = screen;
@@ -2492,7 +2551,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                 } else {
                     EditOutcome typed;
-                    if (character.selected >= 0) typed = drive_edit_field(character.edit, edits_this_frame, mouse, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0, now_ms, scene->font_formal12);
+                    if (character.selected >= 0) typed = drive_edit_field(character.edit, edits_this_frame, finger.on() ? Mouse{} : mouse, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0, now_ms, scene->font_formal12);
+                    if (typed.entered && finger.typing) typed.entered = finger.typing = false;   // the phone's Done only puts its keyboard away
                     if (typed.changed) character.ok_spent = false;
                     character.name = edit_text(character.edit);
                     // The create screen's own OK-button gating (FUN_00430620).
@@ -2500,7 +2560,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     update_button(character.cancel_btn, mouse, screen, quit);
                     if (escape) screen = Screen::CharSelect;
                     const bool ok = clicked(character.ok_btn) || typed.entered;
-                    if (!character.cancel_btn.hovered && !character.ok_btn.hovered) {
+                    if (!character.cancel_btn.hovered && !character.ok_btn.hovered && !(finger.on() && finger.drive_creation(character, mouse))) {
                         const int previous = character.selected;
                         handle_charcreate_click(character, *scene, mouse, now_ms);
                         if (character.selected != previous) {
@@ -2528,7 +2588,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                 }
                 advance_char_states(character, *scene, now_ms);
-                render_charcreate(framebuffer, *scene, character, now_ms);
+                if (finger.on()) finger.draw(framebuffer, *scene, character, now_ms);
+                else render_charcreate(framebuffer, *scene, character, now_ms);
                 break;
             }
             }
@@ -2586,7 +2647,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             cursor_seen = { mouse.x, mouse.y };
             const int cursor_dx = win.ui_offset();
             bool os_cursor = false;   // the OS shows the gauntlet this frame (hw_cursor.hpp)
-            if (screen == Screen::InGame && session.held && !session.use_item.placed()) {   // placed in an item panel: the hand (FUN_00468070(0))
+            if (screen == Screen::InGame && session.held && !session.use_item.placed() && !session.touch_bag_up()) {   // placed in an item panel: the hand (FUN_00468070(0))
                 draw_held(canvas, *scene, *session.held, mouse.x + cursor_dx, mouse.y);   // 0x4684c0
             } else if (screen == Screen::InGame && session.identify_with >= 0 && scene->cursor_buysell.frames_per_direction() > 0) {
                 // An identify pick: cursor state 6, buysell's frame = Books.txt

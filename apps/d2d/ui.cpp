@@ -3,7 +3,7 @@
 #include "ui.hpp"
 
 #include "common.hpp"
-#include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
 #include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
@@ -244,15 +244,10 @@ void draw_quest_replay(const Canvas& framebuffer, const Scene& scene, const Spee
     draw_speech_lines(framebuffer, scene, speech, now_ms, panel_at_x(0), panel_at_y(0x105), 0x7a);
 }
 
-void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms,
-                  bool touch_layout) {
+void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms) {
     if (speech.npc < 0) return;
-    constexpr int kBoxW = 0x145;
-    const int box_x = touch_layout ? int(touch::safe_inset.left + (touch::band_width - touch::safe_inset.left - touch::safe_inset.right - kBoxW) * .5f)
-                                  : (ui_width() - kBoxW) / 2;
-    const int line_count = int(speech.lines.size());
-    const int box_h = touch_layout ? touch_speech_box_height(line_count, touch::safe_inset.top, touch::safe_inset.bottom) : 0x7a;
-    const int top = touch_layout ? touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom) : 12;
+    constexpr int kBoxW = 0x145, box_h = 0x7a, top = 12;
+    const int box_x = (ui_width() - kBoxW) / 2;
     framebuffer.darken(box_x, top - 5, box_x + kBoxW, top - 5 + box_h, 1, 2);
     draw_speech_lines(framebuffer, scene, speech, now_ms, box_x, top, box_h);
 }

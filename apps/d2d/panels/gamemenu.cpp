@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -245,8 +246,35 @@ bool GameMenu::enabled(int row) const {
     return name != "EAX";
 }
 
+GameMenu::Line GameMenu::line(int index) const {
+    constexpr int kHigh = 75, kTitle = 60, kTip = 48;
+    const auto shown = rows();
+    const int count = int(shown.size());
+    const auto row_of = [&](int which) -> const Row& { return kMenus[menu].rows[std::size_t(shown[std::size_t(which)])]; };
+    const int title = row_of(0).type == -1 ? kTitle : 0, tip = std::ranges::any_of(shown, [&](int row) { return kMenus[menu].rows[std::size_t(row)].extra >= 0; }) ? kTip : 0;
+    const int lines = count - (title > 0 ? 1 : 0), high = std::min(kHigh, (ui_height() - title - tip) / lines);
+    const int first = title > 0 ? title : (ui_height() - high * lines) / 2;
+    if (title > 0 && index == 0) return { 0, title };
+    const int line = index - (title > 0 ? 1 : 0);
+    return { first + line * high, high };
+}
+
+int GameMenu::row_top(int index) const {
+    if (!by_touch) return top() + step() * index;
+    const auto [line_top, high] = line(index);
+    return line_top + (index == 0 && line_top == 0 ? high - step() : (high - step()) / 2);
+}
+
 int GameMenu::hit(int mouse_y) const {
     const auto shown = rows();
+    if (by_touch) {
+        for (int at = 0; at < int(shown.size()); ++at)
+            if (const auto [line_top, high] = line(at); mouse_y >= line_top && mouse_y < line_top + high) {
+                const int row = shown[std::size_t(at)];
+                return kMenus[menu].rows[std::size_t(row)].type == -1 || !enabled(row) ? -1 : at;
+            }
+        return -1;
+    }
     const int count = int(shown.size()), step = kMenus[menu].step;
     const int mid = (ui_height() - 80) / 2, half = step * count / 2;
     if (mouse_y <= mid - half || mouse_y >= mid + half) return -1;
@@ -404,8 +432,17 @@ void GameMenu::slide(const Scene& scene, Audio& audio, int mouse_x, int mouse_y)
     const int old = val;
     if (enabled(row_index) && row.type == 2) {
         const bool labelled = text_image(scene, row.name) != nullptr;
-        const int strip = ui_width() / 2 + (labelled ? -0x3b : -0x90), base = ui_width() / 2 + (labelled ? -0x3c : -0x91) + 12;
-        if (drag || (mouse_x > strip && mouse_x < strip + 0x121)) {
+        const int strip = ui_width() / 2 + (labelled ? -0x3b + spread() : -0x90), base = ui_width() / 2 + (labelled ? -0x3c + spread() : -0x91) + 12;
+        const bool on_bar = mouse_x > strip && mouse_x < strip + 0x121;
+        if (by_touch && !drag) {
+            beside_bar = !on_bar;
+            slide_x = mouse_x;
+            slide_from = val;
+        }
+        if (by_touch && beside_bar) {
+            val = std::clamp(slide_from + int(std::lround(double(mouse_x - slide_x) * double(row.count - 1) / 265.0)), 0, row.count - 1);
+            drag = true;
+        } else if (drag || on_bar) {
             if (mouse_x < base) val = 0;
             else if (mouse_x > base + 0x109) val = row.count - 1;
             else val = int(double(mouse_x - base) / double(float(265.0 / double(row.count - 1) * 0.5)) + 1.0) / 2;
@@ -468,36 +505,41 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
     // FUN_00453aa0 supplies game.exe's pentagram sprite to FUN_0047e3d0; d2d owns it as scene.pentspin.
     const auto& def = kMenus[menu];
     const auto shown = rows();
-    const int first = top();
+    const int out = spread();
     for (std::size_t k = 0; k < shown.size(); ++k) {
         const int row_index = shown[k];
         const auto& row = def.rows[std::size_t(row_index)];
-        const int y = first + def.step * int(k), text_y = y + def.text_dy;
+        const int y = row_top(int(k)), text_y = y + def.text_dy;
         const bool half = !enabled(row_index);              // draw mode 1, else 5
         const auto* label = text_image(scene, row.name);
+        if (by_touch && row.type > 0) {                     // a line under it, for the eye
+            const auto [line_top, high] = line(int(k));
+            constexpr int kMargin = 4;
+            framebuffer.box(kMargin, line_top + high - 1, ui_width() - kMargin, line_top + high, { 142, 106, 44, 0xFF }, kHalf);
+        }
         if (row.type <= 0) {
             if (label) cels(framebuffer, scene, *label, ui_width() / 2, text_y, 1, half);
             else if (!row.text.empty()) words(framebuffer, scene, scene.font42, row.text, ui_width() / 2, text_y, 1);
         } else if (row.type == 1) {
-            if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230, text_y, 0, half);
-            else if (!row.text.empty()) words(framebuffer, scene, scene.font30, row.text, ui_width() / 2 - 230, text_y, 0, half);
+            if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230 - out, text_y, 0, half);
+            else if (!row.text.empty()) words(framebuffer, scene, scene.font30, row.text, ui_width() / 2 - 230 - out, text_y, 0, half);
             if (row.choice >= 0) {
                 const auto choice = std::size_t(row.choice);
-                words(framebuffer, scene, scene.font30, choice_text(d2d::extras::kChoices[choice], choice_now[choice]), ui_width() / 2 + 230, text_y, 2, half);
+                words(framebuffer, scene, scene.font30, choice_text(d2d::extras::kChoices[choice], choice_now[choice]), ui_width() / 2 + 230 + out, text_y, 2, half);
             } else if (const auto* choice = text_image(scene, row.choices[std::size_t(value[std::size_t(menu)][std::size_t(row_index)])]))
-                cels(framebuffer, scene, *choice, ui_width() / 2 + 230, text_y, 2, half);
+                cels(framebuffer, scene, *choice, ui_width() / 2 + 230 + out, text_y, 2, half);
         } else {
-            if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230, text_y, 0, half);
+            if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230 - out, text_y, 0, half);
             // FUN_0047e260: the strip darkened either side of the knob, the
             // bar, the skull.
             const int val = value[std::size_t(menu)][std::size_t(row_index)];
             const int slider_y = y + def.slider_dy;
-            const int bar_x = ui_width() / 2 + (label ? -0x3c : -0x91);
+            const int bar_x = ui_width() / 2 + (label ? -0x3c + out : -0x91);
             const int knob_x = bar_x + knob(row.count, val);
-            const int strip_x = ui_width() / 2 + (label ? -0x3b : -0x90), filled = knob_x - bar_x + 12;
+            const int strip_x = ui_width() / 2 + (label ? -0x3b + out : -0x90), filled = knob_x - bar_x + 12;
             darken(framebuffer, strip_x, slider_y - 30, filled, 30, row.centred ? 1 : 2);
             darken(framebuffer, strip_x + filled, slider_y - 30, 0x121 - filled, 30, row.centred ? 1 : 0);
-            cels(framebuffer, scene, row.centred ? scene.opt_bar_c : scene.opt_bar, label ? ui_width() / 2 + 0xe6 : ui_width() / 2, slider_y, label ? 2 : 1, half);
+            cels(framebuffer, scene, row.centred ? scene.opt_bar_c : scene.opt_bar, label ? ui_width() / 2 + 0xe6 + out : ui_width() / 2, slider_y, label ? 2 : 1, half);
             cel(framebuffer, scene, scene.opt_skull, 0, knob_x, slider_y - (row.centred ? 0 : 1) - 1, half);
         }
     }
@@ -517,7 +559,8 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
             return glyph ? int(glyph->width) : 0;
         };
         constexpr int kLine = 16;
-        int line_foot = first + def.step * int(shown.size()) + kLine + 8;
+        const auto last = line(int(shown.size()) - 1);
+        int line_foot = by_touch ? last.top + last.high + kLine : row_top(int(shown.size())) + kLine + 8;
         for (const auto& line : d2d::font::wrap_edit_box(tip, 560, width_of)) {
             words(framebuffer, scene, scene.font, line, ui_width() / 2, line_foot, 1);
             line_foot += kLine;
@@ -529,7 +572,9 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
     // LAB_0047de80's 0x7bc95c.
     int widest = 0;
     for (std::uint32_t i = 0; i < scene.pentspin.frames_per_direction(); ++i) widest = std::max(widest, int(scene.pentspin.frame(0, i).width));
-    const int pent_y = first + def.step * sel + def.pent_dy;
+    // By touch a setting's words reach the edges: they stay by Previous there.
+    const int marked = by_touch && def.rows[std::size_t(shown[std::size_t(sel)])].type > 0 ? int(shown.size()) - 1 : sel;
+    const int pent_y = row_top(marked) + def.pent_dy;
     const auto spin = [&](int frame, int x) {
         if (frame < 0 || frame >= int(scene.pentspin.frames_per_direction())) return;
         const auto& image = scene.pentspin.frame(0, std::uint32_t(frame));

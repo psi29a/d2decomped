@@ -182,8 +182,9 @@ gemmed armor its own colour.
 **Not ported:** S->C 0x3e, an item's new stat (`FUN_004c1f30`): quantity (0x46), durability (0x48) and an item
 skill's charges (0xcc, `FUN_004c1e40`, on the item or one in its sockets, the count kept in 0..max). The host
 sends it for each arrow, stack put together and hit on the armor (about 30 calls of `FUN_0053d130`). And 0x7d
-(`FUN_004c2270`), a worn item's broken flag 0x100 on or, for 0x200, off. NetGame drops both, so a joined player's
-stacks, durability and charges stay as they were when the item was last sent.
+(`FUN_004c2270`), a worn item's broken flag 0x100 on or, for 0x200, off. Both `FUN_004c1e40` and `FUN_004c2270` are
+checked by `tools/emu/item_charge_broken.py --mutation-check` (8 cases, 8 target mutations). NetGame drops both, so a
+joined player's stacks, durability and charges stay as they were when the item was last sent.
 
 **Not ported:** a gambled item's identify. When the header has flag 2, `FUN_004c0f20` / `FUN_004c0ff0` clear it on the item they make and, asked
 to by their last argument (0x9c / 4 and 0xe; 0x9d / 6 of our own), send C->S 0x37 with its id (`FUN_00478680`) when it isn't identified.

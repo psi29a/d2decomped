@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Opt-in touch prototype: separate per-character destinations, shared skill
 // eligibility, targeting and gameplay commands. No platform code in the World.
+#include "input/touch/feel.hpp"
+#include "input/touch/pages.hpp"
+#include "input/touch/skill_list.hpp"
 #include "input/touch/ui_sound.hpp"
-#include "render/perspective.hpp"
 #include "screen.hpp"
 #include "session.hpp"
 
@@ -14,7 +16,7 @@
 #include "input/touch/feedback.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
-#include "input/touch/potions.hpp"
+#include "input/touch/layout.hpp"
 #include "input/touch/trade.hpp"
 #include "items/cursor.hpp"
 #include "items/item_use.hpp"
@@ -24,7 +26,6 @@
 #include "scene.hpp"
 #include "skills/direct.hpp"
 #include "skills/pad.hpp"
-#include "skills/tree.hpp"
 #include "ui.hpp"
 
 #include <inventory.hpp>
@@ -34,9 +35,7 @@
 #include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
-#include <item_gen.hpp>
 #include <log.hpp>
-#include <points.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <wear.hpp>
@@ -58,26 +57,6 @@
 #include <vector>
 
 namespace d2d::client {
-
-namespace {
-
-template <typename Items>
-touch::PotionSummary potion_summary(const Items& items) {
-    std::vector<touch::PotionEntry> entries;
-    entries.reserve(items.size());
-    for (const auto& item : items)
-        entries.push_back({ item.code, item.location == d2d::d2s::item_location::kBelt ? touch::PotionPlace::Belt : touch::PotionPlace::Other, item.column });
-    return touch::summarize_touch_potions(entries);
-}
-
-
-/** True when the contextual interact chrome should accept touches and block field taps. */
-bool touch_interact_visible(const ClientSession::PadPick& pick) {
-    return pick.kind == ClientSession::PadPick::kItem || pick.kind == ClientSession::PadPick::kThing || pick.kind == ClientSession::PadPick::kWarp;
-}
-
-
-} // namespace
 
 auto ClientSession::touch_hides_classic_hud() const -> bool {
     return touch::touch_hud_visible(touch_enabled, last_device, touch::g_touch_classic_hud);
@@ -142,18 +121,22 @@ bool ClientSession::touch_apply_bind(int slot, int skill) {
 
 void ClientSession::touch_play_ui_click(touch::UiClick action, int destination) {
     if (last_device == touch::LastDevice::Touch && g_on_button_press
-        && touch_clicks.accept(action, destination, wall_ms)) g_on_button_press();
+        && touch_clicks.accept(action, destination, wall_ms)) {
+        g_on_button_press();
+        touch_feel(action == touch::UiClick::Assignment || action == touch::UiClick::Stats ? touch::Feel::Click : touch::Feel::Tick);
+    }
 }
 
-int ClientSession::touch_bound_skill(int slot) const {
+int ClientSession::touch_bound_skill(int slot, bool other) const {
+    const bool alternate = touch_input.alternate != other;
     const auto found = touch_sheets.find(sheet_key(character.name));
     if (slot == touch::kAttackBind) {
         if (found == touch_sheets.end()) return skill_known(character.name, 0) ? 0 : std::max(0, int(character.header.left_skill));
-        return touch::trigger_binding(found->second, touch_input.alternate,
+        return touch::trigger_binding(found->second, alternate,
             skill_known(character.name, 0) ? 0 : std::max(0, int(character.header.left_skill)));
     }
     if (slot < 0 || slot >= touch::kSkillButtons || found == touch_sheets.end()) return skillpad::kEmpty;
-    return found->second.slot(touch_input.alternate, slot);
+    return found->second.slot(alternate, slot);
 }
 
 Scene::InvLayout ClientSession::touch_inv_layout() const {
@@ -215,14 +198,14 @@ void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& ta
         const bool was_open = *panels[index];
         open_assigned_panel(int(index));
         if (was_open != *panels[index]) touch_play_ui_click(clicks[index], *panels[index]);
-        touch_input.clear();
+        touch_input.clear_buttons();                         // the stick goes on
         return;
     }
     if (!target.valid || view.dead) return;
     if (target.skill == skillpad::kInteract) {
         const auto pick = pad_pick(player_pad, view.player, true, {}, false);
         if (pick.kind == PadPick::kItem) {
-            if (!open_loot_chooser(player_pad, view.player, true)) send(cmd::Pickup{ pick.id });
+            send(cmd::Pickup{ pick.id });
         } else if (pick.kind == PadPick::kThing) send(cmd::Interact{ pick.id });
         else if (pick.kind == PadPick::kWarp) send(cmd::Move{ pick.x, pick.y, true });
         return;
@@ -244,26 +227,56 @@ void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& ta
     } else {
         const auto cast = touch_stationary(target.skill) ? touch::caster_target(target.skill, view.player.x, view.player.y) : target;
         auto command = skillpad::direct_cast(cast.skill, cast.x, cast.y, cast.unit, cast.left);
-        command.pad = false;   // a finger, not a controller
+        // At an enemy it's as a controller's: the stick's walk isn't the attack's button held, and lets go of it.
+        // At a spot it isn't: Charge and Leap Attack there wait for the host's option.
+        command.pad = cast.unit >= 0;
         send(command);
     }
+}
+
+/** Whether an NPC's item panel or a trade takes a finger let go there: a drag, only onto a place for the item. */
+bool ClientSession::touch_panel_takes(float x, float y) const {
+    const int at_x = int(x), at_y = int(y), from_x = int(touch_from_x), from_y = int(touch_from_y);
+    if (use_item.open()) {
+        if (use_item::in_slot(at_x, at_y)) return !use_item.placed() || use_item::in_slot(from_x, from_y);
+        const int button = use_item::button_at(at_x, at_y);
+        return button >= 0 && button == use_item::button_at(from_x, from_y);
+    }
+    if (!net_game || net_game->trade.state == 0) return false;
+    const auto click = trade_click(*scene, net_game->trade.state, at_x, at_y);
+    return click == TradeClick::kOurGrid || (click != TradeClick::kNone && click == trade_click(*scene, net_game->trade.state, from_x, from_y));
+}
+
+/** The round buttons from panel to panel: beside the game's own ones alone, on a screen without room for the thumbs' pages. */
+bool ClientSession::touch_chips_up() const {
+    return touch_hides_classic_hud() && store.npc < 0 && npc_menu.npc < 0 && speech.npc < 0 && !game_menu.open && !use_item.open() && !(net_game && net_game->trade.state != 0) && (inv_open || tree_open || char_open || quest_log.open);
 }
 
 /**
  * Route a logical touch event to assignment, inventory/panel interaction or field gestures. Return
  * true for consumed events; field gestures retain separate movement and skill ownership.
  */
+bool ClientSession::touch_death_shown() const {
+    return have_world && view.pmode == d2d::game::kModeDD && (!view.ghost || view.all_dead) && !game_menu.open && !chat_typing;
+}
+
 bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x, float y) {
     if (!touch_enabled) return false;
+    if (touch_input.event_ms != 0) wall_ms = touch_input.event_ms;   // the last frame's until now: a slow one made a tap look long, or a touch a hold
     if (loot_chooser.open) {
-        if (touch_get_hold.finger == finger && (phase == touch::Phase::Up || phase == touch::Phase::Cancel)) touch_get_hold.clear();
         if (!loot_chooser.touch || !pad_field() || view.dead) { loot_chooser.clear(); return true; }
-        const float legacy_x = touch::to_legacy_x(x);
-        const auto box = LootChooser::list_box();
-        const touch::Box close{ box.x + box.width - 70.f, box.y - 48.f, 70.f, 44.f };
-        if (phase == touch::Phase::Down && close.contains(legacy_x, y)) { loot_chooser.clear(); return true; }
-        if (const int picked = loot_chooser.touch_event(finger, phase, legacy_x, y); picked >= 0) commit_loot(picked);
-        return true;
+        if (phase != touch::Phase::Down || touch::past_rim(loot_chooser.wheel.whole(), x, y) < 0.f) {
+            const auto there = [&](std::size_t index) {      // on the ground, and not already on the hero's way
+                if (index >= loot_chooser.choices.size()) return false;
+                const int id = loot_chooser.choices[index].id;
+                return id != touch_takes_now && !std::ranges::contains(touch_takes, id) && std::ranges::contains(view.ground, id, &Loot::GroundItem::id);
+            };
+            const bool slid = loot_chooser.wheel.sliding();
+            touch_loot(loot_chooser.wheel.event(finger, phase, x, y, there), slid);
+            return true;
+        }
+        loot_chooser.clear();                                // beside it: a control works at once, the ground only shuts it
+        if (!touch::chrome_hit(x, y)) return true;
     }
     if (touch_cancelled_item_finger == finger) {
         if (phase == touch::Phase::Down) touch_cancelled_item_finger = -1;
@@ -274,110 +287,89 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             return true;
         }
     }
-    if (!touch_input.belt_expanded && touch_sheet.belt_index >= 0) touch_sheet = {};
     if (phase == touch::Phase::Down) ++touch_fingers;
     else if (phase == touch::Phase::Up || phase == touch::Phase::Cancel)
         touch_fingers = std::max(0, touch_fingers - 1);
     if ((touch_stock.tab >= 0 && touch_stock.index(store) < 0) || (touch_sell_vendor >= 0 && (touch_sell_vendor != store.npc || touch_sell_tab != store.tab || store.gamble))) {
         cancel_touch_item(); return true;
     }
-    // Paths that return before event() still drop this finger. event() sees the Up first,
-    // so a skill release can cast before its owner is cleared.
-    struct ReleaseUnlessForwarded {
+    // A path that returns early still lets go of this finger.
+    struct ReleaseAtEnd {
         touch::Input& input;
         std::int64_t finger;
         touch::Phase phase;
-        bool armed = true;
-        ~ReleaseUnlessForwarded() {
-            if (armed && (phase == touch::Phase::Up || phase == touch::Phase::Cancel)) input.release_finger(finger);
-        }
+        ~ReleaseAtEnd() { if (phase == touch::Phase::Up || phase == touch::Phase::Cancel) input.release_finger(finger); }
     } release{ touch_input, finger, phase };
+    if (touch_death_shown()) {                               // only Continue goes on; a finger from before it is only let go of
+        if (touch_death.event(finger, phase, wall_ms, touch::death_button().contains(x, y))) {
+            touch_feel(touch::Feel::Click);
+            send(cmd::Resurrect{});
+        }
+        if (phase == touch::Phase::Down || phase == touch::Phase::Move) return true;
+    }
+    touch_update_layout();
+    if (controls.open && scene && touch_controls_event(finger, phase, x, y)) return true;
+    if (touch_helping()) return touch_help_event(finger, phase, x, y);
+    if (touch_arranging) return touch_arrange_event(finger, phase, x, y);
+    if (touch_quick_chat()) return touch_chat_event(finger, phase, x, y);
+    if (touch_talks()) {                                     // over whatever page is up, as it's drawn: a shop's, a purchase refused
+        touch_bag.press.clear();
+        touch_bag.down = {};
+        return touch_talk_event(finger, phase, x, y);
+    }
+    if (touch_trade_ask_event(finger, phase, x, y)) return true;
+    if (touch_beside_event(finger, phase, x, y)) return true;
+    if (touch_bag_up()) return touch_bag_event(finger, phase, x, y);
+    if (touch_page() != touch::Page::None) return touch_page_event(finger, phase, x, y);
+    if (touch_list.open) return touch_list_event(finger, phase, x, y);
     const touch::Layout chrome = touch::layout_boxes();
-    if (phase == touch::Phase::Down && (chrome.menu.contains(x, y) || chrome.skills_bar.contains(x, y)
-        || chrome.stats.contains(x, y) || chrome.quest.contains(x, y) || chrome.bind.contains(x, y) || chrome.done.contains(x, y)))
-        cancel_touch_item();
-    const auto acknowledge = [&] {
-        if (phase != touch::Phase::Down) return;
-        const std::array boxes{ chrome.menu, chrome.skills_bar, chrome.stats, chrome.quest,
-            chrome.bind, chrome.done, chrome.map, chrome.page, chrome.belt_more };
-        for (std::size_t index = 0; index < boxes.size(); ++index)
-            if ((store.npc < 0 || index >= 5) && boxes[index].contains(x, y)) {
-                touch_input.feedback.pulse(index + 7, touch::FeedbackKind::Accepted, wall_ms);
-                break;
-            }
-    };
-    struct Acknowledge {
-        const decltype(acknowledge)& callback;
-        ~Acknowledge() { callback(); }
-    } acknowledge_on_exit{ acknowledge };
+    // What a new touch lands on outside the fight: the chips, Back and Map.
+    const bool down = phase == touch::Phase::Down, field = pad_field();
+    int button = -1;
+    if (down && !field && (touch_chips_up() || touch_bind != TouchBindPhase::Off || touch_assign != skillpad::kUnset)) button = touch::chip_at(chrome, x, y);
+    if (down && button < 0)
+        for (const int corner : { int(touch::kMenu), int(touch::kMap) })
+            if (touch::past_rim(chrome[corner], x, y) < touch::kButtonReach) button = corner;
+    if (button >= 0) {
+        if (button != touch::kMap) cancel_touch_item();
+        touch_input.feedback.pulse(std::size_t(button), touch::FeedbackKind::Accepted, wall_ms);
+    }
     if (touch_hides_classic_hud() && touch_shows_field_controls() && !view.dead && !loot_chooser.open
         && touch_bind == TouchBindPhase::Off && touch_assign == skillpad::kUnset && touch_effect_event(finger, phase, x, y)) return true;
-    if (pad_field()) touch_interact_pick = pad_pick(touch_player, view.player, true, {}, false);
+    if (field) touch_interact_pick = pad_pick(touch_player, view.player, true, {}, false);
     if (speech.npc >= 0 || npc_menu.npc >= 0) {
-        if (phase == touch::Phase::Down && touch::touch_interface_visible(touch_enabled, last_device) && chrome.map.contains(x, y)) {
-            touch_input.clear();
-            automap.open = !automap.open;
-            touch_play_ui_click(touch::UiClick::Map, automap.open);
-            if (automap.open) { automap.mini = 0; automap.fade = 2; automap.panel_side = 0; automap.covered = false; }
-            return true;
-        }
-        if (phase == touch::Phase::Down && chrome.done.contains(x, y)) {
+        if (button == touch::kMap && !touch_speaks()) { touch_toggle_map(); return true; }
+        if (button == touch::kMenu) {
             touch_input.clear();
             touch_item_finger = -1;
             touch_play_ui_click(touch::UiClick::Back);
-        focus_keys.push_back(SDLK_ESCAPE);
+            focus_keys.push_back(SDLK_ESCAPE);
             return true;
         }
         return false;
     }
-    if (store.npc < 0 && phase == touch::Phase::Down && chrome.bind.contains(x, y)) {
+    if (button == touch::kChipBind) {
         if (touch_bind != TouchBindPhase::Off) {
             touch_input.clear(); touch_item_finger = -1; touch_ground_finger = -1;
             touch_close_bind();
-        } else {
-            touch_open_bind();
-        }
+        } else if (touch::skill_list().row.width > 3 * touch::skill_list().step) touch_open_list(skillpad::kUnset);
+        else touch_open_bind();
         touch_play_ui_click(touch::UiClick::Bind, touch_bind != TouchBindPhase::Off);
         return true;
     }
-    const bool on_quest_track = chrome.quest_track.contains(x, y) && touch_hides_classic_hud()
-        && pad_field() && !quest_log.open;
-    if (store.npc < 0 && touch_bind == TouchBindPhase::Off && phase == touch::Phase::Down
-        && (chrome.quest.contains(x, y) || on_quest_track)) {
-        touch_input.clear();
-        touch_sheet = {};
-        toggle_quest_log();
-        touch_play_ui_click(touch::UiClick::Quest, quest_log.open);
-        return true;
+    const bool on_quest_track = down && chrome.quest_track.contains(x, y) && touch_hides_classic_hud() && field && touch_quests_shown();
+    if (touch_bind == TouchBindPhase::Off && touch_assign == skillpad::kUnset) {
+        using touch::Page;
+        const Page page = button == touch::kChipQuest || on_quest_track ? Page::Quests : button == touch::kChipBag ? Page::Bag : field && button == touch::kMenu ? touch_last_page
+                        : button == touch::kChipSkills ? Page::Skills : button == touch::kChipStats ? Page::Stats : Page::None;
+        if (page != Page::None) {
+            touch_sheet = {};
+            if (page == Page::Bag && inv_open) touch_shut_pages();   // the game's own inventory, on a screen without room for the thumbs'
+            else touch_open_page(page);
+            return true;
+        }
     }
-    if (store.npc < 0 && touch_bind == TouchBindPhase::Off && touch_assign == skillpad::kUnset && phase == touch::Phase::Down && chrome.menu.contains(x, y)) {
-        touch_input.clear();
-        touch_sheet = {};
-        const bool was_open = inv_open;
-        toggle_inventory();
-        if (was_open != inv_open) touch_play_ui_click(touch::UiClick::Inventory, inv_open);
-        return true;
-    }
-    if (store.npc < 0 && touch_bind == TouchBindPhase::Off && phase == touch::Phase::Down && chrome.skills_bar.contains(x, y)) {
-        touch_input.clear();
-        touch_sheet = {};
-        if (store.npc >= 0) send(cmd::CloseTrade{});
-        const bool was_open = tree_open;
-        toggle_skill_tree();
-        if (was_open != tree_open) touch_play_ui_click(touch::UiClick::Skills, tree_open);
-        return true;
-    }
-    if (store.npc < 0 && touch_bind == TouchBindPhase::Off && touch_assign == skillpad::kUnset
-        && phase == touch::Phase::Down && chrome.stats.contains(x, y)) {
-        touch_input.clear(); touch_sheet = {};
-        if (store.npc >= 0) send(cmd::CloseTrade{});
-        const bool was_open = char_open;
-        toggle_character();
-        if (char_open) inv_open = tree_open = false;
-        if (was_open != char_open) touch_play_ui_click(touch::UiClick::Stats, char_open);
-        return true;
-    }
-    if (phase == touch::Phase::Down && chrome.done.contains(x, y)) {
+    if (button == touch::kMenu) {
         touch_input.clear(); touch_item_finger = -1; touch_ground_finger = -1;
         if (touch_bind != TouchBindPhase::Off) { touch_close_bind(); return true; }
         if (touch_assign != skillpad::kUnset) { touch_assign = skillpad::kUnset; tree_open = touch_assignment_from_tree; touch_assignment_from_tree = false; return true; }
@@ -385,8 +377,9 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
         focus_keys.push_back(SDLK_ESCAPE);
         return true;
     }
-    if (touch_bind != TouchBindPhase::Off && phase == touch::Phase::Down && chrome.page.contains(x, y)) {
+    if (touch_bind != TouchBindPhase::Off && down && touch::past_rim(chrome[touch::kPage], x, y) < 0) {
         touch_input.alternate = !touch_input.alternate;
+        touch_input.alternate_once = false;
         touch_play_ui_click(touch::UiClick::BindSet, touch_input.alternate);
         return true;
     }
@@ -461,7 +454,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
         return true;
     }
     if (touch_assign != skillpad::kUnset) {
-        if (phase == touch::Phase::Down && chrome.menu.contains(x, y)) { touch_assign = skillpad::kInventory; return true; }
+        if (button == touch::kChipBag) { touch_assign = skillpad::kInventory; return true; }
         touch_input.event(finger, phase, x, y, {}, false, true);
         if (touch_input.destination >= 0) {
             if (!touch_apply_bind(touch_input.destination, touch_assign)) { touch_input.destination = -1; return true; }
@@ -474,10 +467,10 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
         return true;
     }
     if (!pad_field()) {
-        const float viewport_x = x;
         x = touch::to_legacy_x(x);
         touch_input.clear();
         const auto follow_pointer = [&](bool press, bool lifted) {
+            if (touch_pointer.press && touch_pointer.release) return;   // a whole click the frame hasn't come to yet
             touch_pointer.active = !lifted;
             touch_pointer.press = press;
             touch_pointer.release = lifted;
@@ -532,14 +525,12 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             }
             if (click.cmd && !std::holds_alternative<cmd::ToCursor>(*click.cmd)) send(*click.cmd);
             else if (!click.consumed) {
-                if (use_item.open() && use_item::in_slot(int(point_x), int(point_y))) {
-                    const bool accepted = held->identified
-                        && (use_item.hc_idx == use_item::kCharsi ? d2d::rules::imbuable(scene->rules, *held, character.expansion)
-                            : use_item.hc_idx == use_item::kLarzuk ? d2d::rules::socketable(scene->rules, *held)
-                            : use_item.hc_idx == use_item::kAnya && d2d::rules::nameable(scene->rules, *held));
-                    const auto out = use_item::press(use_item, int(point_x), int(point_y), now_ms, false, false, true, accepted);
-                    if (out.act == use_item::Act::kPlace) use_item.item = held->id;
-                } else send(cmd::Drop{ held->id });
+                // Onto the ground only from over the game itself: what's let go on a panel stays in the hand.
+                const auto& bag = touch_inv_layout();
+                const bool on_bag = inv_open && point_x >= float(bag.panel_x) && point_x < float(bag.panel_x + 320) && point_y >= float(bag.panel_y) && point_y < float(bag.panel_y + 432);
+                const bool on_left = (char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || hireling.open)
+                    && point_x >= float(panel_dx()) && point_x < float(panel_dx() + 320) && point_y >= float(panel_dy()) && point_y < float(panel_dy() + 432);
+                if (!on_bag && !on_left && !use_item.open() && !(net_game && net_game->trade.state != 0)) send(cmd::Drop{ held->id });
             }
         };
         const auto run_sheet_action = [&](touch::ItemAction action) {
@@ -602,6 +593,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             if (phase == touch::Phase::Up || phase == touch::Phase::Cancel) close_item_track();
             return true;
         }
+        if (phase == touch::Phase::Down) { touch_from_x = x; touch_from_y = y; }
         if (held) {
             if (touch_item_finger != -1 && finger != touch_item_finger && phase != touch::Phase::Cancel)
                 return true;
@@ -612,6 +604,23 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 return true;
             }
             follow_pointer(false, false);
+            if (phase == touch::Phase::Up && touch_panel_takes(x, y)) {
+                close_item_track();
+                use_item.press_ms = now_ms - use_item::kPressGapMs;   // a quick drag there isn't a double press
+                follow_pointer(true, true);                  // its own click: the slot, the tick, an offer
+                touch_pointer.active = false;
+                return true;
+            }
+            if (phase == touch::Phase::Up && use_item.placed()) {
+                // Dragged out of the slot: taken back, then put where it's let go. Else the slot keeps it.
+                if (use_item::in_slot(int(touch_from_x), int(touch_from_y)) && use_item.state == use_item::State::kPlaced) {
+                    use_item.state = use_item::State::kOpen;
+                    use_item.item = -1;
+                    place_held_at(x, y);
+                }
+                close_item_track();
+                return true;
+            }
             if (phase == touch::Phase::Up) {
                 if (touch_item_drag && touch_sell_vendor >= 0) {
                     const auto drop = touch_bag_drop(x, y);
@@ -698,276 +707,11 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 return true;
             }
         }
-        if (phase == touch::Phase::Down && chrome.map.contains(viewport_x, y)) {
-            touch_input.clear();
-            automap.open = !automap.open;
-            touch_play_ui_click(touch::UiClick::Map, automap.open);
-            if (automap.open) { automap.mini = 0; automap.fade = 2; automap.panel_side = 0; automap.covered = false; }
-            return true;
-        }
-        if (tree_open && scene) {
-            const int tree_panel_right = tree_right();
-            const int cls = std::max(character.character_class, 0);
-            const auto clear_tree_preview = [&] {
-                touch_learn_skill = -1;
-                touch_tree_tap_skill = -1;
-                touch_tree_tap_ms = 0;
-                touch_selected = skillpad::kEmpty;
-                touch_pointer = {};
-            };
-            if (phase == touch::Phase::Down && touch_learn_skill >= 0 && touch::tree_learn_confirm().contains(x, y)) {
-                send(cmd::SkillPoint{ touch_learn_skill });
-                clear_tree_preview();
-                return true;
-            }
-            if (phase == touch::Phase::Down && touch::tree_learn_cancel().contains(x, y)) {
-                clear_tree_preview();
-                return true;
-            }
-            if (phase == touch::Phase::Down && touch::tree_assign().contains(x, y) && touch_selected >= 0) {
-                touch_play_ui_click(touch::UiClick::TreeAssign);
-                touch_assign = touch_selected; touch_feedback.clear(); touch_assignment_from_tree = true; tree_open = false;
-                clear_tree_preview();
-                return true;
-            }
-            const int index = skill_at(*scene, cls, tree_tab, int(x), int(y), tree_panel_right);
-            const auto& ids = scene->skills.class_ids[std::size_t(cls)];
-            if (index >= 0 && std::size_t(index) < ids.size()) {
-                if (phase == touch::Phase::Down) {
-                    touch_pointer.x = x; touch_pointer.y = y; touch_pointer.active = true;
-                    touch_pointer.press = touch_pointer.release = false;
-                    const bool can = character.stats.get(d2d::d2s::kSkillPts) > 0
-                        && d2d::rules::can_learn(scene->rules, cls, index, character.stats.skills, int(character.stats.get(d2d::d2s::kLevel)),
-                                                 d2d::game::attribute_totals(character));
-                    const bool double_tap = can && touch_tree_tap_skill == index
-                        && wall_ms >= touch_tree_tap_ms && wall_ms - touch_tree_tap_ms <= touch::kTreeDoubleTapMs;
-                    if (double_tap) {
-                        send(cmd::SkillPoint{ index });
-                        clear_tree_preview();
-                    } else {
-                        touch_tree_tap_skill = index;
-                        touch_tree_tap_ms = wall_ms;
-                        touch_learn_skill = can ? index : -1;
-                        touch_selected = skill_known(character.name, ids[std::size_t(index)]) ? ids[std::size_t(index)] : skillpad::kEmpty;
-                    }
-                }
-                return true; // inspect first; spend only on Confirm or a second tap
-            }
-            if (phase == touch::Phase::Down
-                && (touch_learn_skill >= 0 || touch_selected >= 0 || touch_pointer.active)
-                && !touch::tree_preview_chrome_hit(x, y, touch_learn_skill >= 0, touch_selected >= 0)) {
-                clear_tree_preview();
-                // fall through: tabs and the tree close button still use pointer input
-            }
-        }
+        if (button == touch::kMap) { touch_toggle_map(); return true; }
         return false; // other panels use their ordinary pointer input
     }
-    const bool stamina_available = touch_hides_classic_hud() && !view.dead && pad_field() && !touch_sheet.open;
-    if (touch_input.stamina_press.owns(finger) || (stamina_available && phase == touch::Phase::Down
-        && touch::stamina_bar_box(chrome).contains(x, y))) {
-        if (!stamina_available) { touch_input.stamina_press.clear(); return true; }
-        if (touch_input.stamina_press.event(finger, phase, x, y, touch::stamina_bar_box(chrome))) {
-            touch_input.run_toggle = true;
-            touch_play_ui_click(touch::UiClick::Run, !view.running);
-        }
-        return true;
-    }
-    if (touch_input.potion_press.owns(finger) || (!touch_sheet.open && phase == touch::Phase::Down
-        && (chrome.healing.contains(x, y) || chrome.mana.contains(x, y)))) {
-        const auto pressed = touch_input.potion_press.event(finger, phase, x, y, chrome);
-        if (pressed != touch::PotionButton::None && !view.dead) {
-            const auto summary = potion_summary(character.items);
-            const bool healing = pressed == touch::PotionButton::Healing;
-            const auto slot = healing ? summary.strongest_healing_slot : summary.strongest_mana_slot;
-            if (slot) send(cmd::UseBelt{ *slot });
-            touch_input.feedback.pulse(healing ? 5 : 6,
-                slot ? touch::FeedbackKind::Accepted : touch::FeedbackKind::Rejected, wall_ms);
-        }
-        return true;
-    }
-    if (!touch_sheet.open && phase == touch::Phase::Down && chrome.belt_more.contains(x, y)) {
-        const bool expand = !touch_input.belt_expanded;
-        touch_input.clear(); touch_input.belt_expanded = expand;
-        touch_play_ui_click(touch::UiClick::Belt, expand);
-        return true;
-    }
-    const auto belt_potion = [&](std::string_view code) {
-        return potion_code(code) || (scene && scene->rules.potions.contains(std::string(code)));
-    };
-    const auto belt_can_fill = [&] {
-        if (!scene) return false;
-        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
-        for (const auto& carried : character.items) {
-            if (carried.location != d2d::d2s::item_location::kStored || !belt_potion(carried.code)) continue;
-            auto copy = character.items;
-            if (d2d::rules::auto_belt(scene->rules, copy, carried.id, boxes)) return true;
-        }
-        return false;
-    };
-    const auto belt_do_fill = [&] {
-        if (!scene) return;
-        auto trial = character.items;
-        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
-        std::vector<int> moved;
-        for (const auto& carried : character.items)
-            if (carried.location == d2d::d2s::item_location::kStored && belt_potion(carried.code)
-                && d2d::rules::auto_belt(scene->rules, trial, carried.id, boxes)) moved.push_back(carried.id);
-        for (const int id : moved) send(cmd::AutoBelt{ id });
-    };
-    if (touch_input.belt_expanded && touch_sheet.open && touch_sheet.belt_index >= 0) {
-        if (phase == touch::Phase::Down) {
-            if (chrome.belts[std::size_t(touch_sheet.belt_index)].contains(x, y)) {
-                send(cmd::UseBelt{ touch_sheet.belt_index });
-                touch_sheet = {};
-                return true;
-            }
-            const auto hit = touch_sheet.hit(touch::to_legacy_x(x), y);
-            if (hit == touch::ItemAction::Cancel || hit == touch::ItemAction::None) {
-                if (hit == touch::ItemAction::Cancel || !touch_sheet.contains(touch::to_legacy_x(x), y)) touch_sheet = {};
-                return true;
-            }
-            if (hit == touch::ItemAction::Confirm) {
-                if (touch_sheet.chosen == touch::ItemAction::Use) send(cmd::UseBelt{ touch_sheet.belt_index });
-                else if (touch_sheet.chosen == touch::ItemAction::Fill) belt_do_fill();
-                touch_sheet = {};
-                return true;
-            }
-            if (hit == touch_sheet.chosen && touch_sheet.confirming) {
-                if (hit == touch::ItemAction::Use) send(cmd::UseBelt{ touch_sheet.belt_index });
-                else if (hit == touch::ItemAction::Fill) belt_do_fill();
-                touch_sheet = {};
-                return true;
-            }
-            touch_sheet.chosen = hit;
-            touch_sheet.confirming = true;
-            touch_item_hint = "Tap Confirm";
-            return true;
-        }
-        return phase != touch::Phase::Move;
-    }
-    if (touch_input.belt_expanded && phase == touch::Phase::Down) {
-        for (int index = 0; index < 4; ++index)
-            if (chrome.belts[std::size_t(index)].contains(x, y)) {
-                const d2d::d2s::Item* belt_item = nullptr;
-                for (const auto& item : character.items)
-                    if (item.location == d2d::d2s::item_location::kBelt && item.column == index) { belt_item = &item; break; }
-                const bool can_fill = belt_can_fill();
-                if (!belt_item && !can_fill) return true;
-                touch_sheet = touch::make_item_sheet(belt_item != nullptr, false, false, can_fill);
-                touch_sheet.belt_index = index;
-                touch_item_hint = "Tap Use or Fill, then Confirm. Second tap on the slot uses.";
-                return true;
-            }
-    }
-    if (phase == touch::Phase::Down && chrome.map.contains(x, y)) {
-        touch_input.clear();
-        automap.open = !automap.open;
-            touch_play_ui_click(touch::UiClick::Map, automap.open);
-        if (automap.open) {
-            automap.mini = 0;
-            automap.fade = 2;
-            automap.panel_side = 0;
-            automap.covered = false;
-        }
-        return true;
-    }
-    if (pad_field()) {
-        if (touch_get_hold.finger == finger) {
-            touch_get_inside = touch_get_inside && chrome.interact.contains(x, y);
-            if (phase == touch::Phase::Up || phase == touch::Phase::Cancel) {
-                const bool activate = phase == touch::Phase::Up && touch_get_inside && !touch_get_hold.activated;
-                touch_get_hold.clear();
-                if (activate && touch_interact_pick.kind == PadPick::kItem) {
-                    if (!open_loot_chooser(touch_player, view.player, true)) send(cmd::Pickup{ touch_interact_pick.id });
-                }
-            }
-            return true;
-        }
-        if (phase == touch::Phase::Down && touch_interact_visible(touch_interact_pick) && chrome.interact.contains(x, y)) {
-            if (touch_interact_pick.kind == PadPick::kItem) {
-                touch_get_hold.begin(finger, wall_ms); touch_get_inside = true;
-            } else if (touch_interact_pick.kind == PadPick::kWarp) send(cmd::Move{ touch_interact_pick.x, touch_interact_pick.y, true });
-            else send(cmd::Interact{ touch_interact_pick.id });
-            return true;
-        }
-        if (phase == touch::Phase::Down && !touch::chrome_hit(x, y, touch_interact_visible(touch_interact_pick), true, touch_input.belt_expanded)) {
-            touch_ground_finger = finger; touch_ground_x = x; touch_ground_y = y;
-        } else if (finger == touch_ground_finger) {
-            if (phase == touch::Phase::Move &&
-                std::hypot(x - touch_ground_x, y - touch_ground_y) > 14.f)
-                touch_ground_finger = -1;
-            if (phase == touch::Phase::Up && touch_ground_finger == finger) {
-                float flat_x = touch::to_legacy_x(x), flat_y = y;
-                if (perspective_on()) {
-                    const auto spot = Perspective(ui_width()).cursor(int(flat_x), int(flat_y));
-                    flat_x = float(spot[0]);
-                    flat_y = float(spot[1]);
-                }
-                const float iso_u = (flat_x - float(ui_width()) / 2) / (kIsoW / 2);
-                const float iso_v = (flat_y - float(camera_screen_y())) / (kIsoH / 2);
-                const float world_x = cam_x + (iso_u + iso_v) / 2, world_y = cam_y + (iso_v - iso_u) / 2;
-                send(cmd::Move{ world_x, world_y, true });
-                touch_ground_finger = -1;
-            }
-            if (phase == touch::Phase::Cancel) touch_ground_finger = -1;
-        }
-    }
-    touch::Target target;
-    bool stationary = false;
-    if (phase == touch::Phase::Down) {
-        const int slot = touch::bind_slot_at(chrome, x, y);
-        if (slot >= 0) {
-            target = resolve_skill(touch_player, touch_bound_skill(slot));
-            stationary = touch_stationary(target.skill);
-        }
-    }
-    const auto aim_from_drag = [&] {
-        if (!touch_input.owns_skill(finger)) return;
-        touch_input.aim_x = x;
-        touch_input.aim_y = y;
-        const float dx = x - touch_input.origin_x, dy = y - touch_input.origin_y;
-        if (touch_skill_hold.finger == finger && touch::beyond_skill_aim(dx, dy)) {
-            touch_skill_hold.cancel();
-            touch_cancel_skill_chase();
-        }
-        if (touch_skill_hold.cancelled) { touch_input.preview.valid = false; return; }
-        touch_input.dragged = touch_input.dragged || (!touch_input.stationary && std::hypot(dx, dy) > 10);
-        if (touch_skill_hold.release_casts()) touch_refresh_skill_aim();
-    };
-    if (phase == touch::Phase::Down && target.skill >= 0 && scene) {
-        const auto* info = scene->skills.get(target.skill);
-        if (info && info->srvdofunc == d2d::rules::ServerDoFunction::kTeleport) touch_teleport.clear();
-    }
-    if (phase == touch::Phase::Move || phase == touch::Phase::Up) aim_from_drag();
-    if (phase == touch::Phase::Up && touch_input.owns_skill(finger) && scene) {
-        const auto* info = scene->skills.get(touch_input.preview.skill);
-        if (info && info->srvdofunc == d2d::rules::ServerDoFunction::kTeleport) {
-            const float dx = touch_input.aim_x - touch_input.origin_x;
-            const float dy = touch_input.aim_y - touch_input.origin_y;
-            const auto current = resolve_skill(touch_player, touch_input.preview.skill, dx, dy, touch_input.dragged);
-            if ((touch_input.dragged || touch_teleport.shown) && !touch_teleport.matches(current))
-                touch_input.preview.valid = false;
-            else touch_input.preview = current;
-            touch_teleport.clear();
-        }
-    }
-    if (phase == touch::Phase::Cancel && touch_input.owns_skill(finger)) touch_teleport.clear();
-    auto input_phase = phase;
-    if ((phase == touch::Phase::Up || phase == touch::Phase::Cancel) && touch_skill_hold.finger == finger) {
-        if (touch_skill_hold.cancelled) input_phase = touch::Phase::Cancel;
-        else if (!touch_skill_hold.release_casts()) touch_input.consume_release();
-        touch_cancel_skill_chase();
-        touch_skill_hold.clear();
-    }
-    release.armed = false;
-    const bool was_alternate = touch_input.alternate;
-    touch_input.event(finger, input_phase, x, y, target, stationary, false, wall_ms);
-    if (was_alternate != touch_input.alternate) touch_play_ui_click(touch::UiClick::BindSet, touch_input.alternate);
-    if (phase == touch::Phase::Down) touch_begin_skill_hold(finger);
-    return true;
+    return touch_field_event(finger, phase, x, y);
 }
-
-
 
 void ClientSession::drive_touch_hold(float seconds) {
     touch_hold_fraction = 0.f;
@@ -1038,14 +782,13 @@ void ClientSession::drive_touch() {
                             + (store.npc >= 0 ? store.tab * 32768 + int(store.gamble) * 131072 : 0);
     if (panel_state != touch_panel_state) {
         cancel_touch_item();
-        if (!tree_open) { touch_learn_skill = -1; touch_tree_tap_skill = -1; }
+        if (!tree_open) touch_learn_skill = -1;
         touch_panel_state = panel_state;
     }
     const int effect_level = level ? level->id : -1;
     if (!touch_shows_field_controls() || view.dead || effect_level != touch_effect_level || loot_chooser.open) {
         touch_effect.cancel();
         touch_get_hold.clear();
-        touch_input.stamina_press.clear();
     }
     if (touch_effect.modal) {
         const auto* selected = touch_effect.current(view.effects);
@@ -1053,18 +796,61 @@ void ClientSession::drive_touch() {
     }
     touch_effect_level = effect_level;
     if (!pad_field() || last_device != touch::LastDevice::Touch || view.dead) touch_get_hold.clear();
+    if (!touch_talks()) { touch_menu_finger = -1; touch_menu_down = -2; }
+    if (!touch_talks() || !touch_offer(touch_hire)) touch_hire = -1;
+    if (party.open) touch_rows = std::clamp(touch_rows, 0, std::max(0, int(party_rows().size()) - touch::kMembers));
+    game_menu.by_touch = touch::touch_interface_visible(touch_enabled, last_device);
+    if (touch_death.frame(touch_death_shown(), wall_ms)) {
+        if (use_item.open()) close_use_item();               // its item is with the body
+        touch_shut_pages();
+    }
     if (last_device != touch::LastDevice::Touch) {
         cancel_touch_item();
+        touch_bag = {};
+        touch_arranging = touch_more = touch_list.open = false;
+        touch_press = {};
+        touch_game.clear();
+        touch_page_ask = PageAsk::None;
         touch_cancel_skill_chase(); touch_stop_skill_chase(false);
         touch_skill_hold.clear(); touch_teleport.clear();
         touch_input.clear();
-        if (touch_sheet.belt_index >= 0) touch_sheet = {};
+        if (std::exchange(touch_player.gait.eased, false)) send(cmd::Run{ true });   // a slight push no longer has the hero walk
         return;
     }
+    drive_touch_upkeep();
+    if (loot_chooser.open && loot_chooser.touch)             // those taken, or left behind, go from the wheel
+        loot_chooser.keep([&](int id) {
+            const auto found = std::ranges::find(view.ground, id, &Loot::GroundItem::id);
+            return found != view.ground.end() && std::hypot(found->x - view.player.x, found->y - view.player.y) < 2 * 3.5f;
+        });
+    drive_touch_takes();
+    if (!help.open) touch_help = {};
+    drive_touch_trade();
+    drive_touch_bag();
+    if (game_menu.open || view.dead) touch_arranging = false;
+    if (const auto page = touch_page(); page != touch::Page::None && page != touch::Page::Bag && left_panel_open() && store.npc < 0)
+        tree_open = char_open = quest_log.open = touch_more = touch_list.open = false;                      // a waypoint, say, has the screen
+    drive_touch_list();
+    const auto page = touch_page();
+    if (page == touch::Page::None) {
+        touch_more = false;
+        if (!touch_arranging && !touch_quick_chat() && !touch_prompt().window.window.shown()) touch_press = {};   // those two use it as well
+        touch_game.clear();
+        if (!touch_exit) touch_page_ask = PageAsk::None;
+    } else {                                                 // one at a time: keys may have opened several
+        const bool more = page == touch::Page::More;
+        if (page != touch::Page::Skills) tree_open = false;
+        if (page != touch::Page::Stats) char_open = false;
+        if (page != touch::Page::Quests) quest_log.open = false;
+        if (page != touch::Page::Bag || stash_open || cube_open || store.npc >= 0) hireling.open = false;
+        if (page == touch::Page::Waypoint || page == touch::Page::Party) inv_open = stash_open = cube_open = false;
+        touch_more = more;
+    }
+    const bool beside_page = page != touch::Page::None && (!left_panel_open() || touch_side().shown()) && store.npc < 0 && !touch_trading() && !loot_chooser.open && !touch_effect.modal;   // the stick works beside it
     if (pad_field() && !view.dead && !touch_effect.modal && touch_get_inside
         && touch_get_hold.finger != -1 && !touch_get_hold.activated && touch_get_hold.update(wall_ms))
         open_loot_chooser(touch_player, view.player, true);
-    if (!pad_field() || view.dead || loot_chooser.open || touch_effect.modal) {
+    if ((!pad_field() && !beside_page) || view.dead || loot_chooser.open || touch_effect.modal) {
         touch_cancel_skill_chase();
         if (!view.dead) touch_stop_skill_chase(false);
         else touch_stop_chase = false;
@@ -1074,36 +860,47 @@ void ClientSession::drive_touch() {
         touch::cancel_modal_gestures(touch_effect.modal, touch_input, touch_get_hold, touch_skill_hold, touch_ground_finger);
         if (touch_effect.modal) touch_get_inside = false;
         touch_input.clear();
-        if (touch_sheet.belt_index >= 0) touch_sheet = {};
         return;
     }
-    if (touch_input.menu) { touch_input.clear(); inv_open = true; tree_open = false; return; }
+    const bool fan = touch_input.globe_press.fan_open();
+    touch_input.globe_press.update(wall_ms);
+    if (!fan && touch_input.globe_press.fan_open()) touch_feel(touch::Feel::Click);
     const Send out = [this](const Command& command) { send(command); };
     if (!touch_input.move_held()) touch_input.move_x = touch_input.move_y = 0;
     const float move_len = std::hypot(touch_input.move_x, touch_input.move_y);
-    touch_player.move = { touch_input.move_x, touch_input.move_y, touch_input.move_held() && move_len > 0.12f };
+    // The stick clearly over has the hero, whatever is held; a nudge of it doesn't stop a held attack.
+    const bool pushed = touch_input.judge_push();
+    touch_player.move = { touch_input.move_x, touch_input.move_y, touch_input.move_held() && move_len > 0.f && (pushed || !touch_hold_strikes()) };
+    touch_player.move.tilt = touch_input.tilt;               // with running on, a slight push walks
     if (touch_player.move.active) {
         const auto face = pad::world_step(touch_input.move_x, touch_input.move_y, kIsoW, kIsoH, 1.f);
         touch_player.face_x = face.x; touch_player.face_y = face.y;
     }
-    if (touch_input.run_toggle) send(cmd::Run{ !view.running });
+    if (touch_input.run_toggle)
+        if (const auto run = touch_player.gait.toggle(view.running)) send(cmd::Run{ *run });
     if (touch_input.aiming && touch_skill_hold.release_casts()) touch_refresh_skill_aim();
     if (!touch_input.owns_skill(touch_skill_hold.finger)) {
         touch_cancel_skill_chase(); touch_skill_hold.clear();
     }
+    if (pushed && touch_blow_until == 0) touch_cancel_skill_chase();
     touch_stop_skill_chase(touch_player.move.active);
-    pad_walk(touch_player, view.player, view.running, false, true, out);
+    touch_walk(out);
+    if (beside_page) {
+        touch_input.casts.clear();
+        touch_interact_pick = touch_beside() ? pad_pick(touch_player, view.player, true, {}, false) : PadPick{};
+        return;
+    }
     drive_touch_skill_hold();
     touch_attack_pick = pad_pick(touch_player, view.player, false);
     touch_interact_pick = pad_pick(touch_player, view.player, true, {}, false);
-    if (touch_input.belt >= 0) send(cmd::UseBelt{ touch_input.belt }); // belt_quick from the adapter; field tap uses the sheet
     if (touch_input.aiming && touch_input.preview.skill == skillpad::kShowItems) pad_show_items = true;
     const auto casts = std::exchange(touch_input.casts, {});
     for (const auto& target : casts) {
         if (target.valid && target.skill == skillpad::kShowItems) pad_show_items = true;
-        cast_resolved(touch_player, target);
+        touch_strike(target);
         if (loot_chooser.open || !pad_field()) break;
     }
+    touch_follow_through();
 
 }
 

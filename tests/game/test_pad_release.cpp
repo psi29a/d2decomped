@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // test-includes: apps/d2d
-// A controller's skill at a foe (cmd::UseSkill::pad) goes on while its button is held and ends with it, through the REAL
-// World: the stick's walk (cmd::Move) isn't that button, as a mouse's walk is and a finger's stays. On made-up data, and
+// A controller's or a finger's skill at a foe (cmd::UseSkill::pad) goes on while its button is held and ends with it, through the REAL
+// World: the stick's walk (cmd::Move) isn't that button, as a mouse's walk is and an unmarked command's stays. On made-up data, and
 // with the game's when it's there.
 #include "../test_data.hpp"
 #include "skills/direct.hpp"
@@ -72,12 +72,12 @@ void a_pads_skill_ends_with_its_button(World& world, int bolt, int type) {
         }
         return casts;
     };
-    enum class From : std::uint8_t { Pad, Touch, Mouse };
-    for (const auto from : { From::Pad, From::Touch, From::Mouse }) {
+    enum class From : std::uint8_t { Pad, Unmarked, Mouse };
+    for (const auto from : { From::Pad, From::Unmarked, From::Mouse }) {
         const auto& target = fight.monsters.front().unit;
         cmd::UseSkill press{ bolt, target.x, target.y, 42, false };
         if (from != From::Mouse) press = d2d::client::skillpad::direct_cast(bolt, target.x, target.y, 42, false);
-        if (from == From::Touch) press.pad = false;
+        if (from == From::Unmarked) press.pad = false;
         const std::array both{ stick_out(), Order{ actor->id, press } };
         const int during = casts_in(both, 60);                 // held, the stick out too: again and again
         assert(during > 1);

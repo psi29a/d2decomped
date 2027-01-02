@@ -16,11 +16,27 @@
 #include "input/pad_snap.hpp"
 #include "input/stick_gait.hpp"
 #include "input/teleport_aim.hpp"
+#include "input/touch/bag.hpp"
+#include "input/touch/barter.hpp"
+#include "input/touch/controls.hpp"
 #include "input/touch/effects.hpp"
+#include "input/touch/fade.hpp"
+#include "input/touch/feel.hpp"
+#include "input/touch/flick.hpp"
 #include "input/touch/gestures.hpp"
+#include "input/touch/help.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
+#include "input/touch/menus.hpp"
+#include "input/touch/pages.hpp"
+#include "input/touch/potions.hpp"
+#include "input/touch/settings.hpp"
+#include "input/touch/skill_list.hpp"
+#include "input/touch/strip.hpp"
+#include "input/touch/tap.hpp"
 #include "input/touch/trade.hpp"
 #include "input/touch/ui_sound.hpp"
+#include "input/touch/walk_goal.hpp"
 #include "items/equip_choice.hpp"
 #include "items/item_use.hpp"
 #include "items/use_item.hpp"
@@ -51,15 +67,18 @@
 #include "skills/bar.hpp"
 #include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
+#include "skills/point_plan.hpp"
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
+#include <ammo_alert.hpp>
 #include <births.hpp>
 #include <chat_history.hpp>
 #include <client/missiles.hpp>
 #include <client/sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
+#include <durability_alert.hpp>
 #include <flight.hpp>
 #include <game_clock.hpp>
 #include <hire.hpp>
@@ -325,6 +344,7 @@ inline View::Stacks host_stacks(const Scene& scene, const NetGame::Unit& unit) {
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
 struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
+class TouchPainter;                                 // session/touch_paint.hpp
 [[nodiscard]] bool lands_there(const d2d::rules::Skill& skill);
 [[nodiscard]] bool placed_skill(const d2d::rules::Skill& skill);   // a pad's hold places it on the ground
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
@@ -338,10 +358,10 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
 // Within a room, by `arrival` (by View::ground index; client::GroundArrival), the last arrived first.
 void rank_ground_labels(const GameData& game_data, const Level& level, float x, float y, std::span<Unit> units, std::span<const std::uint32_t> arrival);
 // Over the world: the hovered (else attacked) monster's life bar in `bar_span` (rules::monster_bar_span; empty:
-// none), the death message. `unique_label`: draw_monster_bar's.
+// none), the death message. `unique_label`: draw_monster_bar's. `own_button`: a finger's, in place of "Press ESC to continue".
 void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
                    float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span,
-                   bool unique_label);
+                   bool unique_label, bool own_button = false);
 // An SQ skill's frame now, in `items`' weapon class: the mode and when it started, as Fight::seq_view.
 std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const std::vector<d2d::d2s::Item>& items, const View& view, std::uint32_t now_ms);
 
@@ -515,6 +535,8 @@ struct ClientSession {
         TeleportAim teleport;
         pad::StickGait gait;                      // a slight tilt walks with the run toggle on
         bool walking = false;                     // last frame's stick walk, to send a fresh walk once
+        bool stands = false;                      // the stick is pushed at what the hero can't pass: no walk is sent
+        touch::LastWalk last_walk;                // the way a thumb's walk went
         float face_x = 0.707f, face_y = 0.707f;   // the facing the pad last pointed (world, south at first)
         int target = -1;                          // the monster the held button stays on
         std::uint32_t target_ms = 0;              // when a skill button was last down: `target` is let go a while after
@@ -535,7 +557,13 @@ struct ClientSession {
     };
     LootChooser loot_chooser;
     bool open_loot_chooser(const PadPlayer& player_pad, const UnitState& unit, bool for_touch);
-    void commit_loot(int item_id);             // touch's list: the row tapped
+    void touch_loot(const touch::LootPick& pick, bool slid);
+    // Chosen on the wheel and still to fetch, the next one last.
+    std::vector<int> touch_takes;
+    std::uint32_t touch_takes_until = 0;
+    int touch_takes_now = -1;
+    void touch_take_all();
+    void drive_touch_takes();             // touch's list: the row tapped
     // The items `player_pad`'s Interact could reach, a pad's best first.
     [[nodiscard]] std::vector<LootChoice> loot_choices(const PadPlayer& player_pad, const UnitState& unit, bool for_touch) const;
     [[nodiscard]] bool looting() const { return loot_chooser.open && !loot_chooser.touch; }   // the pad's loot wheel is up
@@ -543,18 +571,21 @@ struct ClientSession {
     void draw_loot_wheel(const Canvas& framebuffer) const;
     void loot_pad_event(const pad::Actions& actions);
     void draw_loot(const Canvas& framebuffer);
+    void draw_touch_loot(const TouchPainter& paint) const;
     PadPlayer pad;                                // the first player's
     using Send = std::function<void(const Command&)>;
     // The pad's walk and its buttons for the hero at `unit` (`field`: no
     // panel or menu is up), the commands out through `out`.
-    void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out);
+    void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out, bool by_thumb = false);
     // The wasd_move toggle's walk for the screen's player this frame (`field`: the keys are free to
     // walk; `other_walks`: the stick or the mouse walks now, so letting go sends no stop).
     void key_walk_frame(bool field, bool other_walks, const Send& out);
-    [[nodiscard]] bool run_toggled() const { return view.running || pad.gait.eased; }   // the toggle, whatever the stick's tilt does
+    [[nodiscard]] bool run_toggled() const { return view.running || pad.gait.eased || touch_player.gait.eased; }   // the toggle, whatever the stick's tilt does
     void toggle_run();
     struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
+    static constexpr int kWarpThings = -5000;        // usable_things: warp `i` is kWarpThings - i
+    [[nodiscard]] std::vector<pad::Candidate> usable_things() const;
     std::string skill_note;                          // why the last pad press didn't go, shown until skill_note_until
     std::uint32_t skill_note_until = 0;
     [[nodiscard]] auto refusal(int skill) const -> std::string;   // "" when it can go
@@ -658,14 +689,17 @@ struct ClientSession {
     [[nodiscard]] bool coop_hud_hidden() const { return !net_game && coop_partners(); }
     // A panel on the screen's left (FUN_00455f20's UIs; Party 0x16 and Hireling 0x24 too).
     [[nodiscard]] bool left_panel_open() const {
-        return char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || party.open || hireling.open || use_item.open();
+        return left_page_open() || stash_open || cube_open || store.npc >= 0 || use_item.open();
     }
+    /** The character, the quests, a waypoint, the party or the mercenary at the left; a thumb's pages have them at the right. */
+    [[nodiscard]] bool left_page_open() const { return (char_open || quest_log.open || waypoint.open || party.open || hireling.open) && touch_page() == touch::Page::None; }
+    [[nodiscard]] bool right_side_open() const { return inv_open || tree_open || touch_page() != touch::Page::None; }
     // FUN_0045ae90's view state (rules/panel_view.hpp): the inventory or tree
     // on the right, the left panels, a store / stash / cube over both.
     // Waypoints UI 0x14 (left), stash 0x19 and cube 0x1a (both sides): FUN_00455f20's
     // second switch (menu.md "The view with panels open").
-    [[nodiscard]] int view_state() const { return d2d::rules::panel_view_state(left_side_open(), inv_open || tree_open, view_covered()); }
-    [[nodiscard]] bool left_side_open() const { return char_open || waypoint.open || quest_log.open || party.open || hireling.open || scroll.open; }
+    [[nodiscard]] int view_state() const { return d2d::rules::panel_view_state(left_side_open(), right_side_open(), view_covered()); }
+    [[nodiscard]] bool left_side_open() const { return left_page_open() || scroll.open; }
     [[nodiscard]] bool view_covered() const { return stash_open || cube_open || store.npc >= 0 || use_item.open(); }   // UI 0xe too: state 3 (menu.md)
     // A panel on the right, for the mini-panel (FUN_0047eb50): the inventory
     // or skill tree, or the belt popup up (belt_popup::moves_mini_panel).
@@ -827,16 +861,19 @@ struct ClientSession {
     bool touch_get_inside = false;
     bool touch_show_loot_labels() const { return last_device == touch::LastDevice::Touch && (touch_get_hold.activated || (loot_chooser.open && loot_chooser.touch)); }
     touch::EffectGesture touch_effect;
+    touch::DeathTap touch_death;
+    [[nodiscard]] bool touch_death_shown() const;
     int touch_effect_level = -1;
     bool touch_effect_event(std::int64_t finger, touch::Phase phase, float x, float y);
     void draw_touch_effects(const Canvas& framebuffer);
     touch::SkillHold touch_skill_hold;
     TeleportAim touch_teleport;
     bool touch_stop_chase = false;
+    touch::Target touch_blow;                     // one blow asked for with the stick over: it may still step up, until then
+    std::uint32_t touch_blow_until = 0;
     PadPlayer touch_player;
     PadPlayer key_player;                         // the WASD walk's (wasd_move): a stick's walk for the screen's player
     std::map<std::string, skillpad::Sheet> touch_sheets;
-    std::array<touch::Target, 4> touch_previews{};
     std::int64_t touch_item_finger = -1;
     int touch_item = -1, touch_sell_vendor = -1, touch_sell_tab = -1, touch_fingers = 0;
     StoreSelection touch_stock;
@@ -865,14 +902,31 @@ struct ClientSession {
     bool touch_hold_edge = false;
     float touch_hold_fraction = 0.f;
     std::string touch_item_hint;
-    int touch_selected = skillpad::kEmpty;
-    int touch_learn_skill = -1;
-    int touch_tree_tap_skill = -1;
-    std::uint32_t touch_tree_tap_ms = 0;
+    struct TouchWords { int skill = -1; float slid = 0.f, from = 0.f, most = 0.f; };
+    TouchWords touch_words;                    // how far the skill's words are slid
+    int touch_learn_skill = -1;                // the skill picked for points, by its place in the class
+    touch::TapMark touch_mark;
+    [[nodiscard]] PadPick touch_foe_pick();
+    void touch_tap_world(float x, float y);
+    [[nodiscard]] std::pair<PadPick, bool> touch_tap_pick(float x, float y) const;   // what a tap there means, and whether it is a foe
+    std::string touch_told;                    // a line over the field, till touch_told_until
+    std::uint32_t touch_told_until = 0;
+    bool touch_told_no = false;                // it's a refusal: in red, others in gold
+    std::string touch_why;                     // why the skill let go last wouldn't go, or empty
+    /** Most of what's told is a refusal, and feels like one. */
+    void touch_tell(std::string_view line, touch::Feel feel = touch::Feel::Refused);
+    void touch_feel(touch::Feel what) const;
     bool touch_attack_used = false;
     std::int64_t touch_ground_finger = -1;
     float touch_ground_x = 0, touch_ground_y = 0;
     PadPick touch_attack_pick, touch_interact_pick;
+    // What's in reach, got, used or talked to by a thumb: in the fight and beside a page (touch_use.cpp).
+    std::int64_t touch_beside_finger = -1;
+    void touch_use(const PadPick& pick);
+    [[nodiscard]] bool touch_beside() const;
+    [[nodiscard]] touch::Box touch_beside_box() const;
+    bool touch_beside_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void draw_touch_use(const TouchPainter& paint, const touch::Box& box) const;
     int touch_assign = skillpad::kUnset;
     std::string touch_feedback;
     enum class TouchBindPhase { Off, PickSlot, PickSkill };
@@ -890,16 +944,369 @@ struct ClientSession {
     void touch_open_bind();
     void touch_close_bind();
     bool touch_apply_bind(int slot, int skill);
-    [[nodiscard]] int touch_bound_skill(int slot) const;
+    [[nodiscard]] int touch_bound_skill(int slot, bool other = false) const;    // `other`: the set that isn't up
     [[nodiscard]] int touch_store_panel_x() const;
     bool touch_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    // The fight's controls (touch_fight.cpp).
+    touch::Settings touch_settings;
+    touch::Fades touch_fades;
+    touch::BeltRefill touch_refill;
+    touch::FlickLesson::Ask touch_ask = touch::FlickLesson::Ask::None;
+    std::uint32_t touch_enemy_seen = 0;
+    bool touch_fighting = false;
+    float touch_life_was = 1.f;                    // the frame before
+    std::uint32_t touch_skill_down_ms = 0;
+    float touch_still_x = 0, touch_still_y = 0;    // where the thumb on a skill last came to rest
+    std::uint32_t touch_quests_until = 0;          // the quest line is up till then
+    std::vector<d2d::rules::DurabilityIcon> touch_worn_out;    // the original's signs for gear to repair and arrows running low
+    std::vector<d2d::rules::AmmoIcon> touch_low_ammo;
+    std::string touch_quests_told;                 // what it last said, and where
+    [[nodiscard]] bool touch_quests_shown() const { return std::int32_t(touch_quests_until - wall_ms) > 0; }
+    struct TouchPrompt {
+        touch::AskWindow window{};
+        std::string words, more_words, yes_words, no_words;
+    };
+    [[nodiscard]] TouchPrompt touch_prompt() const;
+    bool touch_prompt_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void touch_answer(bool yes);
+    [[nodiscard]] std::vector<touch::PotionEntry> touch_potions() const;
+    [[nodiscard]] const d2d::d2s::Item* touch_hand_weapon() const;
+    [[nodiscard]] const d2d::d2s::Item* touch_spare_weapon() const;
+    [[nodiscard]] float touch_life_share() const;
+    [[nodiscard]] bool touch_enemy_near() const;
+    void touch_update_layout();
+    void load_touch_settings();
+    void save_touch_settings() const;
+    void touch_drink(int column);
+    void touch_globe_tap(const touch::GlobePress::Tap& tap);
+    bool touch_field_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void touch_skill_event(std::int64_t finger, touch::Phase phase, float x, float y, int button);
+    void touch_toggle_map();
+    void drive_touch_upkeep();
+    void draw_touch_field(const Canvas& framebuffer, TouchPainter& paint);
+    [[nodiscard]] std::pair<int, int> touch_warning_spot() const;   // where the original's worn gear figure stands, as its pictures are placed
+    void draw_touch_warnings(const Canvas& framebuffer) const;
+    void draw_touch_stick(TouchPainter& paint) const;
+    void draw_touch_told(const TouchPainter& paint, float x, float y, float left = 0) const;
+    // The bag for thumbs (touch_bag.cpp, touch_bag_draw.cpp), in place of the game's inventory while a finger plays.
+    enum class BagAction { Use, PutIn, TakeOut, Drop, Keep, GoldLess, GoldMore, GoldHalf, GoldAll, GoldDrop, GoldPutIn, GoldTakeOut, Close, Buy, BuyFull, Sell, Repair, Give, Yes, Place, Offer, GoldOffer };
+    struct BagCard {                               // what stands over the game beside the bag: an item compared, a question, gold
+        enum class Kind : std::uint8_t { Words, Gold };
+        struct Line { std::string text; std::array<int, 3> colour{}; std::string change; bool large = false; };   // `change`: at the right, the text at the left
+        struct Choice { BagAction action; std::string words; touch::Box box{}; };
+        Kind kind = Kind::Words;
+        touch::Box box{}, well{};                  // `well`: gold's amount
+        float line_high = 0, title = 0;
+        int rule = -1;                             // the line over which a thin one parts the worn item's
+        std::vector<Line> lines;
+        std::vector<Choice> choices;
+    };
+    struct BagButton {
+        enum Part : std::uint8_t { kNone, kChoice, kPickUp, kPart } part = kNone;
+        touch::BagPart bag = touch::BagPart::None;
+        int index = -1;                            // a BagAction, or the bag's part's
+        bool operator==(const BagButton&) const = default;
+    };
+    struct TouchBag {
+        touch::BagPress press;                     // a finger on an item
+        int felt = -1;                             // where the last tick of the phone was for (touch_bag_lands)
+        touch::ButtonPress<BagButton> down;        // and one on a button
+        touch::DoubleTap taps;
+        int chosen = -1, beside = -1;              // the item whose card is up, and the worn one it is compared with
+        int sure = -1;                             // a valuable item let go over the game or a shop: asked about first
+        enum class Ask : std::uint8_t { Drop, Sell, Marked, RepairAll };
+        std::optional<Ask> ask;                    // what's asked; the first two are about `sure`
+        // At a shop: the piece of its stock whose card is up, what's marked to sell, and which of the two a narrow screen shows.
+        StoreSelection stock;
+        bool several = false, bag_side = false;
+        std::vector<int> marks;
+        std::vector<int> stowing;                  // Stash all: what's still to go
+        int stowed = 0, no_room = 0;
+        int dropped = -1;
+        std::uint32_t dropped_until = 0;           // "Pick up" is there till then
+        bool gold_up = false;
+        std::int64_t gold = 0;
+        enum class GoldPart : std::uint8_t { None, Half, All } gold_part = GoldPart::None;   // of the purse it comes from, known once Put in or Take out is tapped
+        int spin = 0;                              // gold's minus or plus held
+        std::uint32_t spin_next = 0;
+        bool beside_side = false;                  // the stash or the cube was up, the frame before
+        // An item on its way: each command waits for the hand, or the switch, the one before it left.
+        int moving = -1;
+        std::vector<Command> steps;
+        int sets_before = 0, home_set = 0;
+        std::uint32_t wait_until = 0;
+        // On its way into the window beside: the item, where it goes back to, the one to follow it, and whether the bag shuts then.
+        struct WorkHome { Command to; bool spare = false; };
+        int work_item = -1, work_next = -1;
+        std::optional<WorkHome> work_home;
+        bool work_leaves = false;
+        // A trade: the item on its way into your offer, and the one in either offer whose card is up, by the host's id.
+        struct Offering { int item = -1, column = 0, row = 0; };
+        std::optional<Offering> offering;
+        int offered = -1;
+        enum class Wait { None, Lifted, Placed, Switched, Stowed } wait = Wait::None;
+        /** Nothing chosen and nothing asked. */
+        void put_down() { chosen = beside = sure = offered = -1; ask.reset(); stock = {}; gold_up = false; }
+        void clear() { press.clear(); down = {}; put_down(); spin = 0; several = bag_side = false; marks.clear(); stowing.clear(); }
+    } touch_bag;
+    // Points planned on the skill page and the character panel, spent together (touch_points.cpp).
+    PointPlan touch_plan;
+    [[nodiscard]] PlanHero touch_plan_hero() const;
+    void touch_apply_plan();
+    void touch_plan_skill(bool more);              // the skill picked
+    [[nodiscard]] std::string touch_skill_needs(int index) const;
+    void touch_plan_stat(bool more, int row);
+    void touch_tree_tap(float x, float y);
+    void draw_touch_skills(const Canvas& framebuffer, TouchPainter& paint, const touch::PageLayout& page);
+    void draw_touch_stats(TouchPainter& paint, const touch::PageLayout& page) const;
+    // The half-screen panel's pages (touch_pages.cpp, touch_pages_draw.cpp): the bag, skills, stats and more in one place.
+    bool touch_more = false;                       // More is open; the other pages have their panels' flags
+    bool touch_exit = false;                       // Save and exit, for update()
+    // Skills onto buttons, over the game (touch_list.cpp).
+    struct TouchSkillList {
+        static constexpr std::uint32_t kUndoMs = 5000, kHurtMs = 2200;
+        enum class On : std::uint8_t { None, Row, Place, Done, Undo };
+        bool open = false;
+        float scroll = 0.f;                        // how far the row has slid
+        int picked = skillpad::kUnset;             // tapped: the next button tapped takes it
+        // One finger: on what it came down, the skill under it, and that one's button where it has one.
+        std::int64_t finger = -1;
+        On on = On::None;
+        int skill = skillpad::kUnset;
+        touch::SkillPlace from{}, over{};
+        bool carries = false, inside = false;
+        float start_x = 0, start_y = 0, x = 0, y = 0;
+        touch::StripDrag strip;
+        // The last change, to tell of and to take back.
+        std::vector<std::pair<touch::SkillPlace, int>> before;
+        std::string told;
+        std::uint32_t undo_until = 0;
+        float life = 1.f;                          // the frame before
+        std::uint32_t hurt_until = 0;              // blows landed: told of till then
+        void let_go() { finger = -1; on = On::None; skill = skillpad::kUnset; from = over = {}; carries = inside = false; strip.clear(); }
+    } touch_list;
+    void touch_open_list(int skill);
+    void touch_close_list();
+    bool touch_list_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void touch_list_let_go(touch::Phase phase, float x, float y);
+    void touch_list_change(const std::vector<std::pair<touch::SkillPlace, int>>& changes, std::string told);
+    void drive_touch_list();
+    [[nodiscard]] bool touch_list_undoes() const;
+    [[nodiscard]] std::string touch_skill_name(int skill) const;
+    [[nodiscard]] std::string touch_place_word(touch::SkillPlace place) const;
+    [[nodiscard]] touch::Box touch_list_named(std::string_view name, int index) const;
+    void draw_touch_list(TouchPainter& paint) const;
+    void draw_touch_hurt(const TouchPainter& paint) const;
+    [[nodiscard]] bool touch_skill_refused(int skill) const;
+    [[nodiscard]] std::string touch_refusal(int skill) const;
+    [[nodiscard]] bool touch_casting(int skill) const;
+    [[nodiscard]] bool touch_pressed(int button) const;
+    void draw_touch_list_card(TouchPainter& paint) const;
+    // The party and an NPC's menu (touch_town.cpp).
+    int touch_rows = 0, touch_rows_from = 0;       // the first of the party's rows shown; as the finger came down
+    float touch_from_x = 0, touch_from_y = 0;   // the page's finger, and whether it has moved off
+    bool touch_carries = false;
+    std::uint32_t touch_hostile_to = 0;            // asked about
+    std::uint32_t touch_row_id = 0;                // the party's player pressed
+    bool touch_type_again = false;                 // the phone's keyboard, wanted back
+    [[nodiscard]] std::uint32_t touch_row_at(touch::PageSpot spot) const;
+    int touch_menu_line = -2;                      // the NPC menu's line let go on, -1 to shut it, for update()
+    std::int64_t touch_menu_finger = -1;
+    std::uint32_t touch_hire_ms = 0;               // since when
+    int touch_hire = -1;                           // the hire list's row asked about
+    int touch_menu_down = -1;
+    [[nodiscard]] std::vector<int> touch_pick_ids() const;
+    bool touch_put_skills(const std::vector<std::pair<touch::SkillPlace, int>>& changes);
+    [[nodiscard]] int touch_skill_in(touch::SkillPlace place) const;
+    void touch_town_act(touch::PageSpot spot);
+    void touch_party_click(const PartyPanel::Click& click);
+    [[nodiscard]] bool touch_talks() const;
+    [[nodiscard]] bool touch_speaks() const;
+    void draw_touch_said(const TouchPainter& paint, const Speech& said, const touch::Box& words, const d2d::font::Font& font) const;
+    void draw_touch_speech(const TouchPainter& paint) const;
+    [[nodiscard]] std::vector<int> touch_menu_choices() const;   // lines, or the hire list's rows and the last line
+    [[nodiscard]] touch::TalkWindow touch_talk_window() const;
+    bool touch_talk_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void draw_touch_talk(const TouchPainter& paint) const;
+    void draw_touch_waypoint(const TouchPainter& paint, const touch::PageLayout& page) const;
+    void draw_touch_party(const TouchPainter& paint, const touch::PageLayout& page) const;
+    enum class PageAsk : std::uint8_t { None, Points, Exit, Hostile } touch_page_ask = PageAsk::None;   // asked over the page
+    touch::PagePress touch_press;
+    touch::BagPress touch_game;                    // a finger on the game beside a page
+    [[nodiscard]] touch::Page touch_page() const;
+    touch::Page touch_last_page = touch::Page::Bag;   // Menu opens it, as the pad's Start does pad_last_panel
+    [[nodiscard]] bool touch_chips_up() const;
+    [[nodiscard]] bool touch_panel_takes(float x, float y) const;
+    [[nodiscard]] const d2d::rules::MercOffer* touch_offer(int row) const;
+    void touch_open_page(touch::Page page);
+    void touch_close_page();
+    void touch_shut_pages();
+    bool touch_page_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void touch_page_act(touch::PageSpot spot, float x, float y);
+    void touch_more_act(touch::MoreEntry entry);
+    [[nodiscard]] bool touch_more_live(touch::MoreEntry entry) const;
+    bool touch_game_press(std::int64_t finger, touch::Phase phase, float x, float y);
+    void draw_touch_page(const Canvas& framebuffer, TouchPainter& paint);
+    void draw_touch_tabs(const TouchPainter& paint, const touch::PanelFrame& frame, touch::Page page, int pressed, bool close_down) const;
+    void draw_touch_life(const TouchPainter& paint, const touch::Box& box) const;
+    void draw_touch_quests(TouchPainter& paint, const touch::PageLayout& page);
+    void draw_touch_ask(const TouchPainter& paint, const touch::AskWindow& window, const std::array<std::string_view, 4>& words, bool meant = true) const;   // two lines, yes, no; `meant`: yes is lit
+    // The screen that moves the buttons (touch_arrange.cpp).
+    bool touch_arranging = false;
+    std::int64_t touch_arrange_finger = -1;
+    int touch_arrange_button = -1;                 // kButtonCount: the stick
+    float touch_arrange_x = 0, touch_arrange_y = 0;
+    touch::LayoutState::Offset touch_arrange_from{};
+    struct TouchArrangement { touch::Settings settings; skillpad::Sheet sheet; };
+    std::vector<TouchArrangement> touch_arrangements;    // since the screen opened, the last at the end
+    touch::FreePlaces touch_free;                  // its plus signs
+    int touch_arrange_picked = -1;                 // the last one touched: Smaller and Larger are its
+    void touch_resize(int steps);
+    void touch_add_button(int extra);
+    void touch_remove_button();
+    void touch_arrange_changing();                 // before each change there: what Undo goes back to
+    void touch_arrange_undo();
+    [[nodiscard]] skillpad::Sheet touch_sheet_now() const;
+    [[nodiscard]] bool touch_quick_chat() const;
+    bool touch_chat_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void draw_touch_quick_chat(const TouchPainter& paint) const;
+    void touch_arrange_act(touch::PageSpot spot);
+    void touch_set_second_skills(touch::SecondSkills way);
+    void touch_open_arrange();
+    void touch_bring_out();
+    bool touch_arrange_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void draw_touch_arrange(const Canvas& framebuffer, TouchPainter& paint);
+    [[nodiscard]] bool touch_bag_up() const;
+    [[nodiscard]] touch::BagLayout touch_bag_layout() const;
+    [[nodiscard]] const d2d::d2s::Item* touch_bag_find(int id) const;
+    [[nodiscard]] const d2d::d2s::Item* touch_bag_item_at(const touch::BagSpot& spot, float x, float y) const;
+    [[nodiscard]] std::vector<int> touch_bag_slots(const d2d::d2s::Item& item) const;     // that take it now
+    [[nodiscard]] std::string touch_bag_refusal(const d2d::d2s::Item& item) const;
+    [[nodiscard]] std::vector<int> touch_worn_beside(const d2d::d2s::Item& item) const;
+    [[nodiscard]] int touch_bag_compared() const;  // the worn item the chosen one's card shows
+    [[nodiscard]] BagCard touch_bag_card() const;
+    [[nodiscard]] BagCard touch_gold_card() const;
+    [[nodiscard]] BagButton touch_bag_button(float x, float y) const;
+    [[nodiscard]] touch::Box touch_item_box(const d2d::d2s::Item& item) const;
+    [[nodiscard]] touch::SideLayout touch_side() const;   // the stash or the cube beside the bag; none: not shown
+    [[nodiscard]] touch::Box touch_bag_pick_up() const;
+    bool touch_bag_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void touch_bag_tap(const touch::BagSpot& spot, int item);
+    void touch_bag_act(BagAction action);
+    void touch_bag_double_tap(const d2d::d2s::Item& item);
+    [[nodiscard]] bool touch_bag_fits_worn(const d2d::d2s::Item& item) const;
+    [[nodiscard]] std::string_view touch_bag_hold_word(const d2d::d2s::Item& item) const;
+    void drive_touch_bag_hold();
+    void draw_touch_bag_hold(const TouchPainter& paint) const;
+    void draw_touch_portrait_hold(const TouchPainter& paint) const;
+    void touch_bag_let_go(const d2d::d2s::Item& item, float x, float y, bool sure);
+    touch::Box draw_touch_carried(const TouchPainter& paint, const d2d::d2s::Item& item, float cell) const;
+    [[nodiscard]] int touch_bag_lands(float x, float y) const;
+    [[nodiscard]] bool touch_bag_room_at(const d2d::d2s::Item& item, int panel, int column, int row) const;
+    void touch_bag_carry(const d2d::d2s::Item& item, std::vector<Command> steps, bool to_spare = false);
+    void touch_bag_to_grid(const d2d::d2s::Item& item, int panel);
+    void touch_fill_belt();
+    void drive_touch_bag();
+    // Configure Controls under thumbs (touch_controls.cpp).
+    struct TouchControls {
+        touch::ControlsTab tab = touch::ControlsTab::Touch;  // the one used last
+        int first = 0;                                       // the list's first line shown
+        touch::ButtonPress<touch::ControlsSpot> press;
+        touch::ListSlide slide;
+        int mouse_x = 0, mouse_y = 0;
+        std::uint32_t asked_ms = 0;                          // when a key was last waited for
+    } touch_controls;
+    [[nodiscard]] touch::ControlsPlaces touch_controls_places() const;
+    [[nodiscard]] touch::ControlsTab touch_controls_tab(int place) const;
+    void drive_touch_controls(const Mouse& mouse);
+    void touch_take_controls();
+    bool touch_controls_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    [[nodiscard]] touch::Box touch_controls_named(std::string_view name, int index) const;
+    void draw_touch_controls(const Canvas& framebuffer);
+    // Imbue, Add Sockets, Personalize and the staff's orifice beside the bag (touch_work.cpp).
+    enum class TouchWorkAsk : std::uint8_t { None, Place, TakeOut, Do, Cancel } touch_work_ask = TouchWorkAsk::None;   // for drive_use_item
+    [[nodiscard]] touch::WorkLayout touch_work() const;
+    void touch_work_place(const d2d::d2s::Item& item);
+    void touch_work_tap(touch::BagPart part);
+    bool drive_touch_work();
+    void draw_touch_work(const TouchPainter& paint, const d2d::d2s::Item* dragged, const touch::BagSpot& over) const;
+    // Help over the real buttons (touch_help.cpp).
+    touch::PagePress touch_help;
+    struct HelpShown { touch::Layout layout; touch::SecondSkills way{}; std::vector<touch::HelpPlate> plates; float names = 1.f, words = 1.f; } touch_help_shown;   // kept: finding the places takes longer than a frame
+    [[nodiscard]] bool touch_helping() const;
+    bool touch_help_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void draw_touch_help(const Canvas& framebuffer, TouchPainter& paint);
+    // A trade with another player (touch_barter.cpp).
+    int touch_traded = 0;                          // its state, the frame before
+    touch::PagePress touch_trade_press;            // a finger on its question
+    [[nodiscard]] bool trade_covers() const;
+    [[nodiscard]] bool touch_trading() const;      // its window is open
+    [[nodiscard]] touch::BarterLayout touch_barter() const;
+    [[nodiscard]] touch::AskWindow touch_trade_ask() const;   // none: nobody asks
+    bool touch_trade_ask_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    [[nodiscard]] std::string trade_partner() const;
+    [[nodiscard]] std::vector<touch::OfferPlace> touch_offer_places() const;
+    [[nodiscard]] const d2d::d2s::Item* touch_offered_item() const;
+    [[nodiscard]] const d2d::d2s::Item* touch_offered_at(const touch::BagSpot& spot, int& id) const;
+    void touch_offer(const d2d::d2s::Item& item, int column, int row);   // column -1: wherever there's room
+    void touch_barter_tap(const touch::BagSpot& spot);
+    void trade_offer(int column, int row);         // what's in the hand, into our offer
+    void drive_touch_trade();
+    bool drive_touch_barter();
+    void draw_touch_barter(TouchPainter& paint, const d2d::d2s::Item* dragged) const;
+    void draw_touch_trade_ask(const Canvas& framebuffer) const;
+    // The same bag at a shop and beside the mercenary's gear (touch_shop.cpp).
+    int touch_gambler = -1;                        // the NPC talked to last, where it has gambling
+    bool touch_merc_more = false;                  // the mercenary's other values are shown
+    touch::HoldGesture touch_merc_hold;                // a finger on its portrait
+    [[nodiscard]] bool touch_merc_up() const;
+    [[nodiscard]] touch::ShopLayout touch_shop() const;
+    [[nodiscard]] touch::BagSpot touch_bag_spot(float x, float y) const;
+    [[nodiscard]] int touch_bag_pressed_stock() const;
+    [[nodiscard]] bool touch_left_taken() const;   // by one of the game's own panels
+    [[nodiscard]] const d2d::d2s::Item* touch_stock_item() const;   // the stock's chosen one
+    [[nodiscard]] const d2d::d2s::Item* touch_card_item() const;
+    [[nodiscard]] bool touch_valuable(const d2d::d2s::Item& item) const;   // one that it would hurt to lose
+    [[nodiscard]] int touch_price(const d2d::d2s::Item& item, bool stock) const;
+    [[nodiscard]] int touch_marked_price() const;
+    void touch_buy(bool full);
+    void touch_sell(const d2d::d2s::Item& item, bool sure);
+    void touch_shop_tap(const touch::BagSpot& spot);
+    void touch_leave_shop();
+    struct MercTakes { int slot = 0; bool drinks = false; [[nodiscard]] bool any() const { return drinks || slot > 0; } };
+    [[nodiscard]] MercTakes touch_merc_takes(const d2d::d2s::Item& item) const;
+    [[nodiscard]] bool touch_merc_wears(const d2d::d2s::Item& item) const;
+    [[nodiscard]] bool touch_merc_hurt() const;    // and there's a potion for it
+    void touch_give(const d2d::d2s::Item& item);
+    void touch_heal_merc();
+    bool touch_portrait_event(std::int64_t finger, touch::Phase phase, float x, float y);
+    void touch_stash_all();
+    void drive_touch_stow();
+    void draw_touch_worn(TouchPainter& paint, const touch::BagLayout& layout, const d2d::d2s::Item* dragged, const touch::BagSpot& over);
+    void draw_touch_merc(TouchPainter& paint, const touch::BagLayout& layout, const d2d::d2s::Item* dragged, const touch::BagSpot& over) const;
+    void draw_touch_shop(TouchPainter& paint, const d2d::d2s::Item* dragged) const;
+    void draw_touch_bag(TouchPainter& paint);
+    void draw_touch_side(TouchPainter& paint, const d2d::d2s::Item* dragged) const;
+    void draw_touch_card(const TouchPainter& paint) const;
+    // Where a touch control is now, by name (devctl's touchat): "skill 2", "item 17", "tab 1", "choice Use".
+    [[nodiscard]] touch::Box touch_named(std::string_view name, const std::string& which) const;
+    void commit_gold(int mode, std::int64_t gold); // the gold box's modes: 1 drop, 2 offer, 3 deposit, 4 withdraw
+    void draw_touch_feedback(const TouchPainter& paint) const;
     /** Refresh the latched skill preview from drag direction and its current target. */
     void touch_refresh_skill_aim();
     void touch_begin_skill_hold(std::int64_t finger);
     [[nodiscard]] bool touch_stationary(int skill) const;
+    /** A blow: it walks up to an enemy and swings. */
+    [[nodiscard]] bool touch_chases(const d2d::rules::Skill& skill) const;
     void drive_touch_skill_hold();
+    [[nodiscard]] bool touch_hold_strikes() const;
     void touch_cancel_skill_chase();
     void touch_stop_skill_chase(bool keep_walk);
+    /** The stick's walk. A swing under way keeps its blow: the walk begins as it ends. */
+    void touch_walk(const Send& out);
+    /** A tap's or a flick's skill; a blow with the stick over gets a moment to step up. */
+    void touch_strike(const touch::Target& target);
+    void touch_follow_through();
     void draw_combat_previews(const Canvas& framebuffer);
     void drive_touch();
     void draw_touch(const Canvas& framebuffer);
@@ -948,6 +1355,7 @@ struct ClientSession {
     void open_use_item(int npc);
     void open_object_item(int object);    // S->C 0x58 kind 0: an object's panel (the orifice)
     void close_use_item();
+    [[nodiscard]] bool use_item_takes(const d2d::d2s::Item& item) const;   // the panel that's open
     void drive_use_item(Mouse& mouse, std::vector<SDL_Keycode>& keys, Audio& audio);
     void use_item_reply(int kind, Audio* audio = nullptr);   // `audio`: kind 5's sound
     int   stat_pressed = -1;               // char panel stat button held down
@@ -960,6 +1368,7 @@ struct ClientSession {
     bool  belt_open = false;               // UI 0x1f: the belt popup kept up (its key, ` by default)
     belt_popup::State belt_up;             // the popup up: belt_open, or the mouse onto the belt
     bool  cube_open = false;               // right-click the Horadric Cube item
+    void open_cube(int item_id);
     bool  transmute_down = false;          // its Transmute button held (FUN_0048a190)
     bool  stash_was_open = false, cube_was_open = false;   // at the last report_storage_closes
     int   waypoint_was_npc = -1;           // the waypoint panel's object then, -1 shut

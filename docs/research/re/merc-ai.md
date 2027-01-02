@@ -257,6 +257,16 @@ frame the skill goes through `Fight::fire` / `spot` with a merc
 and level and no synergies (Fire Arrow, Cold Arrow, the Act 3 bolts and
 balls); Inner Sight puts its state about the merc; a melee skill (Jab, Bash,
 Stun) builds its hit as the player's do (`Fight::skill_swing`) at its level.
+A melee blow (the plain A1, Attack, Bash, Stun, each of Jab's hits) lands only
+in reach as a monster's does: `FUN_00622c40(merc, foe, 3)`, FUN_00641530's
+distance within MeleeRng + 4 with no 0x804 wall on the line (act2hire's
+MeleeRng is 2, act5hire1 / act5hire2's 0). The action event `FUN_005a7670`
+with no skill builds the record in `FUN_005a5490` (`FUN_0057ec10` at
+0x5a54c3) and resolves it with `FUN_0057d4f0` (0x5a7792); the dos do the same
+(do 1 0x56f1da, do 2 0x56f44a, do 7 0x5db3f8). Both ask with `extra` 3 for
+an attacker of type 1 (0x57ec82, 0x57d577): `tools/emu/merc_hit_reach.py`,
+`tests/game/test_merc_hit_reach.cpp`. d2d had 1.4 cells between centres, no
+wall.
 Its four resistances are on its fighter less the difficulty's penalty
 (FUN_0057be00 takes it off a player and a hireling alike: its ctx +0x14 is
 set only for a monster outside FUN_0063ee90's five hireling classes;

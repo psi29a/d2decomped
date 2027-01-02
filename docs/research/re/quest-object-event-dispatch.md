@@ -43,6 +43,26 @@ Codes above 0x16f go through a jump table: `code-0x173` indexes a byte map at
 on the default exit. The walk arms pass ECX = matched entry, EDX = event to the
 helpers they call; the direct arms pass ECX = context.
 
+## The 0xbd / type 0x21 arm's helper, `FUN_0058a730` (`Quests/a5q3.cpp`)
+
+Fastcall: `ECX` quest record, `EDX` object unit (`RET 0`, 153 bytes). Reads
+`mode = obj ? [obj + 0x10] : 0`:
+
+- Mode 1: `FUN_00624690(obj, 2)`.
+- Mode 2: loads `qdata = [quest_rec + 0x18]` and level id via
+  `FUN_00620bb0(obj)` -> `FUN_0061a1b0(room)`. In Harrogath (`0x6d`),
+  increments `dword [qdata + 0xdc]`, sets `byte [qdata + 0xae] = 1` once
+  signed `[qdata + 0xdc] > 5`, and calls `FUN_00624690(obj, 3)` when
+  `[qdata + 0xae] != 0`. In any other level, calls `FUN_00624690(obj, 3)`
+  when `byte [qdata + 0xad] != 0` without touching `+0xdc`.
+- Mode 3: `FUN_00624690(obj, 4)`.
+- Any other mode (0, `>= 4`, or null object): no mode change.
+
+Always re-queues event 7 at `[game + 0xa8] + 0x19` (25 frames) via
+`FUN_005417d0([quest_rec + 4], obj, 7, frame + 25, 0, 0)` (`RET 0x10`).
+Verified by `cd tools/emu && uv run python a5q3_portal_event.py --exe /path/to/game.exe --mutation-check`
+(11 cases, all 8 bytecode mutations caught).
+
 ## The 0x173 arm's helper, FUN_005956c0
 
 Fastcall: ECX the record whose entry matched, EDX the word this event carries. It
