@@ -812,6 +812,11 @@ gives its +0xc, the owner's id; the list is 0x7bb5bc).
   (`FUN_004dc440`; party.md). So the colour flag is "hostile or unknown".
 - Returns 1.
 
+Verified by `cd tools/emu && uv run python pet_owner_label.py --exe <game.exe> --mutation-check`
+(13 cases covering missing pet owner, null unit, modes 0 and `0xc`, missing
+roster entry, life-width scaling across `0..127`, null local player, and
+hostile vs friendly flag, catching all 8 bytecode mutations).
+
 The sentinel 3 is outside the flag's 0 / 1, so it tells `FUN_00454f30`
 that nothing was filled; after a 1 return with the flag changed it draws
 the name at (x, y − 0x48) with the width as `FUN_005022f0`'s last
