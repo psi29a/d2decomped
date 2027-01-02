@@ -776,7 +776,7 @@ unit's death).
   (`FUN_0056e5b0`), state 0x12. Each event row: for a monster
   `FUN_005d9320` steps its seed and gives one hit when the low bit is
   clear; the hit goes at `FUN_0056bd10(.., 5, 3, last id)`, the next unit
-  within 5 after the last one hit, rolled to hit (`FUN_0057ec10`), calc1 %
+  within 5 subtiles (whole, round the whirler's own) after the last one hit, rolled to hit (`FUN_0057ec10`), calc1 %
   more damage, the element (`FUN_0056e0c0`). The path done, it ends
   (`FUN_005d9460`).
 - **Leap Attack** (Korlic: srvstfunc 41 `FUN_005da540`, do 78
