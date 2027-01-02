@@ -4,7 +4,7 @@
 
 #include "input/touch/feedback.hpp"
 #include "input/touch/flick.hpp"
-#include "input/touch/layout.hpp"
+#include "input/touch/layout.hpp"   // IWYU pragma: export
 
 #include <algorithm>
 #include <array>
