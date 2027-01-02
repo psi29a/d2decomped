@@ -2,8 +2,8 @@
 #include "txt.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,6 +12,19 @@
 #include <vector>
 
 namespace d2d::txt {
+
+namespace {
+
+constexpr char folded(char letter) { return letter >= 'A' && letter <= 'Z' ? char(letter - 'A' + 'a') : letter; }
+
+// FNV-1a.
+std::uint32_t folded_hash(std::string_view name) {
+    std::uint32_t hash = 0x811c9dc5u;
+    for (const char letter : name) hash = (hash ^ std::uint8_t(folded(letter))) * 0x01000193u;
+    return hash;
+}
+
+}  // namespace
 
 void ColumnAudit::note(std::string_view file, std::string_view column) {
     auto* audit = current();
@@ -26,7 +39,7 @@ auto ColumnAudit::current() -> ColumnAudit*& {
 }
 
 Table::Table(std::span<const std::byte> bytes, bool keep_all, std::string file)
-: file_(std::move(file)) {
+    : file_(std::move(file)) {
     std::string_view all(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     bool header = true;
     while (!all.empty()) {
@@ -46,16 +59,24 @@ Table::Table(std::span<const std::byte> bytes, bool keep_all, std::string file)
         if (!keep_all && (cells[0] == "Expansion" || cells[0].empty())) continue;
         rows_.push_back(std::move(cells));
     }
+    index_columns();
+}
+
+Table::Table(std::vector<std::string> columns, std::vector<std::vector<std::string>> rows, std::string file)
+    : file_(std::move(file)), cols_(std::move(columns)), rows_(std::move(rows)) {
+    index_columns();
+}
+
+void Table::index_columns() {
+    by_name_.reserve(cols_.size());
+    for (std::size_t column = 0; column < cols_.size(); ++column)
+        by_name_.push_back({ .folded_hash = folded_hash(cols_[column]), .column = std::uint32_t(column) });
+    std::ranges::stable_sort(by_name_, {}, &ColumnKey::folded_hash);
 }
 
 std::optional<std::size_t> Table::col(std::string_view name) const {
-    for (std::size_t i = 0; i < cols_.size(); ++i) {
-        if (cols_[i].size() != name.size()) continue;
-        bool equal = true;
-        for (std::size_t k = 0; k < name.size() && equal; ++k)
-            equal = std::tolower((unsigned char)cols_[i][k]) == std::tolower((unsigned char)name[k]);
-        if (equal) return i;
-    }
+    for (const auto& key : std::ranges::equal_range(by_name_, folded_hash(name), {}, &ColumnKey::folded_hash))
+        if (std::ranges::equal(cols_[key.column], name, {}, folded, folded)) return key.column;
     return std::nullopt;
 }
 

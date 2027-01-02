@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -52,8 +53,7 @@ public:
     explicit Table(std::span<const std::byte> bytes, bool keep_all = false, std::string file = {});
 
     // A table built from its parts (a .bin read back, txtbin::read).
-    Table(std::vector<std::string> columns, std::vector<std::vector<std::string>> rows, std::string file)
-        : file_(std::move(file)), cols_(std::move(columns)), rows_(std::move(rows)) {}
+    Table(std::vector<std::string> columns, std::vector<std::vector<std::string>> rows, std::string file);
 
     [[nodiscard]] std::size_t size() const noexcept { return rows_.size(); }
     [[nodiscard]] const std::vector<std::string>& columns() const noexcept { return cols_; }
@@ -68,8 +68,12 @@ public:
     [[nodiscard]] std::string_view get(std::size_t row, std::string_view name) const;
 
 private:
+    void index_columns();
+
+    struct ColumnKey { std::uint32_t folded_hash = 0, column = 0; };
     std::string                           file_;
     std::vector<std::string>              cols_;
+    std::vector<ColumnKey>                by_name_;   // by hash, a name's first column first
     std::vector<std::vector<std::string>> rows_;
 };
 
