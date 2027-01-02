@@ -248,6 +248,7 @@ monster_data	0x16	u16	flags	1 | 8 unique, 1 | 4 | 8 champion, 2 | 8 superunique,
 monster_data	0x26	u16	superunique	superunique id, 0xffff none (FUN_005a01e0)	tools/emu/council_rounds.py:37
 monster_data	0x28	ptr	ai_control	AI control pointer	docs/research/re/ai-control.md:3
 monster_data	0x30	ptr	state_gate	pointer passed to FUN_00572dc0	docs/research/re/ai-control.md:185
+monster_data	0x58	u32	level	the level whose region a spawner's class comes from (FUN_00573520, read by FUN_005e6020)	docs/research/re/monsters.md:1000
 monster_mode_entry	0x08	ptr	callback	event-1 callback for a monster mode entry	docs/research/re/monster-event1-dispatch.md:9
 mount_search_ctx	0x00	u32	limit_sq	squared distance bound passed to FUN_005e1720	tools/emu/act5_search_filters.py:1
 object_init	0x00	ptr	game	game passed to InitFn 21 and 38 (0x59db50 and FUN_0059dad0)	tools/emu/duriel_prison.py:62

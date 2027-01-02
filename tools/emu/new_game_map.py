@@ -9,11 +9,14 @@ Four pieces of game.exe run for real, against models of the disassembly:
 
 - FUN_0052c280 (EDI game): a new game's map seed, game +0x7c. DAT_00731004 other than -1 is
   taken as it is (+0x84 = 1); else it's made from the clock (+0x84 = 0), anew for each game.
+  The game's own seed, +0xd0: {the forced seed, 666}, else {a number off the clock, 666}
+  stepped once, whose low word (the clock on it) makes the map seed.
 - FUN_00477ca0: the create packet's type byte (+0x11, game +0x6a) from the menu's game type
   DAT_007a0610: 0 single player gives 3, 6 gives 1, 8 a TCP/IP host gives 2, others 0.
 - FUN_0056a090 (ECX game, EDX client): the save's header read. The game takes the save's map
   (+0xab) when its type is 3, no seed was forced, and the save's byte for this game's difficulty
-  (+0xa8 + game +0x6d) has 0x80. The act is that byte's low 7 bits, 5 or more act 1.
+  (+0xa8 + game +0x6d) has 0x80; the game's own seed (+0xd0) and object seed (+0x80) stay.
+  The act is that byte's low 7 bits, 5 or more act 1.
 - FUN_00568f20 (ECX game, EDX player): the header written. +0xab is game +0x7c whatever the type;
   only this game's difficulty has a byte (act | 0x80), the other two are 0.
 
@@ -36,7 +39,8 @@ CONFIG = 0x7A0438                 # -> the config record
 HEADER = 0x14F
 M32 = 0xFFFFFFFF
 MUTATIONS = ("any_type", "ignore_forced", "any_difficulty", "act_mask_7", "act_not_reset", "keeps_other_acts",
-             "single_player_saves", "host_is_single", "one_seed_a_run")
+             "single_player_saves", "host_is_single", "one_seed_a_run", "game_seed_unstepped", "game_seed_is_map")
+OWN = (0x11111111, 0x22222222, 0x33333333)   # a game's own seed (+0xd0, +0xd4) and object seed (+0x80) before a load
 
 
 class Rig:
@@ -93,12 +97,16 @@ class Rig:
         self.e.w32(self.game + 0x84, forced)
 
     def new_game(self, forced, clock):
-        """FUN_0052c280: (map seed, +0x84)."""
+        """FUN_0052c280: (map seed, +0x84, the game's own seed)."""
         self.clock = clock
         self.set_game(0, 7, 0, 0)
         self.e.w32(FORCED, M32 if forced is None else forced)
         self.e.call(0x52C280, regs={"edi": self.game}, require_return=True)
-        return self.e.r32(self.game + 0x7C), self.e.r32(self.game + 0x84)
+        return self.e.r32(self.game + 0x7C), self.e.r32(self.game + 0x84), self.own_seed()
+
+    def own_seed(self):
+        """Game +0xd0's two words."""
+        return self.e.r32(self.game + 0xD0), self.e.r32(self.game + 0xD4)
 
     def packet_type(self, menu):
         """FUN_00477ca0's type byte."""
@@ -110,6 +118,7 @@ class Rig:
     def load(self, kind, forced, difficulty, seed, played, map_id):
         """FUN_0056a090: (map seed, act)."""
         self.set_game(kind, forced, difficulty, seed)
+        for at, word in zip((0xD0, 0xD4, 0x80), OWN, strict=True): self.e.w32(self.game + at, word)
         save = bytearray(HEADER)
         struct.pack_into("<4I", save, 0, 0xAA55AA55, 0x60, HEADER, 0x1234)
         save[0x14:0x1A] = b"Tester"
@@ -121,6 +130,7 @@ class Rig:
         self.act = None
         answer = self.e.call(0x56A090, cursor, at + HEADER, player, ecx=self.game, edx=self.client, require_return=True)
         if answer != 0 or self.act is None: raise RuntimeError(f"FUN_0056a090 refused the header: {answer}")
+        if (*self.own_seed(), self.e.r32(self.game + 0x80)) != OWN: raise RuntimeError("FUN_0056a090 wrote the game's own seed")
         return self.e.r32(self.game + 0x7C), self.act
 
     def save(self, kind, difficulty, act, seed):
@@ -152,6 +162,23 @@ def model_save(case, broken=None):
     return tuple(played), (0 if broken == "single_player_saves" and kind != 3 else seed)
 
 
+def clock_number(value, clock):
+    """FUN_00650de0: value, the time and GetTickCount (0 here) through an LCG three times, 31 bits."""
+    value += 1700000000 + clock
+    for _ in range(3): value = (value * 0x19660D + 0x3C6EF35F) & M32
+    return value & 0x7FFFFFFF
+
+
+def model_new_game(clock, broken=None):
+    """FUN_0052c280 with no seed forced: (map seed, +0x84, the game's own seed). QueryPerformanceCounter answers 0."""
+    low, high = clock_number(0, clock), 666
+    if broken != "game_seed_unstepped":
+        product = low * 0x6AC690C5 + high
+        low, high = product & M32, product >> 32
+    made = clock_number(low, clock)
+    return made, 0, ((made, 666) if broken == "game_seed_is_map" else (low, high))
+
+
 def model_type(menu, broken=None):
     """FUN_00477ca0's type byte."""
     return {0: 3, 6: 1, 8: 3 if broken == "host_is_single" else 2}.get(menu, 0)
@@ -181,10 +208,11 @@ def compare(loads, saves, types, seeds, broken=None):
     wrong += sum(model_save(case, broken) != got for case, got in saves)
     wrong += sum(model_type(menu, broken) != got for menu, got in types)
     forced, made = seeds
-    wrong += sum(got != (want, 1) for want, got in forced)
-    distinct = len({seed for seed, _ in made})
+    wrong += sum(got != (want, 1, (want, 666)) for want, got in forced)
+    wrong += sum(model_new_game(clock, broken) != got for clock, got in enumerate(made))
+    distinct = len({seed for seed, _, _ in made})
     wrong += distinct != (1 if broken == "one_seed_a_run" else len(made))
-    return wrong + sum(flag != 0 or seed >> 31 for seed, flag in made)
+    return wrong + sum(flag != 0 or seed >> 31 for seed, flag, _ in made)
 
 
 def main():

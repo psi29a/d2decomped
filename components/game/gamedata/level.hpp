@@ -66,6 +66,13 @@ constexpr std::array<std::pair<float, float>, 12> no_spawns() {
 }
 
 struct Level {
+    Level();
+    Level(const Level&);
+    Level(Level&&) noexcept;
+    Level& operator=(const Level&);
+    Level& operator=(Level&&) noexcept;
+    ~Level();
+
     int id = 0;                                        // Levels.txt Id (1: the Rogue Encampment)
     std::string name;                                  // Levels.txt LevelName
     int pal = -1;                                      // Levels.txt Pal: the act whose palette it draws with (build_level); -1 its own act's

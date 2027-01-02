@@ -88,13 +88,7 @@ struct IzualQuest {
     struct Heard { int skill_points = 0; bool chain = false; };
     Heard said(QuestBits& quest_bits, int npc, int string, int player);
     // Blocks (0x73d708; FUN_005b3bb0, by state 0x73dba0).
-    static inline const std::vector<act4_detail::Entry> kBlocks[5] = {
-        { { 367, 670, true } },
-        { { 367, 671, false }, { 246, 672, false } },
-        { { 367, 673, false }, { 246, 674, false } },
-        { { 367, 676, true }, { 246, 677, false }, { 406, 675, true } },
-        { { 367, 676, false }, { 246, 677, false } },
-    };
+    static const std::vector<act4_detail::Entry> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
@@ -218,14 +212,7 @@ struct TerrorQuest {
     struct Heard { bool portal = false; };
     Heard said(QuestBits& quest_bits, int npc, int string, bool expansion);
     // Blocks (0x73dbb8; FUN_005b4790, by state 0x73d56c).
-    static inline const std::vector<act4_detail::Entry> kBlocks[6] = {
-        { { 367, 681, true } },
-        { { 367, 683, false }, { 246, 682, false } },
-        { { 367, 684, true }, { 246, 685, true } },
-        { { 367, 684, false }, { 246, 685, false } },
-        { { 367, 20000, true }, { 246, 20001, true } },
-        { { 367, 20000, false }, { 246, 20001, false } },
-    };
+    static const std::vector<act4_detail::Entry> kBlocks[6];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool expansion) const;
     // The "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc, bool expansion) const;

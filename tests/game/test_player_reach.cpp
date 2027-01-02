@@ -8,8 +8,10 @@
 //
 // `--player-reach CASES` prints, per case `id px py mx my msize mwalk range nwalls [x y word]...`
 // (subtiles; `word` the collision word of a wall subtile), `id swing`: 1 when engage started the
-// swing, 0 when it asked to walk on. `--player-hit CASES` prints `id landed` for the blow. The
-// cases are tools/emu/player_reach.py's; diff against its `game` and `hit` output.
+// swing, 0 when it asked to walk on. `--player-hit CASES` prints `id landed` for the blow, and
+// `--whirl-hit CASES` for the blow of a Whirlwind pass from the player's spot (Fight::move_event; do 76
+// asks FUN_00622c40(player, monster, 1) after its pick: tools/emu/whirlwind_melee_gate.py). The
+// cases are tools/emu/player_reach.py's; diff against its `game` and `hit` output and the gate's.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -44,27 +46,31 @@ using namespace d2d::game;
 namespace {
 
 // One case as the oracle's files have it, and what game.exe answers (tools/emu/player_reach.py,
-// V run: `game` = the swing starts, `hit` = the blow reaches).
-struct Pin { const char* line; int start, hit; };
+// V run: `game` = the swing starts, `hit` = the blow reaches; tools/emu/whirlwind_melee_gate.py:
+// `whirl` = a Whirlwind pass from the player's spot strikes it).
+struct Pin { const char* line; int start, hit, whirl; };
 constexpr Pin kPins[] = {
-    { "1 30 30 34 30 2 0 0 0", 0, 1 },                                // 4 subtiles off, standing: the blow reaches, the walk goes on
-    { "2 30 30 34 30 2 0 0 1 32 30 4", 0, 0 },                        // a missile wall (4) on the line: no blow either
-    { "3 30 30 34 30 2 1 0 0", 1, 1 },                                // walking: one more (FUN_00622dc0), the swing starts
-    { "4 30 30 34 30 2 1 0 1 32 30 4", 0, 0 },                        // a wall on the line stops the start and the blow
-    { "5 30 30 34 30 2 1 0 1 32 30 2048", 0, 0 },                     // a door's word 0x800 does too
-    { "6 30 30 34 30 2 1 0 1 32 30 1", 1, 1 },                        // a walk-only wall (1) does not
-    { "7 30 30 34 30 2 1 0 1 32 30 1024", 1, 1 },                     // nor an object's word (0x400)
-    { "8 30 30 34 30 2 1 0 1 32 31 4", 1, 1 },                        // a wall off the line
-    { "9 30 30 34 30 2 1 0 1 33 30 4", 1, 1 },                        // the line's ends step in by the units' sizes: (33, 30) is not on it
-    { "10 30 30 34 31 2 1 0 2 32 30 4 32 31 4", 0, 0 },               // a two-subtile wall across it
-    { "11 30 30 35 30 2 0 2 0", 0, 1 },                               // a polearm (range 2): the blow reaches 5 off, the swing starts only inside
-    { "12 30 30 33 30 2 0 0 1 31 30 4", 1, 1 },                       // 3 off the units' sizes overlap: no line to cut
-    { "13 30 30 36 30 3 0 0 0", 0, 0 },                               // a big one 6 off: out of reach
-    { "14 30 30 33 30 1 0 0 0", 1, 1 },                               // a small one (size 1) 3 off: the distance table is by size
-    { "15 30 30 34 30 1 0 0 0", 0, 0 },                               // 4 off: neither (a size 2 one is reached by the blow here)
-    { "16 30 30 34 30 3 0 0 0", 1, 1 },                               // a big one (size 3) 4 off: the swing starts as well
-    { "17 30 30 27 29 1 0 0 0", 0, 1 },                               // a small one 3 across and 1 down: the walk goes on, the blow reaches
-    { "18 26 27 27 24 2 0 2 1 26 25 4", 0, 0 },                       // a polearm, 3 down and 1 across, a wall on the line: neither
+    { "1 30 30 34 30 2 0 0 0", 0, 1, 1 },                             // 4 subtiles off, standing: the blow reaches, the walk goes on
+    { "2 30 30 34 30 2 0 0 1 32 30 4", 0, 0, 0 },                     // a missile wall (4) on the line: no blow either
+    { "3 30 30 34 30 2 1 0 0", 1, 1, 1 },                             // walking: one more (FUN_00622dc0), the swing starts
+    { "4 30 30 34 30 2 1 0 1 32 30 4", 0, 0, 0 },                     // a wall on the line stops the start and the blow
+    { "5 30 30 34 30 2 1 0 1 32 30 2048", 0, 0, 0 },                  // a door's word 0x800 does too
+    { "6 30 30 34 30 2 1 0 1 32 30 1", 1, 1, 1 },                     // a walk-only wall (1) does not
+    { "7 30 30 34 30 2 1 0 1 32 30 1024", 1, 1, 1 },                  // nor an object's word (0x400)
+    { "8 30 30 34 30 2 1 0 1 32 31 4", 1, 1, 1 },                     // a wall off the line
+    { "9 30 30 34 30 2 1 0 1 33 30 4", 1, 1, 1 },                     // the line's ends step in by the units' sizes: (33, 30) is not on it
+    { "10 30 30 34 31 2 1 0 2 32 30 4 32 31 4", 0, 0, 0 },            // a two-subtile wall across it
+    { "11 30 30 35 30 2 0 2 0", 0, 1, 1 },                            // a polearm (range 2): the blow reaches 5 off, the swing starts only inside
+    { "12 30 30 33 30 2 0 0 1 31 30 4", 1, 1, 1 },                    // 3 off the units' sizes overlap: no line to cut
+    { "13 30 30 36 30 3 0 0 0", 0, 0, 0 },                            // a big one 6 off: out of reach
+    { "14 30 30 33 30 1 0 0 0", 1, 1, 1 },                            // a small one (size 1) 3 off: the distance table is by size
+    { "15 30 30 34 30 1 0 0 0", 0, 0, 0 },                            // 4 off: neither (a size 2 one is reached by the blow here)
+    { "16 30 30 34 30 3 0 0 0", 1, 1, 1 },                            // a big one (size 3) 4 off: the swing starts as well
+    { "17 30 30 27 29 1 0 0 0", 0, 1, 1 },                            // a small one 3 across and 1 down: the walk goes on, the blow reaches
+    { "18 26 27 27 24 2 0 2 1 26 25 4", 0, 0, 0 },                    // a polearm, 3 down and 1 across, a wall on the line: neither
+    { "19 30 30 35 30 2 0 0 0", 0, 0, 0 },                            // Whirlwind finds it 5 off, but the blow falls short: not struck
+    { "20 30 30 33 34 2 0 2 0", 0, 1, 1 },                            // on the 5-subtile rim with a polearm: found and struck
+    { "21 30 30 34 34 3 0 3 0", 1, 1, 0 },                            // in a swing's reach but past the rim (32 > 25): Whirlwind finds none
 };
 
 }  // namespace
@@ -127,24 +133,29 @@ int main(int argc, char** argv) try {
     };
     assert(find_weapon());
     const d2d::d2s::Item weapon_copy = *find_weapon();
+    const auto whirlwind = data->skills.by_name.find("Whirlwind");
+    assert(whirlwind != data->skills.by_name.end());
+    const auto* whirl_row = data->skills.get(whirlwind->second);
+    assert(whirl_row);
     const int width = level.ds1.width() * 5;
 
-    // One case through the real Fight: {the swing started, the blow landed}, {-1, -1} for a size or range
-    // the tables have no row for.
-    const auto run_case = [&](const std::string& line, int& id) -> std::pair<int, int> {
+    // One case through the real Fight: {the swing started, the blow landed, a Whirlwind pass's blow landed},
+    // {-1, -1, -1} for a size or range the tables have no row for.
+    struct Answers { int start, hit, whirl; };
+    const auto run_case = [&](const std::string& line, int& id) -> Answers {
         std::istringstream fields(line);
         int player_x, player_y, mon_x, mon_y, size, walk, range, walls;
-        if (!(fields >> id >> player_x >> player_y >> mon_x >> mon_y >> size >> walk >> range >> walls)) { id = -1; return { -1, -1 }; }
+        if (!(fields >> id >> player_x >> player_y >> mon_x >> mon_y >> size >> walk >> range >> walls)) { id = -1; return { -1, -1, -1 }; }
         for (int y = 0; y < 64; ++y)
             for (int x = 0; x < 64; ++x) level.walk[std::size_t(y) * std::size_t(width) + std::size_t(x)] = 0;
         // Bounded so a malformed line can't run the loop away or write off the 64 x 64 corner the cases use.
         walls = std::clamp(walls, 0, 64 * 64);
         for (int k = 0; k < walls; ++k) {
             int x = 0, y = 0, word = 0;
-            if (!(fields >> x >> y >> word) || x < 0 || y < 0 || x >= 64 || y >= 64) { id = -1; return { -1, -1 }; }
+            if (!(fields >> x >> y >> word) || x < 0 || y < 0 || x >= 64 || y >= 64) { id = -1; return { -1, -1, -1 }; }
             level.walk[std::size_t(y) * std::size_t(width) + std::size_t(x)] = std::uint16_t(word);
         }
-        if (!monster_of_size.contains(size) || !weapon_of_range.contains(range)) return { -1, -1 };
+        if (!monster_of_size.contains(size) || !weapon_of_range.contains(range)) return { -1, -1, -1 };
         auto* weapon = find_weapon();
         if (!weapon) { actor.character.items.push_back(weapon_copy); weapon = &actor.character.items.back(); }
         *weapon = weapon_copy;
@@ -171,34 +182,48 @@ int main(int argc, char** argv) try {
             fight.hit(1000);
             landed = fight.monsters[0].hit_points < 50000;
         }
-        return { started, landed ? 1 : 0 };
+        // A Whirlwind pass's first strike from the player's spot, no unit struck before it (last id -1), as
+        // often as its to-hit may miss.
+        place();
+        actor.swing_skill = whirlwind->second;
+        bool whirled = false;
+        for (int attempt = 0; attempt < 100 && !whirled; ++attempt) {
+            actor.attack_mon = actor.attack_player = -1;
+            actor.whirl_begun = actor.whirl_left = false;
+            actor.whirl_next = 0;
+            fight.move_event(*whirl_row, 1000);
+            whirled = fight.monsters[0].hit_points < 50000;
+        }
+        actor.swing_skill = 0;
+        return { started, landed ? 1 : 0, whirled ? 1 : 0 };
     };
 
-    if (argc > 2 && (std::string_view(argv[1]) == "--player-reach" || std::string_view(argv[1]) == "--player-hit")) {
-        const bool hit_mode = std::string_view(argv[1]) == "--player-hit";
+    if (argc > 2 && (std::string_view(argv[1]) == "--player-reach" || std::string_view(argv[1]) == "--player-hit" || std::string_view(argv[1]) == "--whirl-hit")) {
+        const std::string_view mode = argv[1];
         std::ifstream cases(argv[2]);
         if (!cases) { std::fprintf(stderr, "player-reach: cannot open %s\n", argv[2]); return 1; }
         std::string line;
         while (std::getline(cases, line)) {
             int id = 0;
-            const auto [started, landed] = run_case(line, id);
+            const auto [started, landed, whirled] = run_case(line, id);
             if (id < 0) continue;
-            std::printf("%d %d\n", id, hit_mode ? landed : started);
+            std::printf("%d %d\n", id, mode == "--whirl-hit" ? whirled : mode == "--player-hit" ? landed : started);
         }
         return 0;
     }
 
-    if (argc > 1) { std::fprintf(stderr, "usage: test_player_reach [--player-reach CASES | --player-hit CASES]\n"); return 1; }
+    if (argc > 1) { std::fprintf(stderr, "usage: test_player_reach [--player-reach CASES | --player-hit CASES | --whirl-hit CASES]\n"); return 1; }
     // game.exe's answers for the pins (V run, tools/emu/player_reach.py).
     for (const auto& pin : kPins) {
         int id = 0;
-        const auto [started, landed] = run_case(pin.line, id);
-        if (started != pin.start || landed != pin.hit) {
-            std::fprintf(stderr, "pin %d: swing %d (game.exe %d), blow %d (game.exe %d)\n", id, started, pin.start, landed, pin.hit);
+        const auto [started, landed, whirled] = run_case(pin.line, id);
+        if (started != pin.start || landed != pin.hit || whirled != pin.whirl) {
+            std::fprintf(stderr, "pin %d: swing %d (game.exe %d), blow %d (game.exe %d), whirl %d (game.exe %d)\n", id, started, pin.start, landed, pin.hit, whirled,
+                         pin.whirl);
             return 1;
         }
     }
-    std::puts("OK: the player's melee reach and line");
+    std::puts("OK: the player's melee reach and line, and Whirlwind's blow");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_player_reach: %s\n", error.what());

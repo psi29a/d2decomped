@@ -23,6 +23,14 @@
 
 namespace d2d::rules {
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+MonType::MonType() = default;
+MonType::MonType(const MonType&) = default;
+MonType::MonType(MonType&&) noexcept = default;
+MonType& MonType::operator=(const MonType&) = default;
+MonType& MonType::operator=(MonType&&) noexcept = default;
+MonType::~MonType() = default;
+
 std::vector<Components> roll_components(const Components& choices, Rng& rng) {
     std::vector<int> varied;
     for (int layer = 0; layer < 16; ++layer) if (choices[std::size_t(layer)] > 1) varied.push_back(layer);
@@ -85,6 +93,21 @@ Region monster_region(const Monsters& monsters, const LevelMon& level_mon, int d
     }
     for (const auto& [row, rarity] : region.types) region.components.push_back(roll_components(monsters.types[std::size_t(row)].choices, seed));
     return region;
+}
+
+// FUN_005e6020: of the region's population types (the first `spawns`, its count +0x10), the one at a draw on the
+// unit seed if its MonStats has genericSpawn, else the first that does, else class 0x1f0. It always answers one,
+// so FUN_005e61b0's leave for none (its `al` 0) never runs. With no population type it draws nothing and looks
+// at the first slot, a joined type's if there is one.
+int spawner_class(const Monsters& monsters, const Region& region, Rng& unit_seed) {
+    const std::size_t count = std::min(region.spawns, region.types.size());
+    const auto takes = [&](int row) { return row >= 0 && std::size_t(row) < monsters.types.size() && monsters.types[std::size_t(row)].generic_spawn; };
+    if (region.types.empty()) return -1;
+    const auto drawn = std::size_t(unit_seed(int(count)));     // no step for 0
+    if (const int row = region.types[drawn].first; takes(row)) return row;
+    for (std::size_t index = 0; index < count; ++index)
+        if (takes(region.types[index].first)) return region.types[index].first;
+    return -1;
 }
 
 // FUN_00547bc0 (ECX the game's regions by level, EDX the unit's room, the
@@ -741,13 +764,6 @@ int imp_ride_pick(Rng& rng, bool has_fireball, bool has_inferno) {
     if (inferno_first ? has_inferno : has_fireball) return inferno_first ? 4 : 2;
     if (inferno_first ? has_fireball : has_inferno) return inferno_first ? 2 : 4;
     return 0;
-}
-
-// Leader death and minion pack promotion (FUN_0058f530 / FUN_0058f6c0):
-// When a pack's leader dies, the first living minion in the group is elected
-// as the new leader, updating siblings. Returns the elected leader ID or -1 if empty.
-int ai_minion_elect_leader(std::span<const int> live_minions) {
-    return live_minions.empty() ? -1 : live_minions.front();
 }
 
 void ancient_flag_apply(std::uint32_t& flags, std::uint32_t mask, bool turn_on) {

@@ -54,6 +54,14 @@
 
 namespace d2d::game {
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+Fight::Hero::Hero() = default;
+Fight::Hero::Hero(const Hero&) = default;
+Fight::Hero::Hero(Hero&&) noexcept = default;
+Fight::Hero& Fight::Hero::operator=(const Hero&) = default;
+Fight::Hero& Fight::Hero::operator=(Hero&&) noexcept = default;
+Fight::Hero::~Hero() = default;
+
 namespace {
 
 bool cstate_of(const GameData::StateSpell& spell, std::string_view name) {
@@ -139,6 +147,7 @@ auto Fight::add_monster(Monster monster, const Level* where) -> int {
 // go to the next level's list, run on its own turn (take_turn).
 auto Fight::monsters_cross(const Level* destination, float dx, float dy, std::span<const UnitState* const> movers) -> void {
         if (remote_monsters || !mon_level || mon_level != level || destination == mon_level || in_town(mon_level) || in_town(destination)) return;
+        pack_deaths();                                     // while the members are all here: a copy left behind is `gone`
         std::vector<bool> carried(monsters.size(), false);
         for (std::size_t index = 0; index < monsters.size(); ++index) {
             const auto& monster = monsters[index];
@@ -202,6 +211,7 @@ auto Fight::new_game(int difficulty) -> void {
         game_difficulty = difficulty;
         game_expansion = actor->character.expansion;
         spawning = start_spawning(*game_data, difficulty);
+        if (game_data->game_seed) { d2d::rules::Rng own{ ~*game_data->game_seed }; rng = d2d::rules::Rng{ own.next() }; }   // d2d's own rolls (todo.md 14)
         monsters.clear();
         made_bosses.clear();
         mon_level = nullptr;

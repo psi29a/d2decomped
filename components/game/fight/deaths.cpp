@@ -156,6 +156,29 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
         }
     }
 
+// Each leader's list as it dies (DT's start, FUN_005a6520 -> FUN_0058f6c0: leader_died), handed on or given up. In the
+// order they died (Monster::death_seq), not the vector's: a member dead before its leader may be given the list, one
+// that dies after it may have been given it first. game.exe does it inside the mode change, so this runs before
+// whatever reads or changes a list: the monsters' thinks (Fight::world), take_from_party, monsters_cross, boss_events.
+auto Fight::pack_deaths() -> void {
+        std::vector<Monster*> died;
+        for (auto& monster : monsters)
+            if (monster.death_seq != monster.list_seq) died.push_back(&monster);
+        std::ranges::sort(died, {}, &Monster::death_seq);
+        for (auto* const monster : died) {
+            monster->list_seq = monster->death_seq;
+            const auto* type_info = mon_type_at(*game_data, monster->type);
+            leader_died(monsters, *monster, type_info && type_info->boss_xfer);
+        }
+    }
+
+// A unit Attract, Conversion, Mind Blast or Revive takes (FUN_0056e580: leave_party) leaves the list it is on now: a
+// leader dead before that had its own handed on as its DT started, maybe to this unit.
+auto Fight::take_from_party(Monster& taken) -> void {
+        pack_deaths();
+        leave_party(monsters, taken);
+    }
+
 // A unique's mods in the fight (uniques.hpp, monsters.md "Boss mods in
 // the fight"), each tick: Lightning Enchanted answers a drop in its life
 // with 8 charged bolts (FUN_005a29a0: 4 ways, 2 each, level mlvl / 2,
@@ -171,6 +194,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
 auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
         using d2d::rules::Boss;
         radament_redeems(now_ms);
+        pack_deaths();
         for (auto& monster : monsters) {
             const bool boss = monster.boss == Boss::unique || monster.boss == Boss::superunique;
             // 0x5a0120, 0x5a0380: the nine mods, and whether it has any.
@@ -357,6 +381,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             }
             monster.struck_event = false;
         }
+        pack_deaths();                                      // those the mods above killed (killself, suicideminion)
     }
 
 auto Fight::start_show(std::string_view name, float x, float y, std::uint32_t now_ms) -> Missile* {

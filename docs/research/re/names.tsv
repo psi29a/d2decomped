@@ -3593,8 +3593,8 @@ address	name	evidence
 0058f350	ai_minions_free_nodes	frees a singly linked minion node chain (+0x4); AiGeneral.cpp line 0x246
 0058f440	ai_minion_detach	reads minion info and clears +0x2c / +0x34; AiGeneral.cpp
 0058f4d0	ai_minion_set_leader	clears existing minions, runs FUN_0058f030, and stores minion list at +0x34; AiGeneral.cpp
-0058f530	ai_minion_elect_leader	promotes first alive minion in +0x34 to new leader, updating siblings; AiGeneral.cpp
-0058f6c0	ai_leader_died	when leader dies, elects new leader via FUN_0058f530 or disbands pack; AiGeneral.cpp
+0058f530	ai_minion_elect_leader	passes the list at +0x34 to its first unit still about (FUN_00552f60, a corpse too), which gets bits 1 and 2 and owns itself; the dead leader, then the rest, prepended to it; AiGeneral.cpp; tools/emu/pack_leader.py
+0058f6c0	ai_leader_died	a unit with bit 1 of control +8 as it dies: bit 2 hands its list on (FUN_0058f530), else each listed unit owner -1 (LAB_0058f660); AiGeneral.cpp; tools/emu/pack_leader.py
 0058f710	ai_control_get_spawn_class	reads spawn monster class from AI control +0x3c; AiGeneral.cpp
 0058f810	ai_control_free	destructor for AI control: frees commands, minions (+0x34), and struct; AiGeneral.cpp line 0x19d
 0058f8f0	quest_npc_intro_block_send	Fastcall (ECX saved, EDX record), plain ret. Stored at record +0xa0 by FUN_0058fa20 for the act5 quest-0x24 row: first entry id ([edx+8]->+4) picks a mode via the 0x93.. table (0x93->2, 0x94->1, 0x96->0, 0x9a->4, else no-op); FUN_005723c0(second-entry ptr, holder, id) tests the intro bit; not heard sends FUN_00543790(saved_ecx, [edx+0x14], kind, id) with kind 1 when the second entry's id equals the mode else 0. tools/emu/quest_npc_intro_block_send.py
@@ -3875,7 +3875,9 @@ address	name	evidence
 005e5730	minion_formation_offset	computes (dx, dy) offset from minion to leader; AI/?
 005e5870	minion_formation_walk	minion escort formation movement; AI/?
 005e5b70	suicide_minion_think	suicide minion approach and explosion; AI/?
+005e6020	generic_spawner_pick_class	the region population type at a unit-seed step if MonStats genericSpawn, else the first that has it, else 0x1f0; always returns 1; tools/emu/spawner_class.py
 005e6190	generic_spawner_init	runs nest init FUN_005f6630 and sets spawn class +0x3c = -1
+005e61b0	generic_spawner_think	picks the class once (FUN_005e6020, control +0x3c); within 21 lets a young out every aip1 frames until aip3, then leaves
 005e6300	blood_raven_init	Blood Raven init; AI/?
 005e6860	town_npc_turn	NPC facing turn; AI/?
 005e6ae0	town_npc_path_patrol	NPC DS1 path following; AI/?

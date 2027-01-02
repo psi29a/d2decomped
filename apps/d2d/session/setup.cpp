@@ -274,13 +274,13 @@ auto ClientSession::enter() -> void {
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it
         publish();
         if (scene && level) rain_join();
-        if (scene && level) load_automap(automap, automap_dir(world), character.name, scene->map_seed, level->layer, automap_cel_counts(*scene));
+        if (scene && level) load_automap(automap, automap_dir(world), character.name, automap_seeds(*scene), level->layer, automap_cel_counts(*scene));
     }
 
 // The automap's new cells go out with the save, as on leaving a game
 // (FUN_0045a5c0).
 auto ClientSession::save() -> std::string {
-        if (scene && level) save_automap(automap, automap_dir(world), character.name, scene->map_seed, level->layer);
+        if (scene && level) save_automap(automap, automap_dir(world), character.name, automap_seeds(*scene), level->layer);
         if (lan_client) { lan_leave(); return ""; }      // a joined game: the host's Save is ours
         for (auto& lan_player : lan_players) lan_send_save(lan_player);
         for (const auto& other : world.players) {         // the other co-op players' characters too, whatever level they're on

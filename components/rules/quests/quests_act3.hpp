@@ -117,13 +117,7 @@ struct LamEsenQuest {
     void dropped(int player) { holders_list.remove(player); if (open) { quest::state_to(state, 3); log = 1; news = true; } }
     // What `npc` says (FUN_005b7400; blocks 0x73ecf0, state -> 0x73f188).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[5] = {
-        { { 254, 549, true } },
-        { { 254, 550, false }, { 255, 551, false }, { 264, 552, false }, { 252, 553, false }, { 253, 554, false }, { 245, 555, false }, { 297, 556, false } },
-        { { 254, 557, false }, { 255, 558, false }, { 264, 559, false }, { 252, 560, false }, { 253, 561, false }, { 245, 562, false }, { 297, 563, false } },
-        { { 254, 564, true }, { 255, 565, false }, { 264, 566, false }, { 252, 567, false }, { 253, 568, false }, { 245, 569, false }, { 297, 570, false } },
-        { { 245, 569, false }, { 297, 570, false } },
-    };
+    static const std::vector<E> kBlocks[5];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool has_tome, int player) const {
         const bool done = quest::bit(quest_bits, kQuest, 0);
         if (done && !quest::bit(quest_bits, kQuest, 13)) return {};
@@ -278,16 +272,7 @@ struct GoldenBirdQuest {
     }
     // What `npc` says (FUN_005b9ed0; blocks 0x7401d0).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[8] = {
-        { { 245, 527, true }, { 252, 528, false } },
-        { { 264, 529, true } },
-        { { 245, 531, false }, { 254, 534, true }, { 297, 530, false }, { 253, 532, false }, { 252, 533, false } },
-        { { 245, 531, true }, { 253, 532, false }, { 252, 533, false } },
-        { { 254, 534, false }, { 255, 535, false }, { 253, 536, false }, { 297, 537, false } },
-        { { 254, 538, true }, { 264, 539, false }, { 245, 540, false }, { 255, 541, false } },
-        { { 254, 538, false }, { 264, 539, false }, { 245, 540, false }, { 255, 541, false }, { 297, 542, false } },
-        { { 245, 527, false }, { 252, 528, false } },
-    };
+    static const std::vector<E> kBlocks[8];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool has_figurine, bool has_bird, int player) const {
         int block = -1;
         if (quest::bit(quest_bits, kQuest, 0)) block = rewarded.has(player) ? 6 : -1;
@@ -479,15 +464,7 @@ struct BladeQuest {
     }
     // What `npc` says (FUN_005b8ec0; blocks 0x73fb98, state -> 0x7401b8).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[7] = {
-        { { 253, 571, true } },
-        { { 254, 572, false }, { 255, 573, false }, { 264, 574, false }, { 252, 575, false }, { 253, 576, false }, { 245, 577, false }, { 297, 578, false } },
-        { { 254, 579, false }, { 255, 580, false }, { 264, 581, false }, { 252, 582, false }, { 253, 583, false }, { 245, 584, false }, { 297, 585, false } },
-        { { 254, 586, false }, { 255, 587, true }, { 264, 588, false }, { 253, 590, false }, { 245, 591, false }, { 297, 592, false } },
-        { { 264, 588, false }, { 254, 586, false }, { 245, 591, false }, { 297, 592, false } },
-        { { 264, 588, false }, { 252, 589, true }, { 254, 586, false }, { 245, 591, false }, { 297, 592, false } },
-        { { 255, 593, true } },
-    };
+    static const std::vector<E> kBlocks[7];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool has_gidbinn, int player) const {
         int block = -1;
         const bool carried = quest::bit(quest_bits, kQuest, 5), given = quest::bit(quest_bits, kQuest, 6), merc = quest::bit(quest_bits, kQuest, 7), ring = quest::bit(quest_bits, kQuest, 8);
@@ -823,15 +800,7 @@ struct BlackenedTempleQuest {
     }
     // What `npc` says (FUN_005bafd0; blocks 0x7408b8, state -> 0x740ed8).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[7] = {
-        { { 255, 594, true } },
-        { { 254, 595, false }, { 255, 597, false }, { 264, 599, false }, { 252, 601, false }, { 253, 603, false }, { 245, 605, false }, { 297, 607, false } },
-        { { 254, 596, false }, { 255, 598, false }, { 264, 600, false }, { 252, 602, false }, { 253, 604, false }, { 245, 606, false }, { 297, 608, false } },
-        { { 254, 609, false }, { 255, 611, false }, { 264, 612, false }, { 252, 614, false }, { 253, 616, false }, { 245, 618, false }, { 297, 619, false } },
-        { { 254, 610, false }, { 264, 613, false }, { 252, 615, false }, { 253, 617, false }, { 297, 620, false } },
-        { { 254, 621, false }, { 255, 622, false }, { 264, 623, false }, { 252, 624, false }, { 253, 625, false }, { 245, 626, true }, { 297, 627, false } },
-        { { 254, 621, false }, { 255, 622, false }, { 264, 623, false }, { 252, 624, false }, { 253, 625, false }, { 245, 626, false }, { 297, 627, false } },
-    };
+    static const std::vector<E> kBlocks[7];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const {
         int block = -1;
         if (quest::bit(quest_bits, kQuest, 4)) block = orb_broken ? -1 : 5;
@@ -955,15 +924,7 @@ struct GuardianQuest {
     }
     // What `npc` says (FUN_005bc270; blocks 0x740ef8, state -> 0x741518).
     struct E { int npc, string; bool greet; };
-    static inline const std::vector<E> kBlocks[7] = {
-        { { 255, 628, true } },
-        { { 254, 629, false }, { 255, 631, false }, { 264, 633, false }, { 252, 635, false }, { 253, 637, false }, { 245, 639, false }, { 297, 641, false } },
-        { { 254, 630, false }, { 255, 632, false }, { 264, 634, false }, { 253, 638, false }, { 245, 640, false }, { 297, 642, false } },
-        { { 254, 643, false }, { 255, 645, false }, { 264, 647, false }, { 252, 649, false }, { 253, 651, false }, { 245, 653, false }, { 297, 655, false } },
-        { { 254, 644, false }, { 255, 646, false }, { 264, 648, false }, { 252, 650, false }, { 253, 652, false }, { 245, 654, false }, { 297, 656, false } },
-        { { 254, 657, true }, { 255, 658, true }, { 264, 659, true }, { 252, 660, true }, { 253, 661, true }, { 245, 662, true }, { 297, 663, true } },
-        { { 254, 657, false }, { 255, 658, false }, { 264, 659, false }, { 252, 660, false }, { 253, 661, false }, { 245, 662, false }, { 297, 663, false } },
-    };
+    static const std::vector<E> kBlocks[7];
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const {
         int block = -1;
         if (quest::bit(quest_bits, kQuest, 0xb)) block = 5;

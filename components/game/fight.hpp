@@ -105,6 +105,13 @@ struct Fight {
     // and merc, and everything their combat keeps from frame to frame. The
     // World's Player adds the rest of their state; `actor` is the one acting.
     struct Hero {
+        Hero();
+        Hero(const Hero&);
+        Hero(Hero&&) noexcept;
+        Hero& operator=(const Hero&);
+        Hero& operator=(Hero&&) noexcept;
+        ~Hero();
+
         int id = 0;                        // the player's unit id in the game (World::join): 1, 2 ...
         d2d::rules::Rng seed;              // its unit seed (+0x20): the rolls game.exe makes on the player's own (player_joins)
         int party = -1;                    // their party's id (World::parties; FUN_00540710), -1 none (game.exe's 0xffff)
@@ -913,6 +920,8 @@ struct Fight {
 
     // A unique's mods in the fight (uniques.hpp, monsters.md "Boss mods in the fight"), each tick.
     void boss_events(std::span<Foe> foes, std::uint32_t now_ms);
+    void pack_deaths();                          // the leaders that died since: their lists, in death order
+    void take_from_party(Monster& taken);        // leave_party, the dead leaders' lists dealt with first
     // A boss's missile from where it stands, at level mlvl / 2 (at least 1), the row's own element.
     void boss_missile(const Monster& monster, const char* name, float dx, float dy, const std::shared_ptr<std::vector<int>>& ring, std::uint32_t now_ms, int missile_level = -1);
     // Fire Enchanted's death blast (uniques.hpp fire_blast): physical and fire, each a 64th of the roll in

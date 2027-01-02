@@ -193,21 +193,26 @@ int main() try {
     world.fight.hurt_side(stun_side, 6000);
     assert(struck.stunned == 6000 + 20 * 40);
 
-    // Whirlwind's pass (FUN_005d9580) strikes a hostile player within 5 when no monster is about.
+    // Whirlwind's pass (FUN_005d9580) strikes a hostile player within 5 subtiles when no monster is about
+    // (FUN_0056bd10's walk, whole subtiles round the whirler: tools/emu/whirlwind_reach.py); 8 away it finds none.
     const auto whirlwind = data->skills.by_name.find("Whirlwind");
     assert(whirlwind != data->skills.by_name.end());
     world.act_as(attacker);
     world.fight.monsters.clear();
-    struck.player_blows.clear();
     attacker.player_combat.ar_base = 100000;
     attacker.player_combat.knockback = false;
     attacker.swing_skill = whirlwind->second;
-    attacker.attack_mon = -1;
-    attacker.attack_player = struck.id;
-    attacker.whirl_begun = false;
-    attacker.whirl_next = 0;
-    world.fight.move_event(*data->skills.get(whirlwind->second), 7000);
-    assert(attacker.attack_player == struck.id && !struck.player_blows.empty());
+    for (const int away : { 8, 3 }) {
+        struck.player.x = Fine::centre(attacker.player.x.subtile() + away);
+        struck.player.y = attacker.player.y;
+        struck.player_blows.clear();
+        attacker.attack_mon = -1;
+        attacker.attack_player = struck.id;
+        attacker.whirl_begun = false;
+        attacker.whirl_next = 0;
+        world.fight.move_event(*data->skills.get(whirlwind->second), 7000);
+        assert(attacker.attack_player == struck.id && struck.player_blows.empty() == (away > 5));
+    }
 
     // Lightning Strike's bolt (do 14, FUN_0056bd10's walk) hops to a hostile player when no monster is near; back
     // at the one it was struck from when they're alone (0x56bce1).

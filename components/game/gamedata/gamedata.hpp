@@ -401,6 +401,7 @@ struct GameData : ScreenLayouts {
     std::vector<std::uint8_t> obj_subclass;            // objects.txt SubClass by Id (+0x167: 552610's throttle, 0x40 a waypoint)
     std::vector<std::uint8_t> field;                   // expfield.d2: 256 x 256 directions (0-7, 8 the centre) toward (128, 128)
     std::uint32_t map_seed = 3;                        // act layout + levels (3: townE1)
+    std::optional<std::uint32_t> game_seed;            // this game's own seed (new_game_seed); none: the map seed's, as --seed's games
     int difficulty = 0;                                // the levels' (a maze's rooms: LvlMaze Rooms by difficulty)
     // The acts' layouts (level.hpp); layouts is them.
     std::unique_ptr<ActLayouts> act_layouts;
@@ -722,7 +723,10 @@ inline int object_frame_delta(const Npc& npc, std::size_t mode) {
 // The rate object_frame_delta(npc, mode) would give, without drawing: the cached one while the unit is in that
 // mode, else the roll its seed makes next.
 int object_frame_delta_peek(const Npc& npc, std::size_t mode);
-// The game's object seed: {the game seed's second step, 666}.
+// The game seed as a game is made: its own (GameData::game_seed), else {map seed, 666}.
+d2d::rules::Rng new_game_seed(const GameData& game_data);
+// The game's object seed: {the game seed's second step, 666}. By map seed: a game's with no seed of its own.
+d2d::rules::Rng object_seed(const GameData& game_data);
 d2d::rules::Rng object_seed(std::uint32_t map_seed);
 
 // FUN_0064dea0's search (`step` subtiles apart: FUN_0064e7b0 / FUN_0064e810

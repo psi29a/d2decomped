@@ -92,7 +92,7 @@ std::vector<ChargedSkill> charged_skills(const std::vector<d2d::d2s::Item>& item
 // A cast from charged entry `entry` spends one charge (FUN_0056bec0, the
 // skill's cost in place of mana, FUN_0056bfe0): the stat on the entry's
 // item, else on an item socketed in it (FUN_0065c820), goes to max << 8 |
-// max(left - 1, 0). False when nothing is left to spend.
+// max(left - 1, 0). False when nothing is left to spend, or the max is 0.
 bool use_charge(std::vector<d2d::d2s::Item>& items, const ChargedSkill& entry);
 
 // The char panel's computed values (stat 30 next level, 31 defence,
@@ -128,6 +128,13 @@ PanelStats panel_stats(const GameData& game_data, const d2d::d2s::Header& header
                        const std::vector<d2d::rules::PassiveStat>* passives = nullptr);
 
 struct Character {
+    Character();
+    Character(const Character&);
+    Character(Character&&) noexcept;
+    Character& operator=(const Character&);
+    Character& operator=(Character&&) noexcept;
+    ~Character();
+
     int character_class = -1;    // the save's class (0 Amazon .. 6 Assassin, d2s order), -1 none yet
     // Gear the in-game character wears: a loaded save's appearance bytes,
     // or unset for a fresh character (starting gear).

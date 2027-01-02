@@ -75,6 +75,28 @@ GameData::GameData()
 GameData::GameData(GameData&&) noexcept = default;
 GameData::~GameData() = default;
 
+// Built once here: defaulted in the header, every file that holds one compiles its own copy.
+Level::Level() = default;
+Level::Level(const Level&) = default;
+Level::Level(Level&&) noexcept = default;
+Level& Level::operator=(const Level&) = default;
+Level& Level::operator=(Level&&) noexcept = default;
+Level::~Level() = default;
+
+Spawning::LevelState::LevelState() = default;
+Spawning::LevelState::LevelState(const LevelState&) = default;
+Spawning::LevelState::LevelState(LevelState&&) noexcept = default;
+Spawning::LevelState& Spawning::LevelState::operator=(const LevelState&) = default;
+Spawning::LevelState& Spawning::LevelState::operator=(LevelState&&) noexcept = default;
+Spawning::LevelState::~LevelState() = default;
+
+Spawning::Spawning() = default;
+Spawning::Spawning(const Spawning&) = default;
+Spawning::Spawning(Spawning&&) noexcept = default;
+Spawning& Spawning::operator=(const Spawning&) = default;
+Spawning& Spawning::operator=(Spawning&&) noexcept = default;
+Spawning::~Spawning() = default;
+
 // FUN_00645270 as the draw asks it (FUN_0064fa00 -> FUN_0064f5b0) for a
 // player: the disguise list, each entry held when the player has that
 // state. Its +0xc8 bit 3 is "any held": FUN_00625a70 sets it as one goes
@@ -333,9 +355,9 @@ Spawning start_spawning(const GameData& game_data, int difficulty) {
     spawning.difficulty = std::clamp(difficulty, 0, 2);
     // FUN_00530930: the regions (FUN_00547d20), the object seed
     // (FUN_00546c60), sunitproxy (FUN_00536070) and quests (FUN_00545d80)
-    // each take a step of the game seed, {map seed, 666} with -seed
-    // (FUN_0052c280); the regions are made on theirs, levels 1 up.
-    spawning.game = d2d::rules::Rng{ game_data.map_seed };
+    // each take a step of the game seed (new_game_seed); the regions are
+    // made on theirs, levels 1 up.
+    spawning.game = new_game_seed(game_data);
     d2d::rules::Rng region_seed{ spawning.game.next() };
     spawning.objects = d2d::rules::Rng{ spawning.game.next() };   // object_seed()
     spawning.proxy = d2d::rules::Rng{ spawning.game.next() };     // sunitproxy
@@ -2887,10 +2909,22 @@ int object_frame_delta_peek(const Npc& npc, std::size_t mode) {
 
 // The game's object seed: {the game seed's second step, 666}
 // (FUN_00546c60, objrgn.cpp; the first step made the monster regions).
-d2d::rules::Rng object_seed(std::uint32_t map_seed) {
-    d2d::rules::Rng game{ map_seed };
+static d2d::rules::Rng second_step(d2d::rules::Rng game) {
     game.next();
     return d2d::rules::Rng{ game.next() };
+}
+d2d::rules::Rng object_seed(const GameData& game_data) { return second_step(new_game_seed(game_data)); }
+d2d::rules::Rng object_seed(std::uint32_t map_seed) { return second_step(d2d::rules::Rng{ map_seed }); }
+
+// FUN_0052c280: with a forced seed (0x731004, not -1) the game's map (+0x7c) and its seed (+0xd0) are both it. Else the
+// seed is {a number off the clocks, 666} (QueryPerformanceCounter's low word through FUN_00650de0), stepped once, and
+// the map a second such number. A save's own map replaces only +0x7c (FUN_0056a090, 0x56a217), after FUN_00530930
+// drew the game's other seeds: a kept map's games don't share their rolls.
+d2d::rules::Rng new_game_seed(const GameData& game_data) {
+    if (!game_data.game_seed) return d2d::rules::Rng{ game_data.map_seed };
+    d2d::rules::Rng game{ *game_data.game_seed };
+    game.next();
+    return game;
 }
 
 }  // namespace d2d::game
