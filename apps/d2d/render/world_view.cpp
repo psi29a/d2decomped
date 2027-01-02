@@ -751,7 +751,7 @@ void list_world(DrawList& list, int screen_w,
                             Scene::note_drawn("missiles", unit.ball->cel_file);
                     }
                 }
-                if (!blank && unit.outline != Unit::Outline::None) list_outline(list, *unit.anim, unit.dir, elapsed, anchor_x, anchor_y, unit.outline == Unit::Outline::Locked);
+                if (!blank && unit.outline != Unit::Outline::None) list_outline(list, *unit.anim, unit.dir, elapsed, anchor_x, anchor_y, unit.outline);
                 if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);
@@ -927,10 +927,11 @@ void list_unit_shadow(DrawList& list, const Scene::PlayerAnim& anim, int dir_wan
     });
 }
 
-void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, bool locked) {
-    constexpr int kRoom = 2;                                         // the line and its dark edge
+void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, Unit::Outline kind) {
+    const bool locked = kind == Unit::Outline::Locked, broad = kind == Unit::Outline::Thumb;
+    const int room = broad ? 4 : 2;                                  // the line and its dark edge
     const auto box = composite_bounds(anim, dir_want, elapsed_ms, anchor_x, anchor_y);
-    const int left = box[0] - kRoom, top = box[1] - kRoom, width = box[2] - box[0] + 2 * kRoom, height = box[3] - box[1] + 2 * kRoom;
+    const int left = box[0] - room, top = box[1] - room, width = box[2] - box[0] + 2 * room, height = box[3] - box[1] + 2 * room;
     if (box[2] <= box[0] || box[3] <= box[1]) return;
     std::vector<std::uint8_t> mask(std::size_t(width) * std::size_t(height), 0);
     composite_frames(anim, dir_want, elapsed_ms, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer* /*layer*/) {
@@ -941,8 +942,21 @@ void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, s
                     frame.pixels[std::size_t(y) * std::size_t(frame.width) + std::size_t(x)] != 0 && at_x >= 0 && at_y >= 0 && at_x < width && at_y < height)
                     mask[std::size_t(at_y) * std::size_t(width) + std::size_t(at_x)] = 1;
     });
-    const d2d::palette::Rgba colour{ 255, std::uint8_t(locked ? 200 : 72), 48, 0xFF };
-    list_mark(list, outline_of(mask, width, height), width, left, top, colour, ui_height());
+    const d2d::palette::Rgba colour{ 255, std::uint8_t(locked ? 200 : broad ? 38 : 72), std::uint8_t(broad ? 30 : 48), 0xFF };
+    auto whole = mask;
+    for (int step = 0; broad && step < 2; ++step) {                  // two pixels out; the line outline_of draws is the third
+        const auto before = whole;
+        for (int y = 1; y + 1 < height; ++y)
+            for (int x = 1; x + 1 < width; ++x) {
+                const auto pixel = std::size_t(y) * std::size_t(width) + std::size_t(x);
+                if (before[pixel - 1] || before[pixel + 1] || before[pixel - std::size_t(width)] || before[pixel + std::size_t(width)]) whole[pixel] = 1;
+            }
+    }
+    auto line = outline_of(whole, width, height);
+    if (broad)
+        for (std::size_t at = 0; at < line.size(); ++at)
+            if (whole[at] && !mask[at]) line[at] = kMarkLine;
+    list_mark(list, std::move(line), width, left, top, colour, ui_height());
     if (!locked) return;
     constexpr int kArrow = 7, kAcross = 2 * kArrow + 3, kDown = kArrow + 2;   // a point down over its head, black round the edge
     std::vector<std::uint8_t> arrow(std::size_t(kAcross) * std::size_t(kDown), 0);

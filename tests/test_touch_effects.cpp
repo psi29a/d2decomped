@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // test-includes: apps/d2d
-// test-sources: apps/d2d/input/touch/effects.cpp apps/d2d/input/touch/gestures.cpp
+// test-sources: apps/d2d/input/touch/effects.cpp apps/d2d/input/touch/flick.cpp apps/d2d/input/touch/gestures.cpp apps/d2d/input/touch/input.cpp apps/d2d/input/touch/layout.cpp
 #include "input/touch/effects.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
 #include "world.hpp"
 
 #include <cassert>

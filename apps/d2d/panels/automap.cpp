@@ -270,7 +270,7 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
     if (automap.self_shown) mark(player_x, player_y, nearest(0, 0, 0xff));   // you: blue
     // The top right's lines (FUN_0045ad60): font16 in gold, right-aligned
     // 16 in from the edge, baselines from 0x18 every 0x10.
-    int baseline = 0x18;   // 0x459ff0
+    int baseline = automap.first_line;   // 0x18: 0x459ff0
     for (const auto& line : automap.lines) {
         scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, screen_w - scene.font.measure(line) - 0x10, baseline - scene.font.line_height() + 1,
                                line, 199, 179, 119);

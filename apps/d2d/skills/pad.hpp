@@ -39,6 +39,7 @@ namespace d2d::client::skillpad {
     return !matches("Kick") && !matches("Identify") && !matches("Scroll of Identify") && !matches("Book of Identify");
 }
 
+inline constexpr int kMoreSlots = 2;      // a touch screen's seventh and eighth
 inline constexpr int kSlots = 6;          // A B X Y LB RB, each with a second set
 inline constexpr std::size_t kFaceButtons = 4;   // the first of them: A B X Y
 inline constexpr int kEmpty = -1;         // the slot casts nothing
@@ -118,9 +119,14 @@ struct Sheet {
     int main = kUnset;                              // RT, not part of either set
     int alt_main = kUnset;                          // LT+RT. Unset: use main (an older file). Empty is a saved clear.
     std::array<int, kSlots * 2> slots{};            // set 0, then set 1
-    Sheet() { slots.fill(kEmpty); }
-    [[nodiscard]] int slot(bool alternate, int index) const { return slots[std::size_t(index + (alternate ? kSlots : 0))]; }
-    void set_slot(bool alternate, int index, int skill) { slots[std::size_t(index + (alternate ? kSlots : 0))] = skill; }
+    std::array<int, kMoreSlots * 2> more{};
+    Sheet() { slots.fill(kEmpty); more.fill(kEmpty); }
+    [[nodiscard]] int slot(bool alternate, int index) const {
+        return index < kSlots ? slots[std::size_t(index + (alternate ? kSlots : 0))] : more[std::size_t(index - kSlots + (alternate ? kMoreSlots : 0))];
+    }
+    void set_slot(bool alternate, int index, int skill) {
+        (index < kSlots ? slots[std::size_t(index + (alternate ? kSlots : 0))] : more[std::size_t(index - kSlots + (alternate ? kMoreSlots : 0))]) = skill;
+    }
     // The skill id on RT, or on LT+RT when `alternate`. An unset alternate is main.
     [[nodiscard]] int trigger(bool alternate) const { return alternate && alt_main != kUnset ? alt_main : main; }
     bool operator==(const Sheet&) const = default;
@@ -340,7 +346,8 @@ struct MenuHandoff {
     std::string out = "initialized 1\n";
     if (sheet.main != kUnset) out += "main " + std::to_string(sheet.main) + "\n";
     if (sheet.alt_main != kUnset) out += "amain " + std::to_string(sheet.alt_main) + "\n";
-    for (int index = 0; index < kSlots; ++index) {
+    for (int index = 0; index < kSlots + kMoreSlots; ++index) {
+        if (index >= kSlots && sheet.slot(false, index) == kEmpty && sheet.slot(true, index) == kEmpty) continue;
         out += "s" + std::to_string(index) + " " + std::to_string(sheet.slot(false, index)) + "\n";
         out += "a" + std::to_string(index) + " " + std::to_string(sheet.slot(true, index)) + "\n";
     }
@@ -368,8 +375,8 @@ struct MenuHandoff {
         if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size()) continue;
         if (key == "main") sheet.main = skill;
         else if (key == "amain") sheet.alt_main = skill;
-        else if (key.size() == 2 && key[0] == 's' && key[1] >= '0' && key[1] < '0' + kSlots) sheet.set_slot(false, key[1] - '0', skill);
-        else if (key.size() == 2 && key[0] == 'a' && key[1] >= '0' && key[1] < '0' + kSlots) sheet.set_slot(true, key[1] - '0', skill);
+        else if (key.size() == 2 && key[0] == 's' && key[1] >= '0' && key[1] < '0' + kSlots + kMoreSlots) sheet.set_slot(false, key[1] - '0', skill);
+        else if (key.size() == 2 && key[0] == 'a' && key[1] >= '0' && key[1] < '0' + kSlots + kMoreSlots) sheet.set_slot(true, key[1] - '0', skill);
     }
     return sheet;
 }

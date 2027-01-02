@@ -2,6 +2,7 @@
 // ClientSession (session.hpp): the item panel an NPC's service opens (use_item.hpp,
 // game.exe's .\UI\UseItem.cpp): its clicks, keys and answer. The rest is in
 // this directory.
+#include "input/touch/input.hpp"
 #include "session.hpp"
 
 #include "audio/audio.hpp"
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -45,8 +47,21 @@ auto ClientSession::open_object_item(int object) -> void {
 // The inventory goes with it: the open sets UI 0xe alone (FUN_004c0380, after the close-all), whose
 // flag is what draws the inventory beside the panel (FUN_00456ee0), and the close clears it.
 auto ClientSession::close_use_item() -> void {
-    if (use_item.open()) inv_open = false;
+    // By touch the bag stays for an item in the hand or on its way there, whose only other place is the ground.
+    const bool by_finger = touch_work().shown();
+    if (use_item.open()) inv_open = inv_open && (held || touch_bag.work_item >= 0) && last_device == touch::LastDevice::Touch;
+    touch_bag.work_leaves = by_finger && inv_open;           // it shuts once the item is back in its place
+    touch_bag.work_next = -1;
+    touch_work_ask = TouchWorkAsk::None;
     use_item = {};
+}
+
+bool ClientSession::use_item_takes(const d2d::d2s::Item& item) const {
+    if (use_item.kind == 0) return use_item::object_takes(item.code, item.identified);
+    return item.identified
+        && (use_item.hc_idx == use_item::kCharsi   ? d2d::rules::imbuable(scene->rules, item, character.expansion)
+            : use_item.hc_idx == use_item::kLarzuk ? d2d::rules::socketable(scene->rules, item)
+            : use_item.hc_idx == use_item::kAnya   && d2d::rules::nameable(scene->rules, item));
 }
 
 // The panel's handlers come first while it's up (FUN_004c0380 hangs them,
@@ -75,20 +90,40 @@ auto ClientSession::drive_use_item(Mouse& mouse, std::vector<SDL_Keycode>& keys,
             close_use_item();
         }
     };
+    if (touch_work().shown()) {                              // by touch: the window beside the bag asks
+        using use_item::State;
+        const auto ask = std::exchange(touch_work_ask, TouchWorkAsk::None);
+        if (ask == TouchWorkAsk::Place && held && use_item.state == State::kOpen && use_item_takes(*held)) {
+            use_item.state = State::kPlaced;
+            act({ .act = use_item::Act::kPlace });
+        } else if (ask == TouchWorkAsk::TakeOut && use_item.state == State::kPlaced) {
+            use_item.state = State::kOpen;
+            use_item.item = -1;
+            play({ .sounds = { use_item::kPass } });
+        } else if (ask == TouchWorkAsk::Do && use_item.state == State::kPlaced) {
+            use_item.state = State::kWaiting;
+            act({ .act = use_item::Act::kSend, .sounds = { use_item::kPass, use_item::kSelect } });
+        } else if (ask == TouchWorkAsk::Cancel) {
+            use_item::Outcome out;
+            use_item::cancel(use_item, out);
+            act(out);
+            if (!use_item.open()) return;
+        }
+    }
     if (std::ranges::any_of(keys, [](SDL_Keycode key) { return key == SDLK_ESCAPE || key == SDLK_SPACE; })) {
         act(use_item::key(use_item));
         std::erase_if(keys, [](SDL_Keycode key) { return key == SDLK_ESCAPE || key == SDLK_SPACE; });
         if (!use_item.open()) return;
     }
+    if (touch_work().shown()) {
+        mouse.down = mouse.press_this_frame = mouse.rpress_this_frame = mouse.release_this_frame = mouse.rrelease_this_frame = false;
+        return;
+    }
     const Scene::InvLayout lay = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
     const bool in_inventory = inv_open && mouse.x >= lay.panel_x && mouse.x < lay.panel_x + 320 && mouse.y >= lay.panel_y && mouse.y < lay.panel_y + 432;
     const int close_x = lay.panel_x + 0x12, close_bottom = lay.panel_y + 416;
     const bool on_close_box = inv_open && mouse.x >= close_x && mouse.x < close_x + 0x20 && mouse.y > close_bottom - 0x20 && mouse.y <= close_bottom;
-    const bool accepted = use_item.kind == 0 ? held && use_item::object_takes(held->code, held->identified)
-                          : held && held->identified
-                          && (use_item.hc_idx == use_item::kCharsi   ? d2d::rules::imbuable(scene->rules, *held, character.expansion)
-                              : use_item.hc_idx == use_item::kLarzuk ? d2d::rules::socketable(scene->rules, *held)
-                              : use_item.hc_idx == use_item::kAnya   && d2d::rules::nameable(scene->rules, *held));
+    const bool accepted = held && use_item_takes(*held);
     bool inventory_press = false;
     for (const bool pressed : { mouse.press_this_frame, mouse.rpress_this_frame }) {
         if (!pressed || !use_item.open()) continue;
@@ -108,7 +143,13 @@ auto ClientSession::drive_use_item(Mouse& mouse, std::vector<SDL_Keycode>& keys,
 // Sounds.txt row 5 (the orifice's +6 set) as the staff goes in.
 auto ClientSession::use_item_reply(int kind, Audio* audio) -> void {
     if (kind == 5 && scene && audio) audio->play_sfx(*scene, 5, 1.f, 0);
+    const int made = kind == 6 && touch_work().shown() ? use_item.item : -1;
     if (use_item::reply(use_item, kind)) close_use_item();
+    if (made >= 0) {                                         // by touch the bag stays, with what was made of the item beside it
+        inv_open = true;
+        touch_bag.work_leaves = false;
+        touch_bag.chosen = made;
+    }
 }
 
 }  // namespace d2d::client

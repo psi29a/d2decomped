@@ -16,6 +16,7 @@
 #include "render/canvas.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/touch_paint.hpp"
 #include "ui.hpp"
 
 #include <button_label.hpp>
@@ -58,6 +59,8 @@ static void draw_text_box(std::vector<std::uint8_t>& framebuffer, const Scene& s
                                  row.x, row.baseline, row.text, shade, shade, shade);
     }
 }
+
+constexpr int kFingerHigh = 83;                              // a menu's button for a finger: 10 mm on a phone
 
 // A kind 6 button's label (FUN_00500db0 / FUN_00500c50, frontend-menu-table.md
 // "Button labels"): FontExocet10 or FontRidiculous by the button's height,
@@ -152,6 +155,16 @@ void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, gold, row.x, row.baseline, row.text, 255, 255, 255);
 }
 
+/** A menu's buttons laid out for a finger, on the touch pages' own stone: their art is too low to draw out. False: they're the menu's own size. */
+static bool draw_finger_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::span<const Button> buttons) {
+    if (buttons.empty() || buttons.front().height < kFingerHigh) return false;
+    const Canvas canvas(framebuffer);
+    const TouchPainter paint(canvas, scene, &scene.pal);
+    for (const auto& button : buttons)
+        paint.stone_button({ float(button.x), float(button.y), float(button.width), float(button.height) }, button.label ? button.label : "", TouchPainter::Stone::Plain, button.hovered && button.pressed);
+    return true;
+}
+
 void render_title(std::vector<std::uint8_t>& framebuffer,
                   const Scene& scene,
                   std::span<const Button> buttons,
@@ -177,7 +190,7 @@ void render_title(std::vector<std::uint8_t>& framebuffer,
     // Buttons — chrome frames from RE'd assets: 2-frame (normal/pressed)
     // for Short/Medium, 4-frame two-piece composite for Wide/Narrow. No
     // hover frame or hover colour exists.
-    for (const auto& button : buttons) {
+    if (!draw_finger_buttons(framebuffer, scene, buttons)) for (const auto& button : buttons) {
         const bool pressed = button.hovered && button.pressed;
         if (button.chrome) blit_button_chrome(framebuffer, scene.pal, *button.chrome, button.x, button.y, pressed);
         if (button.label) draw_button_label(framebuffer, scene, scene.pal, button, button.label, pressed);
@@ -236,6 +249,27 @@ int charselect_slot_at(int x, int y) {
         if (x >= slot_x && x < slot_x + kSlotW && y >= slot_y && y < slot_y + kSlotH) return i;
     }
     return -1;
+}
+
+void draw_save_figure(const Canvas& canvas, const Scene& scene, const d2d::d2s::Header& header, int x, int y, std::uint32_t elapsed_ms) {
+    // Portrait: the character's own composite (FUN_00438ad0 builds it
+    // from the save's appearance bytes; FUN_004380f0 parks it at slot
+    // x + 30, slot bottom - 13). Town-neutral, or NU for a living
+    // LoD hardcore character. COF row 0 (FUN_005051a0(anim, 0)): facing 0 of 64, south, whose DCC direction is 4
+    // (tools/emu/select_figure.py). It starts over as its last frame would come (FUN_00503ba0).
+    // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
+    // both token RH in 0x72e050, and past class 6 the root is monsters:
+    // monsters\RH, TN, one TR layer, half seen through.
+    // 0x438030: the dead hardcore figure's class.
+    constexpr int kSouth = 4;
+    if (header.hardcore() && header.died()) {
+        static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
+        draw_composite(canvas, scene.npc_anim(ghost, "TN"), scene.pal, kSouth, elapsed_ms, x, y, draw_mode(1), false);
+    } else {
+        const bool is_ghost = header.hardcore() && (header.expansion() || header.cls < 5);
+        draw_composite(canvas, scene.composite(header.cls, is_ghost ? kModeNU : kModeTN, header.look()),
+                       scene.pal, kSouth, elapsed_ms, x, y, -1, false);
+    }
 }
 
 void render_charselect(std::vector<std::uint8_t>& framebuffer,
@@ -358,25 +392,7 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         const int x = kSlotX[i % 2], y = kSlotY[i / 2];
         const int save_index = select_ui.scroll + i;
         if (save_index >= int(scene.saves.size())) break;
-        const auto& header = scene.saves[std::size_t(save_index)];
-        // Portrait: the character's own composite (FUN_00438ad0 builds it
-        // from the save's appearance bytes; FUN_004380f0 parks it at slot
-        // x + 30, slot bottom - 13). Town-neutral, or NU for a living
-        // LoD hardcore character. COF row 0 (FUN_005051a0(anim, 0)): facing 0 of 64, south, whose DCC direction is 4
-        // (tools/emu/select_figure.py). It starts over as its last frame would come (FUN_00503ba0).
-        // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
-        // both token RH in 0x72e050, and past class 6 the root is monsters:
-        // monsters\RH, TN, one TR layer, half seen through.
-        // 0x438030: the dead hardcore figure's class.
-        constexpr int kSouth = 4;
-        if (header.hardcore() && header.died()) {
-            static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
-            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, draw_mode(1), false);
-        } else {
-            const bool is_ghost = header.hardcore() && (header.expansion() || header.cls < 5);
-            draw_composite(framebuffer, scene.composite(header.cls, is_ghost ? kModeNU : kModeTN, header.look()),
-                           pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, -1, false);
-        }
+        draw_save_figure(framebuffer, scene, scene.saves[std::size_t(save_index)], x + 30, y + kSlotH - 1 - 13, elapsed_ms);
     }
     if (asks) dim_menu(framebuffer);
     if (select_ui.confirm_delete) {
@@ -441,7 +457,7 @@ CreditsUI credits_ui(const Scene& scene) {
     return credits;
 }
 
-void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms) {
+void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms, bool with_exit) {
     // creditsbckgexpand.dc6 has the same 4×3 sub-frame grid as the title
     // background; both add up to exactly 800×600.
     blit_dc6_grid(framebuffer, scene.credits_bg, scene.pal, 0, 0, scene.bg_tiles_across);
@@ -461,6 +477,7 @@ void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
             font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, colours[shown.colour == 1 ? 0 : 1], x, kCreditsBottom - kCreditsHeight + 15 - up + (row - top) * pitch, text, 255, 255, 255);
         }
     }
+    if (!with_exit) return;
     const bool pressed = credits.exit.hovered && credits.exit.pressed;
     draw_button_chrome(framebuffer, scene.pal, credits.exit, pressed, false);
     draw_button_label(framebuffer, scene, scene.pal, credits.exit, credits.exit_label, pressed);
@@ -558,10 +575,16 @@ void handle_charcreate_click(CharCreateUI& create_ui,
     create_ui.expansion = true;   // each pick ticks it again (status |= 0x20)
 }
 
-void render_charcreate(std::vector<std::uint8_t>& framebuffer,
-                       const Scene& scene,
-                       const CharCreateUI& create_ui,
-                       std::uint32_t elapsed_ms) {
+ClassWords class_words(const Scene& scene, int shown_class) {
+    // 0x430840, 0x430870, 0x4308a0, 0x4308e0, 0x430920, 0x430950, 0x430980: a class's hover each.
+    static constexpr std::uint16_t kName[7] = { 0xfa7, 0xfa9, 0xfa8, 0xfab, 0xfaa, 0x2771, 0x2772 };   // BA NE PA AM SO DZ AS
+    static constexpr std::uint16_t kDesc[7] = { 0x140a, 0x1409, 0x140c, 0x1408, 0x140b, 0x57f6, 0x57f7 };
+    const auto class_index = std::size_t(shown_class);
+    const auto name = lookup_string(scene, kName[class_index]), about = lookup_string(scene, kDesc[class_index]);
+    return { name ? u16_to_utf8(*name) : kClassKey[class_index], about ? u16_to_utf8(*about) : std::string{} };
+}
+
+void draw_heroes(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CharCreateUI& create_ui, std::uint32_t elapsed_ms) {
     // fechar palette per FUN_00435580 RE.
     const auto& pal = scene.charselect_pal;
 
@@ -598,6 +621,14 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         else
             blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
     }
+}
+
+void render_charcreate(std::vector<std::uint8_t>& framebuffer,
+                       const Scene& scene,
+                       const CharCreateUI& create_ui,
+                       std::uint32_t elapsed_ms) {
+    const auto& pal = scene.charselect_pal;
+    draw_heroes(framebuffer, scene, create_ui, elapsed_ms);
 
     if (create_ui.selected < 0) {
         const auto label = lookup_string(scene, std::uint16_t(0x1407));   // FUN_00435580: box 0xae
@@ -622,16 +653,10 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // at 0x4307c1 / 0x4307e7 before FUN_004fc9b0).
     const int shown_class = create_ui.selected >= 0 ? create_ui.selected : create_ui.hovered;
     if (shown_class >= 0) {
-        // 0x430840, 0x430870, 0x4308a0, 0x4308e0, 0x430920, 0x430950, 0x430980: a class's hover each.
-        static constexpr std::uint16_t kName[7] = { 0xfa7, 0xfa9, 0xfa8, 0xfab, 0xfaa, 0x2771, 0x2772 };   // BA NE PA AM SO DZ AS
-        static constexpr std::uint16_t kDesc[7] = { 0x140a, 0x1409, 0x140c, 0x1408, 0x140b, 0x57f6, 0x57f7 };
-        const auto class_index = std::size_t(shown_class);
         const auto& name_font = scene.font30.line_height() > 0 ? scene.font30 : scene.font;
-        const auto name = lookup_string(scene, kName[class_index]);
-        const std::string class_name = name ? u16_to_utf8(*name) : kClassKey[class_index];
-        draw_text_box(framebuffer, scene, name_font, class_name, 0, 180, 800, 100);
-        if (const auto desc = lookup_string(scene, kDesc[class_index]))
-            draw_text_box(framebuffer, scene, scene.font, u16_to_utf8(*desc), 250, 210, 300, 100);
+        const auto words = class_words(scene, shown_class);
+        draw_text_box(framebuffer, scene, name_font, words.name, 0, 180, 800, 100);
+        if (!words.about.empty()) draw_text_box(framebuffer, scene, scene.font, words.about, 250, 210, 300, 100);
     }
 
     // Name-entry field — per RE record 0x70b290: (319, 519, 169, 26)
@@ -825,7 +850,7 @@ bool endgame_on_ok(int x, int y) {
 // title and name at 357 (0x165). endgameok at (W/2-48, H-80) with 0x13ee
 // in font16 (pressed: 2 left, 2 down); its click (FUN_0044e4f0) goes on to
 // the main menu.
-void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const EndgameUI& endgame) {
+void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const EndgameUI& endgame, bool with_ok) {
     constexpr int kWidth = int(kScreenWidth), kHeight = int(kScreenHeight);
     std::fill(framebuffer.begin(), framebuffer.end(), std::uint8_t{0});
     for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
@@ -846,6 +871,7 @@ void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     centred(scene.font42, endgame.name, baselines.name, kTextGold);
     centred(scene.font42, endgame.lines[2], baselines.known_as, kTextGold);
     centred(scene.font42, endgame.titled, baselines.title, kTextGold);
+    if (!with_ok) return;
     if (endgame.ok.frames_per_direction() >= 2) {
         const auto& button = endgame.ok.frame(0, endgame.pressed ? 1 : 0);
         blit_sprite(framebuffer, button, endgame.pal, kWidth / 2 - 0x30, kHeight - 0x50 - int(button.height));
@@ -855,7 +881,7 @@ void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     centred(scene.font, endgame.ok_label, kHeight - 0x58 + press, kWhite, press);
 }
 
-TitleUI other_multiplayer_ui(const Scene& scene) {
+TitleUI other_multiplayer_ui(const Scene& scene, bool by_touch) {
     TitleUI menu;
     menu.labels.reserve(3);
     menu.buttons.reserve(3);
@@ -869,6 +895,13 @@ TitleUI other_multiplayer_ui(const Scene& scene) {
         menu.labels.push_back(found ? u16_to_utf8(*found) : std::string(fallback));
         menu.buttons.push_back(Button{ 264, rec_top(top, 35), 272, 35, menu.labels.back().c_str(), &scene.btn_wide,
                                        target, target != Screen::OtherMultiplayer });
+    }
+    if (by_touch) for (std::size_t at = 0; at < menu.buttons.size(); ++at) {
+        auto& button = menu.buttons[at];
+        button.x = 142;
+        button.y = at < 2 ? 296 + int(at) * 90 : 508;
+        button.width = 516;
+        button.height = kFingerHigh;
     }
     return menu;
 }
@@ -965,7 +998,7 @@ void render_connecting(std::vector<std::uint8_t>& framebuffer, const Scene& scen
                   255, 10, 8);
 }
 
-TitleUI title_ui(const Scene& scene, bool coop) {
+TitleUI title_ui(const Scene& scene, bool coop, bool by_touch) {
     struct Spec {
         int x, y, width, height;
         std::uint16_t tbl_id;
@@ -1000,7 +1033,8 @@ TitleUI title_ui(const Scene& scene, bool coop) {
         if (spec.tbl_id) {
             if (auto found = lookup_string(scene, spec.tbl_id)) label = u16_to_utf8(*found);
         }
-        if (label.empty() && spec.fallback) label = spec.fallback;
+        if (by_touch && spec.quit) label = string_id(scene, 0x13ed);   // Exit, as on the other screens
+        if (label.empty() && spec.fallback) label = by_touch && spec.quit ? "EXIT" : spec.fallback;
         if (coop && spec.tbl_id == 0x13f2) label += " / COOP";   // d2d: local co-op starts here too (deviations.md)
         title.labels.push_back(std::move(label));
         title.buttons.push_back(Button{
@@ -1008,6 +1042,17 @@ TitleUI title_ui(const Scene& scene, bool coop) {
             title.labels.back().c_str(),
             spec.chrome, spec.goto_screen, spec.do_switch, spec.quit, false, false,
         });
+    }
+    if (by_touch) {                                          // the same order, the short ones side by side
+        struct Place { int x, row, width; };
+        static constexpr std::array<Place, 7> kPlaces{ { { 142, 0, 516 }, { 142, 1, 319 }, { 464, 1, 194 }, { 142, 2, 516 }, { 142, 3, 170 }, { 315, 3, 170 }, { 488, 3, 170 } } };
+        for (std::size_t at = 0; at < std::min(kPlaces.size(), title.buttons.size()); ++at) {
+            auto& button = title.buttons[at];
+            button.x = kPlaces[at].x;
+            button.y = 248 + kPlaces[at].row * 87;
+            button.width = kPlaces[at].width;
+            button.height = kFingerHigh;
+        }
     }
     return title;
 }

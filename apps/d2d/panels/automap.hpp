@@ -62,6 +62,7 @@ struct Automap {
     std::vector<Mark> marks;
     bool self_shown = true;       // your own mark: none while dying or dead (rules::automap_player_mark)
     std::vector<std::string> lines;
+    int first_line = 0x18;        // the first one's baseline: lower, under a thumb's buttons
 };
 
 // Interchangeable cels (0x711258, cel then group): rules/automap_cells.hpp.

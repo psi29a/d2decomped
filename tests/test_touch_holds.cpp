@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links:
-// test-sources: apps/d2d/input/touch/gestures.cpp
+// test-sources: apps/d2d/input/touch/flick.cpp apps/d2d/input/touch/gestures.cpp apps/d2d/input/touch/input.cpp apps/d2d/input/touch/layout.cpp
 // test-includes: apps/d2d
 // Holds distinguish taps, can keep a target, and dispatch only when ready.
 #include "input/gamepad_map.hpp"
 #include "input/touch/feedback.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
 
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <vector>
 
 int main() try {
     using d2d::client::touch::HoldGesture;
@@ -31,9 +34,12 @@ int main() try {
     assert(hold.update(199)); // elapsed time wraps safely
     hold.clear();
     assert(!hold.update(500));
+    hold.begin(9, 1190);              // it landed late in a slow frame, 1000 to 1200: held since it landed, not since the frame
+    assert(!hold.update(1200) && !hold.update(1489) && hold.update(1490));
+    hold.clear();
 
     using namespace d2d::client;
-    const auto box = touch::layout_boxes().skills.front();
+    const auto box = touch::layout_boxes().skill(0);
     const float x = box.x + box.width / 2, y = box.y + box.height / 2;
     const touch::Target spell{ 42, 11, 3.f, 0.f, false, true };
     touch::Input input;
@@ -93,10 +99,11 @@ int main() try {
     skill.resolve(attack, 5.f, 6.f, {}, aim);
     assert(attack.valid && attack.left && attack.unit == -1 && attack.x == 6.f && attack.y == 6.f);
     assert(skill.dispatch(3300, true, 40));
-    assert(!touch::beyond_skill_aim(185.f, -125.f));
-    assert(touch::beyond_skill_aim(210.f, 0.f));
-    skill.cancel();
-    assert(!skill.dispatch(3300, true, 40) && !skill.release_casts());
+    skill.begin(7, 3400, -1, 1.f, 0.f);
+    skill.restart(3600);                                  // the thumb moved: the wait starts over
+    assert(!skill.dispatch(3800, true, 40) && skill.dispatch(3900, true, 40));
+    skill.restart(3950);                                  // once begun, moving only steers
+    assert(skill.dispatch(4000, true, 40));
     skill.clear();
     assert(skill.release_casts());
 
@@ -152,6 +159,87 @@ int main() try {
         assert(hold.finger == -1 && !hold.activated && !hold.update(8000));
         assert(!input.aiming && !input.move_held() && input.casts.empty());
         assert(skill.finger == -1);
+    }
+    {   // An aimed blow begins once it has rested on one enemy, though the thumb still moves; on nobody, never.
+        touch::SkillHold blow;
+        blow.begin(3, 5000, -1, 1.f, 0.f);
+        blow.engage(5010, 21);
+        blow.engage(5120, 22);                                // another one: from the start
+        blow.engage(5120 + touch::kEngageMs - 1, 22);
+        assert(!blow.activated);
+        blow.engage(5120 + touch::kEngageMs, 22);
+        assert(blow.activated && blow.target == 22 && !blow.release_casts());
+        touch::SkillHold nobody;
+        nobody.begin(3, 5000, -1, 1.f, 0.f);
+        nobody.engage(5000, -1);
+        nobody.engage(5200, -1);
+        assert(!nobody.activated);
+    }
+    {   // A held blow keeps its enemy while the thumb is still, wherever the hero's walk puts them; the thumb's own turn lets go.
+        const pad::Aim held_aim{ .reach = 9.f, .sticky_reach = 11.f, .cone_cos = .8f, .steering = true, .sticky_cos = .7f, .angle_weight = 30.f };
+        const auto turned = [](touch::SkillHold& blow, float degrees) { blow.steer(3.f * std::cos(degrees * .0174533f), 3.f * std::sin(degrees * .0174533f)); };
+        touch::Target preview;
+        touch::SkillHold blow;
+        blow.begin(3, 5000, -1, 3.f, 0.f);
+        blow.chases = true;
+        std::vector<pad::Candidate> stood{ { 21, 6.f, 2.f } };
+        blow.resolve(preview, 0.f, 0.f, stood, held_aim);
+        assert(preview.unit == 21);
+        blow.resolve(preview, 5.8f, .8f, stood, held_aim);          // a step away, and square to the thumb
+        assert(preview.unit == 21 && preview.x == 6.f && preview.y == 2.f);
+        stood.push_back({ 22, 5.5f, -4.f });                   // the thumb goes over to another
+        turned(blow, -85.f);
+        blow.resolve(preview, 5.8f, .8f, stood, held_aim);
+        assert(preview.unit == 22);
+        turned(blow, 170.f);                                  // and past them all
+        blow.resolve(preview, 5.8f, .8f, stood, held_aim);
+        assert(preview.unit == -1);
+        // From straight on, half a right angle lets go, as ever.
+        turned(blow, 0.f);
+        const std::vector<pad::Candidate> ahead{ { 23, 4.f, 0.f } };
+        blow.resolve(preview, 0.f, 0.f, ahead, held_aim);
+        turned(blow, 40.f);
+        blow.resolve(preview, 0.f, 0.f, ahead, held_aim);
+        assert(preview.unit == 23);
+        turned(blow, 50.f);
+        blow.resolve(preview, 0.f, 0.f, ahead, held_aim);
+        assert(preview.unit == -1);
+    }
+    {   // The stick has the hero once clearly over, not for a thumb that rests on it, and until it's well back.
+        touch::Input stick;
+        const auto place = touch::layout_boxes().move_visual;
+        const auto over = [&](float amount) { stick.event(4, touch::Phase::Move, place.centre_x() + amount, place.centre_y()); return stick.judge_push(); };
+        assert(!stick.judge_push());
+        stick.event(4, touch::Phase::Down, place.centre_x(), place.centre_y());
+        assert(!over(5.f) && !over(25.f) && over(30.f) && over(22.f) && !over(17.f) && !over(25.f) && over(-40.f) && stick.pushed());
+        stick.event(4, touch::Phase::Up, place.centre_x() - 40.f, place.centre_y());
+        assert(!stick.judge_push() && !stick.pushed());
+    }
+    {   // Walked off from a held blow: whom it goes on with is by the way walked; an aimed one keeps the thumb's.
+        touch::SkillHold blow;
+        blow.begin(3, 5000, 21, 1.f, 0.f);
+        assert(!blow.struck && !blow.walked);
+        assert(blow.dispatch(5300, true, 40) && blow.struck);
+        blow.walk(0.f, 3.f, true);
+        assert(blow.walked && blow.aim_x == 1.f && blow.aim_y == 0.f);
+        blow.walk(0.f, 3.f, false);
+        assert(blow.aim_x == 0.f && blow.aim_y == 3.f && blow.activated);
+    }
+    {   // The death screen: only a finger put down well after it came up goes on, as it lifts.
+        using touch::Phase;
+        touch::DeathTap death;
+        assert(!death.event(1, Phase::Down, 100) && !death.event(1, Phase::Up, 150));
+        assert(death.frame(true, 1000) && !death.frame(true, 1016) && !death.ready(1999));
+        assert(!death.event(1, Phase::Up, 1100));                                             // down since the fight
+        assert(!death.event(2, Phase::Down, 1900) && !death.event(2, Phase::Up, 2100));       // still tapping in it
+        assert(death.ready(2000));
+        assert(!death.event(3, Phase::Down, 2200) && !death.event(4, Phase::Up, 2210) && !death.event(3, Phase::Move, 2220));
+        assert(death.event(3, Phase::Up, 2300) && !death.event(3, Phase::Up, 2310));
+        assert(!death.event(5, Phase::Down, 2400) && !death.event(5, Phase::Cancel, 2450) && !death.held);
+        assert(!death.event(7, Phase::Down, 2460, false) && !death.held);                     // beside Continue
+        assert(!death.event(7, Phase::Down, 2470) && !death.event(7, Phase::Move, 2475, false) && !death.inside && !death.event(7, Phase::Up, 2480, false));   // slid off it
+        assert(!death.frame(false, 2500) && !death.event(6, Phase::Down, 9000));
+        assert(death.frame(true, 9000) && !death.ready(9500));                                // the next death waits again
     }
     return 0;
 } catch (const std::exception& error) {

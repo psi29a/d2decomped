@@ -66,7 +66,26 @@ struct ControlsUI {
     [[nodiscard]] std::vector<std::array<int, 4>> button_boxes(const Scene& scene) const;
     [[nodiscard]] std::vector<std::string> button_texts(const Scene& scene) const;
 
+    // The same for thumbs (session/touch_controls.cpp draws it and takes the fingers).
+    bool by_touch = false;
+    int asked_button = kNoButton;          // Cancel, Default or Accept let go on, for input()
+    struct Line {
+        std::string name;
+        std::array<std::string, 2> words;  // its boxes, the first column first
+        std::array<bool, 2> set{};
+        bool single = false;               // one value, that a tap changes
+    };
+    [[nodiscard]] std::vector<int> lines() const;                           // the rows, without the gaps
+    [[nodiscard]] Line line(const Scene& scene, int row) const;
+    void pick(int row, int at_column, std::uint32_t now_ms);                // as a click there
+    void turn_page(bool to_pad);
+    void clear_selected();                                                  // the Delete key's
+    [[nodiscard]] std::string told(const Scene& scene, std::uint32_t now_ms) const;   // a refusal, for its 2 s
+
 private:
+    [[nodiscard]] std::string row_name(const Scene& scene, int row) const;
+    [[nodiscard]] std::uint16_t row_key(int row, int slot) const;
+    [[nodiscard]] std::string pad_words(const Scene& scene, int row, int slot) const;
     enum Press { kNone, kList, kUp, kDown, kAbove, kThumb, kBelow, kButtonPress };
     Press press = kNone;
     int press_button = kNoButton, drag_from = 0, drag_thumb = 0;

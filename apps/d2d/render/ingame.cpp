@@ -6,6 +6,7 @@
 
 #include "common.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/pages.hpp"
 #include "items/items.hpp"
 #include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
@@ -284,7 +285,7 @@ void render_ingame(const Canvas& framebuffer,
             const auto pick = cursor_pick(unit.npc, unit.id);
             if (!unit.name || !std::ranges::contains(g_drawn.pad_marks, pick)) continue;
             if (!unit.dim) unit.highlight = true;
-            if (pick.band == -10) unit.outline = pick == g_drawn.pad_lock ? Unit::Outline::Locked : Unit::Outline::Target;   // the light alone hardly shows by day
+            if (pick.band == -10) unit.outline = pick == g_drawn.pad_lock ? Unit::Outline::Locked : g_drawn.broad_marks ? Unit::Outline::Thumb : Unit::Outline::Target;   // the light alone hardly shows by day
         }
         std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen
@@ -348,15 +349,13 @@ void render_ingame(const Canvas& framebuffer,
         // units' ids: a player's, a monster's (Fight's counter), an object's or NPC's (Npc::unit_id, as its
         // room populated; a joined game's the host's, `npc_ids`).
         // The speech box in the world buffer's pixels (the screen's start at `off`); the touch layout's box
-        // is where draw_speech paints it there (a d2d layout, no game.exe slot of its own).
+        // is where draw_touch_speech paints it (a d2d layout, no game.exe slot of its own).
         std::optional<OverheadRect> speech_box;
         if (speech && speech->npc >= 0) {
             OverheadRect box = speech_slot(ui_width());
             if (hud.touch_compact) {
-                const int box_h = touch_speech_box_height(int(speech->lines.size()), touch::safe_inset.top, touch::safe_inset.bottom);
-                const int box_x = int(touch::safe_inset.left + (touch::band_width - touch::safe_inset.left - touch::safe_inset.right - 0x145) * .5f);
-                const int top = touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom);
-                box = { box_x, top - 5, box_x + 0x145, top - 5 + box_h };
+                const auto window = touch::speech_window().window;
+                box = { int(window.x), int(window.y), int(window.x + window.width), int(window.y + window.height) };
             }
             box.left += off; box.right += off;
             speech_box = box;
@@ -643,7 +642,7 @@ void render_ingame(const Canvas& framebuffer,
         // (FUN_00499040, 0x4994bf) go over it.
         if (hud.under_control_panel) (*hud.under_control_panel)();
         if (npc_menu) draw_npc_menu(framebuffer, scene, *npc_menu, elapsed_ms);
-        if (speech && d2d::rules::speech_option(g_npc_speech).text) draw_speech(framebuffer, scene, *speech, elapsed_ms, hud.touch_compact);
+        if (speech && !hud.touch_compact && d2d::rules::speech_option(g_npc_speech).text) draw_speech(framebuffer, scene, *speech, elapsed_ms);
         // FUN_00456ee0 calls FUN_0049ff10 and FUN_004a0e70 in stock's panel/text draw order;
         // d2d's typed item descriptions, speech and NPC menus are drawn by the surrounding frame code.
         if (hud_stats && !hud.hidden) draw_hud(framebuffer, scene, *hud_stats, hud, mouse_x, mouse_y);

@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "input/touch/layout.hpp"
 #include "render/canvas.hpp"
 #include "render/draw_list.hpp"
+
+#include <palette.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 
 namespace d2d::client::touch {
@@ -41,6 +45,22 @@ enum class ButtonState { Normal, Active, Pressed, Disabled };
 void draw_button_face(Sketch& face,
                              float x, float y, float box_width, float box_height,
                              ButtonState state = ButtonState::Normal);
+
+/** How wide a round button's edge is: stone outside, a bronze lip inside. */
+[[nodiscard]] float edge_width(float diameter);
+enum class EdgeState : std::uint8_t { Plain, Pressed, Off };
+/** The stone's own grain at a place: how far from its mean, as a share of it. */
+using Grain = std::function<float(int x, int y)>;
+/** These three, round (0, 0): a button's edge, its stone alone without `lip`; what's under it, its shadow, a glow and a dark middle; and the move stick's ring. */
+void draw_stone_rim(Sketch& sketch, float radius, float wide, bool lip, EdgeState state, const Grain& grain);
+inline constexpr int kGlowOut = 15;                          // how far past the edge a glow or a shadow goes
+/** A glow round a button, soft outside and nothing within its edge. */
+void draw_button_glow(Sketch& sketch, float radius, const std::array<int, 3>& glow);
+void draw_button_ground(Sketch& sketch, float radius, float wide, const std::array<int, 3>* glow);
+/** A gauge round a button, filled clockwise from its top. */
+void draw_gauge_ring(Sketch& sketch, float inner, float outer, float share);
+/** Stamina as `share` of an arc open at the foot, which empties from both ends to its top: a thumb hides its left end. */
+void draw_stamina_ring(Sketch& sketch, float radius, float share, const std::array<int, 3>& colour, bool lit);
 
 // Carry the notification artwork's red through the stone face and bevel,
 // keeping their existing shading so the control remains legible.

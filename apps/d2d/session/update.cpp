@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ClientSession (session.hpp): the frame's update. The rest is in this directory.
+#include "input/touch/pages.hpp"
 #include "session.hpp"
 
 #include "audio/audio.hpp"
@@ -90,6 +91,16 @@
 
 namespace d2d::client {
 
+/** The Horadric Cube open in the left panel: by the host in a joined game (0x20 -> 0x77 0x15). */
+void ClientSession::open_cube(int item_id) {
+    if (net_game) send(cmd::UseItem{ item_id });
+    else {
+        report_storage_closes();                             // a close earlier this frame first
+        cube_open = true; stash_open = char_open = false;
+    }
+    d2d::rules::use_mark(use_marks, item_id);                // FUN_00478680, then FUN_004c21f0 (0x487830)
+}
+
 /**
  * Process one client UI update, routing modal panels and item interactions before field actions.
  * Skill-tree close hits and controller Identify confirmation use the same geometry/state as their
@@ -156,16 +167,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 gold_box->ok_down = gold_box->cancel_down = false;
             }
             if (ok) {
-                const std::int64_t gold = amount();
-                const int mode = gold_box->mode;
-                if (mode == 2) { if (net_game) net_game->trade_gold(std::uint32_t(gold)); }
-                else if (gold > 0 && mode >= 3) {
-                    if (net_game) net_game->send_items({ d2d::net::d2gs::c2s::button(mode == 3 ? 0x14 : 0x13, std::uint16_t(gold >> 16), std::uint16_t(gold)) });
-                    else send(cmd::StashGold{ int(gold), mode == 3 });
-                } else if (gold > 0) {
-                    if (net_game) net_game->send_items({ d2d::net::d2gs::c2s::drop_gold(net_game->self_id, std::uint32_t(gold)) });
-                    else send(cmd::DropGold{ int(gold) });
-                }
+                commit_gold(gold_box->mode, amount());
             }
             if (ok || cancel) gold_box.reset();
             if (mouse.press_this_frame) press_on_ui = true;            // the box's: a held press walks no one
@@ -188,7 +190,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
             }
         }
-        if (party.open && !net_game && !lan_game() && !coop_hud_hidden() && party_preview.empty() && !pad_playing) party.open = false;
+        if (party.open && !net_game && !lan_game() && !coop_hud_hidden() && party_preview.empty() && !pad_playing && touch_page() != touch::Page::Party) party.open = false;
         // The merc's portrait (FUN_00493760 / FUN_004936e0 / FUN_004938e0): 700 ms
         // on it (x .. x + 0x2e, y 0x18 .. 0x3c) with nothing in hand lights it
         // and shows its hint; a right-click opens the Hireling screen; a
@@ -208,7 +210,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         // The Hireling screen's clicks: its close button, an item on or off the merc (0x61).
         if (hireling.open && !help.open && !controls.open && !game_menu.open) {
             if (!view.merc_sheet) hireling.open = false;
-            else if (const int asked = hireling.input(*scene, mouse, held.has_value()); asked >= 0) {
+            else if (const int asked = touch_bag_up() ? -1 : hireling.input(*scene, mouse, held.has_value()); asked >= 0) {
                 send(cmd::MercItem{ asked });
                 mouse.press_this_frame = mouse.release_this_frame = false;
             }
@@ -225,6 +227,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         }
         // Configure Controls (UI 0xb) takes every key and click while it's up.
         if (controls.open) {
+            drive_touch_controls(mouse);
             std::vector<std::uint16_t> virtual_keys;
             for (const auto key : keys_this_frame) if (const auto code = virtual_key(key)) virtual_keys.push_back(code);
             const auto result = controls.input(*scene, virtual_keys, mouse, std::exchange(controls_pad_press, pad::Button::Count), wall_ms);
@@ -358,7 +361,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             const auto fires = [&](int action) { return std::ranges::contains(fired, action); };
             // The panel keys and Esc's close-all move the cursor with the view
             // (their flag to FUN_00455f20 / FUN_00456300); not past a store, stash or cube.
-            const int side_before = d2d::rules::panel_view_state(left_side_open(), inv_open || tree_open, false);
+            const int side_before = d2d::rules::panel_view_state(left_side_open(), right_side_open(), false);
             const bool covered_before = view_covered();
             bool cursor_follows = std::ranges::any_of(std::array{ keys::kInventory, keys::kSkillTree, keys::kCharacter, keys::kQuestLog, keys::kParty, keys::kHireling },
                                                       [&](int action) { return fires(action); });
@@ -415,6 +418,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 else if (touch_assign != skillpad::kUnset) { touch_assign = skillpad::kUnset; tree_open = touch_assignment_from_tree; touch_assignment_from_tree = false; touch_input.clear(); }
                 else if (identify_with >= 0) identify_with = -1;
                 else if (gold_box) gold_box.reset();                          // then the gold box
+                else if (touch_bag.gold_up && touch_page() == touch::Page::Bag) touch_bag.put_down();
                 else if (net_game && net_game->trade.state != 0) { if (net_game->trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel(); }
                 else if (waypoint.open) waypoint = {};
                 else if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; } // the store first
@@ -423,12 +427,12 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 else if (game_menu.open) close_game_menu();
                 else if (help.open) toggle_help();                    // then the Help screen
                 // 0x4a2840: the quest log's Esc.
-                else if (inv_open || char_open || stash_open || cube_open || tree_open || quest_log.open || hireling.open || party.open || scroll.open) {   // then panels
-                    inv_open = char_open = stash_open = cube_open = tree_open = quest_log.open = hireling.open = party.open = scroll.open = false;
+                else if (inv_open || char_open || stash_open || cube_open || tree_open || quest_log.open || hireling.open || party.open || scroll.open || touch_more || touch_list.open) {   // then panels
+                    inv_open = char_open = stash_open = cube_open = tree_open = quest_log.open = hireling.open = party.open = scroll.open = touch_more = touch_list.open = false;
                     cursor_follows = true;
                 } else open_game_menu();
             }
-            if (const int side_after = d2d::rules::panel_view_state(left_side_open(), inv_open || tree_open, false);
+            if (const int side_after = d2d::rules::panel_view_state(left_side_open(), right_side_open(), false);
                 cursor_follows && side_after != side_before && !covered_before && !view_covered()) {
                 const int spare = (g_view_width - ui_width()) / 2;   // widescreen: the cursor counts from the centre 800
                 mouse.x = d2d::rules::panel_view_cursor_x(side_before, side_after, mouse.x + spare, g_view_width) - spare;
@@ -543,8 +547,10 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 controls.family = pad_family;
                 controls.pad_extra = pad_controls_page;
                 controls.click_rows = click_keys_on;
+                controls.by_touch = false;
                 controls.show(key_table, pad_config, character.expansion, click_keys);
                 controls.pad_page = controls.pad_extra && pad_playing;   // a pad's own page first
+                drive_touch_controls(mouse);
             }
             // Save and Exit logs out whoever's pad has the menu. A partner leaves alone; the first
             // player alone ends the game, in local co-op the next player leads and it goes on.
@@ -567,6 +573,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (action == MiniPanel::kQuests) toggle_quest_log();
             if (action == MiniPanel::kMenu && !npc_dialog_refuses(kUiGameMenu, npc_menu.npc >= 0 || speech.npc >= 0)) open_game_menu();
         }
+        if (std::exchange(touch_exit, false) && (handed_over = lead_leaves()) < 0) { save(); screen = Screen::CharSelect; }   // More's, asked about there
         if (hud_click) {
             if (mouse.press_this_frame) press_on_ui = true;
             mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
@@ -578,8 +585,9 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             auto& trade = net_game->trade;
             if (trade.state >= 3) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; }
             if (trade.state < 3 && gold_box && gold_box->mode == 2) gold_box.reset();
-            const auto click = trade_click(*scene, trade.state, mouse.x, mouse.y);
-            const bool over_window = trade.state >= 3 && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;
+            const bool by_touch = touch_barter().shown() || touch_trade_ask().window.shown();   // drawn elsewhere, and its fingers are taken already
+            const auto click = by_touch ? TradeClick::kNone : trade_click(*scene, trade.state, mouse.x, mouse.y);
+            const bool over_window = !by_touch && trade.state >= 3 && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;
             if (mouse.press_this_frame && (click != TradeClick::kNone || over_window)) {
                 if (click == TradeClick::kAccept) {
                     if (trade.state == 2) net_game->trade_answer(true);
@@ -589,20 +597,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 } else if (click == TradeClick::kDecline) {
                     if (trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel();
                 } else if (click == TradeClick::kOurGrid && hero.held) {
-                    const auto& grid = scene->layouts().trade_layout[1];
-                    const auto [column, row] = held_grid_cell(*scene, grid, *hero.held, mouse.x, mouse.y);
-                    if (const std::uint32_t held_id = net_cursor ? net_cursor : net_game->host_item(*hero.held)) {
-                        net_game->send_items({ d2d::net::d2gs::c2s::cursor_to_grid(held_id, std::uint32_t(column), std::uint32_t(row), 2) });
-                        auto offered = *hero.held;
-                        offered.location = d2d::d2s::item_location::kStored;
-                        offered.panel = 101;
-                        offered.column = column;
-                        offered.row = row;
-                        offered.id = int(held_id);
-                        trade.ours.push_back(std::move(offered));
-                        hero.held.reset();
-                        net_cursor = 0;
-                    }
+                    const auto [column, row] = held_grid_cell(*scene, scene->layouts().trade_layout[1], *hero.held, mouse.x, mouse.y);
+                    trade_offer(column, row);
                 }
                 press_on_ui = true;
                 mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
@@ -864,12 +860,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 const auto rect = grid_rect(*scene, in_inv ? lay : scene->layouts().stash_layout[character.expansion ? 1 : 0], item);
                 if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]
                     && !d2d::rules::use_marked(use_marks, item.id)) {   // FUN_00487740's Transmogrify branch: once a mark
-                    if (net_game) send(cmd::UseItem{ item.id });  // the host opens it (0x20 -> 0x77 0x15)
-                    else {
-                        report_storage_closes();                // a close earlier this frame first
-                        cube_open = true; stash_open = char_open = false;
-                    }
-                    d2d::rules::use_mark(use_marks, item.id);    // FUN_00478680, then FUN_004c21f0 (0x487830)
+                    open_cube(item.id);
                 }
             }
         // The Cube's Transmute (FUN_0048a190): held on a press over it, sent
@@ -1057,7 +1048,9 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         // line it's let go on, after a press in the box (FUN_004b73e0, FUN_004b72e0); a finger or a pad's A
         // runs the one under it on the press, and shuts the menu off every line.
         const auto menu_picked = [&]() -> std::optional<int> {
+            const int touched = std::exchange(touch_menu_line, -2);
             if (npc_menu.npc < 0) return std::nullopt;
+            if (touched != -2 && touched < int(npc_menu.lines.size())) return touched;
             if (mouse.press_this_frame) {
                 menu_click = true;                        // the click is the menu's, not a walk
                 menu_press = true;                        // ... and its release (a store button under it)

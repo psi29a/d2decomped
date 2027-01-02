@@ -2,13 +2,14 @@
 // test-links:
 // test-includes: apps/d2d
 #include "input/touch/binding.hpp"
-#include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
 #include "skills/pad.hpp"
 
 #include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <string>
 
 int main() try {
     using namespace d2d::client;
@@ -53,7 +54,11 @@ int main() try {
     assert(sheet.main == skillpad::kInteract);
     assert(touch::assign_binding(sheet, 0, skillpad::kInventory, true, [](const auto&) { return true; }));
     assert(sheet.slot(true, 0) == skillpad::kInventory);
-    assert(!touch::assign_binding(sheet, 5, 54, false, [](const auto&) { return true; }));
+    // The seventh and eighth are kept too, and a pad's file says nothing of them.
+    assert(skillpad::write(sheet).find("s6") == std::string::npos);
+    assert(touch::assign_binding(sheet, 7, 54, true, [](const auto&) { return true; }));
+    assert(skillpad::read(skillpad::write(sheet)) == sheet && sheet.slot(true, 7) == 54 && sheet.slot(false, 7) == skillpad::kEmpty);
+    assert(!touch::assign_binding(sheet, touch::kAttackBind + 1, 54, false, [](const auto&) { return true; }));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_touch_binding: %s\n", error.what());

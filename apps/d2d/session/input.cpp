@@ -13,6 +13,7 @@
 #include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/walk_goal.hpp"
 #include "internal.hpp"
 #include "load.hpp"
 #include "near_players.hpp"
@@ -438,6 +439,11 @@ auto ClientSession::click_goes(cmd::Move& move, std::uint32_t frame_ms) -> bool 
         return true;
     }
 
+/** A trade or its question has the screen; by touch the question leaves the game to go on. */
+auto ClientSession::trade_covers() const -> bool {
+    return net_game && net_game->trade.state != 0 && !(net_game->trade.state < 3 && touch::touch_interface_visible(touch_enabled, last_device));
+}
+
 /**
  * Report whether gameplay input owns the field. Open panels, assignment editors, held items,
  * dialogs and chat prevent field actions from leaking through UI interaction.
@@ -446,13 +452,13 @@ auto ClientSession::pad_field() const -> bool {
         return have_world && !inv_open && !char_open && !tree_open && !stash_open && !cube_open && !belt_open && !belt_up.shown && !quest_log.open && !hireling.open && !help.open && !party.open
             && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && !held && identify_with < 0
             && !skillbar.picking && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !chat_typing && !gold_box
-            && !(net_game && net_game->trade.state != 0);
+            && !trade_covers() && !touch_arranging && !touch_more;
     }
 
 auto ClientSession::pad_walks() const -> bool {
         return have_world && !stash_open && !help.open && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0
             && !use_item.open() && !skillbar.picking && !loot_chooser.open && !chat_typing && !coop_typing() && !gold_box
-            && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !(net_game && net_game->trade.state != 0);
+            && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !trade_covers();
     }
 
 auto ClientSession::mini_right() const -> bool {
@@ -493,6 +499,29 @@ auto ClientSession::pad_shoots(std::string_view name) const -> bool {
         });
     }
 
+// What Interact takes on this level, by its ids, and the cave mouths under them (kWarpThings).
+auto ClientSession::usable_things() const -> std::vector<pad::Candidate> {
+        std::vector<pad::Candidate> things;      // NPCs and objects you can use
+        if (level)
+            for (std::size_t i = 0; i < level->npcs.size(); ++i) {
+                const auto& npc = level->npcs[i];
+                const UnitState* state = i < view.npc_states.size() ? &view.npc_states[i] : nullptr;
+                if ((state && state->hidden) || npc.name.empty() || std::ranges::contains(unclickable_npcs, int(i))) continue;
+                const std::string_view object_mode = state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(npc.mode);
+                if (npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD") continue;
+                things.push_back({ int(i), state ? state->x : npc.x, state ? state->y : npc.y });
+            }
+        for (const auto& portal : view.portals)  // Interact's ids, as the mouse's hover names them (Cain's, 8, has no name)
+            if (portal.which < int(d2d::game::World::kGamePortals)) things.push_back({ -2000 - portal.which, portal.x, portal.y });
+        for (const auto& corpse : view.corpses) things.push_back({ -3000 - corpse.which, corpse.x, corpse.y });
+        // A cave mouth or stairs: the mouse clicks its Select box (World::warp_clicked), the pad aims at its tile unit.
+        // One with no box goes through the object by it (a trapdoor, the temple stairs), already a thing above.
+        if (level)
+            for (std::size_t i = 0; i < level->warps.size(); ++i)
+                if (d2d::game::World::warp_has_click_box(level->warps[i])) things.push_back({ kWarpThings - int(i), level->warps[i].unit_x, level->warps[i].unit_y });
+        return things;
+    }
+
 auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim, bool monsters) const -> PadPick {
         const float hero_x = unit.x, hero_y = unit.y, face_x = player_pad.face_x, face_y = player_pad.face_y;
         if (monsters) {
@@ -514,51 +543,49 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         if (const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, drops, -1, aim_for(3.5f)); pick >= 0)
             drop = { PadPick::kItem, drops[std::size_t(pick)].id, drops[std::size_t(pick)].x, drops[std::size_t(pick)].y };
         if (by_touch && drop.kind == PadPick::kItem) return drop;
-        std::vector<pad::Candidate> things;      // NPCs and objects you can use
-        if (level)
-            for (std::size_t i = 0; i < level->npcs.size(); ++i) {
-                const auto& npc = level->npcs[i];
-                const UnitState* state = i < view.npc_states.size() ? &view.npc_states[i] : nullptr;
-                if ((state && state->hidden) || npc.name.empty() || std::ranges::contains(unclickable_npcs, int(i))) continue;
-                const std::string_view object_mode = state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(npc.mode);
-                if (npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD") continue;
-                things.push_back({ int(i), state ? state->x : npc.x, state ? state->y : npc.y });
-            }
-        for (const auto& portal : view.portals)  // Interact's ids, as the mouse's hover names them (Cain's, 8, has no name)
-            if (portal.which < int(d2d::game::World::kGamePortals)) things.push_back({ -2000 - portal.which, portal.x, portal.y });
-        for (const auto& corpse : view.corpses) things.push_back({ -3000 - corpse.which, corpse.x, corpse.y });
-        // A cave mouth or stairs: the mouse clicks its Select box (World::warp_clicked), the pad aims at its tile unit.
-        // One with no box goes through the object by it (a trapdoor, the temple stairs), already a thing above.
-        constexpr int kWarpIds = -5000;
-        if (level)
-            for (std::size_t i = 0; i < level->warps.size(); ++i)
-                if (d2d::game::World::warp_has_click_box(level->warps[i])) things.push_back({ kWarpIds - int(i), level->warps[i].unit_x, level->warps[i].unit_y });
-        const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, aim_for(4.5f));
+        const auto things = usable_things();
+        int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, aim_for(4.5f));
+        // By touch what a quest wants comes before the urns and chests round it: the one button can't choose. Portals and people stay first.
+        const auto works_as = [&](int id) { return level && id >= 0 && level->npcs[std::size_t(id)].root == "objects" ? level->npcs[std::size_t(id)].operate_fn : 0; };
+        if (by_touch && pick >= 0 && d2d::game::World::operable(works_as(things[std::size_t(pick)].id))) {
+            auto wanted = things;                            // the rest out of reach, so the places stay the same
+            const bool staff = std::ranges::contains(character.items, "hst", [](const auto& item) { return std::string_view(item.code); });
+            for (auto& thing : wanted)
+                if (const int works = works_as(thing.id); !d2d::game::World::quest_object(works) || (works == d2d::rules::operate_fn::kOrifice && !staff)) thing.x = thing.y = 1e6f;
+            if (const int quest = pad::pick_target(hero_x, hero_y, face_x, face_y, wanted, -1, aim_for(4.5f)); quest >= 0) pick = quest;
+        }
         if (pick < 0) return drop;
         const auto& thing = things[std::size_t(pick)];
         if (drop.kind == PadPick::kItem) {
             const std::array<pad::Candidate, 2> both{ pad::Candidate{ 0, drop.x, drop.y }, pad::Candidate{ 1, thing.x, thing.y } };
             if (pad::pick_target(hero_x, hero_y, face_x, face_y, both, -1, pad::use_aim(4.5f)) == 0) return drop;
         }
-        if (level && thing.id <= kWarpIds) {
-            const int warp = kWarpIds - thing.id;
+        if (level && thing.id <= kWarpThings) {
+            const int warp = kWarpThings - thing.id;
             const auto [click_x, click_y] = d2d::game::World::warp_click_spot(level->warps[std::size_t(warp)]);
             return { PadPick::kWarp, warp, click_x, click_y };
         }
         return { PadPick::kThing, thing.id, thing.x, thing.y };
     }
 
-auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out) -> void {
+auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out, bool by_thumb) -> void {
         const bool walk = field && player_pad.move.active && !dead;
         if (const auto run = player_pad.gait.step(running, walk, player_pad.move.tilt, now_ms)) out(cmd::Run{ *run });
         if (walk) {
-            const auto step = pad::world_step(player_pad.move.x, player_pad.move.y, kIsoW, kIsoH, 6.f);
+            const auto step = pad::world_step(player_pad.move.x, player_pad.move.y, kIsoW, kIsoH, by_thumb ? 1.f : 6.f);
+            const auto solid = [&](int x, int y) { return view.level && view.level->unit_blocked((float(x) + .5f) / 5.f, (float(y) + .5f) / 5.f, unit.shape); };
+            std::optional<std::pair<float, float>> goal{ { unit.x + step.x, unit.y + step.y } };
+            if (by_thumb) goal = touch::walk_goal(unit.x.raw, unit.y.raw, step.x, step.y, player_pad.last_walk, solid);
+            const bool was_going = player_pad.walking && !player_pad.stands;
             // Walk or run is the run toggle's (R, the left stick's click), as with the mouse; with it on, a slight tilt walks.
-            out(cmd::Move{ unit.x + step.x, unit.y + step.y, !player_pad.walking });
+            if (goal) out(cmd::Move{ goal->first, goal->second, !was_going });
+            else if (was_going || !player_pad.walking) out(cmd::Move{ unit.x, unit.y, true });
+            player_pad.stands = !goal;
         } else if (player_pad.walking) {
             out(cmd::Move{ unit.x, unit.y, true });   // stick centred: stop here, not at the old destination
         }
         player_pad.walking = walk;
+        if (!walk) { player_pad.stands = false; player_pad.last_walk = {}; }
     }
 
 // d2d's WASD walk (deviations.md improvement 25; game.exe walks by the mouse

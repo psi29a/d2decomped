@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ClientSession (session.hpp): keys, hotkeys, speech, the party rows and help. The rest is in this
 // directory.
+#include "input/touch/flick.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -74,12 +75,15 @@ auto ClientSession::load_keys() -> void {
         update_hotkey_names();
         load_skill_sheet(character.name);
         load_touch_sheet(character.name);
+        load_touch_settings();
+        touch_fades = {}; touch_refill.clear(); touch_ask = touch::FlickLesson::Ask::None; touch_fighting = false;
         loot_chooser.clear(); touch_effect.cancel(); touch_get_hold.clear(); touch_clicks = {};
         pad.teleport.clear(); touch_teleport.clear(); touch_skill_hold.clear(); touch_stop_chase = false;
-        touch_input.clear(); touch_input.alternate = false; touch_player = {}; key_player = {};
+        touch_input.clear(); touch_input.alternate = touch_input.alternate_once = false; touch_player = {}; key_player = {};
         touch_item_finger = -1; touch_ground_finger = -1; touch_item = touch_sell_vendor = touch_sell_tab = -1; touch_stock = {}; touch_cancelled_item_finger = -1; touch_item_hint.clear();
         touch_fingers = 0; touch_item_drag = false; touch_pointer = {}; touch_sheet = {}; touch_identify_target = -1;
-        touch_selected = skillpad::kEmpty; touch_learn_skill = -1; touch_tree_tap_skill = -1; touch_tree_tap_ms = 0; touch_assign = skillpad::kUnset;
+        touch_learn_skill = -1; touch_more = touch_list.open = touch_exit = false; touch_menu_line = -2; touch_menu_finger = -1; touch_page_ask = PageAsk::None; touch_press = {}; touch_game = {}; touch_mark = {}; touch_told.clear(); touch_assign = skillpad::kUnset;
+        touch_bag = {}; touch_plan.clear(); touch_arranging = false;
     }
 
 // <name>.key, and with `shared` the save folder's default.key (Accept,

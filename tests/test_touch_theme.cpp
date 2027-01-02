@@ -6,12 +6,13 @@
 #include "input/touch/theme.hpp"
 #include "render/canvas.hpp"
 
-#include <array>
 #include <palette.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <span>
 #include <utility>
@@ -59,6 +60,23 @@ int main() try {
     d2d::client::Sketch clipped(0, 0, width, height);      // partly off the sketch
     draw_button_face(clipped, -12, -12, 24, 24);
     assert(clipped.at(0, 0).a == 0xFF && clipped.at(31, 31).a == 0);
+
+    // A button's edge: see-through steps outside, stone lit at the upper left, bronze lit at the lower right, nothing within.
+    d2d::client::Sketch edge(-40, -40, 80, 80);
+    const auto flat = [](int, int) { return 0.f; };
+    draw_stone_rim(edge, 39.f, 7.f, true, EdgeState::Plain, flat);
+    int soft = 0;
+    for (int row = -40; row < 40; ++row) for (int column = -40; column < 40; ++column) soft += edge.at(column, row).a > 0 && edge.at(column, row).a < 255;
+    assert(soft > 200 && edge.at(0, 0).a == 0 && edge.at(-38, -38).a == 0);
+    assert(edge.at(-27, -27).r > edge.at(26, 26).r && std::abs(int(edge.at(-27, -27).r) - int(edge.at(-27, -27).b)) < 25);   // stone is grey
+    assert(edge.at(23, 23).r > edge.at(-24, -24).r && edge.at(23, 23).r > edge.at(23, 23).b + 50);   // and the lip isn't
+    assert(edge_width(120) == 9 && edge_width(78) == 7 && edge_width(74) == 7 && edge_width(34) == 4);
+
+    // Stamina: whole, half and none, from both ends to the top; the foot is always open.
+    const auto ring = [](float share) { d2d::client::Sketch out(-110, -110, 220, 220); draw_stamina_ring(out, 92.f, share, { 244, 192, 76 }, false); return out; };
+    const auto full = ring(1.f), half = ring(.5f), none = ring(0.f);
+    assert(full.at(0, -88).r > 200 && full.at(-88, 0).r > 200 && full.at(87, 0).r > 200 && full.at(0, 87).a == 0);
+    assert(half.at(0, -88).r > 200 && half.at(-88, 0).r < 60 && half.at(87, 0).r < 60 && none.at(0, -88).r < 60);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

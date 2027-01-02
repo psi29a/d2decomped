@@ -19,7 +19,7 @@ struct FeedbackSample {
 /** Small independent timed feedback channels for stable touch button IDs. */
 class FeedbackState {
 public:
-    static constexpr std::size_t kButtons = 17;
+    static constexpr std::size_t kButtons = 18;
     static constexpr std::uint32_t kPulseRateLimitMs = 180;
 
     /** Start an accepted, rejected, or cancelled pulse; accepted/rejected are rate limited. */
@@ -35,7 +35,7 @@ public:
         }
         state.kind = kind;
         state.started = now_ms;
-        state.duration = kind == FeedbackKind::Rejected ? 300u : kind == FeedbackKind::Accepted ? 220u : 180u;
+        state.duration = kind == FeedbackKind::Rejected ? 450u : kind == FeedbackKind::Accepted ? 320u : 180u;
         state.pressed = false;
         return true;
     }
