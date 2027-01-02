@@ -62,17 +62,13 @@ int pet_walk_pct(const Fight::Pet& pet, int run_pct) {
     return std::max(kMonsterVelocityPct + run_pct + pet.monster.move_pct + pet.speed_pct + Fight::pet_buff_stat(pet, d2d::d2s::kVelocityPercent), 25);
 }
 
-// Does a pet's blow reach its foe (a monster `foe_type`, or a player: -1, size 2)? A pet is a monster (unit type 1),
-// so its blow lands as any monster's: FUN_0057ec10 and FUN_0057d4f0 ask FUN_00622c40(pet, foe, 3) (0x57ec82,
-// 0x57d577), whoever owns it: FUN_00641530's distance within its MonStats2 MeleeRng + 4 (FUN_00622870) and no wall
-// of mask 0x804 on the line (FUN_00622aa0); at 0 or less always, a tentacle or its head (BaseId 0x102 / 0x105)
-// within MeleeRng + 8. Out of reach FUN_0057d4f0 drops the blow's record (0x57d670) and nothing lands. Each melee
-// pet's swing is FUN_005ddf90(4, foe), no skill (NecroPet 0x5e4a5b, the wolves 0x5ed1d3 / 0x5ed677, the Grizzly
-// 0x5ed93d, the Raven 0x5ecdda): its action event FUN_005a7670 runs FUN_005a5490 then FUN_0057d4f0 (0x5a7792);
-// the Grizzly's Maul (BearSmite, do 2 FUN_0056f1f0) runs FUN_0057d4f0 at 0x56f44a (tools/emu/pet_hit_reach.py).
-bool blow_reaches(const GameData& game_data, const Level* level, const Monster& pet, const UnitState& foe, int foe_type) {
+// FUN_00622c40(pet, foe, extra) for a pet and its foe (a monster `foe_type`, or a player: -1, size 2 by
+// FUN_00620510): FUN_00641530's distance from the pet's own SizeX (the Raven's 0) within its MonStats2 MeleeRng +
+// extra + 1 (FUN_00622870) and no wall of mask 0x804 on the line (FUN_00622aa0); at 0 or less always, a tentacle or
+// its head (BaseId 0x102 / 0x105) under MeleeRng + 8, no line asked. Nothing in it reads the owner.
+bool pet_reaches(const GameData& game_data, const Level* level, const Monster& pet, const UnitState& foe, int foe_type, int extra) {
     if (!level || pet.type < 0 || std::size_t(pet.type) >= game_data.monsters.types.size()) return false;
-    constexpr int kMonsterBlowExtra = 3, kPlayerSize = 2;
+    constexpr int kPlayerSize = 2;
     const auto& type_info = game_data.monsters.types[std::size_t(pet.type)];
     const auto* foe_info = foe_type >= 0 && std::size_t(foe_type) < game_data.monsters.types.size() ? &game_data.monsters.types[std::size_t(foe_type)] : nullptr;
     const int foe_size = foe_type < 0 ? kPlayerSize : foe_info ? foe_info->size : 0;
@@ -84,7 +80,28 @@ bool blow_reaches(const GameData& game_data, const Level* level, const Monster& 
     const int at_x = pet.unit.x.subtile(), at_y = pet.unit.y.subtile(), foe_x = foe.x.subtile(), foe_y = foe.y.subtile();
     const auto wall804 = [&](int wall_x, int wall_y) { return level->blocked((float(wall_x) + 0.5f) / 5, (float(wall_y) + 0.5f) / 5, 0x804); };
     return d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - at_x, foe_y - at_y, type_info.size, foe_size), type_info.melee_rng, tentacle,
-                                   kMonsterBlowExtra, [&] { return d2d::rules::sight_blocked(at_x, at_y, type_info.size, foe_x, foe_y, foe_size, wall804); });
+                                   extra, [&] { return d2d::rules::sight_blocked(at_x, at_y, type_info.size, foe_x, foe_y, foe_size, wall804); });
+}
+
+// Does a pet's blow reach its foe? A pet is a monster (unit type 1), so its blow lands as any monster's:
+// FUN_0057ec10 and FUN_0057d4f0 ask FUN_00622c40(pet, foe, 3) (0x57ec82, 0x57d577), whoever owns it. Out of reach
+// FUN_0057d4f0 drops the blow's record (0x57d670) and nothing lands. Each melee pet's swing is FUN_005ddf90(4, foe),
+// no skill (NecroPet 0x5e4a5b, the wolves 0x5ed1d3 / 0x5ed677, the Grizzly 0x5ed93d, the Raven 0x5ecdda): its action
+// event FUN_005a7670 runs FUN_005a5490 then FUN_0057d4f0 (0x5a7792); the Grizzly's Maul (BearSmite, do 2
+// FUN_0056f1f0) runs FUN_0057d4f0 at 0x56f44a (tools/emu/pet_hit_reach.py).
+bool blow_reaches(const GameData& game_data, const Level* level, const Monster& pet, const UnitState& foe, int foe_type) {
+    constexpr int kMonsterBlowExtra = 3;
+    return pet_reaches(game_data, level, pet, foe, foe_type, kMonsterBlowExtra);
+}
+
+// Is a pet's foe in melee, as its think reads it? FUN_00622c40(pet, foe, 0), which FUN_005dd7f0 hands out at
+// 0x5ddc0f with the pet as the searcher: from the pre-think FUN_005b1650 case 2 (0x5b16b9, into AI control +0x18:
+// the Raven reads it at 0x5ecd4e) and through FUN_005dde50 (NecroPet 0x5e495d, the Spirit Wolf 0x5ed00d, Fenris
+// 0x5ed3cd, the Grizzly 0x5ed89d); FUN_005ddc30 (a second foe) at 0x5ddcda; Fenris (0x5ed5ef), the Cycle of Life
+// (0x5eca22) and the Shadow Master (0x5ec594, 0x5ec5d0) ask it themselves. A foe behind a wall isn't in melee: the
+// think walks at it (tools/emu/pet_think_melee.py).
+bool think_melee(const GameData& game_data, const Level* level, const Monster& pet, const UnitState& foe, int foe_type) {
+    return pet_reaches(game_data, level, pet, foe, foe_type, 0);
 }
 
 // Whether game.exe rates and draws the pet as a player class (FUN_00645270 in FUN_00623f50 / FUN_00624390: a held
@@ -1011,11 +1028,11 @@ auto Fight::pet_walking(Pet& pet, std::uint32_t now_ms, float /* elapsed: a turn
         }
         int foe_size = 0;
         const UnitState* foe_at = pet_foe_unit(pet, foe_size);
-        // A walk at its foe ends in melee as its think tests it (FUN_00622c40:
-        // the units' distance within MonStats2 MeleeRng + 1).
+        // A walk at its foe ends where its think would call the foe in melee (think_melee), so a foe behind a wall
+        // isn't a chase the walk stops at once and the think sets off again. ponytail: game.exe's own end of a
+        // pet's walk at a unit isn't traced; no function of its mode or path update asks FUN_00622c40.
         const auto in_melee = [&](const UnitState& foe) {
-            const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
-            return d2d::rules::unit_distance(sub(foe.x) - sub(unit.x), sub(foe.y) - sub(unit.y), std::max(type_info.size, 1), foe_size) <= type_info.melee_rng + 1;
+            return think_melee(*game_data, level, monster, foe, pet.target_hero >= 0 ? -1 : monsters[std::size_t(pet.target)].type);
         };
         if (unit.walking) {
             if (pet.chase && (!foe_at || in_melee(*foe_at))) {
@@ -1175,7 +1192,7 @@ auto Fight::pet_foe_unit(const Pet& pet, int& size) const -> const UnitState* {
 // is hostile to (pet_nears; rules::search_near:
 // a threat of 2 or more first, else the rest, within 0x23), sight needed
 // in a preset room that isn't Outdoors, or once after a walk at a foe found
-// no path (flag 0x40); its melee is MeleeRng + 1, its line FUN_005dc640.
+// no path (flag 0x40); its melee think_melee, its line FUN_005dc640.
 // A teleport is room_teleport (mode 3).
 // The crowd is pet_crowd's. The search walks the near rooms' units in their
 // lists' order (room_order); the owner's path target and planned target
@@ -1206,7 +1223,6 @@ auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const C
         Hero* const found_player = found_unit >= int(monsters.size()) ? search.players[std::size_t(found_unit) - monsters.size()] : nullptr;
         const int found = found_player ? -1 : found_unit;          // a monster's index
         const UnitState* found_at = found_player ? &found_player->player : found >= 0 ? &monsters[std::size_t(found)].unit : nullptr;
-        const int found_size = found_player ? 2 : found >= 0 ? game_data->monsters.types[std::size_t(monsters[std::size_t(found)].type)].size : 0;
         // State 0x3c is decrepify: a monster's Decrepify on the pet (pet.curse).
         const auto* curse = game_data->skills.get(pet.curse.skill);
         const bool slowed = curse && now_ms < pet.curse.until && curse->auratarget == "decrepify";
@@ -1221,7 +1237,7 @@ auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const C
             view.foe = true;
             view.foe_x = sub(found_at->x); view.foe_y = sub(found_at->y);
             view.foe_distance = pick.target >= 0 ? pick.best : pick.second_best;
-            view.foe_melee = d2d::rules::unit_distance(view.foe_x - pet_x, view.foe_y - pet_y, size, found_size) <= type_info.melee_rng + 1;
+            view.foe_melee = think_melee(*game_data, level, monster, *found_at, found_player ? -1 : monsters[std::size_t(found)].type);
             view.clear = d2d::rules::pet_line_clear(pet_x, pet_y, size, view.foe_x, view.foe_y,
                                                     [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
         }
@@ -1416,6 +1432,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         const auto player_of = [&](int index) -> Hero* { return index >= int(monsters.size()) ? search.players[std::size_t(index) - monsters.size()] : nullptr; };
         const auto spot_of = [&](int index) -> const UnitState& { const Hero* player = player_of(index); return player ? player->player : monsters[std::size_t(index)].unit; };
         const auto size_of = [&](int index) { return player_of(index) ? 2 : game_data->monsters.types[std::size_t(monsters[std::size_t(index)].type)].size; };
+        const auto type_of = [&](int index) { return player_of(index) ? -1 : monsters[std::size_t(index)].type; };
         // The Vines', the AssassinSentry's and the DeathSentry's foe2 is
         // FUN_005ddc30's (FUN_005ec6c0, FUN_005ea3d0, FUN_005ea980 call it);
         // the others' PetUnit::foe2 is the driver's target, the mode 5 foe.
@@ -1451,14 +1468,14 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             const auto [foe_x, foe_y] = scene.spot[3];
             scene.foe = scene.driver = true;
             scene.foe_distance = scene.driver_distance = pick.target >= 0 ? pick.best : pick.second_best;
-            scene.foe_melee = scene.driver_melee = d2d::rules::unit_distance(foe_x - pet_x, foe_y - pet_y, size, size_of(found)) <= type_info.melee_rng + 1;
+            scene.foe_melee = scene.driver_melee = think_melee(*game_data, level, monster, spot_of(found), type_of(found));
             scene.clear[3] = d2d::rules::pet_line_clear(pet_x, pet_y, size, foe_x, foe_y, [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
         }
         if (second >= 0) {
             const auto [foe_x, foe_y] = scene.spot[4];
             scene.foe2 = true;
             scene.foe2_distance = own_search ? second_gap : scene.foe_distance;
-            scene.foe2_melee = d2d::rules::unit_distance(foe_x - pet_x, foe_y - pet_y, size, size_of(second)) <= type_info.melee_rng + 1;
+            scene.foe2_melee = think_melee(*game_data, level, monster, spot_of(second), type_of(second));
             scene.clear[4] = d2d::rules::pet_line_clear(pet_x, pet_y, size, foe_x, foe_y, [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
             if (const Hero* player = player_of(second)) {               // a player's poison is a poison regen entry (Hero::regen)
                 scene.poison_resist = player_struck(*player).res[5];
@@ -1470,7 +1487,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         }
         for (std::size_t k = 3; k < 6; ++k) {
             if (index[k] < 0) continue;
-            scene.melee_of[k] = d2d::rules::unit_distance(scene.spot[k].first - pet_x, scene.spot[k].second - pet_y, size, sizes[k]) <= type_info.melee_rng + 1;
+            scene.melee_of[k] = think_melee(*game_data, level, monster, spot_of(index[k]), type_of(index[k]));
             scene.dying[k] = !player_of(index[k]) && !monsters[std::size_t(index[k])].alive();   // a hostile player isn't dying (may_strike)
         }
         scene.nearby = corpse >= 0;
@@ -1668,7 +1685,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                     const int other_x = sub(player.player.x), other_y = sub(player.player.y);
                     const auto foe = player_struck(player);
                     ShadowUnit entry{ .type = 0, .x = other_x, .y = other_y, .targetable = true, .dying = false, .foe = true,
-                                      .melee = d2d::rules::unit_distance(other_x - pet_x, other_y - pet_y, size, 2) <= type_info.melee_rng + 1,
+                                      .melee = think_melee(*game_data, level, monster, player.player, -1),
                                       .worth = false, .blocked = d2d::rules::sight_blocked(pet_x, pet_y, size, other_x, other_y, 2, wall) };
                     entry.resist = { foe.res[0], foe.res[2], foe.res[3], foe.res[1], foe.res[4], foe.res[5] };
                     entry.drain = foe.drain;
@@ -1693,7 +1710,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 const auto foe = target_of(monster_index);
                 ShadowUnit entry{ .type = 1, .x = other_x, .y = other_y, .targetable = mode_attackable(other), .dying = !live,
                                   .foe = !d2d::rules::friends(2, other.align),
-                                  .melee = d2d::rules::unit_distance(other_x - pet_x, other_y - pet_y, size, other_type.size) <= type_info.melee_rng + 1,
+                                  .melee = think_melee(*game_data, level, monster, other.unit, other.type),
                                   .worth = d2d::rules::shadow_worth(true, !live, npc, other_type.killable,
                                                                     other_type.boss_column, other_type.prime_evil, special),
                                   .side = d2d::rules::friends(2, other.align),

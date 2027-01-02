@@ -62,6 +62,12 @@ constexpr Pin kPins[] = {
     { "5 30 30 31 30 2 0 0 0", 1, { .player = true } },                   // a hostile player side by side: in melee
     { "6 30 30 31 30 2 0 0 0", 1, { .tentacle = true } },                 // a Tentacle Head side by side: in melee
     { "9 29 27 33 26 1 0 3 1 31 27 1", 1, {} },                           // a walk-only wall (1) isn't in mask 0x804
+    { "7 29 27 33 26 1 0 3 1 31 27 4", 0, {} },                           // a missile wall (4) on the line: a walk at it
+    { "8 35 28 36 30 1 0 3 1 36 29 2052", 0, {} },                        // a wall (0x804) beside it, on the Raven's line
+    { "10 29 38 32 36 2 0 2 1 31 38 4", 0, { .pet_size = 2, .necro = true } },   // NecroPet: clear by a side line, not in melee
+    { "11 30 28 30 32 2 0 3 2 30 29 4 43 43 4", 0, { .player = true } },  // a player behind a missile wall
+    { "12 30 30 23 24 3 0 3 0", 1, { .tentacle = true } },                // a Tentacle Head 7 and 6 off: under MeleeRng + 8
+    { "13 30 30 24 30 2 0 0 1 27 30 4", 1, { .tentacle = true } },        // one behind a wall: no line asked
     { "14 30 30 34 30 2 0 0 0", 0, { .pet_size = 2, .necro = true } },    // NecroPet 4 off, MeleeRng 0: out of reach
     { "22 29 31 35 31 2 0 0 1 31 31 2048", 2, { .pet_size = 2, .necro = true } },   // no clear line: NecroPet leaves it
     { "15 30 30 25 29 3 0 3 0", 1, {} },                                  // the Raven at MeleeRng + 1 exactly: in melee
@@ -234,6 +240,22 @@ int main(int argc, char** argv) try {
             std::fprintf(stderr, "pin %d: melee %d (game.exe %d)\n", id, melee, pin.melee);
             return 1;
         }
+    }
+    // A chase at a foe behind a wall goes somewhere: its walk doesn't end where the think calls the foe out of melee
+    // (think_melee in Fight::pet_walking too), so the pet moves within a few frames instead of setting off and stopping
+    // on the spot each frame. The Raven's row at SizeX 2 and NecroPet, MeleeRng 1 / 2, a missile wall on the line.
+    for (const auto& [line, way] : { std::pair{ "20 30 30 34 30 2 0 1 1 32 30 4", Way{ .pet_size = 2 } },
+                                     std::pair{ "21 29 38 32 36 2 0 2 1 31 38 4", Way{ .pet_size = 2, .necro = true } } }) {
+        int id = 0;
+        if (run_case(line, way, id) != 0) { std::fprintf(stderr, "chase %d: not a walk at the foe\n", id); return 1; }
+        const auto& walker = owner.pets.front().monster.unit;
+        const float from_x = walker.x, from_y = walker.y;
+        bool moved = false;
+        for (std::uint32_t frame = 1; frame <= 25 && !moved; ++frame) {
+            fight.pets_turn(kNow + frame * 40, 0.04f, Crowd{}, false);
+            moved = walker.x != from_x || walker.y != from_y;
+        }
+        if (!moved) { std::fprintf(stderr, "chase %d: the pet never moved in 25 frames\n", id); return 1; }
     }
     std::puts("OK: a pet's think reads its foe in melee as game.exe's does (FUN_00622c40, extra 0)");
     return 0;
