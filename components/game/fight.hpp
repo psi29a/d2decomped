@@ -1471,6 +1471,7 @@ struct Fight {
     [[nodiscard]] bool melee_reach_to(const Hero& target, bool blow, bool allow_moving = true) const;   // a player's: size 2, mode 2 while it moves
     // The monsters around the player, in the crowd that blocks walkers.
     void crowd(Crowd& crowd_out);
+    void crowd_pets(Crowd& crowd_out);
     // The same about (x, y): the monsters within 12 of it and every hero's pets on the level.
     void crowd_around(Crowd& crowd_out, float x, float y);
     // One frame of the fight outside town (`in_moor`: in the level whose

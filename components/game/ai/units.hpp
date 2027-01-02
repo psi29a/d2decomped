@@ -138,9 +138,14 @@ struct UnitState {
 // 0x64ec10, 0x64ee70, 0x64eed0, 0x64efa0: a stamp lifted, moved, tested as it moves, by pattern.
 struct Crowd {
     std::vector<const UnitState*> units;
+    // True when the test holds for one of a player's pets (Fight::crowd_pets), looked up at each step: their
+    // list grows and shrinks while the crowd's in use.
+    using UnitTest = std::function<bool(const UnitState*)>;
+    std::function<bool(const UnitTest& test)> any_pet;
     // Marks that count while their flag is on: a monster's leap landing (Monster::landing_mark while
     // `leaping`), so one taken mid-frame holds for the monsters that think after it.
     std::vector<std::pair<const UnitState*, const bool*>> held;
+    // As `self`, its stamp lifted, would step there: nobody on its own subtiles blocks it.
     [[nodiscard]] bool at(float x, float y, const UnitState* self) const;
     // As something of shape `mover` would stand there, `self` not counted.
     [[nodiscard]] bool at(float x, float y, const UnitShape& mover, const UnitState* self) const;

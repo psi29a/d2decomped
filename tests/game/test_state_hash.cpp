@@ -707,6 +707,7 @@ int main() try {
     add("world.gem_rounds", "game", [](auto& wld, auto&) { return bump(wld.gem_rounds); });
     add("world.gem_shares", "game", [](auto& wld, auto&) { return bump(wld.gem_shares); });
     add("world.gidbinn_in", "game", [](auto& wld, auto&) { return bump(wld.gidbinn_in); });
+    add("world.gidbinn_again", "game", [](auto& wld, auto&) { return bump(wld.gidbinn_again); });
     add("world.gidbinn_altar", "game", [](auto& wld, auto&) { return bump(wld.gidbinn_altar); });
     add("world.flavie_line", "game", [](auto& wld, auto&) { return bump(wld.flavie_line); });
     add("world.guard_line", "game", [](auto& wld, auto&) { return bump(wld.guard_line); });
@@ -714,7 +715,7 @@ int main() try {
     add("world.den_log_in", "game", [](auto& wld, auto&) { return bump(wld.den_log_in); });
     add("world.bridge_check", "game", [](auto& wld, auto&) { return bump(wld.bridge_check); });
     add("world.tyrael_at", "game", [](auto& wld, auto&) { return bump(wld.tyrael_at); });
-    add("world.statues_at", "game", [](auto& wld, auto&) { return bump(wld.statues_at); });
+    add("world.statues_at", "game", [](auto& wld, auto&) { return bump(wld.statues_at[1]); });
     add("world.anya_think_ms", "game", [](auto& wld, auto&) { return bump(wld.anya_think_ms); });
     add("world.fana_at", "game", [](auto& wld, auto&) { return bump(wld.fana_at); });
     add("world.diablo_dead_at", "game", [](auto& wld, auto&) { return bump(wld.diablo_dead_at); });
@@ -729,6 +730,7 @@ int main() try {
     add("world.rite_died", "game", [](auto& wld, auto&) { auto& flag = wld.rite_died; return set(flag, !flag); });
     add("world.thaw_due", "game", [](auto& wld, auto&) { auto& flag = wld.thaw_due; return set(flag, !flag); });
     add("world.nihlathak_made", "game", [](auto& wld, auto&) { auto& flag = wld.nihlathak_made; return set(flag, !flag); });
+    add("world.nihlathak_refused", "game", [](auto& wld, auto&) { auto& flag = wld.nihlathak_refused; return set(flag, !flag); });
     add("world.izual_ghost_due", "game", [](auto& wld, auto&) { auto& flag = wld.izual_ghost_due; return set(flag, !flag); });
     add("world.fortress_warp_done", "game", [](auto& wld, auto&) { auto& flag = wld.fortress_warp_done; return set(flag, !flag); });
     add("world.last_portal_made", "game", [](auto& wld, auto&) { auto& flag = wld.last_portal_made; return set(flag, !flag); });

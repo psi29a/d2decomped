@@ -504,7 +504,8 @@ struct RiteQuest {
         return false;
     }
     // A statue's event 7: its Ancient's superunique to make (-1 none).
-    int statue_wakes(int which);
+    int statue_due(int which) const;   // the superunique its event 7 makes, -1 none
+    int statue_wakes(int which);       // it's made
     // An Ancient fell while they're up: its statue's due back, the return timer on.
     bool ancient_fell(int statue);
     std::array<bool, 3> statues_back();

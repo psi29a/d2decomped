@@ -533,11 +533,17 @@ auto RiteQuest::altar(QuestBits& quest_bits) -> bool {
 
 // A statue's event 7 (FUN_0058c0e0): its Ancient's superunique to make
 // (-1 none).
+auto RiteQuest::statue_due(int which) const -> int {
+    return made >= 3 || statue_mode[std::size_t(which)] == 4 ? -1 : kSuperuniques[std::size_t(which)];
+}
+
+// Made: the statue to mode 4 and the counts (0x58c1cf on).
 auto RiteQuest::statue_wakes(int which) -> int {
-    if (made >= 3 || statue_mode[std::size_t(which)] == 4) return -1;
+    const int super = statue_due(which);
+    if (super < 0) return -1;
     statue_mode[std::size_t(which)] = 4;
     ++made; ++alive; fighting = true;
-    return kSuperuniques[std::size_t(which)];
+    return super;
 }
 
 // An Ancient fell while they're up (FUN_0058c9a0, before the count):

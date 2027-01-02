@@ -24,6 +24,14 @@ Then FUN_0064d870 reads both points again, to show which one now holds the stamp
 0 moves it (old point clear, new point has it); RESULT nonzero (the blocking flags)
 restores it at the old point and leaves the checkpoint as it was.
 
+Part 3 (`uv run python collisn_point.py shared 2000 1`): units that share subtiles. Two to
+four units of patterns 1..4 stamp themselves (FUN_0064ea90) within a subtile or two of each
+other, a third of the time on the very same one, and the first asks FUN_0064eda0 for a
+subtile beside it against its mask. Its own stamp comes off first, and with it the bit any
+other left on those subtiles, so what it shares a spot with doesn't block it. One line
+`MASK TO_X TO_Y BLOCKED N PATTERN X Y ...` a case, subtiles from the first unit's;
+tests/game/test_crowd_lift.cpp checks d2d's Crowd on them (tests/game/crowd_lift_cases.inc).
+
 Room and grid are the same fake layout as door_occupied.py's (origin RX, RY, 21 x 21
 subtiles, room +0x20 -> collision record {+0 x, +4 y, +8 width, +0xc height, +0x20
 words}), kept well clear of the room's edge so the plus and 3x3 box never reach outside
@@ -100,6 +108,29 @@ def move_case(e, room, coll, words, rng, origin_x, origin_y):
     print("move", hex(result), "blocked" if blocked else "free", "OK" if ok else "DISAGREE", at_old, at_new)
 
 
+def shared_case(e, room, words, rng, origin_x, origin_y):
+    e.mu.mem_write(words, bytes(SIZE * SIZE * 2))
+    at_x, at_y = origin_x + CENTER, origin_y + CENTER
+    units = [(rng.randrange(1, 5), 0, 0)]
+    for _ in range(rng.randrange(1, 4)):
+        reach = rng.choice((0, 1, 2))
+        units.append((rng.randrange(1, 5), rng.randint(-reach, reach), rng.randint(-reach, reach)))
+    for pattern, x, y in rng.sample(units, len(units)):
+        e.call(0x64EA90, room, at_x + x, at_y + y, pattern, 0x100)
+    to_x, to_y = rng.choice([(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y])
+    mask = rng.choice((PLAYER_MASK, 0x3C01, 0x3401, 0x1804))
+    result = e.call(0x64EDA0, at_y, at_x + to_x, at_y + to_y, units[0][0], 0x100, mask, ecx=room, edx=at_x) & 0xFFFF
+    print(mask, to_x, to_y, int(result != 0), len(units), *(value for unit in units for value in unit))
+
+
+def shared(count, seed):
+    rng = random.Random(seed)
+    e = emu.Emu()
+    room, _, words = make_room(e, 1000, 1000)
+    for _ in range(count):
+        shared_case(e, room, words, rng, 1000, 1000)
+
+
 def main(count, seed):
     rng = random.Random(seed)
     e = emu.Emu()
@@ -111,6 +142,9 @@ def main(count, seed):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "shared":
+        shared(int(sys.argv[2]), int(sys.argv[3]))
+        sys.exit()
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     main(int(sys.argv[1]), int(sys.argv[2]))

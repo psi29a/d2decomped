@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <exception>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -187,7 +188,8 @@ int main() try {
     assert(checked == std::ssize(kCases));
 
     // Fractional life preservation: 75 life vs 149.5 max life (max_life_frac = 128) is not weak at 50%.
-    for (const int max_frac : { 128, 0 }) {
+    // Its weak one right under it: it comes down beside, off the units there, not on it.
+    for (const auto& [max_frac, host_off] : { std::pair{ 128, 5 }, std::pair{ 0, 5 }, std::pair{ 0, 0 } }) {
         d2d::test::TestData fixture;
         auto& data = fixture.data;
         data.mon_bin.assign(kRowLimit, std::size_t(kRowLimit));
@@ -209,6 +211,7 @@ int main() try {
         vulture_type.velocity = 4;
         vulture_type.diff[0].aidist = 40;
         vulture_type.diff[0].aip = { 0, 0, 50, 0, 0, 0, 0, 0 };
+        data.mon_npc[std::size_t(kVultureRow)].size_x = 2;
 
         auto& cand_type = fixture.monster(kHostRow, "host1");
         cand_type.ai_name = "Minion";
@@ -218,7 +221,7 @@ int main() try {
 
         d2d::rules::Rng spawn{ 0x5eed };
         d2d::rules::Rng game_rng{ 7 };
-        const Crowd crowd;
+        Crowd crowd;
         std::vector<Missile> shots;
         std::vector<Monster> pack;
         pack.reserve(2);
@@ -230,11 +233,12 @@ int main() try {
         pack[0].ai_state2 = kOriginSub;
         pack[0].ai_state3 = kOriginSub;
 
-        pack.push_back(make_monster(data, kHostRow, subtile_center(kOriginSub + 5), subtile_center(kOriginSub), spawn, 0));
+        pack.push_back(make_monster(data, kHostRow, subtile_center(kOriginSub + host_off), subtile_center(kOriginSub), spawn, 0));
         pack[1].id = 2;
         pack[1].stats.hit_points = 150;
         pack[1].max_life_frac = max_frac;
         pack[1].hit_points = 75;
+        crowd.units.push_back(&pack[1].unit);
 
         std::array<Foe, 1> foes{};
         foes[0].x = subtile_center(kOriginSub + 20);
@@ -246,6 +250,7 @@ int main() try {
 
         monster_update(data, level, pack[0], foes, game_rng, 40000, 0.04f, crowd, shots, pack);
         assert((!pack[0].aloft && pack[0].ai_state == -1) == (max_frac == 0));
+        assert(max_frac != 0 || !crowd.at(pack[0].unit.x, pack[0].unit.y, pack[0].unit.shape, nullptr));
     }
 
     // VileMother with state69 = true (align != 0) must not consume the lay RNG roll.

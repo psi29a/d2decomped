@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Act 3's quests at the World's quest hooks (world.hpp: World::actN_*).
 // A new act adds its own file like this one and a call at each hook.
-#include "ai.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
 #include "level.hpp"
@@ -21,11 +20,9 @@
 #include <object_ids.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
-#include <rules.hpp>
 #include <shrines.hpp>
 #include <town_intros.hpp>
 #include <tuple>
-#include <uniques.hpp>
 #include <utility>
 #include <vector>
 
@@ -72,7 +69,7 @@ auto World::act3_join() -> void {
         blade = {};
         blade.open = !closed_at_join[std::size_t(d2d::rules::BladeQuest::kQuest)];   // FUN_00544410: +9 cleared
         blade.join(quests(), carries(d2d::rules::BladeQuest::kGidbinn));
-        actor->had_gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); gidbinn_in = 0; gidbinn_due = false; gidbinn_altar = -1; gidbinn_level = nullptr;
+        actor->had_gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); gidbinn_in = 0; gidbinn_due = false; gidbinn_again = 0; gidbinn_altar = -1; gidbinn_level = nullptr;
         ormus_walk = {}; ormus_at = nullptr; stand_on = {};
         golden_bird = {};
         golden_bird.join(quests(), carries(d2d::rules::GoldenBirdQuest::kBird), carries(d2d::rules::GoldenBirdQuest::kFigurine));
@@ -338,37 +335,28 @@ auto World::act3_update(std::uint32_t now_ms) -> void {
         // never come (#394). It's taken on the altar's level's turn (split
         // levels: the quest step runs on the first turn), and World::tick
         // drops it at the tick's end if that level had no turn.
-        if (gidbinn_due && level == gidbinn_level && std::exchange(gidbinn_due, false) && !blade.spawned && gidbinn_altar >= 0 && std::size_t(gidbinn_altar) < level->npcs.size()) {
+        // No room for the guardian: nothing tries again till the altar's room is
+        // freed and comes up, when its InitFn (0x5b9afd..0x5b9b1e: used, none come)
+        // makes them with no player asked for.
+        // ponytail: that InitFn also makes them after a look that found no player; 0x5b9980, their drop, isn't set then.
+        if (level == gidbinn_level && !blade.spawned && gidbinn_altar >= 0 && std::size_t(gidbinn_altar) < level->npcs.size()) {
             const auto& altar = level->npcs[std::size_t(gidbinn_altar)];
-            const auto rooms = near_rooms(*game_data, *level, altar.x, altar.y);
-            const bool by_altar = std::ranges::any_of(players, [&](const auto& player) {
-                return std::ranges::contains(rooms, std::pair{ level, room_of(*level, player->player.x, player->player.y) });
-            });
-            if (by_altar && d2d::rules::BladeQuest::kGuardian < int(game_data->monsters.types.size())) {
-                const int diff = actor->character.header.active_difficulty();
-                // FUN_005b9930 -> FUN_005a43e0 makes the guardian as the room fill makes any boss (objgroups.cpp): the unit's look and
-                // variant and one roll for its life on its seed, then FUN_005a0760 with the champion flag set (5b9930 pushes 1): a
-                // champion with one champion mod and no pack, else a unique with its mods and FUN_005a2120's pack of rand(4) + 3
-                // (FUN_005a0c00 with min 3, max 6), each fetish taking the leader's mods' inits (FUN_0058f380).
-                auto fetish_lord = make_monster(*game_data, d2d::rules::BladeQuest::kGuardian, altar.x + 1, altar.y + 1, fight.rng, diff, false, fight.game_players(), level->id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(level->id));
-                d2d::rules::Rng own = fetish_lord.seed;
-                own.next();
-                const auto rolled = d2d::rules::roll_boss(game_data->umods, game_data->monsters.types[std::size_t(d2d::rules::BladeQuest::kGuardian)], diff, true, own, false);
-                const bool champion = rolled.kind == d2d::rules::Boss::champion;
-                const int minion = game_data->monsters.types[std::size_t(d2d::rules::BladeQuest::kGuardian)].minion[0];
-                const int party = champion ? 0 : own(4) + 3;
-                make_boss(*game_data, fetish_lord, rolled.kind, rolled.mods, -1, champion ? rolled.name_seed : int(own.next() & 0xffff), diff, fetish_lord.seed, fight.game_players());
-                finish_unit_seed(*game_data, fetish_lord);
-                const int leader = fight.add_monster(std::move(fetish_lord));
-                blade.spawned = true; blade.guardian = fight.monsters.back().id;
-                for (int i = 0; minion >= 0 && i < party; ++i) {
-                    auto fetish = make_monster(*game_data, minion, altar.x + float(i % 3) - 1, altar.y + float(i / 3), fight.rng, diff, false, fight.game_players(), level->id, d2d::rules::Rng{ fight.spawning.game.next() }, fight.spawning.region(level->id));
-                    make_boss(*game_data, fetish, d2d::rules::Boss::minion, rolled.mods, -1, 0, diff, fetish.seed, fight.game_players());   // the leader's mods' inits (FUN_0058f380)
-                    finish_unit_seed(*game_data, fetish);
-                    fetish.leader = leader;                               // its pack's lord (FUN_005a43e0's group)
-                    fight.add_monster(std::move(fetish));
-                }
-                d2d::log::info("The Blade of the Old Religion: the guardians come");
+            const int altar_room = room_of(*level, altar.x, altar.y);
+            const auto by_altar = [&] {
+                const auto rooms = near_rooms(*game_data, *level, altar.x, altar.y);
+                return std::ranges::any_of(players, [&](const auto& player) {
+                    return std::ranges::contains(rooms, std::pair{ level, room_of(*level, player->player.x, player->player.y) });
+                });
+            };
+            const auto& in_play = fight.spawning.levels[level];
+            const bool again = gidbinn_again == 2 && altar_room >= 0 && std::ranges::contains(in_play.order, std::size_t(altar_room));
+            if (((std::exchange(gidbinn_due, false) && by_altar()) || again) && d2d::rules::BladeQuest::kGuardian < int(game_data->monsters.types.size())) {
+                // FUN_005b9930 -> FUN_005a43e0: the guardian at a random spot of the altar's room (x and y given 0), a champion alone or a
+                // unique with rand(4) + 3 fetishes at radius 3 (rings 3 to 9 off it) (0x5b9930 pushes the champion flag 1), as any pack made in play.
+                const int lead = lone_pack(d2d::rules::BladeQuest::kGuardian, altar_room);
+                gidbinn_again = lead < 0 ? 1 : 0;
+                if (lead >= 0) { blade.spawned = true; blade.guardian = fight.monsters[std::size_t(lead)].id; }
+                d2d::log::info("The Blade of the Old Religion: the guardians {}", lead < 0 ? "find no room" : "come");
             }
         }
         if (const bool gidbinn = carries(d2d::rules::BladeQuest::kGidbinn); !hosted_quests) {

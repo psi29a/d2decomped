@@ -10,6 +10,7 @@
 #include "npc.hpp"
 #include "world.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <combat.hpp>
 #include <cstddef>
@@ -26,6 +27,7 @@
 #include <quests_act5.hpp>
 #include <rules.hpp>
 #include <sound_ids.hpp>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -68,7 +70,7 @@ auto World::act5_join() -> void {
         anya_think_ms = 0;
         rite = {};
         rite.join(quests());
-        statues_at = 0;
+        statues_at = {};
         statues_back_in = 0;
         statues_back_due = false;
         rite_died = false;
@@ -81,7 +83,7 @@ auto World::act5_join() -> void {
         fana_at = 0;
         thaw_due = false;
         fana = { nullptr, -1 };
-        nihlathak_made = false;
+        nihlathak_made = nihlathak_refused = false;
         act5_chain();
     }
 
@@ -213,7 +215,7 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         }
         if (betrayal.said(quests(), hc_idx, message_string)) act5_chain();
         if (rite.said(quests(), hc_idx, message_string, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty()))
-            statues_at = now + d2d::rules::RiteQuest::kWakeFrames * kTickMs;
+            statues_at.fill(now + d2d::rules::RiteQuest::kWakeFrames * kTickMs);
         d2d::rules::EveQuest::said(quests(), hc_idx, message_string);
     }
 
@@ -554,8 +556,9 @@ auto World::act5_hide() -> void {
 // 25 frames on at its spot (event 7, FUN_0058a500) and her InitFn (74: the
 // log 2); the thaw, a tick a step; the Halls of Vaught's marker (462, InitFn
 // 69, FUN_0058a6c0) with +0x88 set: superunique 60, Nihlathak, at its spot
-// (FUN_0054e600), once. game.exe's rerun on a failed make never runs: an
-// object's make doesn't fail (stubs.md FUN_0058a500's rerun).
+// (FUN_0054e600), once; with nowhere to stand (+0x92 left clear, 0x58a714) he
+// comes as his room is next made (quest_rooms_gone). Fana's rerun on a failed
+// make never runs: an object's doesn't fail (stubs.md FUN_0058a500's rerun).
 auto World::prison_update(std::uint32_t now_ms) -> void {
         const auto made_rooms = fight.spawning.levels.find(level);
         const auto room_up = [&](const Npc& npc) {
@@ -588,9 +591,23 @@ auto World::prison_update(std::uint32_t now_ms) -> void {
                 d2d::log::info("Prison of Ice: Anya thaws");
             }
         }
-        if (const auto throne = marker(d2d::rules::PrisonQuest::kNihlathakMarker); throne != level->npcs.end() && prison.town_left && !nihlathak_made && room_up(*throne)) {
-            nihlathak_made = true;
-            seal_boss(*level, d2d::rules::PrisonQuest::kNihlathakBoss, subtile(throne->x), subtile(throne->y));
+        if (const auto throne = marker(d2d::rules::PrisonQuest::kNihlathakMarker); throne != level->npcs.end() && prison.town_left && !nihlathak_made && !nihlathak_refused && room_up(*throne)) {
+            nihlathak_made = seal_boss(*level, d2d::rules::PrisonQuest::kNihlathakBoss, subtile(throne->x), subtile(throne->y));
+            nihlathak_refused = !nihlathak_made;
+        }
+    }
+
+// Rooms freed (sweep_idle_rooms): an object in one is made anew as it comes up, and its InitFn asks again for the
+// boss that found no room (the Halls of Vaught's marker, FUN_0058a6c0; the Gidbinn's altar, 0x5b9afd..0x5b9b1e).
+auto World::quest_rooms_gone(std::span<const std::pair<const Level*, std::size_t>> freed) -> void {
+        const auto holds = [&](const Level& where, std::size_t room, const Npc& npc) { return room_of(where, npc.x, npc.y) == int(room); };
+        for (const auto& [where, room] : freed) {
+            if (nihlathak_refused) {
+                const auto throne = std::ranges::find(where->npcs, d2d::rules::PrisonQuest::kNihlathakMarker, &Npc::object_id);
+                if (throne != where->npcs.end() && holds(*where, room, *throne)) nihlathak_refused = false;
+            }
+            if (gidbinn_again == 1 && where == gidbinn_level && gidbinn_altar >= 0 && std::size_t(gidbinn_altar) < where->npcs.size()
+                && holds(*where, room, where->npcs[std::size_t(gidbinn_altar)])) gidbinn_again = 2;
         }
     }
 
@@ -599,8 +616,9 @@ auto World::prison_update(std::uint32_t now_ms) -> void {
 // the Ancients asleep till then; a death there (RiteQuest::died) or a town
 // portal opened there (RiteQuest::portal_opened) puts it back.
 // An Ancient fallen: the return timer, 2 ticks (FUN_0058bd50: the 3rd quest
-// step), its statue to mode 1, then mode 2 after FrameCnt1 (its event 1). game.exe
-// retries a failed make 10 frames on (FUN_0058c0e0); seal_boss doesn't fail.
+// step), its statue to mode 1, then mode 2 after FrameCnt1 (its event 1). An
+// Ancient with nowhere to stand leaves its statue be: its event 7 again 10
+// frames on (0x58c19f..0x58c1b9), till made.
 auto World::rite_update(std::uint32_t now_ms) -> void {
         if (level->id != d2d::rules::RiteQuest::kSummit) return;
         const auto object_index = [&](int object_id) { return int(std::ranges::find(level->npcs, object_id, &Npc::object_id) - level->npcs.begin()); };
@@ -619,16 +637,20 @@ auto World::rite_update(std::uint32_t now_ms) -> void {
                 if (const auto state = doors.find({ level, statue }); state != doors.end() && state->second.mode == 1
                     && now_ms - state->second.when >= std::uint32_t(level->npcs[std::size_t(statue)].op_frames) * kTickMs)
                     state->second = Door{ 2, now_ms };
-        if (statues_at && now_ms >= statues_at) {
-            statues_at = 0;
-            for (int which = 0; which < 3; ++which) {
-                const int statue = object_index(d2d::rules::RiteQuest::kStatues[std::size_t(which)]);
-                if (statue >= int(level->npcs.size())) continue;
-                if (const int super = rite.statue_wakes(which); super >= 0) {
-                    doors[{ level, statue }] = Door{ 4, now_ms };
-                    seal_boss(*level, super, subtile(level->npcs[std::size_t(statue)].x), subtile(level->npcs[std::size_t(statue)].y));
-                }
+        for (int which = 0; which < 3; ++which) {
+            auto& wakes_at = statues_at[std::size_t(which)];
+            if (!wakes_at || now_ms < wakes_at) continue;
+            wakes_at = 0;
+            const int statue = object_index(d2d::rules::RiteQuest::kStatues[std::size_t(which)]);
+            if (statue >= int(level->npcs.size())) continue;
+            const int super = rite.statue_due(which);
+            if (super < 0) continue;
+            if (!seal_boss(*level, super, subtile(level->npcs[std::size_t(statue)].x), subtile(level->npcs[std::size_t(statue)].y))) {
+                wakes_at = now_ms + kBossAgainFrames * kTickMs;
+                continue;
             }
+            rite.statue_wakes(which);
+            doors[{ level, statue }] = Door{ 4, now_ms };
         }
         for (auto& monster : fight.monsters)
             if (std::ranges::any_of(d2d::rules::RiteQuest::kAncients, [&](int ancient) { return monster.type == int(game_data->mon_bin[std::size_t(ancient)]); }))
@@ -647,7 +669,7 @@ auto World::rite_put_back(std::uint32_t now_ms) -> void {
             if (std::ranges::any_of(d2d::rules::RiteQuest::kAncients, [&](int ancient) { return monster.type == int(game_data->mon_bin[std::size_t(ancient)]); })) monster.gone = true;
         for (const int object_id : { 474, 475, 476, d2d::rules::RiteQuest::kAltar })
             if (const int found = object_index(object_id); found < int(level->npcs.size())) doors[{ level, found }] = Door{ 0, now_ms };
-        statues_at = 0;
+        statues_at = {};
         statues_back_in = 0;
         statues_back_due = false;
         d2d::log::info("Rite of Passage: the Ancients go back to sleep");
@@ -660,9 +682,10 @@ auto World::rite_put_back(std::uint32_t now_ms) -> void {
 auto World::eve_update(std::uint32_t now_ms) -> void {
         const auto portal_at = std::ranges::find(level->npcs, d2d::rules::EveQuest::kChamberPortal, &Npc::object_id);
         std::vector<Monster> born;
+        std::vector<std::array<int, 3>> waves;                    // superunique, subtile x, y: made after the walk, as making one adds to the list
         for (auto& monster : fight.monsters) {
             if (const int wave = std::exchange(monster.baal_wave, -1); wave >= 0) {
-                seal_boss(*level, wave, subtile(monster.unit.x), subtile(monster.unit.y) + 13);
+                waves.push_back({ wave, subtile(monster.unit.x), subtile(monster.unit.y) + 13 });
                 d2d::log::info("Eve of Destruction: wave {}", wave - d2d::rules::EveQuest::kFirstSubject + 1);
             }
             if (std::exchange(monster.baal_leaves, false)) {
@@ -675,6 +698,8 @@ auto World::eve_update(std::uint32_t now_ms) -> void {
             if (portal_at != level->npcs.end()) monster.chamber_portal = std::pair{ subtile(portal_at->x), subtile(portal_at->y) };
             if (std::exchange(monster.baal_in, false)) { eve.baal_gone_in(); d2d::log::info("Eve of Destruction: Baal goes into the Worldstone Chamber"); }
         }
+        // A wave with nowhere to stand is lost, as one dead: his think counts it as he casts (FUN_005ef210, +0x14), and its missile (hit 54, missiles.md) drops the answer.
+        for (const auto& [wave, at_x, at_y] : waves) static_cast<void>(seal_boss(*level, wave, at_x, at_y));
         for (auto& monster : born) fight.add_monster(std::move(monster), level);
         // 0x5ad970, 0x5b0a40: missile 625 sends him, at its end or with 0x64 frames left.
         if (tyrael_at && now_ms >= tyrael_at) {
@@ -723,7 +748,7 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
             if (hosted_quests) return true;
             if (rite.altar(quests())) {
                 doors[{ level, npc_index }] = Door{ 1, now_ms };
-                statues_at = now_ms + d2d::rules::RiteQuest::kWakeFrames * kTickMs;
+                statues_at.fill(now_ms + d2d::rules::RiteQuest::kWakeFrames * kTickMs);
                 d2d::log::info("Rite of Passage: the Ancients speak");
             }
             return true;

@@ -701,7 +701,7 @@ struct World {
     std::pair<float, float> baal_fell{};   // where Baal died (cells)
     int ubers_dead = 0;                    // the Tristram ubers dead (FUN_005e0070: game +0x1df0 / +0x1dec / +0x1de8), a bit each
     void eve_update(std::uint32_t now_ms);   // Baal's waves, his flight, Tyrael (a5q6)
-    std::uint32_t statues_at = 0;          // a5q5: the statues' event 7 (FUN_0058c0e0), 20 frames on
+    std::array<std::uint32_t, 3> statues_at{};   // a5q5: each statue's event 7 (FUN_0058c0e0), 20 frames on, 0 none
     int statues_back_in = 0;               // quest steps to a5q5's statues' return timer: 2 ticks (0x58c9da -> FUN_0058bd50), 0 none
     bool statues_back_due = false;         // that timer has run
     bool rite_died = false;                // the player's death on the Summit, taken (FUN_0058d560)
@@ -721,6 +721,7 @@ struct World {
     bool thaw_due = false;                 // a5q3's thaw timer (FUN_0058aab0) runs: every 2 quest steps
     std::pair<const Level*, int> fana{ nullptr, -1 };     // the fana object made (Level::npcs index)
     bool nihlathak_made = false;           // a5q3 +0x92: InitFn 69's Nihlathak (superunique 60)
+    bool nihlathak_refused = false;        // he found no room: again as the marker's room next comes up
     int izual_ghost_in = 0;                // quest steps to a4q1's 3-tick timer (0x5b4126 -> 0x5b3e60): his ghost, 0 none
     bool izual_ghost_due = false;          // that timer has run
     const Level* izual_level = nullptr;    // where he died: the ghost goes there (0x5b3eaf: Act 4's map, game +0xc8)
@@ -738,9 +739,12 @@ struct World {
     // FUN_005b5750 -> FUN_00545c30) at the flash's spot, subtiles.
     struct SealBoss { int superunique, x, y; std::uint32_t at; };
     std::vector<SealBoss> seal_bosses;
+    static constexpr std::uint32_t kBossAgainFrames = 10;   // a boss with nowhere to stand: event 7 again (0x58c1b1, 0x5b57f0)
     [[nodiscard]] d2d::rules::KhalimQuest::Parts khalim_parts() const;
     int gidbinn_in = 0;                    // quest steps to a3q3's timer: 7 ticks from the altar's use (0x5b9c22 -> FUN_005b9a30), 0 none
     bool gidbinn_due = false;              // that timer has run: the guardians are due
+    int gidbinn_again = 0;                 // they found no room: 1, then 2 once the altar's room is freed (made as it comes up)
+    void quest_rooms_gone(std::span<const std::pair<const Level*, std::size_t>> freed);
     int gidbinn_altar = -1;                // the altar's Level::npcs index
     const Level* gidbinn_level = nullptr;  // and its level: FUN_005b9a30 looks in Act 3's map at the altar's spot
     // Ormus's walk to the Gidbinn stand (a3q3 data +6): the stand's level and subtile, for his think on that level
@@ -795,7 +799,7 @@ struct World {
     void forge_share();                                       // the last blow's, for the others (FUN_005b5b00)
     void cloak_dips();                     // Fight::cloaks: each player's ev::AmbientDip (FUN_004d87e0)
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due
-    void seal_boss(const Level& where, int superunique, int x, int y);   // a seal's flash's event 7
+    [[nodiscard]] bool seal_boss(const Level& where, int superunique, int x, int y);   // a superunique and its minions; false: none made
     // The player changed level, from `from`.
     void act1_enter(const Level& from, const Level& into);
     void act2_enter(const Level& from, const Level& into);
@@ -955,6 +959,10 @@ struct World {
     int spike_strike(const Npc& spikes, bool sprung);
     // An evil urn's champion or unique pack, in its room.
     void raise_pack(const Npc& urn);
+    int lone_pack(int row, int room);   // FUN_005a43e0 in a room of this level: its leader's index in fight.monsters, -1 none
+    // Where a monster of `type` made on `where` stands: round subtile (x, y) out to each radius in turn, off every unit there.
+    // `anywhere`: round a random spot of (x, y)'s room instead.
+    [[nodiscard]] std::optional<std::pair<float, float>> spawn_near(const Level& where, int type, int x, int y, std::initializer_list<int> radii, bool anywhere = false);
     // An object's blast on a unit at (x, y) of `size` (rules::object_blast
     // on the object's unit seed): none in town nor through a wall. 256ths.
     int blast(const Npc& object, float x, float y, int size, std::int64_t life, int unit_level, int dexterity, int defense);

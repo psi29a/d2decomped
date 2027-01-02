@@ -495,6 +495,7 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
                 const std::uint32_t frame = quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at);
                 const auto freed = sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
                 if (!fight.remote_monsters) fight.put_away(freed, frame, now_ms);
+                quest_rooms_gone(freed);
                 step_client_ring(*game_data, fight.spawning, room_positions);   // each active act's client frame (FUN_0044c790 -> FUN_0061b920)
                 ground_expiry_frame(frame);   // FUN_0052d310, last in the frame
             }
@@ -739,6 +740,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         };
         open_barricades();
         if (monsters_about()) fight.crowd(crowd);   // the monsters around the player
+        else fight.crowd_pets(crowd);
         loot.standing = &crowd;                // FUN_00555da0: this level's 0x1000 / 0x2000
         drop_wirt_gold(now_ms);
         // Dead: the death plays out, then Resurrect respawns in camp; a
@@ -1055,6 +1057,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             for (std::size_t i = 0; i < npc_states.size() && i < level->npcs.size(); ++i)
                 if (level->npcs[i].root != "objects" && !npc_states[i].hidden) crowd.units.push_back(&npc_states[i]);
             if (monsters_about()) fight.crowd(crowd);
+            else fight.crowd_pets(crowd);
         }
         leash(before);
         // The world goes on with the player dead (game.exe runs the rooms

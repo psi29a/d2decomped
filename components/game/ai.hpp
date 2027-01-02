@@ -310,9 +310,9 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
 void morph_monster(const GameData& game_data, Monster& unit, int type, d2d::rules::Rng& rng, int players, d2d::rules::Region* region = nullptr);
 // Baal's Vile Effigy: baalclone +- 12 subtiles (two draws of his seed) about (at_x, at_y), its unit seed a step of
 // `rng` (the game seed), a third of his life,
-// no regen; none without the row.
+// no regen; none without the row, or where `fits` (type, subtile x, y; empty: anywhere) refuses the spot.
 std::optional<Monster> vile_effigy(const GameData& game_data, const Level& level, Monster& baal, int at_x, int at_y, d2d::rules::Rng& rng, int players,
-                                   d2d::rules::Region* region = nullptr);
+                                   d2d::rules::Region* region = nullptr, const std::function<bool(int, int, int)>& fits = {});
 // A monster's missile made at its target, (dx, dy) cells away, heading a subtile on at (+1, +1).
 void missile_at_target(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                        std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried = nullptr);
@@ -449,6 +449,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
 // places nothing (game.exe has no room there, FUN_00463740). `any_ground`: spawn flag 0x80, FUN_0064d9b0 not asked.
 bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play, int type, int x, int y, int radius,
                 int room, int& out_x, int& out_y, bool any_ground = false);
+// A random spot of `room` where one fits (FUN_0054dc40, 20 tries on the room's seed).
+std::optional<std::pair<int, int>> room_free_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play,
+                                                  int type, int room);
 
 // FUN_0064e7b0: the subtile nearest (x, y) where something `size` across
 // (FUN_00620510: a player 2, a monster its MonStats2 SizeX) has no bit of

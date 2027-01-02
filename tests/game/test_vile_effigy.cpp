@@ -65,6 +65,11 @@ int main() try {
         assert(baal.seed.low == after_low && baal.seed.high == after_high);
         assert(clone->stats.hit_points == std::max(clone_max, 1) && clone->hit_points == std::max(clone_life, 1));
         assert(clone->stats.regen == 0 && clone->no_exp && clone->no_drop);
+        // Where the spot is taken there's none (FUN_005b2f20 at radius -1), his two draws spent all the same.
+        baal.seed.low = low; baal.seed.high = high;
+        int asked_x = 0, asked_y = 0;
+        const auto refused = vile_effigy(*data, here, baal, target ? foe_x : self_x, target ? foe_y : self_y, made_with, 1, nullptr, [&](int, int at_x, int at_y) { asked_x = at_x; asked_y = at_y; return false; });
+        assert(!refused && asked_x == x && asked_y == y && baal.seed.low == after_low && baal.seed.high == after_high);
         ++checked;
     }
     assert(checked > 100);
