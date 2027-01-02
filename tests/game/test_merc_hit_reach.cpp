@@ -48,6 +48,12 @@ constexpr Pin kPins[] = {
     { "1 30 30 31 30 2 0 0 0", 1 },                                   // side by side: struck
     { "2 30 30 40 30 2 0 2 0", 0 },                                   // 10 off: out of reach in both
     { "3 30 30 33 30 2 0 0 0", 1 },                                   // 3 off, MeleeRng 0: struck
+    { "4 30 30 23 30 2 0 0 0", 0 },                                   // 7 off, MeleeRng 0 (act5hire): out of reach
+    { "5 30 30 23 30 2 0 2 0", 0 },                                   // 7 off, MeleeRng 2 (act2hire): out of reach too
+    { "6 30 30 24 26 3 0 2 0", 1 },                                   // a big one 6 across and 4 down: in reach (FUN_00641530)
+    { "7 30 30 34 30 2 0 2 1 32 30 4", 0 },                           // a missile wall (4) on the line: no blow
+    { "8 30 30 34 30 2 0 2 1 32 30 1", 1 },                           // a walk-only wall (1) isn't in mask 0x804
+    { "9 30 30 35 30 2 0 0 0", 1 },                                   // 5 off, MeleeRng 0: within MeleeRng + 3 + 1
 };
 
 // The centre of a subtile, in cells.
