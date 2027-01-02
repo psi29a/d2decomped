@@ -69,3 +69,23 @@ the gate moved to length zero or dropped, the entry's pointer copy dropped, the
 dispatch reading one byte over, the flag stores swapped or skipped, the store
 landing four bytes low, the shared return clearing the flag, and both callee
 answers replaced by zero with ESI left clobbered on B3.
+
+## The disconnect handler (`FUN_0044e380`, 125 bytes)
+
+`FUN_0044e380` (`ECX` reason, `RET 0`) is the disconnect routine that B4's
+reason table chains into:
+
+- Early-returns with all state untouched if `tick_window_check`
+  (`FUN_0044e040(ECX=0x7a0684)`) returns non-zero, or if `DAT_007a0604 != 0`
+  or `DAT_007a062c != 0`.
+- Stores `reason` into `DAT_007a05d4`, replacing it with `9` when signed
+  `reason >= 0x1d` (`CMP ESI, 0x1d; JL` at `0x44e3a1..0x44e3aa`, so negative
+  values pass unchanged).
+- Calls `FUN_00456300(ECX=1, EDX=0)`, restarts the tick window at
+  `DAT_007a0684 = GetTickCount()` / `DAT_007a0688 = 0x9c4` (2500 ms), sets
+  `DAT_007a0620 = 1`, clears `DAT_007a061c = 0` and `DAT_007a0618 = 0`, and
+  tail-jumps to `FUN_0044b880(ECX=0)`.
+
+Verified by `cd tools/emu && uv run python client_disconnect.py --exe <game.exe> --mutation-check`
+(8 cases covering all three guards and reason boundaries `0`, `0x1c`, `0x1d`,
+`100`, and `-1`, catching all 8 bytecode mutations).
