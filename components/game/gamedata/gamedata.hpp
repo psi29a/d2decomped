@@ -6,7 +6,6 @@
 #pragma once
 
 #include "function_ids.hpp"
-#include "game.hpp"
 #include "npc.hpp"
 
 #include <compcode.hpp>
@@ -115,16 +114,10 @@ struct GameData : ScreenLayouts {
         int           action = -1;
         std::uint32_t cof_speed = 0, cof_frames = 0, directions = 0;
         // One frame's length: 25 ticks/s, speed/256 frames a tick.
-        [[nodiscard]] std::uint32_t ms_per_frame() const {
-            return 40u * 256u / std::max<std::uint32_t>(speed ? speed : cof_speed, 1);
-        }
-        [[nodiscard]] std::uint32_t length_ms() const {
-            return ms_per_frame() * std::max<std::uint32_t>(frames ? frames : cof_frames, 1);
-        }
+        [[nodiscard]] std::uint32_t ms_per_frame() const;
+        [[nodiscard]] std::uint32_t length_ms() const;
         // When the attack lands: its event frame, else halfway.
-        [[nodiscard]] std::uint32_t action_ms() const {
-            return action >= 0 ? ms_per_frame() * std::uint32_t(action) : length_ms() / 2;
-        }
+        [[nodiscard]] std::uint32_t action_ms() const;
     };
     // An NPC's / monster's mode, a character's mode in its gear: read from
     // the COF alone (load.hpp), kept.
@@ -144,10 +137,7 @@ struct GameData : ScreenLayouts {
     std::optional<d2d::compcode::Types> item_types;    // ItemTypes' hierarchy (a state's itemtype)
     // A component code that is a shield: FUN_006225f0 asks FUN_00633640 for the code's item record and takes its type word
     // (+0x11e) equal to 2, ItemTypes' row `shie` itself (not Any Shield), over every item code of the tables.
-    [[nodiscard]] bool shield_code(std::string_view code) const {
-        const auto piece = item_pieces.find(std::string(code));
-        return piece != item_pieces.end() && piece->second.type == "shie";
-    }
+    [[nodiscard]] bool shield_code(std::string_view code) const;
     // Overlay.txt (FUN_00470390; record 0x84): the DCC in
     // data\global\overlays, its frames, drawn before the unit (PreDraw), the
     // offset, the height by the unit's class (Height1..4; class -1: +75),
@@ -165,13 +155,7 @@ struct GameData : ScreenLayouts {
     std::vector<const OverlayInfo*> overlay_rows;      // by Overlay.txt row (the id a one-shot overlay names); null: no file
     std::vector<std::array<int, 3>> overlay_timing;    // by Overlay.txt row, "null" files too: Frames, AnimRate, 1ofN (+0x4c)
     // The Overlay.txt row of `name`, -1 for none or no file.
-    [[nodiscard]] int overlay_row(std::string_view name) const {
-        if (name.empty()) return -1;
-        const auto found = overlays.find(std::string(name));
-        if (found == overlays.end()) return -1;
-        const auto row = std::ranges::find(overlay_rows, &found->second);
-        return row == overlay_rows.end() ? -1 : int(row - overlay_rows.begin());
-    }
+    [[nodiscard]] int overlay_row(std::string_view name) const;
     // States.txt's look: the colour shift that wins by colorpri (PL2's
     // colour shift tables, +0x53500, colorshift - 1), overlays while it lasts
     // (overlay1..4) and once as it starts (castoverlay); the colour worn
@@ -265,10 +249,7 @@ struct GameData : ScreenLayouts {
         std::array<std::pair<int, std::string>, 4> class_icons{};   // mclass1..4 -> micon1..4
     };
     std::vector<PetType> pet_types;                     // in the file's order (the portraits')
-    [[nodiscard]] const PetType* pet_type(std::string_view type) const {
-        const auto found = std::ranges::find(pet_types, type, &PetType::type);
-        return found == pet_types.end() ? nullptr : &*found;
-    }
+    [[nodiscard]] const PetType* pet_type(std::string_view type) const;
     std::array<std::int64_t, 3> resist_penalty{ 0, -40, -100 };   // DifficultyLevels.txt
     std::array<int, 3> curse_divisor{};          // DifficultyLevels AiCurseDivisor (+0x1c): Confuse / Attract / Dim Vision / Terror's length / it (FUN_005c37a0)
     std::array<int, 3> static_field_min{};       // DifficultyLevels StaticFieldMin (+0x40): no Static Field at or under this % of max life (FUN_005c9800, expansion)
@@ -576,33 +557,12 @@ std::string u16_to_utf8(std::u16string_view text);
 
 // TBL lookup by key with D2's precedence: patch → expansion → base. The first
 // table holding the key wins, its text empty or not (FUN_00524d30).
-inline std::optional<std::u16string_view>
-lookup_string(const GameData& game_data, std::string_view key) {
-    if (auto found = game_data.patch_strings.get(key)) return found;
-    if (auto found = game_data.exp_strings.get(key))   return found;
-    if (auto found = game_data.strings.get(key))       return found;
-    return std::nullopt;
-}
-inline std::optional<std::u16string_view>
-lookup_string(const GameData& game_data, std::uint16_t id) {
-    // Numeric IDs are banked, not layered (char-select's 0x58cb = 22731 is
-    // expansionstring 2731 "EXPANSION CHARACTER", string.tbl 2731 "Bile"),
-    // as FUN_00524a30 reads them: 20000 up expansionstring (0x2b46 with no
-    // such table), 10000 up patchstring when it's there, else string.tbl
-    // with the id itself (past its count: its 500th, Table::get).
-    const auto shown = [](std::optional<std::u16string_view> found) { return found && !found->empty() ? found : std::nullopt; };
-    if (id >= 20000) {
-        if (!game_data.exp_strings.empty()) return shown(game_data.exp_strings.get(std::uint16_t(id - 20000)));
-        id = 0x2b46;
-    }
-    if (id >= 10000 && game_data.patched) return shown(game_data.patch_strings.get(std::uint16_t(id - 10000)));
-    return shown(game_data.strings.get(id));
-}
+std::optional<std::u16string_view>
+lookup_string(const GameData& game_data, std::string_view key);
+std::optional<std::u16string_view>
+lookup_string(const GameData& game_data, std::uint16_t id);
 
-inline std::string string_id(const GameData& game_data, std::uint16_t id) {
-    const auto found = lookup_string(game_data, id);
-    return found ? u16_to_utf8(*found) : std::string{};
-}
+std::string string_id(const GameData& game_data, std::uint16_t id);
 
 // Composite tokens: d2s class id -> CHARS folder (Assassin is "AI", its
 // dev codename), D2 mode ids we use, and layer names by COF type.
@@ -695,26 +655,10 @@ int monster_mode(std::string_view token, int unknown = 14);
 // An object's frame rate in a mode (FUN_00624390, 0x624558): FrameDelta as
 // written with Sync, else less its 1/16 plus a roll under its 1/8 on the
 // unit's seed, kept within 0..0x7fff.
-inline int object_frame_delta(int delta, bool sync, d2d::rules::Rng seed) {
-    if (sync) return delta;
-    return std::clamp(seed(delta >> 3) + delta - (delta >> 4), 0, 0x7fff);
-}
+int object_frame_delta(int delta, bool sync, d2d::rules::Rng seed);
 // The same for a placed object: its client seed (its spot) steps once on
 // entering a mode, and the rate is kept until the mode changes.
-inline int object_frame_delta(const Npc& npc, std::size_t mode) {
-    if (npc.sync) return npc.frame_delta[mode];
-    if (!npc.client_seeded) {
-        const auto spot = std::uint32_t(npc.x * 5) << 16 | std::uint32_t(npc.y * 5);   // subtiles: never moves
-        npc.client_seed = d2d::rules::Rng{ spot };
-        npc.client_seeded = true;
-    }
-    if (npc.client_mode != int(mode)) {
-        npc.client_mode = int(mode);
-        const int delta = npc.frame_delta[mode];
-        npc.client_frame_delta = std::uint16_t(std::clamp(npc.client_seed(delta >> 3) + delta - (delta >> 4), 0, 0x7fff));
-    }
-    return npc.client_frame_delta;
-}
+int object_frame_delta(const Npc& npc, std::size_t mode);
 // The rate object_frame_delta(npc, mode) would give, without drawing: the cached one while the unit is in that
 // mode, else the roll its seed makes next.
 int object_frame_delta_peek(const Npc& npc, std::size_t mode);

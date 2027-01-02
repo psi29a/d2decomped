@@ -5,6 +5,7 @@
 #pragma once
 
 #include "gamedata.hpp"
+#include "npc.hpp"
 
 #include <act5/marker_records.hpp>
 #include <monsters.hpp>

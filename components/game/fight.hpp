@@ -10,6 +10,7 @@
 #include "client/missiles.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
+#include "gamedata/npc.hpp"
 #include "loot.hpp"
 #include "spawning.hpp"
 
@@ -19,7 +20,9 @@
 #include <hit_records.hpp>
 #include <hotkey.hpp>
 #include <hud_globe.hpp>
+#include <item_events.hpp>
 #include <missile_damage.hpp>
+#include <monsters.hpp>
 #include <overlays.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
@@ -50,9 +53,7 @@ using d2d::rules::ServerStartFunction;
 
 // Skill and weapon checks (fight/skill_checks.cpp: what game.exe gates each on).
 // Whether a skill runs this start and do function pair.
-inline bool runs(const d2d::rules::Skill& skill, ServerStartFunction start, ServerDoFunction action) {
-    return skill.srvstfunc == start && skill.srvdofunc == action;
-}
+bool runs(const d2d::rules::Skill& skill, ServerStartFunction start, ServerDoFunction action);
 // Whirlwind, Charge, Leap Attack: the skills that move the player.
 bool moving_skill(const d2d::rules::Skill& skill);
 // The melee skills d2d swings as game.exe does so far; every other swings a plain attack.
@@ -195,10 +196,7 @@ struct Fight {
         struct Leap { float from_x = 0, from_y = 0, to_x = 0, to_y = 0; std::uint32_t start = 0, lands = 0; int skill = -1, level = 1; };
         std::optional<Leap> leap;
         // Leap Attack ends where it is: its flight, the rest of its sequence, its landing's hold.
-        void stop_leap() {
-            if (landing_held && !leap && seq_loop == 0) { smove = {}; seq = {}; pmode = -1; attack_mon = attack_player = -1; }
-            landing_held = false;
-        }
+        void stop_leap();
         UnitState landing_mark;                // Leap's, Leap Attack's and Whirlwind's landing, no other unit's while `landing_held`
         bool landing_held = false;             // from the start (FUN_005d9d50, FUN_005da540) till it lands (FUN_005da120)
         bool  pstruck = false;                 // this swing's hit is resolved
@@ -515,16 +513,9 @@ struct Fight {
     std::uint32_t room_stamps = 0;
     void restamp();
     Hero* actor = nullptr;
-    void act_as(Hero& hero) {
-        actor = &hero;
-        loot.character = &hero.character; loot.player = &hero.player;
-        loot.blessed_find = hero.wisp_blessing.find; loot.blessed_until = hero.wisp_blessing.until;
-    }
+    void act_as(Hero& hero);
     // The player of that id, or null (gone).
-    [[nodiscard]] Hero* hero_of(int id) const {
-        const auto found = std::ranges::find(heroes, id, &Hero::id);
-        return found == heroes.end() ? nullptr : *found;
-    }
+    [[nodiscard]] Hero* hero_of(int id) const;
     // The acting player's level in a skill: points, and with item bonuses
     // (ClientSession points these at its SkillBar).
     std::function<int(int)> skill_base, skill_level;
@@ -578,11 +569,7 @@ struct Fight {
     // Frozen Armor's event (2, FUN_005cac50) on the monster that struck its wearer: `length` the wearer's calc1, its cold pierce.
     void frozen_armor_freeze(std::size_t monster_index, int length, int cold_pierce, std::uint32_t now_ms);
     // A footstep at subtile (x, y): written over the oldest, the cursor on.
-    void footstep(int x, int y, std::uint32_t now_ms) {
-        actor->footsteps[std::size_t(actor->footstep_cursor)] = { x, y };
-        actor->footstep_cursor = actor->footstep_cursor >= 0x13 ? 0 : actor->footstep_cursor + 1;
-        actor->footstep_ms = now_ms;
-    }
+    void footstep(int x, int y, std::uint32_t now_ms);
 
     // A fresh game at `difficulty`: its monsters, nothing in flight.
     void new_game(int difficulty);
@@ -904,9 +891,7 @@ struct Fight {
     void release(std::vector<Charge>& held, std::size_t monster_index, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed);
     void release(std::vector<Charge>& held, float target_x, float target_y, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed);
     void prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms, d2d::rules::Rng& seed);
-    void prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms) {
-        prg(skill, func, count, lvl, target_x, target_y, now_ms, actor->seed);
-    }
+    void prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms);
     // Dragon Tail's kick hit.
     void dragon_tail(const d2d::rules::Skill& skill, std::size_t target, int phys, std::uint32_t now_ms);
     void dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre, int phys, std::uint32_t now_ms);   // round a kicked player too
@@ -1114,12 +1099,7 @@ struct Fight {
     [[nodiscard]] bool knockback_on(const d2d::rules::Skill& skill, int lvl, std::size_t index, bool talon, d2d::rules::Rng& seed);
     // The skill's missiles from the caster: toward the cast point, across its line, all round, at a monster;
     // the player's spends its ammo first.
-    void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms) {   // the player's: its ammo spent first
-        if (needs_ammo(skill)) spend_ammo();
-        auto caster = player_caster(skill.id);
-        caster.target_player = actor->cast_player;
-        fire(skill, now_ms, caster);
-    }
+    void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Caster& caster);
     // A lobbed row that lands (hit function 36: Fire Blast, Shock Web) comes
     // down at its target: its range is the frames to get there.
@@ -1201,9 +1181,7 @@ struct Fight {
     void radament_redeems(std::uint32_t now_ms);                       // radamentdeath's do, on the corpses round it
     void redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
-    [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) {
-        return std::uint32_t(d2d::rules::aura_next_frame(int(now_ms / 40), calc(skill, skill.perdelay_calc, lvl))) * 40;
-    }
+    [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
     // A friendly aura's life (Prayer, aurastat hitpoints) on a pulse: every
     // perdelay frames, on the player and the merc within its aurarange.
     void prayer_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, float from_x, float from_y, bool player_cast = false);
@@ -1246,7 +1224,7 @@ struct Fight {
     void pet_blade(Pet& pet, std::uint32_t now_ms);   // its think's blade, riding it (do 20)
     static void add_pet_fire(Pet& pet, d2d::rules::Blow& blow, int resistance);
     [[nodiscard]] static std::pair<int, int> pet_fire(const Pet& pet);   // its blows' fire: the Fire Golem's own, Enchant's
-    [[nodiscard]] static int pet_buff_stat(const Pet& pet, int stat) { const auto found = pet.buff_stats.find(stat); return found == pet.buff_stats.end() ? 0 : found->second; }
+    [[nodiscard]] static int pet_buff_stat(const Pet& pet, int stat);
     // Its IAS, FCR, FHR and stats 68 / 69 on its monster: as made, then its buffs' (its mode rates read them).
     static void pet_speeds(Pet& pet);
     void pet_buffs(Pet& pet);

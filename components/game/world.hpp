@@ -13,6 +13,8 @@
 #include "cues.hpp"
 #include "fight.hpp"
 #include "gamedata.hpp"
+#include "gamedata/npc.hpp"
+#include "gamedata/spawning.hpp"
 #include "inventory.hpp"
 #include "loot.hpp"
 #include "protocol.hpp"
@@ -24,8 +26,8 @@
 #include <hire.hpp>
 #include <hostile_toggle.hpp>
 #include <light.hpp>
+#include <motion.hpp>
 #include <npc_talkers.hpp>
-#include <object_ids.hpp>
 #include <overlays.hpp>
 #include <player_relations.hpp>
 #include <quest.hpp>
@@ -33,6 +35,7 @@
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <shake.hpp>
+#include <tome_count.hpp>
 
 #include <algorithm>
 #include <array>
@@ -337,10 +340,7 @@ struct View {
     std::vector<Cues::Cue> sounds;         // the world's sounds cued since the last View
     std::vector<Event> events;             // what the World said since the last View
     // A monster by unit id: its index in `monsters`, or -1.
-    [[nodiscard]] int monster(int id) const {
-        const auto found = std::ranges::find(monsters, id, &Monster::id);
-        return id < 0 || found == monsters.end() ? -1 : int(found - monsters.begin());
-    }
+    [[nodiscard]] int monster(int id) const;
 };
 
 // The game's step: game.exe's frame, 1000 / 25 ms (FUN_0052fc20,
@@ -517,28 +517,11 @@ struct World {
     static constexpr std::array<int, 30> kOwnCredit{ 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x18, 0x19, 0x1a, 0x1b, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28 };   // Act 1, the opening and Act 2, the opening and Act 3, the opening and Act 4, Act 5
     // Each player with bit 13 brings their party (LAB_0058dd90: FUN_00540510 per
     // player): its members in the act, neither done nor due, get `bits`.
-    void party_bits_all(int quest, std::initializer_list<int> bits) {
-        const int in_act = act();
-        std::vector<int> credited;
-        each_in_game([&](Player& player, int) { if (player.party >= 0 && d2d::rules::quest::bit(quests(), quest, 13)) credited.push_back(player.party); });
-        each_in_game([&](Player& player, int their_act) {
-            auto& theirs = quests();
-            if (!std::ranges::contains(credited, player.party) || their_act != in_act || d2d::rules::quest::bit(theirs, quest, 0) || d2d::rules::quest::bit(theirs, quest, 1)) return;
-            for (const int bit : bits) d2d::rules::quest::set(theirs, quest, bit);
-        });
-    }
+    void party_bits_all(int quest, std::initializer_list<int> bits);
     // The party's share of a step (FUN_00540510; local co-op is one party):
     // each other member in the act (the quest's own act; Act 1's here),
     // neither done nor due, gets `bits`. No party: no one.
-    void party_bits(int quest, std::initializer_list<int> bits) {
-        const int in_act = act();
-        const Player& mover = *actor;
-        each_in_game([&](Player& player, int their_act) {
-            auto& theirs = quests();
-            if (&player == &mover || !same_party(player, mover) || their_act != in_act || d2d::rules::quest::bit(theirs, quest, 0) || d2d::rules::quest::bit(theirs, quest, 1)) return;
-            for (const int bit : bits) d2d::rules::quest::set(theirs, quest, bit);
-        });
-    }
+    void party_bits(int quest, std::initializer_list<int> bits);
     // A quest kill's credit as game.exe passes it over the players
     // (FUN_005537d0): `took_part` for each player `is_near` (who isn't done
     // or due: bits 13, 1, ...); then the party of any who now has bit 13
@@ -928,26 +911,13 @@ struct World {
     int shrine_code(int row) const { return row > 0 && std::size_t(row) < game_data->shrines.size() ? game_data->shrines[std::size_t(row)].code : 0; }
     // The OperateFns `operate` handles; one-shot ones stay used (operated):
     // containers, stands, wells, bookshelves, shrines, traps and doors.
-    static bool operable(int operate_fn) {
-        using namespace d2d::rules::operate_fn;
-        return std::ranges::contains(std::array{ kCasket, kShrine, kUrn, kChest, kBarrel, kExplodingBarrel, kCorpse, kArmorStand, kWeaponRack, kWell, kBookshelf, kTrapObject, kWirtBody,
-                                                 kCubeChest, kScrollChest, kShaftChest, kTeleportPad, kLamTome, kHellgate, kGidbinnAltar, kKhalimHeart, kKhalimEye, kKhalimBrain,
-                                                 kSewerLever, kSewerStairs, kStairs, kDuranceStairs, kCompellingOrb, kHellforge, kSeal, kSealInfector, kSealDeSeis, kSealVizier, kLastPortal, kBurningSoul, kJungleStash, kEvilUrn }, operate_fn)
-            || is_door(operate_fn);
-    }
+    static bool operable(int operate_fn);
     // The quests' objects a click walks up to and operates (the quest says
     // what they do): the Cairn Stones, the Gibbet, the Inifuss Tree, the Sun
     // Altar, the Orifice, Horazon's Journal, the Sanctuary's portal; Act 5's
     // altar, its stairs, frozen Anya, Baal's portals and the last portal.
-    static bool quest_object(int operate_fn) {
-        using namespace d2d::rules::operate_fn;
-        return std::ranges::contains(std::array{ kCairnStone, kGibbet, kInifussTree, kSunAltar, kOrifice, kJournal, kSanctuaryPortal,
-                                                 kAncientsAltar, kAncientsDoor, kFrozenAnya, kBaalsPortal, kHomePortal }, operate_fn);
-    }
-    static bool is_door(int operate_fn) {
-        using namespace d2d::rules::operate_fn;
-        return operate_fn == kDoor || operate_fn == kTrapDoor || operate_fn == kSecretDoor || operate_fn == kSlimeDoor || operate_fn == kGate;
-    }
+    static bool quest_object(int operate_fn);
+    static bool is_door(int operate_fn);
     // A door, trap door, secret door, slime door or gate (rules::door_mode): its new mode,
     // footprint and sound.
     void operate_door(int npc_index, std::uint32_t now_ms);
@@ -1265,7 +1235,7 @@ struct World {
     // Lines for everyone in the game (ev::Message), whatever level they're
     // on: handed to every player as the tick ends.
     std::vector<ev::Message> announced;
-    void announce(ev::Message message) { announced.push_back(std::move(message)); }
+    void announce(ev::Message message);
     void hand_out_announced();
     void swap_to(const Level* destination);
     void go_alone(const Level* destination, float arrive_x, float arrive_y, const char* how);

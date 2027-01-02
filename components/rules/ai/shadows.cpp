@@ -55,3 +55,9 @@ ShadowScan shadow_scan(std::span<const ShadowUnit> units, int pet, int owner) {
 }
 
 }
+
+namespace d2d::rules {
+
+bool ShadowUnit::in(int state) const { return std::ranges::find(states, state) != states.end(); }
+
+}  // namespace d2d::rules

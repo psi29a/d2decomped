@@ -3,10 +3,7 @@
 // read them (split from monsters.hpp so uniques.hpp can use them too).
 #pragma once
 
-
-#include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -129,13 +126,7 @@ struct Monsters {
     std::unordered_map<std::string, int> by_id;
     std::vector<MonLvl> lvl;                    // by level
     // By Id, any case (Skills.txt's summon says ClayGolem for claygolem).
-    [[nodiscard]] int row(std::string id) const {
-        if (const auto found = by_id.find(id); found != by_id.end()) return found->second;
-        for (auto& letter : id) letter = char(std::tolower(static_cast<unsigned char>(letter)));
-        for (const auto& [key, row_index] : by_id)
-            if (key.size() == id.size() && std::ranges::equal(key, id, [](char left, char right) { return std::tolower(static_cast<unsigned char>(left)) == right; })) return row_index;
-        return -1;
-    }
+    [[nodiscard]] int row(std::string id) const;
 };
 
 // Levels.txt monster columns for one level.

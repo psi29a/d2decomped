@@ -212,15 +212,7 @@ struct Level {
     }
     // The nearest spot a unit can stand, searching outward a subtile per
     // ring (FUN_0064dea0 does it per room for spawns).
-    [[nodiscard]] std::pair<float, float> nearest_free(float x, float y) const {
-        if (!unit_blocked(x, y)) return { x, y };
-        for (int ring = 1; ring < 200; ++ring)
-            for (int i = -ring; i <= ring; ++i)
-                for (auto [offset_x, offset_y] : { std::pair{ i, -ring }, std::pair{ i, ring }, std::pair{ -ring, i }, std::pair{ ring, i } })
-                    if (!unit_blocked(x + float(offset_x) * 0.2f, y + float(offset_y) * 0.2f))
-                        return { x + float(offset_x) * 0.2f, y + float(offset_y) * 0.2f };
-        return { x, y };
-    }
+    [[nodiscard]] std::pair<float, float> nearest_free(float x, float y) const;
     // Where a warp puts a player on subtile (x, y) (FUN_00554ea0 -> FUN_0064e7b0
     // -> FUN_0064dea0, the plus footprint, mask 0x1c09 less the units' bit): the
     // subtile itself when it is free, else the first square ring of subtiles
@@ -231,9 +223,7 @@ struct Level {
     // bottom). None: nullopt.
     // VERIFIED: ring limit and scan order read in FUN_0064dea0; the ring and the
     // distance also against game.exe's own run (sk_tele_spot.py, dense obstacles).
-    [[nodiscard]] std::optional<std::pair<int, int>> warp_spot(int x, int y) const {
-        return warp_spot(x, y, [](int, int) { return true; });
-    }
+    [[nodiscard]] std::optional<std::pair<int, int>> warp_spot(int x, int y) const;
     // The same with FUN_0064dea0's room test before each subtile's collision
     // (FUN_00463740): `in_room(x, y)` false skips it. It is asked in the scan's
     // order, so it can follow the room the last one was in (room_warp_spot).
@@ -267,23 +257,7 @@ struct Level {
     // 0x2000, stamped by FUN_0064ea90) are the Crowd's here, so `crowd`
     // gives them on a subtile; none given: no unit stands in the way.
     [[nodiscard]] std::optional<std::pair<int, int>> free_area(int x, int y, int size, std::uint16_t mask, int rings,
-                                                                const std::function<int(int, int)>& crowd = {}) const {
-        const int half = size >> 1, side = size * 2 + 1;
-        const auto clear = [&](int centre_x, int centre_y) {
-            for (int row = 0; row < side; ++row)
-                for (int column = 0; column < side; ++column) {
-                    const int sub_x = centre_x - side / 2 + column, sub_y = centre_y - side / 2 + row;
-                    if (blocked((float(sub_x) + 0.5f) / 5, (float(sub_y) + 0.5f) / 5, mask & 0x0fff)) return false;
-                    if (crowd && (crowd(sub_x, sub_y) & mask & 0xf000)) return false;
-                }
-            return true;
-        };
-        for (int ring = 1; ring < rings; ++ring)
-            for (int row = ring; row > -ring; row -= 2)
-                for (int column = -ring; column < ring; column += 2)
-                    if (clear(x - half + column, y - half + row)) return std::pair{ x + column, y + row };
-        return std::nullopt;
-    }
+                                                                const std::function<int(int, int)>& crowd = {}) const;
     std::pair<float, float> start{ -1.f, -1.f };            // cells: where a player joining arrives; see load_world
     std::pair<float, float> portal_spot{ -1.f, -1.f };      // cells: a town's portal arrival (DS1 special 33, spawn index 11)
     // Every spawn index's spot (the first tile of each; -1 none): 5 is where

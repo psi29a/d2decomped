@@ -5,7 +5,6 @@
 
 #include "rules.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -121,33 +120,12 @@ struct NpcReturns {
         { 176, 8 }, { 177, 9 }, { 178, 10 }, { 202, 11 }, { 200, 12 }, { 210, 13 }, { 201, 14 }, { 198, 15 }, { 199, 16 }, { 244, 17 }, { 245, 18 },
         { 246, 19 }, { 251, 20 }, { 252, 21 }, { 253, 22 }, { 254, 23 }, { 255, 24 }, { 256, 25 }, { 257, 26 }, { 264, 27 }, { 297, 28 }, { 511, 29 },
         { 512, 30 }, { 513, 31 }, { 514, 32 }, { 515, 33 }, { 520, 34 } } };
-    [[nodiscard]] static int bit_of(int npc) {
-        const auto found = std::ranges::find(kBits, npc, &std::pair<int, int>::first);
-        return found == kBits.end() ? 0 : found->second;
-    }
+    [[nodiscard]] static int bit_of(int npc);
     // The towns' lists by act (0x7318b0, 0x7318c8, 0x7318f4, 0x731910); Act 4 has none.
-    [[nodiscard]] static std::span<const int> town(int act) {
-        static constexpr std::array<int, 6> kAct1{ 148, 154, 150, 147, 155, 265 };
-        static constexpr std::array<int, 11> kAct2{ 175, 176, 177, 178, 202, 200, 210, 201, 198, 199, 244 };
-        static constexpr std::array<int, 7> kAct3{ 245, 252, 253, 254, 255, 264, 297 };
-        static constexpr std::array<int, 7> kAct5{ 520, 521, 511, 512, 513, 514, 515 };
-        switch (act) {
-        case 0: return kAct1;
-        case 1: return kAct2;
-        case 2: return kAct3;
-        case 4: return kAct5;
-        default: return {};
-        }
-    }
-    static void mark(std::uint64_t& bits, int act) {
-        for (const int npc : town(act)) bits |= std::uint64_t{ 1 } << bit_of(npc);
-    }
+    [[nodiscard]] static std::span<const int> town(int act);
+    static void mark(std::uint64_t& bits, int act);
     // FUN_00545090: those of the town with their bit set, in the list's order.
-    [[nodiscard]] static std::vector<int> due(std::uint64_t bits, int act) {
-        std::vector<int> owed;
-        for (const int npc : town(act)) if (bits >> bit_of(npc) & 1) owed.push_back(npc);
-        return owed;
-    }
+    [[nodiscard]] static std::vector<int> due(std::uint64_t bits, int act);
     static void heard(std::uint64_t& bits, int npc) { bits &= ~(std::uint64_t{ 1 } << bit_of(npc)); }
 };
 

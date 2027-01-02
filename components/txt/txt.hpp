@@ -10,8 +10,6 @@
 // included — pass keep_all.
 #pragma once
 
-#include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -39,18 +37,10 @@ public:
     ~ColumnAudit() { current() = outer_; }
 
     [[nodiscard]] const std::vector<MissedColumn>& missed() const noexcept { return missed_; }
-    static void note(std::string_view file, std::string_view column) {
-        auto* audit = current();
-        if (!audit) return;
-        MissedColumn miss{ std::string(file), std::string(column) };
-        if (std::ranges::find(audit->missed_, miss) == audit->missed_.end()) audit->missed_.push_back(std::move(miss));
-    }
+    static void note(std::string_view file, std::string_view column);
 
 private:
-    static ColumnAudit*& current() {
-        thread_local ColumnAudit* audit = nullptr;
-        return audit;
-    }
+    static ColumnAudit*& current();
     ColumnAudit* outer_;
     mutable std::vector<MissedColumn> missed_;   // a const audit still takes notes
 };
@@ -59,27 +49,7 @@ class Table {
 public:
     Table() = default;
     // file: the table's name, for a ColumnAudit's report.
-    explicit Table(std::span<const std::byte> bytes, bool keep_all = false, std::string file = {}) : file_(std::move(file)) {
-        std::string_view all(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-        bool header = true;
-        while (!all.empty()) {
-            const auto newline = all.find('\n');
-            auto line = all.substr(0, newline);
-            all = newline == all.npos ? std::string_view{} : all.substr(newline + 1);
-            if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
-            if (line.empty()) continue;
-            std::vector<std::string> cells;
-            for (std::size_t at = 0;;) {
-                const auto tab = line.find('\t', at);
-                cells.emplace_back(line.substr(at, tab == line.npos ? line.npos : tab - at));
-                if (tab == line.npos) break;
-                at = tab + 1;
-            }
-            if (header) { cols_ = std::move(cells); header = false; continue; }
-            if (!keep_all && (cells[0] == "Expansion" || cells[0].empty())) continue;
-            rows_.push_back(std::move(cells));
-        }
-    }
+    explicit Table(std::span<const std::byte> bytes, bool keep_all = false, std::string file = {});
 
     // A table built from its parts (a .bin read back, txtbin::read).
     Table(std::vector<std::string> columns, std::vector<std::vector<std::string>> rows, std::string file)
@@ -90,28 +60,12 @@ public:
 
     // Column index by name, case-insensitive (weapons.txt says
     // "alternateGfx", armor.txt "alternategfx").
-    [[nodiscard]] std::optional<std::size_t> col(std::string_view name) const {
-        for (std::size_t i = 0; i < cols_.size(); ++i) {
-            if (cols_[i].size() != name.size()) continue;
-            bool equal = true;
-            for (std::size_t k = 0; k < name.size() && equal; ++k)
-                equal = std::tolower((unsigned char)cols_[i][k]) == std::tolower((unsigned char)name[k]);
-            if (equal) return i;
-        }
-        return std::nullopt;
-    }
+    [[nodiscard]] std::optional<std::size_t> col(std::string_view name) const;
 
     // Cell text, "" for a missing column or short row.
-    [[nodiscard]] std::string_view get(std::size_t row, std::optional<std::size_t> column) const {
-        if (!column || row >= rows_.size() || *column >= rows_[row].size()) return {};
-        return rows_[row][*column];
-    }
+    [[nodiscard]] std::string_view get(std::size_t row, std::optional<std::size_t> column) const;
     // A name the table lacks reads "" and is noted in this thread's ColumnAudit; col() probes without noting.
-    [[nodiscard]] std::string_view get(std::size_t row, std::string_view name) const {
-        const auto column = col(name);
-        if (!column && !cols_.empty()) ColumnAudit::note(file_.empty() ? std::string_view(cols_[0]) : std::string_view(file_), name);
-        return get(row, column);
-    }
+    [[nodiscard]] std::string_view get(std::size_t row, std::string_view name) const;
 
 private:
     std::string                           file_;

@@ -6,12 +6,8 @@
 
 #include "gamedata.hpp"
 
-#include <algorithm>
-#include <cstddef>
 #include <cstdint>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace d2d::game {
@@ -37,43 +33,20 @@ struct Cues {
     // play_cues releases the playing ones (rules::release_unit), stopping each no other unit holds.
     struct Release { std::uint64_t unit = 0; std::vector<int> groups; };
     std::vector<Release> releases;
-    void release_on(std::uint64_t unit, std::vector<int> groups) {
-        if (unit == 0 || groups.empty()) return;
-        for (auto& cue : due)
-            if (cue.unit == unit && cue.sound > 0 && std::size_t(cue.sound) < game_data->sounds.size()
-                && std::ranges::contains(groups, game_data->sounds[std::size_t(cue.sound)].group_base))
-                cue.sound = 0;
-        releases.push_back({ unit, std::move(groups) });
-    }
+    void release_on(std::uint64_t unit, std::vector<int> groups);
     // The World's releases on the client's cues: what is still due here drops too. Called as the
     // frame's ticks are done, so the World's blanked cues go now.
-    void take_releases(Cues& from) {
-        for (auto& release : from.releases) release_on(release.unit, std::move(release.groups));
-        from.releases.clear();
-        const auto blank = [](const Cue& cue) { return cue.sound <= 0; };
-        std::erase_if(from.due, blank);
-        std::erase_if(due, blank);
-    }
+    void take_releases(Cues& from);
     // The last class line played and when (FUN_004cb9c0: DAT_007c88c8, DAT_007c88c4 in client
     // frames, FUN_0044db00). A line the hush drops returns before it's kept (0x4cbc6d), so only
     // one that plays counts: true for kClassLine's same line under 75 frames on, else kept.
     int last_line = 0;
     std::uint32_t last_line_ms = 0;
-    bool repeat_line(const Cue& cue, std::uint32_t now_ms) {
-        if (cue.hush != kClassLine) return false;
-        if (cue.sound == last_line && now_ms - last_line_ms < 75 * 40) return true;
-        last_line = cue.sound;
-        last_line_ms = now_ms;
-        return false;
-    }
-    void cue(int sound, std::uint32_t when_ms, float x, float y, int owner = 0) { if (sound > 0) due.push_back({ when_ms, sound, x, y, owner, 0 }); }
+    bool repeat_line(const Cue& cue, std::uint32_t now_ms);
+    void cue(int sound, std::uint32_t when_ms, float x, float y, int owner = 0);
     void cue(std::string_view name, std::uint32_t when_ms, float x, float y) { cue_on(0, name, when_ms, x, y); }
-    void cue_on(std::uint64_t unit, int sound, std::uint32_t when_ms, float x, float y, int owner = 0, std::uint8_t hush = 0) {
-        if (sound > 0) due.push_back({ when_ms, sound, x, y, owner, unit, hush });
-    }
-    void cue_on(std::uint64_t unit, std::string_view name, std::uint32_t when_ms, float x, float y, std::uint8_t hush = 0) {
-        if (const auto found = game_data->sound_index.find(std::string(name)); found != game_data->sound_index.end()) cue_on(unit, found->second, when_ms, x, y, 0, hush);
-    }
+    void cue_on(std::uint64_t unit, int sound, std::uint32_t when_ms, float x, float y, int owner = 0, std::uint8_t hush = 0);
+    void cue_on(std::uint64_t unit, std::string_view name, std::uint32_t when_ms, float x, float y, std::uint8_t hush = 0);
 };
 
 }  // namespace d2d::game

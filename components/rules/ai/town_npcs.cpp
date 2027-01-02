@@ -227,3 +227,36 @@ NpcAct jarjar_think(NpcBrain& brain, int x, int y, int frame, bool aside, bool s
 }
 
 }
+
+namespace d2d::rules {
+
+int NpcReturns::bit_of(int npc) {
+    const auto found = std::ranges::find(kBits, npc, &std::pair<int, int>::first);
+    return found == kBits.end() ? 0 : found->second;
+}
+
+std::span<const int> NpcReturns::town(int act) {
+    static constexpr std::array<int, 6> kAct1{ 148, 154, 150, 147, 155, 265 };
+    static constexpr std::array<int, 11> kAct2{ 175, 176, 177, 178, 202, 200, 210, 201, 198, 199, 244 };
+    static constexpr std::array<int, 7> kAct3{ 245, 252, 253, 254, 255, 264, 297 };
+    static constexpr std::array<int, 7> kAct5{ 520, 521, 511, 512, 513, 514, 515 };
+    switch (act) {
+    case 0: return kAct1;
+    case 1: return kAct2;
+    case 2: return kAct3;
+    case 4: return kAct5;
+    default: return {};
+    }
+}
+
+void NpcReturns::mark(std::uint64_t& bits, int act) {
+    for (const int npc : town(act)) bits |= std::uint64_t{ 1 } << bit_of(npc);
+}
+
+std::vector<int> NpcReturns::due(std::uint64_t bits, int act) {
+    std::vector<int> owed;
+    for (const int npc : town(act)) if (bits >> bit_of(npc) & 1) owed.push_back(npc);
+    return owed;
+}
+
+}  // namespace d2d::rules

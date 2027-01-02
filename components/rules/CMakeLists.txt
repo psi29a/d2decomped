@@ -43,9 +43,11 @@ add_library(rules STATIC
     items/stack_qol.cpp
     items/tome_count.cpp
     items/vendor.cpp
+    items/wear.cpp
     monsters/disguise.cpp
     monsters/mon_equip.cpp
     monsters/monsters.cpp
+    monsters/montypes.cpp
     monsters/uniques.cpp
     quests/act1/andariel.cpp
     quests/act1/burial_grounds.cpp

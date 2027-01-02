@@ -4,7 +4,6 @@
 // ai.hpp: a header that only holds these needn't rebuild when one is added.
 #pragma once
 
-#include "game.hpp"
 #include "gamedata.hpp"
 
 #include <combat.hpp>
@@ -12,19 +11,18 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <motion.hpp>
+#include <npc.hpp>
 #include <overlays.hpp>
 #include <rules.hpp>
 #include <town_npcs.hpp>
 #include <uniques.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -52,12 +50,7 @@ struct Fine {
         return fine;
     }
     [[nodiscard]] int subtile() const { return std::int32_t(raw) >> 16; }
-    operator float() const {
-        float cells = float(std::int32_t(raw)) / (65536.f * 5);
-        while (int(std::floor(cells * 5)) > subtile()) cells = std::nextafter(cells, cells - 1);
-        while (int(std::floor(cells * 5)) < subtile()) cells = std::nextafter(cells, cells + 1);
-        return cells;
-    }
+    operator float() const;
     // Moved by cells in 16.16, so the place keeps the bits a float can't hold.
     Fine& operator+=(float cells) { raw += Fine(cells).raw; return *this; }
     Fine& operator-=(float cells) { raw -= Fine(cells).raw; return *this; }
@@ -174,35 +167,10 @@ struct Monster {
     // expansion game, game +0x70: stat 0x64 through FUN_005a4f20, table 0x6e21f4):
     // damage, to-hit and each element's min / max / length + n / 128 of it.
     // In a classic game it's classic_stats' cut instead.
-    [[nodiscard]] d2d::rules::MonStats swing_stats() const {
-        static constexpr std::array<int, 6> kRandType{ -2, 0, 1, 4, 2, 3 };   // kind -> d2d's El type (fire, ltng, cold, pois, mag)
-        auto swung = classic_stats();
-        if (const int more = !classic && align == 0 && difficulty > 0 ? d2d::rules::player_swing_128ths(players) : 0; more > 0) {
-            for (int* value : { &swung.a1_min, &swung.a1_max, &swung.a2_min, &swung.a2_max, &swung.s1_min, &swung.s1_max, &swung.to_hit, &swung.to_hit2, &swung.to_hit_s1 })
-                *value += *value * more / 128;
-            for (auto& element : swung.elements)
-                for (int* value : { &element.min, &element.max, &element.dur }) *value += *value * more / 128;
-        }
-        for (std::size_t element = 0; element < swung.elements.size(); ++element)
-            if (auto& swung_element = swung.elements[element]; swung_element.mode == swing_mode) {
-                if (!element_on[element]) { swung_element = {}; continue; }
-                swung_element.pct = 100;
-                if (swung_element.type == -3) {
-                    swung_element.type = kRandType[std::size_t(std::clamp(rand_kind[element], 0, 5))];
-                    if (swung_element.type == 2 && swung_element.dur == 0) swung_element.dur = 25;
-                }
-            }
-        // MonUMod 14's hook 0 (FUN_005a3b50) runs after the swing's stats and puts stat 0x13 at level + 50 (at most 90).
-        if (spc_to_hit > 0) swung.to_hit = swung.to_hit2 = swung.to_hit_s1 = spc_to_hit;
-        return swung;
-    }
+    [[nodiscard]] d2d::rules::MonStats swing_stats() const;
     // Its stats as a swing sets them in a classic game (FUN_005a4f50, game
     // +0x70 0: rules::classic_swing); its own stats in an expansion game.
-    [[nodiscard]] d2d::rules::MonStats classic_stats() const {
-        auto cut = stats;
-        if (classic) d2d::rules::classic_swing(cut, difficulty, row_align);
-        return cut;
-    }
+    [[nodiscard]] d2d::rules::MonStats classic_stats() const;
     std::string_view fx_mode = "NU";         // its mode as of the last boss_events (a scarab's GH / DT comes once)
     int mode_starts = 0, clouds_made = 0;    // modes asked for but GH and DD (hook 0 runs at each), and those poisonhit has answered
     std::vector<std::uint32_t> scarab_due;    // when a scarab's bolts are due, one a GH / DT (game.exe queues each event 7)
@@ -339,11 +307,7 @@ struct Monster {
     struct SkillState { int skill = -1, level = 0; std::uint32_t until = 0; bool swaps = false; };
     SkillState curse;
     std::vector<SkillState> states;
-    [[nodiscard]] std::vector<SkillState> curse_and_states() const {   // its curse, then its other states
-        std::vector<SkillState> all{ curse };
-        all.insert(all.end(), states.begin(), states.end());
-        return all;
-    }
+    [[nodiscard]] std::vector<SkillState> curse_and_states() const;
     // MonFrenzy's state (FUN_005d8c70: "monfrenzy", its charges stat 0xa9
     // as the level, up to the skill's own): its aurastats as curse's.
     SkillState frenzy;
@@ -540,70 +504,21 @@ struct Monster {
     // The cursor drops it (FUN_00466870 -> FUN_00465c60, cursor-units.md): in town
     // nothing for alignment; elsewhere MonStats2 alSel passes, noSel refuses, else
     // the player's alignment (2: a converted monster, FUN_00650d70) refuses.
-    [[nodiscard]] bool ally_not_interact(const GameData& game_data, int in_level) const {
-        if (d2d::rules::level_ids::is_town(in_level) || type < 0 || std::size_t(type) >= game_data.monsters.types.size()) return false;
-        const auto& type_info = game_data.monsters.types[std::size_t(type)];
-        return !type_info.al_sel && (type_info.no_sel || align == 2);
-    }
+    [[nodiscard]] bool ally_not_interact(const GameData& game_data, int in_level) const;
     // Its chance to block a blow (FUN_00622720, a monster defender): stat 20 (MonStats ToBlock of the difficulty), at most 75, when
     // the row blocks without a shield (MonStats NoShldBlock) or its look holds a shield on layer 7 (FUN_006225f0: the code of its
     // MonStats2 SHv entry, monster data +0xb, is a shield item); else 0. MonStats2 mBL, the block animation, does not enter.
-    [[nodiscard]] int block_chance(const GameData& game_data) const {
-        if (type < 0 || std::size_t(type) >= game_data.monsters.types.size()) return 0;
-        const auto& type_info = game_data.monsters.types[std::size_t(type)];
-        if (!type_info.no_shield_block && !game_data.shield_code(npc.comp[7])) return 0;
-        return std::min(type_info.diff[std::size_t(std::clamp(difficulty, 0, 2))].to_block, 75);
-    }
+    [[nodiscard]] int block_chance(const GameData& game_data) const;
     // As a target for the player's (or the merc's) hits.
-    [[nodiscard]] d2d::rules::Target target(const GameData& game_data) const {
-        const auto diff_idx = std::size_t(std::clamp(difficulty, 0, 2));
-        if (type < 0 || std::size_t(type) >= game_data.monsters.types.size()) {
-            std::array<int, 6> res{};
-            for (std::size_t i = 0; i < 6; ++i) res[i] = boss_res[i] + gear_res[i];
-            d2d::rules::Target built{ hit_points, stats.hit_points, stats.armor_class, stats.level, 0, res, 100,
-                                      crush_divisor(game_data), false, false, life_fine(),
-                                      game_data.life_steal_divisor[diff_idx], game_data.mana_steal_divisor[diff_idx] };
-            built.special = boss != d2d::rules::Boss::none && boss != d2d::rules::Boss::minion;
-            built.boss = false;
-            built.superunique = boss == d2d::rules::Boss::superunique;
-            built.hireling = is_hireling(game_data);
-            return built;
-        }
-        const auto& type_info = game_data.monsters.types[std::size_t(type)];
-        const auto& per_difficulty = type_info.diff[diff_idx];
-        auto res = per_difficulty.res;
-        for (std::size_t i = 0; i < 6; ++i) res[i] += boss_res[i] + gear_res[i];
-        d2d::rules::Target built{ hit_points, stats.hit_points, stats.armor_class, stats.level, block_chance(game_data), res, per_difficulty.drain,
-                                  crush_divisor(game_data), type_info.undead, type_info.demon, life_fine(),
-                                  game_data.life_steal_divisor[diff_idx], game_data.mana_steal_divisor[diff_idx] };
-        built.special = boss != d2d::rules::Boss::none && boss != d2d::rules::Boss::minion;
-        built.boss = type_info.boss_column;
-        built.superunique = boss == d2d::rules::Boss::superunique;
-        built.hireling = is_hireling(game_data);
-        return built;
-    }
-    [[nodiscard]] bool is_hireling(const GameData& game_data) const {
-        static constexpr std::array<std::size_t, 5> kHirelingBins{ 0x10f, 0x152, 0x167, 0x230, 0x231 };
-        if (type < 0) return false;
-        if (game_data.mon_bin.empty()) return std::ranges::any_of(kHirelingBins, [&](std::size_t bin_id) { return type == int(bin_id); });
-        return std::ranges::any_of(kHirelingBins, [&](std::size_t bin_id) {
-            return bin_id < game_data.mon_bin.size() && type == int(game_data.mon_bin[bin_id]);
-        });
-    }
+    [[nodiscard]] d2d::rules::Target target(const GameData& game_data) const;
+    [[nodiscard]] bool is_hireling(const GameData& game_data) const;
     // Crushing Blow's life divisor on it (FUN_005bffc0): 10 for a hireling
     // (FUN_0063ee90's classes 0x10f, 0x152, 0x167, 0x230, 0x231); else 4, 8
     // for a MonStats boss (+0xc & 0x40, FUN_0063e9f0) or a superunique (data
     // +0x16 & 2, FUN_005a0180: only the superunique branches of the creators
     // set the bit; a unique has 1 | 8, a champion 1 | 4 | 8), raised by its
     // monster_playercount share (FUN_005738f0: 0 for one player, +50 % each after).
-    [[nodiscard]] int crush_divisor(const GameData& game_data) const {
-        if (is_hireling(game_data)) return 10;
-        const bool boss_row = type >= 0 && std::size_t(type) < game_data.monsters.types.size()
-                           && game_data.monsters.types[std::size_t(type)].boss_column;
-        const bool superunique = boss == d2d::rules::Boss::superunique;
-        const int divisor = boss_row || superunique ? 8 : 4;
-        return divisor + divisor * d2d::rules::player_life_pct(std::max(players, 1)) / 100;
-    }
+    [[nodiscard]] int crush_divisor(const GameData& game_data) const;
 };
 
 // Whoever the monsters are after (the player, the merc), and what they
@@ -642,10 +557,7 @@ struct Foe {
     // hit: 0x56ba73, 0x5ad8c6).
     using Blow = d2d::rules::StruckBlow;
     std::vector<Blow> blows;
-    void struck_by(int blow_class, bool monster_crit = false) {
-        if (monster_crit && !d2d::rules::crit_mark(blow_class)) flashed = d2d::rules::kDoubleDamage;
-        hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class;
-    }
+    void struck_by(int blow_class, bool monster_crit = false);
     bool running = false;                     // the player in RN: always hit by a swing, block a third
     bool neutral = true;                      // in mode 1 (NU): not walking, swinging, casting or struck (BaalTaunt's still)
     [[nodiscard]] d2d::rules::Motion motion() const { return running ? d2d::rules::Motion::running : moving ? d2d::rules::Motion::walking : d2d::rules::Motion::standing; }
@@ -682,30 +594,7 @@ struct Foe {
     int id = -1;                              // a pet's or monster's Monster::id; a player's -2 - 2 x Hero::id, their merc's one below
     int striker_id = -1;                      // the Monster::id of the last blow that landed this frame, -1 none (the killer, FUN_0057cee0)
     // `striker`: the Monster::id it came from (FUN_0057cee0's attacker), -1 none.
-    void take(const d2d::rules::Taken& taken, int striker = -1) {
-        blocked = blocked || taken.blocked;
-        hits += taken.hit ? 1 : 0;
-        if (taken.hit && striker >= 0) striker_id = striker;
-        if (taken.hit) {
-            Blow blow{ taken.damage, 0, taken.elemental > 0 || taken.poison > 0, taken.physical, taken.elemental, taken.poison > 0, taken.frac, taken.raw, fighter.dr_pct, fighter.dr_flat };
-            for (std::size_t type = 0; type < blow.parts.size(); ++type)
-                if (type != 3) blow.parts[type] = { taken.element_raw[type], taken.element_dealt[type], type < fighter.res.size() ? fighter.res[type] : fighter.res_magic, taken.element_raw[type] > 0 || taken.element_moved[type] > 0 ? taken.element_fine[type] : d2d::rules::StruckBlow::kNoFine,
-                                       fighter.absorb_pct[type], fighter.absorb_flat[type], taken.element_took[type], taken.element_moved[type] };
-            blow.mdr = fighter.mdr;
-            blow.sum = taken.sum;
-            blow.striker = striker;
-            blow.struck_event = taken.struck_event;
-            blow.life_drain_fine = taken.life_drain_fine; blow.mana_drain_fine = taken.mana_drain_fine; blow.stamina_drain_fine = taken.stamina_drain_fine;
-            blows.push_back(blow);
-            mana_burn += taken.mana_drain_fine;
-            stamina_drain += taken.stamina_drain_fine;
-            if (taken.stun_ticks > 0) stun_ticks = taken.stun_ticks;   // FUN_0057aae0 sets a new length each record: the last one stands
-        }
-        damage += taken.damage; frac += taken.frac; physical += taken.physical; elemental += taken.elemental;
-        crush_fine += taken.crush_fine;
-        if (taken.poison > 0 && taken.poison >= poison) { poison = taken.poison; poison_ticks = taken.poison_ticks; }   // the stronger (FUN_0057ac50)
-        chill_ticks = std::max(chill_ticks, taken.chill_ticks);
-    }
+    void take(const d2d::rules::Taken& taken, int striker = -1);
     // Another list's blows on the same unit this frame (a pet's swings at a hostile player), as if taken here.
     void take_from(const Foe& other);
     d2d::rules::Rng* seed = nullptr;          // its unit seed (+0x20): a blow's block, dodge, avoid and evade roll on it

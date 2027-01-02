@@ -10,7 +10,6 @@
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdlib>
@@ -391,7 +390,7 @@ Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2
 // Cain's "Identify Items".
 bool cain_identifies(const d2d::d2s::Item& item);
 
-inline int unidentified(const std::vector<d2d::d2s::Item>& items) { return int(std::ranges::count_if(items, cain_identifies)); }
+int unidentified(const std::vector<d2d::d2s::Item>& items);
 
 int identify_all(std::vector<d2d::d2s::Item>& items);
 

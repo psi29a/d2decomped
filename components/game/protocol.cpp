@@ -170,3 +170,27 @@ std::vector<Command> LocalTransport::receive() {
 }
 
 }  // namespace d2d::game
+
+namespace d2d::game::wire {
+
+Out& Out::str(std::string_view text) {
+    u16(int(text.size()));
+    bytes.insert(bytes.end(), text.begin(), text.end());
+    return *this;
+}
+
+std::string In::str() {
+    const std::size_t length = get<std::uint16_t>();
+    if (!ok || offset + length > bytes.size()) { ok = false; return {}; }
+    std::string text(reinterpret_cast<const char*>(bytes.data() + offset), length);
+    offset += length;
+    return text;
+}
+
+}  // namespace d2d::game::wire
+
+namespace d2d::game {
+
+void LocalTransport::send(const Command& command) { to_server.push_back(encode(command)); }
+
+}  // namespace d2d::game

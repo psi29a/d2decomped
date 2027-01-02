@@ -15,13 +15,16 @@ add_library(game STATIC
     ai/act4.cpp
     ai/act5.cpp
     ai/search.cpp
+    ai/units.cpp
     character/character.cpp
     character/character_store.cpp
     client/ask.cpp
     client/casts.cpp
     client/missiles.cpp
     client/shows.cpp
+    cues.cpp
     effect_policy.cpp
+    fight.cpp
     fight/deaths.cpp
     fight/direct.cpp
     fight/gear_auras.cpp
@@ -42,6 +45,7 @@ add_library(game STATIC
     gamedata/gamedata.cpp
     gamedata/gamedata_load.cpp
     gamedata/gamedata_look.cpp
+    gamedata/level.cpp
     gamedata/tile_files.cpp
     items/inventory.cpp
     items/item_text.cpp
@@ -54,6 +58,7 @@ add_library(game STATIC
     roof_pops.cpp
     skill_text.cpp
     state_hash.cpp
+    world.cpp
     world/busy.cpp
     world/clickables.cpp
     world/commands.cpp
