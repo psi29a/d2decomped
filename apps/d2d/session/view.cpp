@@ -542,7 +542,7 @@ static int gear_light(const Scene& scene, const Npc& npc) {
 // The frame's light (FUN_00475800, session.hpp), with the environment's
 // intensity the raised roofs take.
 Lighting frame_light(const Scene& scene, const View& view, float cam_x, float cam_y, std::span<const View::Shot> effects , int ambient ,
-                     std::span<const Unit> units , const Unit* player_look , std::uint32_t now, const std::pair<float, float>* player_at, int quality) {
+                     std::span<const Unit> units , const Unit* player_look , std::uint32_t now, const std::pair<float, float>* player_at, int quality, std::span<const UnitState> npcs) {
     Lighting lighting;
     if (!view.level || scene.act_lit[31].entries().empty()) return lighting;
     lighting.pal = &scene.act_lit;
@@ -643,9 +643,10 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         const auto found = std::ranges::find(kModes, mode.empty() ? std::string_view(npc.mode) : mode);
         return npc.root == "objects" && found != kModes.end() ? int(npc.lit[std::size_t(found - kModes.begin())]) >> 1 : 0;   // an object's light is half its Lit (FUN_004bc580)
     };
+    const std::span<const UnitState> states = npcs.empty() ? std::span<const UnitState>(view.npc_states) : npcs;
     for (std::size_t i = 0; i < view.level->npcs.size(); ++i) {
         const auto& npc = view.level->npcs[i];
-        const auto* state = i < view.npc_states.size() ? &view.npc_states[i] : nullptr;
+        const auto* state = i < states.size() ? &states[i] : nullptr;
         if (state && state->hidden) continue;
         const std::uint64_t key = 2ull << 32 | i;
         const int lit_now = lit(npc, state ? state->mode : std::string_view{});
@@ -971,6 +972,15 @@ auto ClientSession::swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_
         drawn_npcs[index].mode = shown.mode == 1 ? "OP" : "S1";
         drawn_npcs[index].mode_ms = frame_ms - std::uint32_t(shown.frame) * 40;
     }
+}
+
+// deviations.md #40, by the screen's player: in local co-op the one whose panels are up.
+auto ClientSession::drawn_waypoints() -> std::vector<UnitState> {
+    std::vector<UnitState> drawn;
+    if (!level || !scene) return drawn;
+    known_waypoints.see(*level, focused().id, character.header);
+    known_waypoints.light(*scene, view.npc_states, drawn);
+    return drawn;
 }
 
 auto ClientSession::object_name(std::size_t npc_index) const -> std::string {

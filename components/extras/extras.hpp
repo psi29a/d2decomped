@@ -39,6 +39,7 @@ inline constexpr Extra kExtras[] = {
     { "trans_roof", Group::Display, "See through roofs", "Roofs over your character turn see-through round them.", true },
     { "unit_slide", Group::Display, "Smooth movement", "Characters and monsters move at your display's frame rate. Off: 25 steps a second, as in the original.", true },
     { "hwcursor", Group::Display, "Fast mouse cursor", "The hand follows the mouse with no lag, even when frames drop.", true },
+    { "lit_waypoints", Group::Display, "Keep waypoints lit", "Waypoints you already have look lit in a new game and, in games you host, open at the first click. Off: dark until touched.", false },
     { "look_3d", Group::Display, "3D graphics card look", "The original's look with a 3D card, in one switch: colored lights, outlined monsters, smooth floors, Perspective and brighter nights.", false },
     { "light_grid", Group::Effects, "Light the whole screen", "Torches and other lights glow right up to the screen's edges. Off: only near you, as in the original.", true },
     { "coloured_light", Group::Effects, "Colored lights", "Torches glow warm and nights turn blue, as in the original with a 3D graphics card.", false },

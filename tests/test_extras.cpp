@@ -49,7 +49,7 @@ int main() try {
     assert(index_of("no_such_option") == kCount);
 
     // Off until a player asks; every other one is on.
-    const std::set<std::string_view> off{ "direct_casts", "dismiss_effects", "coloured_light", "hit_flash", "look_3d", "smooth_floors", "wasd_move", "touch_classic_hud" };
+    const std::set<std::string_view> off{ "direct_casts", "dismiss_effects", "coloured_light", "hit_flash", "lit_waypoints", "look_3d", "smooth_floors", "wasd_move", "touch_classic_hud" };
     const d2d::userdir::Config empty;
     for (const auto& extra : kExtras) assert(value(empty, extra) == !off.contains(extra.name));
 

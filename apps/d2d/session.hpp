@@ -63,6 +63,7 @@
 #include "session/lan_ignore.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
+#include "session/waypoint_lit.hpp"
 #include "skills/bar.hpp"
 #include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
@@ -375,9 +376,10 @@ std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const std::v
 // radius (FUN_00474160; an overlay's InitRadius).
 // `quality`: Light Quality (rules::LightQuality, FUN_00475780), ClientSession::light_quality's.
 // `player_at`: where the player stands when it isn't the camera's point (local co-op's camera).
+// `npcs`: the NPC and object states drawn (ClientSession::drawn_waypoints), empty for the View's.
 Lighting frame_light(const Scene& scene, const View& view, float cam_x, float cam_y, std::span<const View::Shot> effects = {}, int ambient = -1,
                      std::span<const Unit> units = {}, const Unit* player_look = nullptr, std::uint32_t now = 0,
-                     const std::pair<float, float>* player_at = nullptr, int quality = 2);
+                     const std::pair<float, float>* player_at = nullptr, int quality = 2, std::span<const UnitState> npcs = {});
 
 struct ClientSession {
     const Scene* scene = nullptr;
@@ -1420,6 +1422,8 @@ struct ClientSession {
     std::pair<int, int> held_cell{ -1, -1 };   // held_mark's
     const Level* doors_level = nullptr;
     void swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_t frame_ms);
+    KnownWaypoints known_waypoints;
+    [[nodiscard]] std::vector<UnitState> drawn_waypoints();   // the View's states with the waypoints the player had lit; empty: as they are
     std::vector<char> object_called;          // an object's call has played (unit +0x80: rules::object_call), by level->npcs index
     const Level* object_level = nullptr;
     std::vector<int> object_loops;          // the objects' loops wanted now (their owners, -1 - index)

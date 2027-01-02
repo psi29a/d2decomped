@@ -219,6 +219,7 @@ auto ClientSession::enter() -> void {
         alert_clocks.clear();                      // ClientSession is reused when a second game starts on the same level
         spark_trail.clear();                       // ... and the trails were the last game's
         alert_level = nullptr;
+        known_waypoints = {};                      // ... and the next character's own waypoints
         subtitles.clear();                        // the last game's voice lines, keyed by its unit ids
         cues.due.clear();                         // ... and its sounds still due, which would bring theirs back
         state_clock = {};                         // ... and what its units wore: the ids start over

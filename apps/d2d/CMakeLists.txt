@@ -422,6 +422,7 @@ target_sources(d2d PRIVATE
     session/use_item.cpp
     session/view.cpp
     session/walk.cpp
+    session/waypoint_lit.cpp
     skills/point_plan.cpp
     skills/tree.cpp
     ui.cpp

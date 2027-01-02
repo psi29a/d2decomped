@@ -36,6 +36,7 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | The look of the original's Glide and Direct3D: coloured light, smooth floors, struck monsters that flash, Perspective (with a graphics card renderer) and Glide's brighter nights. A Contrast or Perspective you've picked in Video Options stays yours | D2D Options, Display, 3D graphics card look (or `--toggle look_3d=on`; without one of them: `look_3d=on,hit_flash=off`) |
 | Don't allow the ladder's runewords (Spirit, Insight and the rest), as the original outside a ladder game | D2D Options, Gameplay, Ladder runewords, or the launcher's **Game options...** (`ladder_runewords = 0` in `d2d.cfg`). It counts in games you host. In someone else's game their host decides: an original game.exe host uses up the runes and makes no runeword |
 | Don't light up magic items on the ground | `--toggle item_glow=off` |
+| See the waypoints you already have lit in a new game, and open them with one click | D2D Options, Display, Keep waypoints lit (or `--toggle lit_waypoints=on`). The one click counts in games you host; in someone else's their host decides |
 | Draw the hand into the frame, as game.exe (not the OS cursor) | `--toggle hwcursor=off` |
 | Walk with W, A, S, D (they stop firing Swap Weapons, Character and Skill Speed Bar) | D2D Options, Controls, Walk with W A S D (or `--toggle wasd_move=on`) |
 | Attack or cast from a mouse's extra buttons | Configure Controls' first two rows, Attack / Use and Right-hand Skill (`--toggle click_keys=off` hides them) |

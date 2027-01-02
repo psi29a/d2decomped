@@ -517,7 +517,7 @@ try:
     # Display's 3D graphics card look: its three parts switched and kept with it, Contrast and Perspective not written.
     look = ("look_3d", "coloured_light", "hit_flash", "smooth_floors")
     keys("Up", "Return", "Down", "Down", "Return")
-    assert state()["gamemenu"] == "8:5", state()
+    assert state()["gamemenu"] == "8:6", state()
     keys("Up", "Return")
     assert wrote(**dict.fromkeys(look, "1")), (kept(), want)
     assert running() == "0,1,1,1,1", running()

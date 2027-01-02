@@ -117,7 +117,7 @@ void DebugVerbs::add_level() {
     });
     add("light", [this](const Args& args) -> Reply {   // the light grid round the player, a level (0..31) a subtile
         const std::pair<float, float> hero_at{ session.player.x, session.player.y };   // the player's light where they stand, as the frame's
-        const auto light = frame_light(*session.scene, session.view, session.cam_x, session.cam_y, {}, -1, {}, nullptr, session.now_ms, &hero_at);   // the frame's clock: frame_light's eases keep it
+        const auto light = frame_light(*session.scene, session.view, session.cam_x, session.cam_y, {}, -1, {}, nullptr, session.now_ms, &hero_at, 2, session.drawn_waypoints());   // the frame's clock: frame_light's eases keep it
         std::string out;
         for (int y = 0; y < light.grid.grid_size; ++y) {
             for (int x = 0; x < light.grid.grid_size; ++x) out += "0123456789abcdefghijklmnopqrstuv"[light.grid.values[std::size_t(y * light.grid.grid_size + x)] >> 3];
