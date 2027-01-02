@@ -157,6 +157,25 @@ int main() try {
         const auto globe = layout_boxes()[kMana];
         assert(!place || std::hypot(place->centre_x() - globe.centre_x(), place->centre_y() - globe.centre_y()) >= (place->width + globe.width) * .5f);
     }
+    // So is one on a screen whose edges hold buttons back, and a button added there shows where it was offered.
+    safe_inset = { 96.f, 96.f, 96.f, 96.f };
+    layout_state = {};
+    layout_state.moved[kChat] = { 240.f, 500.f };
+    const auto held_back = free_places();
+    assert(held_back[3]);
+    for (int extra = 0; extra < kExtraSkills; ++extra) {
+        const auto& place = held_back[std::size_t(extra)];
+        if (!place) continue;
+        const int button = kSkillFirst + kArcSkills + extra;
+        const auto kept = layout_state;
+        layout_state.extra |= 1U << extra;
+        const auto own = layout_boxes()[button];
+        layout_state.moved[std::size_t(button)] = { place->x - own.x, place->y - own.y };
+        const auto shown = layout_boxes()[button];
+        assert(std::abs(shown.x - place->x) < .01f && std::abs(shown.y - place->y) < .01f && !crowded(layout_boxes(), button));
+        layout_state = kept;
+    }
+    safe_inset = {};
     // On a view narrower than a potion's button nothing breaks.
     viewport_width = 50.f;
     const auto narrow = belt_fan({ 0.f, 0.f, 40.f, 40.f });
