@@ -80,7 +80,8 @@ and calls a2q4's hook:
   Completed/RewardAwaits for that player, it checks the player's
   distance to the harem-blocker's own coords (< 0x1f) and, on a hit,
   records `bDurielProximity` and the player's GUID — Jerhyn's AI uses it
-  to notice a player waiting at the blocked door before Duriel's dead.
+  to notice a player waiting at the blocked door before Duriel's dead
+  (checked by `tools/emu/quests_act2_jerhyn.py --mutation-check`).
 - `Q12_SequenceFilterInlined` (`FUN_0059b4a0`), called from the thin
   `Q12_SequenceFilter` wrapper, is a2q4's real `fpSequenceFilter` body:
   the quest-chain pattern in `quests.md` ("Quest-chain SequenceFilter"),
@@ -581,8 +582,10 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
   introduced yet or `bPortalCreated` (the Duriel portal) is already up —
   gating the early stairs the same way the orifice gates Duriel's Lair.
   Two predicates read the same state elsewhere:
-  `Q14_IsSevenTombsNotStarted` (`FUN_0059d7c0`, true while introduced
-  and `nStateFlag < 2`) and `Q14_IsSevenTombsAtState1`
+  `Q14_IsSevenTombsNotStarted` (`FUN_0059d7c0`, returns 0 while introduced
+  and `nStateFlag < 2`, 1 otherwise; checked by
+  `tools/emu/quests_act2_jerhyn.py --mutation-check`) and
+  `Q14_IsSevenTombsAtState1`
   (`FUN_0059d7e0`, true only at `nStateFlag == 1`). None write state.
 
 d2d: `rules::SevenTombsQuest`, the orifice in `World::operate`, its item
