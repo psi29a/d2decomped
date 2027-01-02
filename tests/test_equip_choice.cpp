@@ -86,6 +86,11 @@ int main() try {
     auto unknown = make(1, "cap");
     unknown.identified = false;
     assert(choose({ unknown }, 1).wearable && choose({ unknown }, 1).slot == -1 && !choose({ unknown }, 1).no_room);
+    // The other set's hands: tried as the hands they become, the set in hand left out of it.
+    const std::vector<d2d::d2s::Item> sets = { make(1, "ssd"), make(2, "ssd", body::kRightArm), make(3, "buc", body::kLeftArm), make(4, "ssd", body::kRightArmSwitch) };
+    const auto spare = [&](int id, int slot) { return d2d::client::wear_try(tables, sets, id, slot, wearer, 1, 10, 4); };
+    assert(spare(1, body::kRightArmSwitch).fits && spare(1, body::kRightArmSwitch).into_hand == 4 && spare(1, body::kRightArm).into_hand == 2);
+    assert(spare(3, body::kLeftArmSwitch).fits && spare(3, body::kLeftArmSwitch).into_hand == -1 && !spare(1, body::kHead).fits);
     std::puts("ok: hold A's slot");
     return 0;
 } catch (const std::exception& error) {

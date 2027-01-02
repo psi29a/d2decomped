@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <span>
 
 using d2d::client::touch::PotionEntry;
 using d2d::client::touch::PotionPlace;
@@ -27,6 +28,7 @@ int main() try {
         const auto summary = summarize_touch_potions(entries);
         assert(summary.healing == 2 && summary.mana == 2);
         assert(summary.strongest_healing_slot == 0 && summary.strongest_mana_slot == 1);
+        assert(summary.rejuvenation == 2 && summary.strongest_rejuvenation_slot == 2);   // the full one
     }
     {
         const std::array entries{
@@ -77,6 +79,24 @@ int main() try {
         assert(summary.healing == 1 && summary.mana == 1);
         assert(!summary.strongest_healing_slot && summary.strongest_mana_slot == 1);
     }
+    {   // After a drink the same potion comes from the bag, else the largest of its kind, once the drunk one is gone.
+        d2d::client::touch::BeltRefill refill;
+        const std::array before{ PotionEntry{ "hp4", PotionPlace::Belt, 0, 10 }, PotionEntry{ "hp2", PotionPlace::Inventory, 0, 11 },
+                                 PotionEntry{ "hp5", PotionPlace::Inventory, 1, 12 }, PotionEntry{ "mp5", PotionPlace::Inventory, 2, 13 } };
+        const std::span<const PotionEntry> after = std::span(before).subspan(1);
+        assert(refill.next(before, 0) == -1);
+        refill.drunk(before, 0, 1000);
+        assert(refill.next(before, 1100) == -1);          // still on its way
+        assert(refill.next(after, 1200) == 12 && refill.next(after, 1300) == -1);
+        const std::array same{ PotionEntry{ "hp5", PotionPlace::Inventory, 1, 12 }, PotionEntry{ "hp4", PotionPlace::Inventory, 0, 14 } };
+        refill.drunk(before, 0, 1000);
+        assert(refill.next(same, 1200) == 14);
+        refill.drunk(before, 0, 1000);
+        assert(refill.next(after, 4000) == -1);           // too late: something else took it
+        refill.drunk(before, 0, 1000);
+        assert(refill.next(std::span(before).last(1), 1200) == -1);   // no healing left
+    }
+    assert(d2d::client::touch::cures("yps", true, false) && !d2d::client::touch::cures("yps", false, true) && d2d::client::touch::cures("wms", false, true));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_touch_potions: %s\n", error.what());

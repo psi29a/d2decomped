@@ -45,9 +45,46 @@ std::vector<int> worn_beside(const d2d::rules::Tables& tables, const std::vector
     return worn;
 }
 
-// Each slot is tried on a copy with the game's own rule (rules::equip), so
+// Tried on a copy with the game's own rule (rules::equip), so
 // two-handed weapons, bows with arrows and a barbarian's second weapon come
 // out as a click on that slot would.
+WearTry wear_try(const d2d::rules::Tables& tables, const std::vector<d2d::d2s::Item>& items, int id, int slot, const d2d::rules::Wearer& wearer,
+                 int required_level, int cols, int rows) {
+    constexpr int kToSwitch = body::kRightArmSwitch - body::kRightArm;
+    const auto carried = std::ranges::find(items, id, &d2d::d2s::Item::id);
+    if (carried == items.end()) return {};
+    WearTry out;
+    auto trial = items;
+    std::optional<d2d::d2s::Item> hand = *carried;
+    std::erase_if(trial, [&](const auto& item) { return item.id == id; });
+    if (slot >= body::kRightArmSwitch) {
+        for (auto& item : trial) {
+            if (item.location != d2d::d2s::item_location::kEquipped) continue;
+            if (item.slot == body::kRightArm || item.slot == body::kLeftArm) item.slot += kToSwitch;
+            else if (item.slot >= body::kRightArmSwitch) item.slot -= kToSwitch;
+        }
+        slot -= kToSwitch;
+    }
+    const auto worn = [](const auto& item) { return item.location == d2d::d2s::item_location::kEquipped; };
+    const auto worn_count = std::ranges::count_if(trial, worn);
+    if (!d2d::rules::equip(tables, trial, hand, slot, wearer, required_level, cols, rows)) {
+        // Refused for room: the other hand's item has nowhere to go (equip's code 7).
+        out.no_room = d2d::rules::can_wear(tables, *carried, slot, wearer, required_level);
+        return out;
+    }
+    if (hand) {
+        std::vector<const d2d::d2s::Item*> placed;
+        for (const auto& item : trial)
+            if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) placed.push_back(&item);
+        const auto [width, height] = d2d::rules::item_size(tables, hand->code);
+        if (d2d::rules::free_spot(tables, placed, cols, rows, width, height, true).first < 0) { out.no_room = true; return out; }
+        out.into_hand = hand->id;
+    }
+    out.fits = true;
+    out.came_off = int(worn_count) + 1 - int(std::ranges::count_if(trial, worn));
+    return out;
+}
+
 EquipChoice equip_choice(const d2d::rules::Tables& tables, const std::vector<d2d::d2s::Item>& items, int id, const d2d::rules::Wearer& wearer,
                          int required_level, int cols, int rows, int compared) {
     EquipChoice choice;
@@ -56,31 +93,15 @@ EquipChoice equip_choice(const d2d::rules::Tables& tables, const std::vector<d2d
     int best_rank = 0;
     for (const int slot : slots_of(tables, *carried)) {
         choice.wearable = true;
-        auto trial = items;
-        std::optional<d2d::d2s::Item> hand = *carried;
-        std::erase_if(trial, [&](const auto& item) { return item.id == id; });
-        const auto* before = worn_in(trial, slot);
+        const auto* before = worn_in(items, slot);
         const int there = before ? before->id : -1;
-        const auto worn = [](const auto& item) { return item.location == d2d::d2s::item_location::kEquipped; };
-        const auto worn_count = std::ranges::count_if(trial, worn);
-        if (!d2d::rules::equip(tables, trial, hand, slot, wearer, required_level, cols, rows)) {
-            // Refused for room: the other hand's item has nowhere to go (equip's code 7).
-            choice.no_room = choice.no_room || d2d::rules::can_wear(tables, *carried, slot, wearer, required_level);
-            continue;
-        }
-        if (hand) {
-            std::vector<const d2d::d2s::Item*> placed;
-            for (const auto& item : trial)
-                if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) placed.push_back(&item);
-            const auto [width, height] = d2d::rules::item_size(tables, hand->code);
-            if (d2d::rules::free_spot(tables, placed, cols, rows, width, height, true).first < 0) { choice.no_room = true; continue; }
-        }
-        const int came_off = int(worn_count) + 1 - int(std::ranges::count_if(trial, worn));
-        const int rank = came_off == 0 ? 6 : (came_off == 1 ? 2 : 0) + (there >= 0 && there == compared ? 3 : 1);
+        const auto tried = wear_try(tables, items, id, slot, wearer, required_level, cols, rows);
+        if (!tried.fits) { choice.no_room = choice.no_room || tried.no_room; continue; }
+        const int rank = tried.came_off == 0 ? 6 : (tried.came_off == 1 ? 2 : 0) + (there >= 0 && there == compared ? 3 : 1);
         if (choice.slot >= 0 && rank <= best_rank) continue;
         best_rank = rank;
         choice.slot = slot;
-        choice.replaces = hand ? hand->id : -1;
+        choice.replaces = tried.into_hand;
     }
     if (choice.slot >= 0) choice.no_room = false;
     return choice;

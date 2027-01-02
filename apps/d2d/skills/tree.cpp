@@ -31,11 +31,11 @@
 
 namespace d2d::client {
 
-std::pair<int, int> skill_icon_at(const d2d::rules::ClassSkill& class_skill, int panel_right) {
+std::pair<int, int> skill_icon_at(const d2d::rules::ClassSkill& class_skill, int panel_right, int panel_bottom) {
     static constexpr int kCol[4] = { 0, 0x131, 0xec, 0xa7 };
     static constexpr int kRow[7] = { 0, 0x1a2, 0x15e, 0x11a, 0xd6, 0x91, 0x4d };
     if (class_skill.col < 1 || class_skill.col > 3 || class_skill.row < 1 || class_skill.row > 6) return { -1000, -1000 };
-    return { panel_right - kCol[class_skill.col], tree_bottom() - kRow[class_skill.row] };
+    return { panel_right - kCol[class_skill.col], panel_bottom - kRow[class_skill.row] };
 }
 
 int skill_at(const Scene& scene, int cls, int tab, int mouse_x, int mouse_y, int panel_right) {
@@ -48,17 +48,17 @@ int skill_at(const Scene& scene, int cls, int tab, int mouse_x, int mouse_y, int
     return -1;
 }
 
-int skill_tab_at(int mouse_x, int mouse_y, int panel_right) {
+int skill_tab_at(int mouse_x, int mouse_y, int panel_right, int panel_bottom) {
     if (mouse_x < panel_right - 0x58 || mouse_x > panel_right) return 0;
-    if (mouse_y > tree_bottom() - 0x174 && mouse_y < tree_bottom() - 0x109) return 3;
-    if (mouse_y > tree_bottom() - 0x108 && mouse_y < tree_bottom() - 0x9d) return 2;
-    if (mouse_y > tree_bottom() - 0x9c && mouse_y < tree_bottom() - 0x31) return 1;
+    if (mouse_y > panel_bottom - 0x174 && mouse_y < panel_bottom - 0x109) return 3;
+    if (mouse_y > panel_bottom - 0x108 && mouse_y < panel_bottom - 0x9d) return 2;
+    if (mouse_y > panel_bottom - 0x9c && mouse_y < panel_bottom - 0x31) return 1;
     return 0;
 }
 
 void draw_skill_tree(const Canvas& framebuffer, const Scene& scene, int cls, int tab,
                      const std::array<std::uint8_t, 30>& levels, const d2d::d2s::Stats& stats, const std::array<int, 4>& attributes, const d2d::rules::CalcEnv& env,
-                     int pressed, int mouse_x, int mouse_y, int panel_right, SkillTreeTip* late_tip) {
+                     int pressed, int mouse_x, int mouse_y, int panel_right, SkillTreeTip* late_tip, int panel_bottom) {
     if (cls < 0 || cls > 6) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // Text colours are the PL2 shifts (FUN_004f64b0): 1 red, 3 blue, 5 grey.
@@ -76,16 +76,16 @@ void draw_skill_tree(const Canvas& framebuffer, const Scene& scene, int cls, int
     };
     const auto& background = scene.skill_tree_bg[std::size_t(cls)];
     for (const int base : { 0, 4 * tab }) {   // 0x4aaae0
-        dc6(background, base + 0, panel_right - 0x140, tree_bottom() - 0xe0);
-        dc6(background, base + 1, panel_right - 0x40, tree_bottom() - 0xe0);
-        dc6(background, base + 2, panel_right - 0x140, tree_bottom() - 0x30);
-        dc6(background, base + 3, panel_right - 0x40, tree_bottom() - 0x30);
+        dc6(background, base + 0, panel_right - 0x140, panel_bottom - 0xe0);
+        dc6(background, base + 1, panel_right - 0x40, panel_bottom - 0xe0);
+        dc6(background, base + 2, panel_right - 0x140, panel_bottom - 0x30);
+        dc6(background, base + 3, panel_right - 0x40, panel_bottom - 0x30);
     }
     // `y` as 800x600 has it, the panel's foot at 540.
     auto centred = [&](const d2d::font::Font& font, int left, int right, int y, const std::string& text) {   // 0x4a7080
         const int width = font.measure(text);
         const int x = width < right - left + 1 ? left + (right - left + 1 - width) / 2 : left;
-        font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y + tree_bottom() - 540 - int(font.sheet().frame(0, 0).height) + 1, text);
+        font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y + panel_bottom - 540 - int(font.sheet().frame(0, 0).height) + 1, text);
     };
     for (const auto& list : { std::vector<TreeLabel>(std::begin(kTreeHeader), std::end(kTreeHeader)),
                               kTreeTabs[std::size_t(cls)] })
@@ -101,7 +101,7 @@ void draw_skill_tree(const Canvas& framebuffer, const Scene& scene, int cls, int
     for (std::size_t i = 0; i < list.size(); ++i) {
         const auto& class_skill = list[i];
         if (class_skill.page != tab) continue;
-        const auto [icon_x, icon_y] = skill_icon_at(class_skill, panel_right);
+        const auto [icon_x, icon_y] = skill_icon_at(class_skill, panel_right, panel_bottom);
         const bool over_icon = mouse_x > icon_x && mouse_x < icon_x + 0x30 && mouse_y > icon_y - 0x30 && mouse_y < icon_y;
         // Points left: grey what can't take one. None left: grey every unlearned icon. Hover wins (colour 3).
         // 0x4ac4d0
@@ -121,7 +121,7 @@ void draw_skill_tree(const Canvas& framebuffer, const Scene& scene, int cls, int
         if (over_icon) hover = int(i);
     }
     if (hover >= 0 && std::size_t(hover) < ids.size()) {
-        const auto [icon_x, icon_y] = skill_icon_at(list[std::size_t(hover)], panel_right);
+        const auto [icon_x, icon_y] = skill_icon_at(list[std::size_t(hover)], panel_right, panel_bottom);
         const int skill = ids[std::size_t(hover)];
         const int lvl = env.level ? env.level(skill) : levels[std::size_t(hover)];
         const int points = levels[std::size_t(hover)];
@@ -141,12 +141,12 @@ void draw_skill_tree(const Canvas& framebuffer, const Scene& scene, int cls, int
         if (late_tip) *late_tip = std::move(tip);
         else draw_skill_tree_tip(framebuffer, scene, tip);
     }
-    if (const auto tab_hover = d2d::rules::skill_tab_hover(tab, mouse_x - panel_right, mouse_y - tree_bottom())) {
-        const int band_top = tree_bottom() + tab_hover->band_top, box_left = panel_right - 0x59;
+    if (const auto tab_hover = d2d::rules::skill_tab_hover(tab, mouse_x - panel_right, mouse_y - panel_bottom)) {
+        const int band_top = panel_bottom + tab_hover->band_top, box_left = panel_right - 0x59;
         framebuffer.box(box_left, band_top + 5, box_left + 0x5a, band_top + 5 + 0x14, {});
-        centred(scene.font, box_left, box_left + 0x59, band_top + 0x14 - tree_bottom() + 540, string_id(scene, std::uint16_t(tab_hover->string)));
+        centred(scene.font, box_left, box_left + 0x59, band_top + 0x14 - panel_bottom + 540, string_id(scene, std::uint16_t(tab_hover->string)));
     }
-    if (const auto close = skill_tree_close(cls, tab, panel_right, tree_bottom()); hover < 0 && close.contains(mouse_x, mouse_y)) {   // FUN_004ab630
+    if (const auto close = skill_tree_close(cls, tab, panel_right, panel_bottom); hover < 0 && close.contains(mouse_x, mouse_y)) {   // FUN_004ab630
         std::vector<TextLine> words{ { string_id(scene, 0x1030), kTextWhite } };
         const int line_height = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
         SkillTreeTip tip{ std::move(words), {} };
