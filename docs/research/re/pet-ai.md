@@ -533,6 +533,38 @@ only for this roll (`Fight::pets_turn` and `Fight::pet_think_turn`); its hit
 and block rolls remain on `Fight::rng`. `tools/emu/pet_damage_seed.py` runs
 the helper natively and checks the same split.
 
+### Where a pet's blow lands
+
+A pet is a monster (unit type 1), so its blow lands as any monster's:
+`FUN_0057ec10` and `FUN_0057d4f0` ask `FUN_00622c40(pet, foe, 3)` (the
+`extra` is 3 for an attacker of type 1, 1 for a player: 0x57ec82,
+0x57d577). Nothing there looks at the owner. Each melee pet's swing is
+`FUN_005ddf90(4, foe)`: NecroPet 0x5e4a5b, the Spirit Wolf 0x5ed1d3,
+Fenris 0x5ed677, the Grizzly 0x5ed93d, the Raven 0x5ecdda. The Shadows'
+thinks (`FUN_005eafa0`, `FUN_005eb970`) don't call it: a Shadow Warrior
+swings through skill 0 (Attack, do 1 `FUN_0056f070`: `FUN_0057d4f0` at
+0x56f1da, the same extra), after `FUN_00647280(unit, 0, 1)` adds it. Its request
+(`FUN_005a7e60`) clears the unit's current skill (`FUN_00620210(unit,
+0)`), and no melee pet has a MissA1, so the action event `FUN_005a7670`
+runs `FUN_005a5490` (the record, `FUN_0057ec10`) and then `FUN_0057d4f0`
+(0x5a7792). The Grizzly's Maul (BearSmite: start 32, do 2
+`FUN_0056f1f0`) runs `FUN_0057d4f0` at 0x56f44a on its start's record.
+Out of reach, `FUN_0057d4f0` drops the record (0x57d670) and nothing
+lands. In reach means the unit distance `FUN_00641530` is within
+the pet's MeleeRng + 4 (`FUN_00622870`) and no wall of mask 0x804 cuts
+the line. Run on game.exe's own tables, `FUN_00622870` and
+`FUN_00620510` give MonStats2's MeleeRng and SizeX for the twelve melee
+pets named here: SizeX 2, the Raven's 0, and a player 2. MeleeRng is 0 for the
+golems, skeletons, the Valkyrie, the Raven and the Shadows, 1 for the
+Spirit Wolf and Fenris, and 2 for the Grizzly.
+
+In d2d `blow_reaches` (`components/game/fight/pets.cpp`) is that test, for
+`Fight::pets_turn`'s swing, `Fight::pet_cast`'s blow (the Maul) and
+`Fight::pet_attack_player`. `tools/emu/pet_hit_reach.py` runs
+`FUN_005a5490` and `FUN_0057d4f0`, and `test_pet_hit_reach` runs d2d's
+side. Not covered: the Shadows' skill blows (`Fight::shadow_cast`, each
+its own do) and a revived monster's blow (`monster_update`).
+
 ## A summon's stats (FUN_005c4470)
 
 Before it, FUN_005c49e0(game, owner; pet, forced, bonus) gives the pet its
