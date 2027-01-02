@@ -433,6 +433,7 @@ auto World::view() const -> View {
         view.header = actor->character.header; view.stats = actor->character.stats; view.items = actor->character.items; view.held = actor->held;
         view.merc_items = actor->character.merc_items;
         view.hire_offers = hire_offers(act());
+        view.trade = trade_view(*actor);
         return view;
     }
 
@@ -482,6 +483,7 @@ auto World::saved_golem() -> std::optional<d2d::d2s::Item> {
 
 auto World::save_bytes(std::span<const std::byte> raw) -> std::expected<std::vector<std::byte>, std::string> {
         if (!game_data->item_tables) return std::unexpected("no item tables");
+        const SavedAsBefore before_trade(*actor);
         // A save mid game (a joiner's every few minutes): the item in hand stays in hand.
         auto items = actor->character.items;
         auto held = actor->held;
@@ -506,6 +508,7 @@ auto World::save_bytes(std::span<const std::byte> raw) -> std::expected<std::vec
 // items. "" when it's written, else why not.
 auto World::save() -> std::string {
         if (!characters) return "no character store";
+        const SavedAsBefore before_trade(*actor);
         const auto header = save_header();
         const auto& rules = game_data->rules;
         const auto corpse = d2d::rules::save_order(rules, *saved_corpse()), merc = d2d::rules::save_order(rules, actor->character.merc_items);

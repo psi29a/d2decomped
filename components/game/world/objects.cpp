@@ -474,7 +474,8 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (!temple.hit_orb(quests())) { d2d::log::info("The Blackened Temple: the orb's hit"); return; }
             take_carried(d2d::rules::KhalimQuest::kWillCode);
             // The party (FUN_005bb850): one done loses Khalim's pieces; one in act 3
-            // gets bits 0 and 13, the pieces gone, and with word 0x15 bit 4 its bit 0.
+            // gets bits 0 and 13, the pieces gone (not one trading with a player's,
+            // FUN_005678a0), and with word 0x15 bit 4 its bit 0.
             const Player& breaker = *actor;
             each_player([&](Player& player) {
                 namespace quest = d2d::rules::quest;
@@ -484,7 +485,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 if (quest::bit(bits, 0x12, 0)) { take_pieces(); return; }
                 if (act() != 2) return;
                 quest::set(bits, 0x12, 0); quest::set(bits, 0x12, 13);
-                take_pieces();
+                if (!player.trade.on()) take_pieces();
                 if (quest::bit(bits, 0x15, 4) && !quest::bit(bits, 0x15, 0)) quest::set(bits, 0x15, 0);
             });
             // The orb monster's death (FUN_005ddfc0, mode 0) runs its questcomplete
@@ -833,12 +834,13 @@ auto World::object_item(const cmd::ObjectItem& given, std::uint32_t now_ms) -> v
         const auto staff_missile = game_data->missiles.find("horadricstaff");   // Missiles.txt 338
         tombs.staff_in(quests(), d2d::rules::SevenTombsQuest::staff_ticks(staff_missile != game_data->missiles.end() ? staff_missile->second.range : 440));
         // The party in Act 2, on any level of it, not done (FUN_0059dbd0): bits 0 and 13, their staff and parts gone.
-        // ponytail: one trading with a player keeps theirs (FUN_005678a0); a World has no such trade.
+        // One trading with a player keeps theirs (FUN_005678a0).
         const Player& placer = *actor;
         each_in_game([&](Player& player, int their_act) {
             auto& bits = quests();
             if (&player == &placer || !same_party(player, placer) || their_act != 1 || d2d::rules::quest::bit(bits, 10, 0)) return;
             d2d::rules::quest::set(bits, 10, 0); d2d::rules::quest::set(bits, 10, 13);
+            if (player.trade.on()) return;
             for (const char* code : { "hst", "vip", "msf" }) while (carries(code)) take_carried(code);
         });
         // FUN_0059dd80 sends S->C 0x89 event 3 to the game; its client entry

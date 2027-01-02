@@ -499,6 +499,7 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
                 ground_expiry_frame(frame);   // FUN_0052d310, last in the frame
             }
         };
+        trades_frame(now_ms);
         first_turn = true;
         if (!split_levels) {
             tick_level(orders, now_ms, last_ms);
@@ -554,11 +555,8 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
 // listener's flag 4 toward the speaker) and one the speaker set "not
 // heard" (the speaker's flag 2 toward the listener): C->S 0x15's callback
 // FUN_0054a470 (FUN_0055b300 at 0x54a4bc and 0x54a4cb), before S->C 0x26.
-// Its third skip (FUN_0054a420, asked of both: interacting with a player
-// other than the one asked, FUN_00554100's type 0) never comes in d2d: a
-// type-0 interaction is only FUN_00566e60's (two players in town, from
-// FUN_00548b00 case 0), the start of a trade, and d2d has no trade between
-// players (player-frontier.md, FUN_00566b30).
+// Its third skip (FUN_0054a420, asked of both): one in a trade, from the
+// request on, with a player other than the one asked.
 auto World::hand_out_announced() -> void {
         if (announced.empty()) return;
         for (auto& player : players)   // 0x54aa40
@@ -567,6 +565,7 @@ auto World::hand_out_announced() -> void {
                     const Player* speaker = player_by_id(message.speaker);
                     if (player->relations.get(player->id, message.speaker, d2d::rules::kRelationSquelched) != 0) continue;
                     if (speaker && speaker->relations.get(message.speaker, player->id, d2d::rules::kRelationNotHeard) != 0) continue;
+                    if ((player->trade.on() && player->trade.with != message.speaker) || (speaker && speaker->trade.on() && speaker->trade.with != player->id)) continue;
                 }
                 player->events.push_back(message);
             }
@@ -780,6 +779,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     // (FUN_005854d0) and the Cube's, whose tomes are rebuilt (FUN_00567330).
                     actor->storage_open = actor->waypoint_open = false;
                     if (std::exchange(actor->cube_open, false)) tome_rebuild();
+                    trade_end(player, now_ms, false);   // FUN_00568640
                     actor->character.header.status |= 0x08;   // the save's died bit (FUN_00580ec0: FUN_00538650 with 8 at 00580f7c); 0x44b860
                     // The slain message (FUN_00580ec0 -> FUN_0054d8a0) goes out only with a killer, named as
                     // the client's FUN_0049eb10 shows it: a monster's MonStats NameStr or its SuperUnique's
@@ -898,7 +898,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         // with Tristram Cain once a talk with him closed (a1q4 +0x93, FUN_00594610).
                         // FUN_00535060's three arms are one player_busy: the hand, an interaction
                         // (an NPC's talk or the stash) and the movie flag.
-                        // ponytail: a trade and other objects' panels aren't kept as interactions
+                        // ponytail: other objects' panels aren't kept as interactions
                         // (busy.cpp).
                         const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
                                                          .dying = state.mode == "DT" || state.mode == "DD",

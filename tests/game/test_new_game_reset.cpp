@@ -81,6 +81,8 @@ void play(World& world, int skill) {
     player.walk_pending = player.player.walking = true;
     player.player.path.emplace_back(1.f, 1.f);
     player.ghost = player.out = player.cutscene = player.storage_open = player.had_gidbinn = player.later_join = true;
+    player.trade = { .state = PlayerTrade::State::accepted, .with = 2, .gold = 5, .revision = 3, .locked_until = late, .backup = PlayerTrade::Backup{},
+                     .walk = 2, .ended_at = late, .notice_at = late };
     player.body = World::Player::Body{ world.level };
     player.raising = 2;
     player.right_before = player.kept_left = player.kept_right = 3;

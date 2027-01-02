@@ -19,17 +19,23 @@ bool in_pack(const Item& item) {
     return item.location == d2s::item_location::kStored && item.panel == d2s::item_panel::kInventory;
 }
 
+// game.exe keeps an offer on page 2 (FUN_00568770); d2d's World does too.
+bool on_trade_page(const Item& item) {
+    return item.location == d2s::item_location::kStored && item.panel == d2s::item_panel::kTrade;
+}
+
 struct TradeInventory {
     std::vector<Item> kept;
     std::vector<const Item*> offered;
 };
 
+// One side's items: those offered, and the rest; nothing for a bad grid or an offer that isn't theirs to give.
 std::optional<TradeInventory> split_inventory(const Tables& tables, const TradeSide& side) {
     if (side.columns <= 0 || side.columns > 255 || side.rows <= 0 || side.rows > 255) return std::nullopt;
     TradeInventory result;
     for (const auto& item : side.inventory) {
         const auto count = item.id < 0 ? 0 : std::ranges::count(side.item_ids, item.id);
-        if (count > 1 || (count != 0 && !in_pack(item))) return std::nullopt;
+        if (count > 1 || (count != 0 && !in_pack(item) && !on_trade_page(item))) return std::nullopt;
         if (in_pack(item)) {
             const auto [width, height] = item_size(tables, item.code);
             if (width <= 0 || height <= 0 || width > side.columns || height > side.rows || item.column < 0 || item.row < 0 ||
@@ -67,6 +73,7 @@ std::optional<std::vector<Item>> place_offers(const Tables& tables, const TradeS
         // giver; the ear's own is the same, its victim (FUN_00558d90) having
         // played in the same mode.
         auto& incoming = placed.emplace_back(*item);
+        incoming.panel = d2s::item_panel::kInventory;
         incoming.column = column;
         incoming.row = row;
         occupied.push_back(&incoming);

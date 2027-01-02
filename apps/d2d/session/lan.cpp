@@ -59,6 +59,21 @@ auto ClientSession::lan_poll() -> void {
         info[4] = std::uint8_t(scene->difficulty);
         info[5] = std::uint8_t(world.act());
         lan_host->welcome_info = std::move(info);
+        // A trade done: both files at once, so no older one still has what was given away. One that fails is tried
+        // again; a player who leaves takes theirs along.
+        if (std::exchange(lan_trades_seen, world.trades_done) != world.trades_done) {
+            for (auto& lan_player : lan_players) lan_player.trade_save.owe();
+            lan_trade_save.owe();
+        }
+        const auto save_ms = steady_ms();
+        for (auto& lan_player : lan_players)
+            if (lan_player.trade_save.due(save_ms)) lan_player.trade_save.attempted(lan_send_save(lan_player), save_ms);
+        if (lan_trade_save.due(save_ms)) {
+            world.act_as(world.lead());
+            const auto unsaved = world.save();
+            if (!unsaved.empty()) d2d::log::warn("{}: {}", world.lead().character.name, unsaved);
+            lan_trade_save.attempted(unsaved.empty() || !world.characters, save_ms);   // no store (--no-save): none to write
+        }
         for (auto& event : lan_host->poll()) {
             using Type = d2d::net::lan::Host::Event::Type;
             if (event.type == Type::Joined) {
@@ -139,16 +154,25 @@ auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why, bo
         d2d::log::info("lan: player {} left ({})", lan_player.id, why);
     }
 
+// The host's save of our character into its file; one that can't be written is kept, to try again (lan_client_frame).
+auto ClientSession::lan_write_save(std::span<const std::byte> save) -> void {
+        const std::string why = lan_store ? lan_store->save_bytes(character.name, save) : std::string("no save folder");
+        d2d::log::info("lan: the host's save of {}: {}", character.name, why.empty() ? "written" : why);
+        std::vector<std::byte> unwritten;
+        if (!why.empty() && lan_store) unwritten.assign(save.begin(), save.end());
+        lan_unwritten = std::move(unwritten);
+        lan_owed.attempted(lan_unwritten.empty(), steady_ms());
+    }
+
+// Goodbye to the host, its last save of us written; one still unwritten is tried a last time.
 auto ClientSession::lan_leave() -> void {
+        if (lan_owed.owed) lan_write_save(std::vector(lan_unwritten));
         if (!lan_client || !lan_client->connected()) return;
         lan_client->leave();
         // The host answers with our last save and closes; wait a little for it.
         for (int wait = 0; wait < 300 && lan_client->connected(); ++wait) {
             for (auto& event : lan_client->poll()) {
-                if (event.type == d2d::net::lan::Client::Event::Type::Save && lan_store) {
-                    const auto why = lan_store->save_bytes(character.name, std::as_bytes(std::span(event.view)));
-                    d2d::log::info("lan: the host's save of {}: {}", character.name, why.empty() ? "written" : why);
-                }
+                if (event.type == d2d::net::lan::Client::Event::Type::Save) lan_write_save(std::as_bytes(std::span(event.view)));
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
@@ -254,6 +278,7 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 if (++lan_views == bad_view) { bytes.resize(bytes.size() / 2); d2d::log::info("lan: View {} cut (D2D_LAN_BAD_VIEW)", lan_views); }
                 const auto queued = cues.due.size();
                 std::vector<Event> recovered_panels;
+                const auto clock_before = lan_host_clock;
                 const auto result = lan_recovery.receive(bytes, view, quest_log.shown,
                     [&](std::span<const std::uint8_t> payload) { return take_view(payload, nullptr); },
                     [&] {
@@ -264,6 +289,10 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                     [&](int quest) { quest_log_notify(quest_log, quest); },
                     [&](const Event& recovered) { recovered_panels.push_back(recovered); });
                 if (result != LanViewResult::applied) return result;
+                if (lan_times_stale(clock_before, lan_host_clock, bytes)) {
+                    d2d::log::info("lan: the host's clock moved on ours: asking for a whole View");
+                    static_cast<void>(lan_client->send_resync());   // a host gone: the next poll says so
+                }
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
                 const std::uint32_t to_ours = lan_host_clock.follow(view.clock_ms, frame_ms);   // the missiles' times too: their animation, motion and end
                 for (auto& shot : view.missiles) {
@@ -278,10 +307,8 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 for (const auto& recovered : recovered_panels) handle(recovered, audio, frame_ms);
                 return result;
             },
-            [&](std::span<const std::uint8_t> bytes) {
-                const std::string why = lan_store ? lan_store->save_bytes(character.name, std::as_bytes(bytes)) : std::string("no save folder");
-                d2d::log::info("lan: the host's save of {}: {}", character.name, why.empty() ? "written" : why);
-            });
+            [&](std::span<const std::uint8_t> bytes) { lan_write_save(std::as_bytes(bytes)); });
+        if (lan_owed.due(steady_ms()) || (lan_owed.owed && !lan_lost.empty())) lan_write_save(std::vector(lan_unwritten));
         if (!lan_lost.empty()) d2d::log::warn("lan: out of the host's game: {}", lan_lost);
     }
 

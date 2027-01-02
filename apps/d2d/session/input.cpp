@@ -446,13 +446,14 @@ auto ClientSession::pad_field() const -> bool {
         return have_world && !inv_open && !char_open && !tree_open && !stash_open && !cube_open && !belt_open && !belt_up.shown && !quest_log.open && !hireling.open && !help.open && !party.open
             && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && !held && identify_with < 0
             && !skillbar.picking && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !chat_typing && !gold_box
-            && !(net_game && net_game->trade.state != 0);
+            && trade_state() == 0;
     }
 
+// The left stick walks: no panel, dialog, edit box or trade has the pad.
 auto ClientSession::pad_walks() const -> bool {
         return have_world && !stash_open && !help.open && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0
             && !use_item.open() && !skillbar.picking && !loot_chooser.open && !chat_typing && !coop_typing() && !gold_box
-            && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !(net_game && net_game->trade.state != 0);
+            && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && trade_state() == 0;
     }
 
 auto ClientSession::mini_right() const -> bool {

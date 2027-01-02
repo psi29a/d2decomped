@@ -395,8 +395,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // A Scroll of Identify (isc, used up) or a Tome (ibk, a charge, stat
         // 0x46) on an unidentified item (FUN_00561ed0). Nothing with an item
         // in the hand (FUN_0063c1e0, 0x561fc6). Its interaction test
-        // (FUN_005678a0) is a trade's between players, which d2d's World has
-        // none of. An item off the bags and body (mode 2 and up, 0x561fe7)
+        // (FUN_005678a0), a trade between players, is World::trade_allows'. An item off the bags and body (mode 2 and up, 0x561fe7)
         // isn't read: a stored tome loses a charge all the same (floored at
         // 0, 0x562047), a belt scroll stays.
         // An empty tome (type 0x12, stat 0x46 under 1: 0x5620a5) does nothing
@@ -735,7 +734,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
 // game.exe's dispatcher (FUN_0054d750) gates most packets on
 // FUN_0057eec0(1, 0, 0): state 0x36, or mode 0 / 0x11; walking passes
 // (network.md).
-auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
+auto World::carry_out(const Command& command, std::uint32_t now_ms) -> void {
         if (const auto* dismiss = std::get_if<cmd::DismissEffect>(&command)) {
             if (!game_data || !dismiss_effects || !dismiss->instance || fight.dead()) return;
             bool removed = false;
@@ -1041,7 +1040,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (const auto* to_grid = std::get_if<cmd::ToGrid>(&command)) {   // 0x54b0f0
             const auto* layout = to_grid->panel == d2d::d2s::item_panel::kInventory ? &game_data->inv_layout[std::size_t(cls)] : to_grid->panel == d2d::d2s::item_panel::kCube ? &game_data->cube_layout
-                          : to_grid->panel == d2d::d2s::item_panel::kStash ? &game_data->stash_layout[actor->character.expansion ? 1 : 0] : nullptr;
+                          : to_grid->panel == d2d::d2s::item_panel::kStash ? &game_data->stash_layout[actor->character.expansion ? 1 : 0]
+                          : to_grid->panel == d2d::d2s::item_panel::kTrade && actor->trade.open() ? &game_data->trade_layout[1] : nullptr;   // FUN_0054abb0: page 2 in a trade alone
             if (actor->held && layout) {
                 const auto sound = item_sound(*game_data, *actor->held, false);
                 if (d2d::rules::put_in_grid(tables, actor->character.items, actor->held, to_grid->panel, layout->cols, layout->rows, to_grid->col, to_grid->row)) {
@@ -1121,12 +1121,10 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (const auto* to_cube = std::get_if<cmd::ToCube>(&command)) {      // FUN_0054b790 -> FUN_005628c0
             // The client's click plays the cube's dropsound (0x490600: FUN_004c1d60 of the cube).
-            // put_in_cube's with_player (FUN_005678a0) is false: a type-0 interaction is only a
-            // trade's start between players (FUN_00566e60), which d2d's World has none of (tick.cpp,
-            // hand_out_announced).
+            // put_in_cube's with_player: FUN_005678a0, in a trade with a player.
             const auto cube = std::ranges::find(actor->character.items, to_cube->cube, &d2d::d2s::Item::id);
             const std::string sound = cube != actor->character.items.end() ? item_sound(*game_data, *cube, false) : std::string{};
-            if (d2d::rules::put_in_cube(tables, actor->character.items, actor->held, to_cube->cube, game_data->cube_layout.cols, game_data->cube_layout.rows)) {
+            if (d2d::rules::put_in_cube(tables, actor->character.items, actor->held, to_cube->cube, game_data->cube_layout.cols, game_data->cube_layout.rows, actor->trade.on())) {
                 sound_cue(sound);
                 tome_add(actor->character.items.back());   // FUN_00560200, page 3: FUN_0055c270
             }

@@ -947,9 +947,16 @@ auto World::join_more() -> void {
         d2d::rules::EveQuest::join_more(quests());                        // a5q6 LAB_0058e3f0
     }
 
+// One of the actor's items of this code taken, the hand's first (FUN_00544160). One on offer in a trade is a change
+// of the offer: the other's accept doesn't stand for it (deviations.md 41).
 auto World::take_carried(std::string_view code) -> void {
         if (actor->held && actor->held->code == code) { actor->held.reset(); return; }
-        if (const auto found = std::ranges::find(actor->character.items, code, &d2d::d2s::Item::code); found != actor->character.items.end()) actor->character.items.erase(found);
+        const auto found = std::ranges::find(actor->character.items, code, &d2d::d2s::Item::code);
+        if (found == actor->character.items.end()) return;
+        const bool offered = found->location == d2d::d2s::item_location::kStored && found->panel == d2d::d2s::item_panel::kTrade;
+        const std::pair taken{ found->id, found->quantity };
+        actor->character.items.erase(found);
+        if (offered) trade_offer_moved({ taken }, now);
     }
 
 // The tree (OperateFn 12) drops the scroll by it; the stones (9) light in

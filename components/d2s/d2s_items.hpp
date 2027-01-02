@@ -56,6 +56,7 @@ inline constexpr int kSocketed = 6;
 // Item::panel, the save's 3 bits: the grid a stored item is in.
 namespace item_panel {
 inline constexpr int kInventory = 1;
+inline constexpr int kTrade = 3;       // a player's own offer in a trade (page 2); never in a save
 inline constexpr int kCube = 4;
 inline constexpr int kStash = 5;
 }  // namespace item_panel

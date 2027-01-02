@@ -170,8 +170,8 @@ Between rebuilds the count drifts from what the player carries (bugs.md
 (`cmd::UseItem`) and its end at a death, and at the stash's and the
 Cube's close (`cmd::CloseStorage`, C->S 0x4f 0x12 / 0x17, sent as either
 panel shuts in a game d2d's World runs; a joined game sends its host the
-Cube's close, 0x17, but not the stash's). Its World has no trade between
-players, so that one doesn't (the `ponytail:` note at `World::tome_rebuild`).
+Cube's close, 0x17, but not the stash's), and at a trade's end or refusal
+(`World::trade_complete`, `trade_restore`).
 
 An Identify scroll or tome read by its skill (srvdofunc 113) is used as a
 click on it: `FUN_005bf240` runs books.txt pSpell 1's pair at `0x741790`,

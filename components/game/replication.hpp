@@ -68,11 +68,12 @@ inline void unit(Out& out, const UnitState& unit_state) {
     if (unit_state.rush.kind == Rush::charge) out.u8(std::uint8_t(unit_state.rush.way_x)).u8(std::uint8_t(unit_state.rush.way_y)).u8(unit_state.rush.held);
     if (unit_state.rush.kind == Rush::whirl) out.u8(unit_state.rush.facing);
 }
+// A unit as the client draws it: wire::unit(Out&) read back.
 inline UnitState unit(In& input) {
     UnitState unit;
     unit.x.raw = input.get<std::uint32_t>(); unit.y.raw = input.get<std::uint32_t>();   // 16.16 subtiles (Fine)
     unit.dir = input.get<std::uint8_t>(); unit.walking = input.get<std::uint8_t>(); unit.hidden = input.get<std::uint8_t>(); unit.alert = input.get<std::uint8_t>();
-    unit.mode_ms = input.get<std::uint32_t>();
+    unit.mode_ms = input.time();
     unit.rate_pct = input.get<std::int32_t>();
     unit.mode = intern(input.str());
     unit.says = input.get<std::uint16_t>();
@@ -126,7 +127,7 @@ inline const Level* level_of(const GameData& game_data, int id) { return game_da
 // client lost track, everything (a keyframe).
 struct ViewEncoder {
     int level = -2;
-    std::array<std::vector<std::uint8_t>, 9> section;
+    std::array<std::vector<std::uint8_t>, 10> section;
     std::unordered_map<int, std::vector<std::uint8_t>> look, state;
     std::vector<std::vector<std::uint8_t>> npc;
     void reset() { *this = {}; }
@@ -171,9 +172,10 @@ inline void one_shots(Out& out, const d2d::rules::OneShots& list) {
     out.u8(int(count));
     for (std::size_t k = 0; k < count; ++k) out.i32(list[k].row).u32(list[k].start);
 }
+// A unit's one-shot overlays read back, their starts on the reader's clock.
 inline d2d::rules::OneShots one_shots(In& input) {
     d2d::rules::OneShots list(input.get<std::uint8_t>());
-    for (auto& shot : list) { shot.row = input.get<std::int32_t>(); shot.start = input.get<std::uint32_t>(); }
+    for (auto& shot : list) { shot.row = input.get<std::int32_t>(); shot.start = input.time(); }
     return list;
 }
 inline void monster_state(Out& out, const Monster& monster) {
@@ -189,13 +191,14 @@ inline void monster_state(Out& out, const Monster& monster) {
     one_shots(out, monster.one_shots);   // its one-shot overlays (its thinks', its casts')
     out.u32(monster.scheduled_anim_position.value_or(0xffffffffu));
 }
+// A monster's changing fields read back onto `monster`, its states' ends on the reader's clock.
 inline void monster_state(In& input, Monster& monster) {
     monster.hit_points = input.get<std::int32_t>(); monster.corpse_used = input.get<std::uint8_t>(); monster.undrawn = input.get<std::uint8_t>() != 0; monster.mode = intern(input.str());
     monster.unit = unit(input);
-    monster.poison_until = input.get<std::uint32_t>(); monster.chill_until = input.get<std::uint32_t>(); monster.stun_until = input.get<std::uint32_t>();
-    monster.curse.skill = input.get<std::int32_t>(); monster.curse.until = input.get<std::uint32_t>();
+    monster.poison_until = input.time(); monster.chill_until = input.time(); monster.stun_until = input.time();
+    monster.curse.skill = input.get<std::int32_t>(); monster.curse.until = input.time();
     monster.states.resize(input.get<std::uint8_t>());
-    for (auto& held : monster.states) { held.skill = input.get<std::int32_t>(); held.until = input.get<std::uint32_t>(); }
+    for (auto& held : monster.states) { held.skill = input.get<std::int32_t>(); held.until = input.time(); }
     monster.aura = input.get<std::int32_t>();
     monster.in_aura = input.get<std::uint8_t>() != 0;
     monster.buried = input.get<std::uint8_t>() != 0;
@@ -219,7 +222,9 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
 bool view_is_keyframe(std::span<const std::uint8_t> bytes);
 
 // The client's side: a View message applied to its last View `v`. False for
-// anything malformed (the client asks for a keyframe).
-bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view);
+// anything malformed (the client asks for a keyframe). A LAN joiner passes its `host_clock` and frame time
+// `our_ms`: the host's timestamps (modes' starts, states' ends) come out on its clock.
+bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view,
+                d2d::rules::HostClock* host_clock = nullptr, std::uint32_t our_ms = 0);
 
 }  // namespace d2d::game

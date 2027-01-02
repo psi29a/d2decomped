@@ -42,6 +42,7 @@
 #include "render/unit_slide.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/autosave.hpp"
 #include "session/host_leap.hpp"
 #include "session/host_shows.hpp"
 #include "session/lan_ignore.hpp"
@@ -464,6 +465,13 @@ struct ClientSession {
     auto object_name(std::size_t npc_index) const -> std::string;   // as its state has it, "" its own Name
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
+    // The trade with another player, a game.exe host's or a d2d LAN game's (session/trade.cpp).
+    [[nodiscard]] auto trade_state() const -> int;
+    auto trade_accept() -> void;
+    auto trade_decline() -> void;
+    auto trade_offer_gold(std::uint32_t gold) -> void;
+    auto trade_grid_click(int mouse_x, int mouse_y) -> void;
+    auto draw_player_trade(const Canvas& framebuffer, int mouse_x, int mouse_y) -> void;
     auto draw_chat(const Canvas& framebuffer, bool left_open, bool right_open) const -> void;
     auto wrap_chat(const std::string& text, int width) const -> std::vector<std::string>;
     std::optional<std::string> chat_typing;                 // a chat message, being typed (Enter)
@@ -594,6 +602,7 @@ struct ClientSession {
         int client = -1, id = 0; ViewEncoder view_enc; std::vector<Command> orders;
         std::vector<std::byte> save;            // their .d2s as last sent (the Hello's, then each Save): the next one's base
         std::uint32_t saved_ms = 0;             // when it was last sent (D2D_LAN_SAVE_SECONDS)
+        OwedSave trade_save{};                  // a trade done since a save of theirs went out
         LanQuestNotices quest_notices{};
         LanPanelHistory panel_history{};
         std::vector<d2d::game::Cues::Cue> kept_cues{};   // on them, from a turn after their level's: their next View's (joiner_cues)
@@ -601,6 +610,8 @@ struct ClientSession {
     std::optional<d2d::net::lan::Host> lan_host;
     std::vector<LanPlayer> lan_players;
     void lan_poll();
+    int lan_trades_seen = 0;                               // World::trades_done when saves were last owed for one
+    OwedSave lan_trade_save;                               // the host's own
     void lan_publish();
     std::size_t lan_cue_from = 0;                          // split levels: this turn's sounds start here in cues.due
     // A joiner's character, built and sent to them (their machine keeps it). False if it couldn't be.
@@ -618,6 +629,9 @@ struct ClientSession {
     void lan_party_click(const PartyPanel::Click& click);
     std::string lan_lost;                         // why the host's game ended for us ("" while it's on)
     const CharacterStore* lan_store = nullptr;    // where the host's Saves of our character go
+    std::vector<std::byte> lan_unwritten;         // one that couldn't be written, tried again while lan_owed
+    OwedSave lan_owed;
+    void lan_write_save(std::span<const std::byte> save);
     LanRecovery lan_recovery;                    // last applied quest notices and whether a whole View is owed
     int lan_views = 0;                            // Views from the host so far
     d2d::rules::HostClock lan_host_clock;         // the host's clock onto ours (its missiles' times)

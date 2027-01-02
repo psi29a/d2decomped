@@ -503,6 +503,7 @@ auto World::leave(int id) -> std::string {
         if (players.size() == 1) return "the last player stays";
         Player* const was = actor;
         act_as(**found);
+        trade_end(**found, now, false);   // FUN_00539da0 -> FUN_00568640, before the save
         const auto why = save();
         d2d::log::info("{} leaves the game (player {})", actor->character.name, id);
         close_portal_pair((*found)->portal_pair);   // their town portal closes
@@ -552,7 +553,7 @@ auto World::enter(const Character& entering) -> void {
         }
         fight.heroes.assign(1, &lead());
         act_as(lead());
-        parties.clear(); party_counter = 0;           // the party control is the game's (+0x1d2c)
+        parties.clear(); party_counter = 0; trades_done = 0;           // the party control is the game's (+0x1d2c)
         loot.next_id = 1;                             // a new game's counters start at 0 (FUN_00530930: game +0x90 .. +0xa4)
         take_character(entering);
         stocks.clear();

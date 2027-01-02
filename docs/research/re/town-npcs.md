@@ -326,8 +326,8 @@ hooked; `--mutation-check` 6 ways).
   players). Resetters: `FUN_00572f20` (C->S 0x30), `FUN_00564d50` (the stash's
   close, 0x12), `FUN_00566ae0` (the Cube's close, 0x17), `FUN_005350f0` /
   `FUN_005351c0` and others, not traced past their calls. Which function opens
-  "a trade" (kind 0 was read in `FUN_00566e60`'s player-to-player pairing) and
-  the Cube's open isn't traced.
+  the Cube isn't traced; a trade with a player (kind 0) is `FUN_00566e60`'s
+  (player-trade.md).
 - **The movie flag is set to 1** (and S->C 0x61 {n} sent, only when it wasn't
   1 already, `cmp [+0x4c], 1; je skip`) by `FUN_005467e0` (Warriv {2},
   Meshif {3}, Tyrael's branch {5}), `FUN_00546ac0` ({4}, the hellgate) and

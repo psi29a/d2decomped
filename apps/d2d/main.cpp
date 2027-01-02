@@ -2404,6 +2404,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     session.lan_store = nullptr;
                     session.lan_host.reset();                         // the joiners get Lost (their saves went at ClientSession::save)
                     session.lan_players.clear();
+                    session.lan_trade_save = session.lan_owed = {};   // never this game's save over a later one's
+                    session.lan_unwritten.clear();
                 }
                 if (screen == Screen::CharSelect && scene) {         // left the game (saved): the roster again,
                     load_saves(*scene, save_dir);                      // the character just played first

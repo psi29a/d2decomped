@@ -366,6 +366,7 @@ target_sources(d2d PRIVATE
     session/input.cpp
     session/item_reconcile.cpp
     session/lan.cpp
+    session/lan_trade.cpp
     session/loot.cpp
     session/monster_looks.cpp
     session/near_players.cpp
@@ -383,6 +384,7 @@ target_sources(d2d PRIVATE
     session/touch_effects.cpp
     session/touch_items.cpp
     session/touch_pixels.cpp
+    session/trade.cpp    
     session/unit_filing.cpp
     session/update.cpp
     session/use_item.cpp

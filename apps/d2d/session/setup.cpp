@@ -80,7 +80,7 @@ auto ClientSession::publish() -> void {
 auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* local) -> bool {
         const std::vector<View::Portal> previous_portals = view.portals;   // apply_view writes over them
         const auto* previous_level = view.level;
-        if (!apply_view(*scene, bytes, view)) {
+        if (!apply_view(*scene, bytes, view, lan_client ? &lan_host_clock : nullptr, now_ms)) {   // a joiner: its times onto our clock
             d2d::log::warn("a View didn't apply ({} bytes)", bytes.size());
             return false;
         }

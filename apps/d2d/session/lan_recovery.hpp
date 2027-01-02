@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <game_clock.hpp>
 #include <lan.hpp>
 #include <quest_log_send.hpp>
 #include <quests.hpp>
@@ -73,6 +74,12 @@ struct LanPanelHistory {
         view.lan_panels = latest;
     }
 };
+
+// A delta View that moved our map of the host's clock (HostClock::follow's resync) left the times it didn't carry on
+// the old one: only a whole View puts them on the new.
+inline bool lan_times_stale(const d2d::rules::HostClock& before, const d2d::rules::HostClock& after, std::span<const std::uint8_t> bytes) {
+    return before.set && before.to_ours != after.to_ours && !d2d::game::view_is_keyframe(bytes);
+}
 
 enum class LanViewResult { ignored, applied, disconnected };
 

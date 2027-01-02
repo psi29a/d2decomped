@@ -103,7 +103,8 @@ Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps
 24027 cases, the talk (FUN_0059c3c0) and the join (0x59d4f0) too. Differences:
 
 - A party member trading with a player keeps the staff's parts (0x59dc28,
-  FUN_005678a0); a d2d World has no trade between players.
+  FUN_005678a0), in d2d too (`World::object_item`, test_trade_world); this
+  oracle's cases have no trade.
 - With several warps in the stairs' room d2d goes through the newest;
   game.exe goes through each, so the oldest is the last.
 

@@ -43,6 +43,8 @@ namespace d2d::client {
 // (FUN_00502280's one buffer: the last kept wins). No lines: none kept.
 struct KeptHover { std::vector<TextLine> lines; int left = 0, right = 0, top = 0, bottom = 0; };
 void draw_kept_hover(const Canvas& framebuffer, const Scene& scene, const KeptHover& kept);
+// Whether the kept text's box would lie over any of `box` {left, top, right, bottom}.
+[[nodiscard]] bool kept_hover_covers(const Scene& scene, const KeptHover& kept, const std::array<int, 4>& box);
 
 // The inventory panel (inventory.txt "<Class>2" layout, invchar6.dc6):
 // grid items (panel 1) centred in their w x h cell block, equipped items

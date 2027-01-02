@@ -5,6 +5,8 @@
 // client touches the world. docs/design/multiplayer.md.
 #pragma once
 
+#include <game_clock.hpp>
+
 #include <cstdint>
 #include <cstring>
 #include <deque>
@@ -37,6 +39,11 @@ struct UseSkill { int skill = 0; float x = 0, y = 0; int unit = -1; bool left = 
 // its Level::npcs index: objects and NPCs come with their rooms and never
 // go, and every machine makes the same list from the map seed.
 struct Interact { int npc = -1; };
+// 0x13 on a player (unit type 0): walk up, then ask them to trade (FUN_00566e60), by their unit id.
+struct TradeWith { int player = -1; };
+// 0x4f's buttons in a trade with a player (FUN_00568060): cancel or decline, accept the request, accept
+// the offers (`value`: the View's trade revision the player saw), take the accept back, offer `value` gold.
+struct TradeButton { enum Kind : std::uint8_t { cancel = 2, answer = 3, accept = 4, take_back = 7, gold = 8 } kind = cancel; std::uint32_t value = 0; };
 // 0x16: pick up a ground item (walk up, then take it), by its unit id.
 // to_cursor: the packet's third word, the inventory open (FUN_00480930):
 // into the empty hand (FUN_0055cf50), not the bags.
@@ -168,7 +175,7 @@ using Command = std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Picku
                              cmd::StatPoint, cmd::SkillPoint, cmd::SelectSkill, cmd::UseBelt, cmd::UseItem, cmd::ReadScroll,
                              cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook, cmd::Stack, cmd::ToCube,
                              cmd::OpenTrade, cmd::OpenHire, cmd::Buy, cmd::Sell, cmd::Repair, cmd::Identify, cmd::IdentifyWith, cmd::Hire, cmd::ResurrectMerc, cmd::CloseTrade, cmd::Respec,
-                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::Phrase, cmd::PartyScreen, cmd::DoorHover, cmd::QuestWatched, cmd::UpdateQuests>;
+                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::Phrase, cmd::PartyScreen, cmd::DoorHover, cmd::QuestWatched, cmd::UpdateQuests, cmd::TradeWith, cmd::TradeButton>;
 
 // The wire form of a command (what a transport carries): its id byte —
 // game.exe's packet id where there's one to match — then its fields,
@@ -200,6 +207,13 @@ struct In {
     std::span<const std::uint8_t> bytes;
     std::size_t offset = 1;
     bool ok = true;
+    d2d::rules::HostClock clock{};       // a LAN joiner's: the host's clock onto ours (unset: times as sent)
+    std::uint32_t host_ms = 0, our_ms = 0;
+    // A timestamp on the sender's World clock, on the reader's.
+    std::uint32_t time() {
+        const auto sent = get<std::uint32_t>();
+        return clock.set ? clock.at(sent, host_ms, our_ms) : sent;
+    }
     std::string str() {
         const std::size_t length = get<std::uint16_t>();
         if (!ok || offset + length > bytes.size()) { ok = false; return {}; }
