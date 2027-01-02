@@ -565,6 +565,47 @@ In d2d `blow_reaches` (`components/game/fight/pets.cpp`) is that test, for
 side. Not covered: the Shadows' skill blows (`Fight::shadow_cast`, each
 its own do) and a revived monster's blow (`monster_update`).
 
+### When a pet's think calls its foe in melee
+
+A pet's think reads "in melee" from `FUN_00622c40(pet, foe, 0)`, with
+`extra` 0. The search `FUN_005dd7f0` hands out that test at 0x5ddc0f,
+with edi the searcher and esi its foe. The pet is the searcher in two
+calls. The pre-think `FUN_005b1650` case 2 (MonAI kind 2: the Raven, the
+Shadows, Vines, the Cycle of Life) calls it at 0x5b16b9 and keeps the flag
+in AI control +0x18; the Raven reads it there (0x5ecd4e) to choose a swing
+(0x5ecdda) or a walk. The kind-0 thinks call `FUN_005dde50`, which passes
+ecx / edx on to it: NecroPet 0x5e495d, the Spirit Wolf 0x5ed00d, Fenris
+0x5ed3cd, the Grizzly 0x5ed89d. Those thinks' own `FUN_005dd7f0` calls
+search round the owner (`FUN_0058f0d0`) and their melee outs aren't read.
+`FUN_005ddc30`, the second-foe search, does the same at 0x5ddcda (the Vines
+call it at 0x5ec78e with the pet). Fenris (0x5ed5ef), the Cycle of Life
+(0x5eca22) and the Shadow Master (0x5ec594, 0x5ec5d0) ask it themselves,
+also with extra 0; the pet is in esi from 0x5ed2b0 / 0x5ec8d1 on.
+
+In melee means `FUN_00641530`'s distance, from the pet's own SizeX, is
+within MeleeRng + 1 and no wall of mask 0x804 cuts the line. At 0 or less
+it is always in melee. A tentacle or its head (BaseId 0x102 / 0x105) is in
+melee under MeleeRng + 8, and no line is asked. So a foe behind a wall is
+not in melee: the think walks at it. NecroPet also drops a foe it has no
+clear line to (`FUN_005dc640`, 0x5e4997) before it reads the flag.
+`FUN_005dc640` passes when any of three lines is clear, so a foe can be
+kept while the straight line to it is cut.
+
+In d2d `think_melee` (`components/game/fight/pets.cpp`, with
+`blow_reaches` on `pet_reaches`) gives `necropet_turn`'s foe and
+`pet_think_turn`'s foe, driver, second foe, the flag for each unit, and
+the Shadow Master's units. `tools/emu/pet_think_melee.py` runs
+`FUN_00622c40` (and `FUN_005dc640` with `--necro`). `test_pet_think_melee`
+runs the Raven's and NecroPet's thinks in `Fight::pets_turn`.
+
+d2d ends a pet's walk at its foe on the same `think_melee`
+(`Fight::pet_walking`), so a foe behind a wall is a walk that goes on, not
+one the walk stops at once and the think sets off again. That end is d2d's
+own: how game.exe ends a pet's walk at a unit isn't traced. None of
+`FUN_00622c40`'s callers lies in the mode code (0x5a7000..0x5a9000) or
+the path code (0x640000..0x650000) but `FUN_00645ca0`, which only
+`FUN_004c8d90` (0x4c8dfa) and `FUN_005da540` (0x5da57e) call.
+
 ## A summon's stats (FUN_005c4470)
 
 Before it, FUN_005c49e0(game, owner; pet, forced, bonus) gives the pet its
