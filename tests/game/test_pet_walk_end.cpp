@@ -57,6 +57,13 @@ constexpr Pin kPins[] = {
     { "5 30 30 31 30 2 0 0 0", 0, { .player = true } },                   // a hostile player beside it: over
     { "6 30 30 31 30 2 0 0 0", 0, { .tentacle = true } },                 // a Tentacle Head beside it: over
     { "7 30 30 33 30 2 0 3 1 31 30 4", 1, {} },                           // a missile wall on the line, 1 off: on
+    { "8 30 30 33 30 2 0 3 0", 1, {} },                                   // the Raven 1 off, MeleeRng 3 (its think's melee): on
+    { "9 30 30 32 30 2 0 3 0", 0, {} },                                   // the Raven at 0 exactly: over
+    { "10 30 30 34 30 2 0 2 0", 1, { .pet_size = 2, .necro = true } },    // NecroPet 2 off, MeleeRng 2: on
+    { "11 30 30 33 31 2 0 2 0", 1, { .pet_size = 2, .necro = true } },    // NecroPet 1 off: on
+    { "12 30 30 33 30 2 0 2 0", 1, { .player = true } },                  // a player 1 off, MeleeRng 2: on
+    { "13 30 30 35 30 2 0 0 0", 1, { .tentacle = true } },                // a Tentacle Head 5 off (under MeleeRng + 8): on
+    { "14 30 30 32 31 2 0 2 0", 0, { .pet_size = 2, .necro = true } },    // NecroPet at 0 exactly: over
 };
 
 // The centre of a subtile, in cells.

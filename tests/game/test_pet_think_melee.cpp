@@ -241,9 +241,9 @@ int main(int argc, char** argv) try {
             return 1;
         }
     }
-    // A chase at a foe behind a wall goes somewhere: its walk doesn't end where the think calls the foe out of melee
-    // (think_melee in Fight::pet_walking too), so the pet moves within a few frames instead of setting off and stopping
-    // on the spot each frame. The Raven's row at SizeX 2 and NecroPet, MeleeRng 1 / 2, a missile wall on the line.
+    // A chase at a foe behind a wall goes somewhere: its walk ends only at the foe (Fight::pet_walking, FUN_006503f0
+    // at stop 0: test_pet_walk_end), so the pet moves within a few frames instead of setting off and stopping on the
+    // spot each frame. The Raven's row at SizeX 2 and NecroPet, MeleeRng 1 / 2, a missile wall on the line.
     for (const auto& [line, way] : { std::pair{ "20 30 30 34 30 2 0 1 1 32 30 4", Way{ .pet_size = 2 } },
                                      std::pair{ "21 29 38 32 36 2 0 2 1 31 38 4", Way{ .pet_size = 2, .necro = true } } }) {
         int id = 0;

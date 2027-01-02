@@ -1016,7 +1016,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
         }
     }
 
-// A pet's walk between thinks (a walk at its target ends in reach); true
+// A pet's walk between thinks (a walk at its target ends at it); true
 // while it walks or isn't due a think.
 auto Fight::pet_walking(Pet& pet, std::uint32_t now_ms, float /* elapsed: a turn is a frame */, const Crowd& crowd) -> bool {
         auto& monster = pet.monster;
@@ -1028,14 +1028,11 @@ auto Fight::pet_walking(Pet& pet, std::uint32_t now_ms, float /* elapsed: a turn
         }
         int foe_size = 0;
         const UnitState* foe_at = pet_foe_unit(pet, foe_size);
-        // A walk at its foe ends where its think would call the foe in melee (think_melee), so a foe behind a wall
-        // isn't a chase the walk stops at once and the think sets off again. ponytail: game.exe's own end of a
-        // pet's walk at a unit isn't traced; no function of its mode or path update asks FUN_00622c40.
-        const auto in_melee = [&](const UnitState& foe) {
-            return think_melee(*game_data, level, monster, foe, pet.target_hero >= 0 ? -1 : monsters[std::size_t(pet.target)].type);
-        };
+        // A walk at its foe ends where game.exe's does: walk_on's chase check (FUN_006503f0, rules::chase_check)
+        // at the stop distance 0 each pet walk takes (FUN_005deb60 -> FUN_00649070(path, 1), 0x5deb98), not where
+        // its think would call the foe in melee; the think comes at the walk's end (tools/emu/pet_walk_end.py).
         if (unit.walking) {
-            if (pet.chase && (!foe_at || in_melee(*foe_at))) {
+            if (pet.chase && !foe_at) {
                 unit.walking = false; unit.path.clear();
             } else {
                 // MonStats Velocity in WL and RN (FUN_00621360, +0x32) x the walk % (FUN_00623f50).
