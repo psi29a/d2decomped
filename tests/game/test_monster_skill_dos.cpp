@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The monster skills' starts and dos against game.exe 1.14d: each case of tests/monster_skill_dos_cases.inc
-// (tools/emu/monster_skill_dos.py, game.exe's own code) run through monster_update. The kinds: missile
-// (FUN_005d2090), maul (FUN_005d25b0), warcry (FUN_005d83e0 / FUN_005d8290), cold (FUN_005d2940), cry (FUN_005d1800),
-// impreg (FUN_005d2250), lust (FUN_005d1d70), spawn (FUN_005d2490), tentacle (FUN_005d2c20), stomp (FUN_005d2320) and
-// corpse (FUN_005d2e80).
+// (tools/emu/monster_skill_dos.py, game.exe's own code) run through monster_update. The kinds: inferno
+// (FUN_005d1280 / FUN_005d1350), missile (FUN_005d2090), maul (FUN_005d25b0), warcry (FUN_005d83e0 / FUN_005d8290),
+// cold (FUN_005d2940), cry (FUN_005d1800), impreg (FUN_005d2250), lust (FUN_005d1d70), spawn (FUN_005d2490), tentacle
+// (FUN_005d2c20), stomp (FUN_005d2320) and corpse (FUN_005d2e80).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <breath.hpp>
 #include <case_input.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -151,6 +152,39 @@ struct Scene {
     // Takes one subtile.
     void block(int x, int y) { level.walk[std::size_t(y) * std::size_t(kSubtiles) + std::size_t(x)] = 0xffff; }
 };
+
+// FUN_005d1280 / FUN_005d1350: each flame's frame and range, then the think's frame.
+std::string inferno(std::istream& args) {
+    int calc1 = 0, calc2 = 0, param2 = 0, delay = 0, off_at = 0;
+    const bool parsed = d2d::test::read_in(args, calc1, -100, 100) && d2d::test::read_in(args, calc2, 0, 100)
+                     && d2d::test::read_in(args, param2, 0, 100) && d2d::test::read_in(args, delay, 1, 20)
+                     && d2d::test::read_in(args, off_at, -1, 100);
+    assert(parsed);
+    Scene scene(ServerDoFunction::kImpInferno);
+    scene.skill->srvmissilea = "flame";
+    scene.skill->calc[1] = constant(calc2);
+    scene.missile("flame", 3).param2 = param2;
+    scene.fixture.data.skills.rows[kSkill].srvstfunc = d2d::rules::ServerStartFunction::kImpInferno;
+    auto& caster = scene.caster();
+    caster.breath_until = std::uint32_t(d2d::rules::breath_end(kFrame, calc1)) * 40;   // FUN_005d1280, as ThinkCtx::use
+    caster.breath_state = true;
+    const std::uint32_t action = kStart + std::uint32_t(delay) * 40;
+    caster.scheduled_action_ms = action;
+    std::ostringstream out;
+    std::vector<std::pair<int, int>> flames;
+    for (int frame = kFrame + delay; frame < kFrame + delay + 80; ++frame) {
+        if (int(flames.size()) == off_at) scene.pack[0].breath_state = false;
+        const std::size_t before = scene.shots.size();
+        scene.update(std::uint32_t(frame) * 40);
+        for (std::size_t k = before; k < scene.shots.size(); ++k)
+            flames.emplace_back(frame - kFrame, int((scene.shots[k].dies - std::uint32_t(frame) * 40) / 40));
+        if (!flames.empty() && scene.pack[0].breath < 0) break;
+    }
+    out << flames.size();
+    for (const auto& [frame, range] : flames) out << ' ' << frame << ' ' << range;
+    out << ' ' << int(scene.pack[0].next_act / 40) - kFrame;
+    return out.str();
+}
 
 // FUN_005d2090: the row picked.
 std::string missile(std::istream& args) {
@@ -403,7 +437,8 @@ int main() try {
         std::istringstream args{ line.substr(0, bar) };
         std::string want = line.substr(bar + 3), kind, got;
         args >> kind;
-        if (kind == "missile") got = missile(args);
+        if (kind == "inferno") got = inferno(args);
+        else if (kind == "missile") got = missile(args);
         else if (kind == "maul") got = maul(args);
         else if (kind == "warcry") got = warcry(args);
         else if (kind == "cold") got = cold(args);
