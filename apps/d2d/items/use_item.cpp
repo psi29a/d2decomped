@@ -24,7 +24,7 @@ namespace d2d::client::use_item {
 // FUN_004c01e0 -> FUN_004bfdd0, then the placed item (FUN_004c01e0 state 2)
 // and in state 3 the wait box.
 void draw(const Canvas& framebuffer, const Scene& scene, const Panel& panel, const d2d::d2s::Item* held,
-          int mouse_x, int mouse_y, std::uint32_t now_ms) {
+          int mouse_x, int mouse_y, std::uint32_t now_ms, bool low) {
     if (!panel.open()) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {   // FUN_004f6480, draw mode 5
@@ -55,10 +55,13 @@ void draw(const Canvas& framebuffer, const Scene& scene, const Panel& panel, con
         const auto* glyph = font.find(code);
         return glyph ? int(glyph->width) : 0;
     }, scene.language);
-    int bottom = kTextBottom;
+    const int centre_x = low ? kLowTextX : kTextX;
+    int bottom = low ? kLowTextBottom : kTextBottom;
+    if (low && !lines.empty())
+        framebuffer.darken(centre_x - kTextWidth / 2 - 4, bottom - font.line_height() - 6, centre_x + kTextWidth / 2 + 4, bottom + int(lines.size() - 1) * kTextStep + 8, 1, 4);
     for (const auto& line : lines) {
         const auto& gold = d2d::game::kTxtGold;
-        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, kTextX - font.measure(line) / 2, glyph_top(font, bottom), line, gold[0], gold[1], gold[2]);
+        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, centre_x - font.measure(line) / 2, glyph_top(font, bottom), line, gold[0], gold[1], gold[2]);
         bottom += kTextStep;
     }
     // The placed item (FUN_0046ee80): centred on 0xa7, from y 0x6a, down

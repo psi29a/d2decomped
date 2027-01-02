@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "input/touch/feel.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -34,6 +35,12 @@
 
 namespace d2d::client {
 namespace {
+constexpr float kStepBackReach = 6.f;                        // tiles: whom a held blow goes back to once the stick is let go
+constexpr float kStepUpTiles = 2.f;                          // farther than that, the stick has the hero at once
+constexpr float kBesideTiles = 1.3f;                         // run up to with the button held, they're struck once in passing
+constexpr float kCloseTiles = 3.f;                           // two or more within it, and a blow in passing would let them close in
+constexpr float kBlowReach = 9.f;                            // tiles: as far as a drag's own line on the screen
+
 bool centered_skill(const d2d::rules::Skill& skill) {
     using d2d::rules::ServerDoFunction;
     return self_cast(skill) || skill.srvdofunc == ServerDoFunction::kNova || skill.srvdofunc == ServerDoFunction::kWarCry
@@ -79,9 +86,13 @@ pad::WorldStep touch_facing(const UnitState& unit) {
     return pad::world_step(-std::sin(angle), std::cos(angle), kIsoW, kIsoH, 1.f);
 }
 
-pad::Aim touch_skill_aim(const d2d::rules::Skill& skill, const Fight& fight, bool steering) {
-    if (!fight.missile_skill(skill) && !Fight::spot_skill(skill)) return {};
-    return { 12.f, 14.f, steering ? pad::Aim{}.cone_cos : -2.f };
+pad::Aim touch_skill_aim(const d2d::rules::Skill& skill, const Fight& fight, bool steering, bool dragged = false) {
+    // A blow aimed by a drag goes for whom the thumb points at, walk and all; undragged, for who stands before the hero.
+    const bool blow = !fight.missile_skill(skill) && !Fight::spot_skill(skill);
+    if (!dragged) return blow ? pad::Aim{} : pad::Aim{ 12.f, 14.f, steering ? pad::Aim{}.cone_cos : -2.f };
+    // The thumb's line counts for more than who is nearest: pointing at another takes that one, past them all lets go.
+    if (blow) return { .reach = kBlowReach, .sticky_reach = kBlowReach + 2.f, .cone_cos = .8f, .steering = true, .sticky_cos = .7f, .angle_weight = 30.f };
+    return { .reach = 12.f, .sticky_reach = 14.f, .cone_cos = .6f, .steering = true, .sticky_cos = .45f, .angle_weight = 16.f };
 }
 
 std::vector<pad::Candidate> touch_skill_foes(const View& view, const Scene& scene, const Level* level) {
@@ -201,7 +212,7 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
             return target;
         }
         const std::vector<pad::Candidate> foes = owner ? pad_foes(skill, unit) : touch_skill_foes(view, *scene, level);
-        auto aim = touch_skill_aim(*info, world.fight, manual || pad_steering(player_pad));
+        auto aim = touch_skill_aim(*info, world.fight, manual || pad_steering(player_pad), manual && !owner);
         if (owner && pad_steering(player_pad)) {     // a pad's stick (touch passes no owner): away from the target lets it go
             aim.steering = true;
             aim.angle_weight = pad::kSteerAngleWeight;
@@ -281,6 +292,38 @@ void ClientSession::touch_stop_skill_chase(bool keep_walk) {
         send(cmd::Move{ view.player.x, view.player.y, true });
 }
 
+void ClientSession::touch_walk(const Send& out) {
+    // A fresh order mid-swing would drop the swing's target, and its blow with it.
+    if (view.pmode >= 0 && !net_game) {
+        if (touch_player.move.active) touch_player.walking = true;
+        else if (std::exchange(touch_player.walking, false)) {
+            out(cmd::Move{ view.player.x, view.player.y, false });
+            return;
+        }
+    }
+    pad_walk(touch_player, view.player, view.running, false, true, out, true);
+}
+
+void ClientSession::touch_strike(const touch::Target& target) {
+    constexpr std::uint32_t kStepUpMs = 400;
+    cast_resolved(touch_player, target);
+    const auto* info = scene ? scene->skills.get(target.skill) : nullptr;
+    touch_blow_until = info && target.valid && target.unit >= 0 && touch_chases(*info)
+        && std::hypot(target.x - view.player.x, target.y - view.player.y) <= kStepUpTiles ? wall_ms + kStepUpMs : 0;
+    touch_blow = target;
+}
+
+void ClientSession::touch_follow_through() {
+    if (touch_blow_until == 0) return;
+    if (view.pmode >= 0 || net_game || touch_hold_strikes() || wall_ms >= touch_blow_until) { touch_blow_until = 0; return; }
+    if (touch_player.move.active) cast_resolved(touch_player, touch_blow);
+}
+
+/** A held button has the hero at its blows or casts: not while the stick is over, nor aimed past every enemy. */
+bool ClientSession::touch_hold_strikes() const {
+    return touch_skill_hold.activated && !touch_input.pushed() && !(touch_input.dragged && touch_skill_hold.chases && touch_skill_hold.target < 0);
+}
+
 void ClientSession::touch_refresh_skill_aim() {
     const float dx = touch_input.aim_x - touch_input.origin_x, dy = touch_input.aim_y - touch_input.origin_y;
     const auto& preview = touch_input.preview;
@@ -290,20 +333,42 @@ void ClientSession::touch_refresh_skill_aim() {
 }
 
 void ClientSession::drive_touch_skill_hold() {
-    if (!touch_skill_hold.active(now_ms) || !scene || !level) return;
+    if (!scene || !level) return;
     auto& target = touch_input.preview;
     const auto* skill = scene->skills.get(target.skill);
+    // Aimed or flicked, a skill waits for the lift: a thumb at rest is choosing its spot. Only a plain hold repeats,
+    // and a blow aimed at an enemy, which has no spot to choose.
+    if (touch_input.dragged || touch_input.second_in_hand()) touch_skill_hold.restart(wall_ms);
+    if (touch_input.dragged && touch_skill_hold.chases && skill && !lands_there(*skill)) touch_skill_hold.engage(wall_ms, target.valid && !touch_input.cancelling() ? target.unit : -1);
+    if (!touch_skill_hold.active(wall_ms)) return;
     if (!skill || (!skill->in_town && d2d::rules::level_ids::is_town(level->id))) return;
+    const bool pushed = touch_input.pushed();
+    if (pushed && touch_skill_hold.struck) touch_skill_hold.walk(touch_player.face_x * 3.f, touch_player.face_y * 3.f, touch_input.dragged);
+    else if (pushed && !touch_input.dragged) touch_skill_hold.steer(touch_player.face_x * 3.f, touch_player.face_y * 3.f);
     if (touch_input.dragged) {
         const auto offset = touch_skill_offset(touch_input.aim_x - touch_input.origin_x, touch_input.aim_y - touch_input.origin_y);
         // Returning to the button center keeps the drag's last direction.
         if (offset.x != 0 || offset.y != 0) touch_skill_hold.steer(offset.x, offset.y);
-    } else if (touch_player.move.active) {
-        touch_skill_hold.steer(touch_player.face_x * 3.f, touch_player.face_y * 3.f);
     }
     const auto foes = touch_skill_hold.at_caster ? std::vector<pad::Candidate>{} : touch_skill_foes(view, *scene, level);
-    const auto aim = touch_skill_aim(*skill, world.fight, true);
+    auto aim = touch_skill_aim(*skill, world.fight, true, touch_input.dragged);
+    if (touch_skill_hold.walked && !touch_input.dragged) {   // stepped away: who's nearest all round, one behind counting three times as far
+        const float reach = touch_skill_hold.chases ? kStepBackReach : 12.f;
+        aim = { .reach = reach, .sticky_reach = reach + 2.f, .cone_cos = -2.f, .steering = pushed, .sticky_cos = -2.f, .angle_weight = 1.f };
+    }
     touch_skill_hold.resolve(target, view.player.x, view.player.y, foes, aim);
+    if (touch_input.dragged && touch_skill_hold.chases) {
+        if (target.unit != touch_skill_hold.felt && target.unit >= 0) touch_feel(touch::Feel::Tick);
+        touch_skill_hold.felt = target.unit;
+        if (target.unit < 0) { touch_cancel_skill_chase(); return; }   // aimed past them all: let go, and no blow at the air
+    }
+    // The stick has the hero. A press made on the run still gets its one blow or cast, a blow once there's someone beside them.
+    if (pushed && touch_skill_hold.struck) return;
+    if (pushed && touch_skill_hold.chases) {                 // and no blow at all in passing a group: a swing stops the hero
+        const auto away = [&](float x, float y) { return std::hypot(x - view.player.x, y - view.player.y); };
+        if (target.unit < 0 || away(target.x, target.y) > kBesideTiles
+            || std::ranges::count_if(foes, [&](const pad::Candidate& foe) { return away(foe.x, foe.y) <= kCloseTiles; }) > 1) return;
+    }
     constexpr std::uint32_t tick = d2d::game::kTickMs;
     bool ready = view.pmode < 0 && skill_known(character.name, skill->id);
     std::uint32_t interval = tick;
@@ -324,12 +389,18 @@ void ClientSession::drive_touch_skill_hold() {
         ready = !approaching && (actor.pmode < 0 || next_tick >= actor.pmode_until)
             && (skill->delay.empty() || next_tick >= actor.skill_delay) && skill_known(character.name, skill->id);
     }
-    if (touch_skill_hold.dispatch(now_ms, ready, interval)) cast_resolved(touch_player, target);
+    if (!touch_skill_hold.dispatch(wall_ms, ready, interval)) return;
+    if (pushed) touch_strike(target);
+    else cast_resolved(touch_player, target);
 }
 
 bool ClientSession::touch_stationary(int skill) const {
     const auto* info = scene ? scene->skills.get(skill) : nullptr;
     return skillpad::panel_index(skill) >= 0 || (info && (info->aura || centered_skill(*info) || skillpad::portal_name(info->name)));
+}
+
+bool ClientSession::touch_chases(const d2d::rules::Skill& skill) const {
+    return !touch_stationary(skill.id) && !world.fight.missile_skill(skill) && !Fight::spot_skill(skill);
 }
 
 void ClientSession::touch_begin_skill_hold(std::int64_t finger) {
@@ -338,8 +409,8 @@ void ClientSession::touch_begin_skill_hold(std::int64_t finger) {
     if (!info || !repeatable_skill(*info, world.fight)) return;
     const auto facing = touch_player.move.active
         ? pad::WorldStep{ touch_player.face_x, touch_player.face_y } : touch_facing(view.player);
-    touch_skill_hold.begin(finger, now_ms, touch_input.preview.unit, facing.x * 3.f, facing.y * 3.f, centered_skill(*info));
-    touch_skill_hold.chases = !touch_stationary(info->id) && !world.fight.missile_skill(*info) && !Fight::spot_skill(*info);
+    touch_skill_hold.begin(finger, wall_ms, touch_input.preview.unit, facing.x * 3.f, facing.y * 3.f, centered_skill(*info));
+    touch_skill_hold.chases = touch_chases(*info);
 }
 
 void ClientSession::draw_combat_previews(const Canvas& framebuffer) {

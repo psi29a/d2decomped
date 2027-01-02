@@ -471,7 +471,8 @@ void draw_raise_aura(const Canvas& framebuffer, int centre_x, int centre_y, floa
 }
 
 void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
-                   float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span, bool unique_label) {
+                   float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span, bool unique_label,
+                   bool own_button) {
     int chosen = hovered;
     if (chosen < 0) chosen = view.monster(view.attack);
     if (chosen < 0 && light && view.level) {
@@ -499,6 +500,7 @@ void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& vi
         const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
         int y = ui_height() / 2 - 0x5e;
         for (const auto* spr : { &scene.you_died, &scene.you_died_inst }) {
+            if (own_button && spr == &scene.you_died_inst) break;
             unsigned width = 0;
             for (std::uint32_t k = 0; k < spr->frames_per_direction(); ++k) width += spr->frame(0, k).width;
             for (std::uint32_t k = 0; k < spr->frames_per_direction(); ++k)

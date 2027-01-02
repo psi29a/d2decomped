@@ -58,6 +58,9 @@ void draw_enlarged(const Canvas& framebuffer, const std::array<int, 4>& from, in
 // from the mini-panel's button for a screen, the game's hand for Interact, a cap for Show Items; Clear's is a barred
 // circle. `named` leaves the foot free for a name. False with no icon for it.
 bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action, int left, int top, int side, int light = 4, bool named = false);
+// The same for a thumb's button: only what's in the circle the square is round, or the columns `from` to `to` of it.
+struct IconCut { bool thumb = false, round = false; int from = 0, to = 1 << 16; Share share = kOver; };
+bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action, int left, int top, int side, int light, bool named, const IconCut& cut);
 // Where a wheel goes: round the character.
 struct WheelPlace { int centre_x = 0, centre_y = 0, ring = 0, inner = 0, outer = 0; };
 [[nodiscard]] WheelPlace wheel_place(int screen_width);

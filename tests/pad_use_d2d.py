@@ -527,33 +527,76 @@ if touch_ux:
         cmd(f"touch {identity} {phase} {pixel_x} {pixel_y}"); frames(3)
     def tap(pixel_x, pixel_y):
         """Send a complete tap with a second finger without releasing the movement finger."""
-        finger(2, "down", pixel_x, pixel_y); finger(2, "up", pixel_x, pixel_y)
+        cmd(f"touch 2 down {pixel_x} {pixel_y}"); frames(1)   # short: on a busy machine three frames can be a hold's 300 ms
+        finger(2, "up", pixel_x, pixel_y)
+    def at(*control):
+        """The middle of a touch control as it stands now (devctl's touchat)."""
+        words = cmd("touchat " + " ".join(str(word) for word in control)).split()
+        assert words[0] == "ok", (control, words)
+        return int(words[1]), int(words[2])
+    def tap_on(*control):
+        """Tap a control by its name."""
+        tap(*at(*control))
+    def shown(*control):
+        """Whether a touch control is up; cmd() would stop on its err."""
+        try:
+            return bool(at(*control))
+        except AssertionError:
+            return False
     aimed = 70 if corpse_ux else 54
     cmd("debug stat 12 99"); cmd(f"debug points {aimed} 20")
     cmd("debug stat 9 256000"); cmd("debug stat 8 256000")
     cmd("debug stat 7 256000"); cmd("debug stat 6 256000"); frames(5)
-    pixel_x, pixel_y = skill_panel(aimed)
-    tap(pixel_x, pixel_y)   # the tree previews the skill
-    tap(136, 570)           # Assign (touch::kTreeAssign)
-    tap(598, 530)           # onto skill ring 1
+    page = cmd(f"debug skillat {aimed}").split()[1]
+    tap_on("menu"); tap_on("tab", 1); tap_on("treetab", page)
+    tap_on("treeskill", aimed)   # picked, and its words read
+    tap_on("assign")        # the list over the game, this one picked
+    tap_on("first", 0)      # onto the first button
+    assert shown("listundo"), "the skill did not go on the button"
     screenshot("touch-assignment-corpse.png" if corpse_ux else "touch-assignment.png")
-    tap(768, 30); tap(768, 30)  # Done, then Back from the tree
-    tap(30, 30)
-    assert state()["inventory"] == "1", "Inventory touch toggle did not open"
-    tap(30, 30)
-    assert state()["inventory"] == "0", "Inventory touch toggle did not close"
-    tap(100, 30)
-    assert state()["tree"] != "0", "Skill touch toggle did not open"
-    tap(100, 30)
-    assert state()["tree"] == "0", "Skill touch toggle did not close"
-    tap(170, 30)  # Stats from the field, outside the NPC dispatch branch.
-    assert state()["character_panel"] == "1", "Stats did not open Character from the field"
-    tap(768, 30)
-    tap(30, 30)
-    assert state()["inventory"] == "1", "Inventory fixture did not open"
-    tap(170, 30)
-    assert state()["character_panel"] == "1" and state()["inventory"] == "0", "Stats did not replace Inventory"
-    tap(768, 30)
+    # Dragged off its button it's off, and Undo puts it back.
+    first = at("first", 0)
+    finger(2, "down", *first); finger(2, "move", first[0] - 40, first[1] - 40); finger(2, "move", 400, 260); finger(2, "up", 400, 260)
+    tap_on("listundo")
+    tap_on("listdone")
+    assert not shown("listdone"), "Done did not put the list away"
+    tap_on("menu")
+    assert state()["touch_panel"] == "2", "Menu did not open the page last used"
+    tap_on("tab", 0)
+    assert state()["inventory"] == "1" and state()["touch_bag"] == "1", "Menu did not open the bag"
+    screenshot("touch-bag.png")
+    tap_on("close")
+    assert state()["inventory"] == "0", "the bag's X did not close it"
+    tap_on("menu"); tap(150, 250)
+    assert state()["inventory"] == "0", "a tap on the game did not close the bag"
+    tap_on("menu"); tap_on("tab", 1)
+    assert state()["tree"] != "0" and state()["inventory"] == "0", "the Skills tab did not open the tree"
+    tap_on("tab", 2)
+    assert state()["tree"] == "0" and state()["character_panel"] == "1", "Stats did not take the place of Skills"
+    tap_on("tab", 3)
+    assert state()["character_panel"] == "0" and state()["touch_panel"] == "4", "More did not take the place of Stats"
+    screenshot("touch-more.png")
+    tap_on("more", 0)
+    assert state()["touch_panel"] == "5", "More did not lead to the quests"
+    screenshot("touch-quests.png")
+    tap_on("back"); tap_on("more", 8)
+    assert state()["touch_asks"] == "2", "Save and exit did not ask first"
+    screenshot("touch-exit.png")
+    tap_on("no")
+    assert state()["touch_asks"] == "0", "Stay did not stay"
+    # Points: planned with a tap, spent by Apply alone; a finger that slides off a button does nothing.
+    cmd("debug stat 4 5"); frames(3)
+    cmd("debug stat 0 30"); cmd("debug stat 2 30"); frames(3)
+    tap_on("tab", 2)
+    strength, plus = int(state()["str"]), at("statplus", 0)
+    tap_on("statplus", 0); tap_on("statplus", 0)
+    finger(2, "down", *plus); finger(2, "move", plus[0], plus[1] + 90); finger(2, "up", plus[0], plus[1] + 90)
+    assert state()["touch_planned"] == "2" and int(state()["str"]) == strength, "a planned point was spent, or a slip counted"
+    screenshot("touch-points-plan.png")
+    tap_on("apply"); frames(4)
+    assert state()["touch_planned"] == "0" and int(state()["str"]) == strength + 2, "Apply did not spend the plan"
+    cmd("debug stat 4 0"); tap_on("close")
+    assert state()["character_panel"] == "0", "the Stats page did not close"
     cmd("debug goto 2"); frames(20)
     cmd("debug kill"); frames(40)
     if corpse_ux:
@@ -563,37 +606,40 @@ if touch_ux:
         cmd(f"debug warp {float(bodies[0][1]) + 2} {bodies[0][2]}"); frames(10)
     # Aiming and cancellation travel through injected SDL finger events.
     mana = state()["mana"]
-    finger(1, "down", 90, 460); finger(1, "move", 140, 460)
-    finger(2, "down", 591, 556)
+    stick, skill, aim = at("stick"), at("skill0"), (at("skill0")[0] - 60, at("skill0")[1] - 90)   # up and out: no flick, which goes toward Attack
+    finger(1, "down", *stick); finger(1, "move", stick[0] + 50, stick[1])
+    finger(2, "down", *skill)
     assert state()["touch_aiming"] == "1" and state()["touch_skill"] == str(aimed), cmd("state")
     if corpse_ux:
         assert int(state()["touch_target"]) >= 0, "corpse skill did not select a corpse"
-    finger(2, "move", 636, 450)
+    finger(2, "move", *aim)
     screenshot("touch-corpse-aim.png" if corpse_ux else "touch-teleport-aim.png")
-    finger(2, "cancel", 636, 450)
+    finger(2, "cancel", *aim)
     assert state()["touch_aiming"] == "0" and state()["touch_move"] != "0.000000,0.000000", "cancellation interrupted movement"
     assert state()["mana"] == mana, "cancelled skill spent mana"
-    finger(3, "down", 774, 445); finger(3, "up", 774, 445)
+    page = at("page")
+    finger(3, "down", *page); finger(3, "up", *page)
     assert state()["touch_page"] == "1" and state()["touch_move"] != "0.000000,0.000000", "page switch interrupted movement"
-    finger(1, "up", 140, 460)
+    finger(1, "up", stick[0] + 50, stick[1])
     # A pointer that moves, then clicks, is a non-touch mouse: it takes the seat and
     # the overlay leaves it alone; the next finger brings it back (controller-touch.md).
-    cmd("click 774 445"); frames(4)
+    cmd(f"click {page[0]} {page[1]}"); frames(4)
     assert state()["touch_page"] == "1", "a mouse click switched the touch page"
-    finger(3, "down", 774, 445); finger(3, "up", 774, 445)
+    if state()["touch_page"] == "1":             # one tap is one skill's worth; it is back by itself after a cast
+        finger(3, "down", *page); finger(3, "up", *page)
     assert state()["touch_page"] == "0", "the next finger did not switch the touch page"
-    finger(2, "down", 591, 556)
+    finger(2, "down", *skill)
     cmd("key i"); frames(5)
-    finger(2, "up", 640, 500)
+    finger(2, "up", *aim)
     assert state()["touch_aiming"] == "0" and state()["mana"] == mana, "opening a panel committed the pending skill"
     screenshot("touch-inventory.png")
-    tap(768, 30)
-    finger(2, "down", 591, 556)
+    tap_on("close")
+    finger(2, "down", *skill)
     if not corpse_ux:
-        finger(2, "move", 640, 500)
+        frames(12); finger(2, "move", *aim)      # slower than a flick
     preview = tuple(map(float, state()["touch_point"].split(",")))
     before_cast = players()["Alpha"][:2]
-    finger(2, "up", 640 if not corpse_ux else 591, 500 if not corpse_ux else 556)   # a corpse skill: a tap, no drag
+    finger(2, "up", *(skill if corpse_ux else aim))   # a corpse skill: a tap, no drag
     frames(35)
     if corpse_ux:
         assert state()["pets"] != "-", "touch corpse skill did not raise a minion"
@@ -621,92 +667,99 @@ if touch_ux:
         def sheet(action, rows=1):
             """Choose an action, then the Confirm below all rows (including a separate Sell row)."""
             tap(400, 208 + 48 * action); tap(340, 208 + 48 * rows + 6)
-        cmd("key i"); frames(5)
+        def drag(start, end):
+            """One finger from here to there."""
+            finger(2, "down", *start); finger(2, "move", (start[0] + end[0]) // 2, (start[1] + end[1]) // 2)
+            finger(2, "move", *end); finger(2, "up", *end)
+        def line_of(item):
+            """The item's line, or none once it is gone."""
+            return next((line for line in cmd("items").splitlines() if f" id={item} " in line + " "), "")
+        tap_on("menu"); tap_on("tab", 0)
+        assert state()["touch_bag"] == "1", "a touch player's inventory is not the bag"
         before = int(state()["unid"])
-        tap(*item_point(identify)); sheet(0)                   # Use, Confirm
+        tap_on("item", identify); tap_on("choice", "Identify")
         assert int(state()["identify"]) >= 0, "touch did not activate the identify tome"
-        tap(*item_point(target)); tap(340, 208)                # the target, then Confirm (make_confirm_sheet)
+        tap_on("item", target); frames(4)
         assert int(state()["unid"]) == before - 1, "touch identify target was not applied"
-        tap(*item_point(portal)); sheet(0)
+        screenshot("touch-compare.png")
+        # Worn by a double tap, taken off by a drag onto the squares, dropped by one onto the game.
+        frames(30)
+        spot = at("item", target)
+        for phase in ("down", "up", "down", "up"):   # both within the double tap's 320 ms
+            cmd(f"touch 2 {phase} {spot[0]} {spot[1]}"); frames(1)
+        until("a double tap wears the cap", lambda: "slot=1" in line_of(target))
+        drag(at("slot", 1), at("cell", 7))
+        until("a drag takes the cap off", lambda: line_of(target) and "slot=1" not in line_of(target))
+        until("the hand is empty again", lambda: state()["held"] == "-")
+        drag(at("item", target), (150, 250))
+        if line_of(target):                      # a magic one may ask first
+            tap_on("choice", "Drop")
+        until("a drag onto the game drops the cap", lambda: not line_of(target))
+        tap_on("item", portal); tap_on("choice", "Open portal")
         until("touch opened a portal", lambda: any(line.startswith("0\t") for line in cmd("debug portals").splitlines()))
-        tap(768, 30)
+        tap_on("close")
         cmd("debug goto 1"); frames(20)
         akara = next(line.split("\t") for line in cmd("npcs").splitlines() if line.startswith("Akara\t"))
         cmd(f"debug warp {float(akara[5]) + 1} {akara[6]}"); frames(6)
         cmd("debug stat 14 100000"); cmd(f"cmd trade {akara[4]}"); frames(8)
-        def buy(drag=False):
-            """Buy on release or drag; discover occupied stock through the real touch adapter."""
+        def gold():
+            """What the hero carries."""
+            return int(state()["gold"])
+        assert state()["touch_bag"] == "1", "the thumbs' shop did not open"
+        # A tap shows the card and spends nothing; Buy buys, and a drag onto the bag does too.
+        until("a tab with stock", lambda: shown("stock", 0))
+        alone = shown("turn", 1)                 # a narrow screen: the shop or the bag, a button for each
+        def side(which):
+            """The shop (0) or the bag (1), where they take turns."""
+            if alone:
+                tap_on("turn", which)
+        before, purse = int(state()["items"]), gold()
+        tap_on("stock", 0); frames(4)
+        assert int(state()["items"]) == before and gold() == purse, "a tap on the stock bought it"
+        tap_on("choice", "Buy")
+        until("Buy buys", lambda: int(state()["items"]) == before + 1 and gold() < purse)
+        if shown("choice", "Cancel"):
+            tap_on("choice", "Cancel")
+        if not alone:
             before = int(state()["items"])
-            stock_point = None
-            for row in range(10):
-                for col in range(10):
-                    point = (110 + 29 * col, 137 + 29 * row)
-                    finger(2, "down", *point)
-                    if state()["touch_item_finger"] == "2":
-                        stock_point = point
-                        break
-                    finger(2, "cancel", *point)
-                if stock_point is not None:
-                    break
-            assert stock_point is not None, "no stock captured"
-            if drag:   # into the bag's grid (touch_trade_drop: the grid, not the whole panel)
-                finger(2, "move", *grid_cell); finger(2, "cancel", *grid_cell)
-                assert int(state()["items"]) == before, "cancelled drag bought stock"
-                finger(2, "down", *stock_point); finger(2, "move", *grid_cell)
-                finger(2, "up", *grid_cell)
-            else:
-                finger(2, "up", *stock_point); tap(400, 208)
-            assert int(state()["items"]) == before + 1, "touch stock gesture did not buy"
-            bought = [line for line in cmd("items").splitlines() if line.startswith("[") and "panel=1 " in line][-1]
-            return item_point(bought.split(" id=")[1].split()[0])
-        # A sellable potion retains Use, and using it must not sell it instead.
+            drag(at("stock", 0), at("cell", 39))
+            until("a drag onto the bag buys", lambda: int(state()["items"]) == before + 1)
+        side(1)
+        shop = ("turn", 0) if alone else ("stock", 0)    # what of the shop is up beside the bag
+        # A potion can still be drunk from its card, and that sells nothing.
+        cmd("debug clearinv"); frames(4)
         potion = carried("hp1", 6, 0)
-        grid_cell = item_point(potion)                         # a cell of the bag's grid, where a stock drag buys
         cmd("debug stat 6 256"); frames(3)
-        before = int(state()["items"])
-        before_gold = state()["gold"]
-        before_life = int(state()["life"].split("/")[0])
-        tap(*item_point(potion)); sheet(0, rows=2)
-        assert int(state()["items"]) == before - 1, "shop potion Use did not consume the potion"
-        assert state()["gold"] == before_gold, "shop potion Use sold the potion"
-        until("shop potion Use heals", lambda: int(state()["life"].split("/")[0]) > before_life, 2)   # on the World's ticks, not the frames
-        # Sellable bag items must still move within inventory while a vendor is open.
+        purse, life = gold(), int(state()["life"].split("/")[0])
+        tap_on("item", potion); tap_on("choice", "Drink")
+        until("Drink drinks the potion in a shop", lambda: not line_of(potion))
+        assert gold() == purse, "Drink sold the potion"
+        until("and it heals", lambda: int(state()["life"].split("/")[0]) > life, 2)   # on the World's ticks, not the frames
+        # What's yours still moves in the bag; let go on the game it stays; on the shop it's sold.
         movable = carried("cap", 6, 0)
-        origin = item_point(movable)
-        destination = (origin[0] + 58, origin[1] + 58)
-        finger(2, "down", *origin); finger(2, "move", *destination)
-        finger(2, "up", *destination)
-        assert item_point(movable) != origin, "shop drag did not rearrange the bag item"
-        before = int(state()["items"])
-        sale_gold = int(state()["gold"])
-        finger(2, "down", *item_point(movable)); finger(2, "move", 110, 137)
-        finger(2, "up", 110, 137)
-        assert int(state()["items"]) == before - 1, "drag into vendor grid did not sell"
-        assert state()["held"] == "-" and int(state()["gold"]) > sale_gold, "sale left the item on the cursor"
-        pixel_x, pixel_y = buy()
-        before = int(state()["items"])
-        finger(2, "down", pixel_x, pixel_y)
-        assert state()["touch_item_finger"] == "2", "sale test did not capture the finger"
-        held_from = time.time()
-        while time.time() - held_from < .8:
-            frames(3)
-        finger(2, "up", pixel_x, pixel_y)
-        assert int(state()["items"]) == before - 1, "hold did not sell"
-        # Cancelled item holds must not sell, including after the hold threshold.
-        pixel_x, pixel_y = buy(drag=True)
-        before = int(state()["items"])
-        finger(2, "down", pixel_x, pixel_y)
-        finger(2, "cancel", pixel_x, pixel_y)
-        assert state()["touch_item_finger"] == "-1", "cancel kept the item pointer"
-        frames(50)
-        assert int(state()["items"]) == before, "cancelled touch hold sold an item"
-        finger(2, "down", pixel_x, pixel_y)
-        finger(3, "down", 768, 30); finger(3, "up", 768, 30)   # Done with another finger
-        assert state()["touch_item_finger"] == "-1", "closing the shop kept the item finger"
-        frames(50)
-        finger(2, "up", pixel_x, pixel_y)
-        assert int(state()["items"]) == before, "closing the shop committed a held sale"
-        tap(768, 30)
+        drag(at("item", movable), at("cell", 0))
+        until("a drag moves it in the bag", lambda: state()["held"] == "-" and "at=0,0" in line_of(movable))
+        spot = at("item", movable)
+        finger(2, "down", *spot); finger(2, "move", *at(*shop)); finger(2, "cancel", *at(*shop))
+        frames(20)
+        assert line_of(movable), "a cancelled drag sold it"
+        purse = gold()
+        if alone:                                # nothing beside the bag to drag it to
+            tap_on("item", movable); tap_on("choice", "Sell")
+        else:
+            drag(at("item", movable), at(*shop))
+        if line_of(movable) and shown("choice", "Sell"):   # one worth asking about
+            tap_on("choice", "Sell")
+        until("the shop buys it", lambda: not line_of(movable) and gold() > purse)
+        # From its card, a charm asks once more.
+        charm = carried("cm1", 6, 0)
+        tap_on("item", charm); tap_on("choice", "Sell"); frames(6)
+        assert line_of(charm), "a charm was sold without a question"
+        tap_on("choice", "Keep"); frames(6)
+        assert line_of(charm), "Keep sold the charm"
+        screenshot("touch-shop.png")
+        tap_on("shopclose")
+        until("the shop's X closes it", lambda: state()["store"] == "-1")
     # Android's Back: Esc, it closes the game menu and opens it again; the touch controls stay.
     frames(5)
     assert state()["touch_last"] == "1", "touch was not the last device before Back"

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ClientSession (session.hpp): drawing: menus, the view, chat, hints and portraits. The rest is in this
 // directory.
+#include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
+#include "input/touch/pages.hpp"
 #include "render/draw_list.hpp"
 #include "render/perspective.hpp"
 #include "session.hpp"
@@ -110,6 +113,7 @@ auto ClientSession::open_menu(int npc) -> void {
                                         std::pair{ 0xf, &quest_log.open }, std::pair{ 0x10, &scroll.open }, std::pair{ 0x16, &party.open },
                                         std::pair{ 0x19, &stash_open }, std::pair{ 0x1a, &cube_open }, std::pair{ 0x24, &hireling.open } })
             if (close_all_shuts(ui_flag)) *open = false;
+        touch_more = touch_list.open = false;
         const auto& npc_info = level->npcs[std::size_t(npc)];
         if (game::npc_has_no_menu(npc_info.hc_idx)) { npc_menu = {}; return; }
         const auto& state = view.npc_states[std::size_t(npc)];
@@ -143,7 +147,7 @@ auto ClientSession::trade_result(const ev::TradeResult& result, int mouse_x, int
         }
         // 5: FUN_004939b0 shuts the panels (FUN_00455f20(0)) and arms the hireling hint while the
         // registry's PopupHireling (d2d.cfg's popup_hireling) isn't 1; then the NPC's menu again (FUN_004b4830).
-        inv_open = char_open = stash_open = cube_open = tree_open = quest_log.open = hireling.open = party.open = scroll.open = false;
+        inv_open = char_open = stash_open = cube_open = tree_open = quest_log.open = hireling.open = party.open = scroll.open = touch_more = touch_list.open = false;
         if (!cfg_file.empty()) {
             d2d::userdir::Config cfg;
             d2d::userdir::load_cfg(cfg_file, cfg);
@@ -174,6 +178,7 @@ auto ClientSession::draw(const Canvas& framebuffer, const Mouse& mouse, std::uin
     if (screen_w == ui_width()) {
         draw_view(framebuffer, nullptr, mouse, frame_ms);
         draw_touch(framebuffer);
+        draw_touch_trade_ask(framebuffer);
         draw_touch_effects(framebuffer);
         draw_combat_previews(framebuffer);
         draw_loot(framebuffer);
@@ -183,6 +188,7 @@ auto ClientSession::draw(const Canvas& framebuffer, const Mouse& mouse, std::uin
     const int off = (screen_w - ui_width()) / 2;
     draw_view(framebuffer.part(off, ui_width()), &framebuffer, mouse, frame_ms);
     draw_touch(framebuffer);
+    draw_touch_trade_ask(framebuffer);
     draw_touch_effects(framebuffer);
     draw_combat_previews(framebuffer);
     draw_loot(framebuffer);
@@ -194,7 +200,8 @@ auto ClientSession::draw(const Canvas& framebuffer, const Mouse& mouse, std::uin
 // panel, so the cursor maps to the world through the same view the frame's
 // input uses (FUN_0045aea0 sets 0x7a5214 in the call that moves the cursor).
 auto ClientSession::sync_panel_cam() -> void {
-    const int shift = d2d::rules::panel_view_shift(view_state(), g_view_width);
+    int shift = d2d::rules::panel_view_shift(view_state(), g_view_width);
+    if (const auto side = touch_side(); side.shown()) shift = g_view_width / 2 - int(std::max(side.panel.x - 60.f, side.panel.x * .5f));   // the hero in what the two panels leave
     const float want_x = float(shift) / kIsoW, want_y = -float(shift) / kIsoW;
     cam_x += want_x - panel_cam_x; cam_y += want_y - panel_cam_y;
     panel_cam_x = want_x; panel_cam_y = want_y;
@@ -473,9 +480,13 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // press uses, by id. A screen point would let a sprite in front take it.
         int hover_x = held ? -1 : mouse.x, hover_y = held ? -1 : mouse.y;
         const bool pad_target = pad_playing && pad_field() && focus_id() == hero.id;
-        if (pad_target) hover_x = hover_y = -1;
+        const bool touch_target = (touch_shows_field_controls() || touch_beside()) && !view.dead && focus_id() == hero.id;   // no cursor either: a finger's targets light as a pad's
+        if (pad_target || touch_target) hover_x = hover_y = -1;
         automap_frame();
         const bool touch_compact = touch_hides_classic_hud();
+        const auto thumb_page = touch_page();                         // drawn by touch_pages_draw.cpp, over the rest
+        const bool thumb_bag = thumb_page == touch::Page::Bag, on_page = thumb_page != touch::Page::None;
+        const bool stash_shown = stash_open && !thumb_bag, cube_shown = cube_open && !thumb_bag;
         const bool pad_bar = pad_playing && skillbar.mode_on && (looting() || skillpad::tray_visible(skillbar.legend_on, skillbar.wheel_on, skillbar.picking));
         const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
@@ -494,7 +505,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         KeptHover item_tip;                 // the inventory's / stash's / cube's hovered item, drawn as late
         SkillTreeTip tree_tip;              // and the skill tree's
         const std::function<void()> draw_tree = [&] {
-            if (!tree_open) return;
+            if (!tree_open || on_page) return;
             draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, d2d::game::attribute_totals(character), tip_env(),
                             skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, tree_right(), &tree_tip);
             if (scene->store_buttons.frames_per_direction() <= 11) return;
@@ -530,6 +541,14 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
             ammo_icons = d2d::rules::ammo_icons({ d2d::rules::ammo_hand(scene->rules, right, left), d2d::rules::ammo_hand(scene->rules, left, right) },
                                                 d2d::rules::ammo_stacks(character.items), ui_width(), automap.open, hostile_to_us());
         }
+        // For a thumb they stand beside its buttons (draw_touch_warnings), and the map's lines under those.
+        touch_worn_out = touch_compact ? std::exchange(durability_icons, {}) : std::vector<d2d::rules::DurabilityIcon>{};
+        touch_low_ammo = touch_compact ? std::exchange(ammo_icons, {}) : std::vector<d2d::rules::AmmoIcon>{};
+        automap.first_line = 0x18;
+        if (touch_compact) {
+            const auto chat = touch::layout_boxes()[touch::kChat];
+            automap.first_line = int(chat.y + chat.height) + (touch_low_ammo.empty() ? 20 : 56);
+        }
         std::vector<std::uint32_t> npc_ids;                       // a joined game's: the host's ids
         if (net_game)
             for (std::size_t i = 0; i < view.level->npcs.size(); ++i) {
@@ -548,6 +567,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
         g_drawn.pad_marks.clear();
+        g_drawn.broad_marks = touch_target;
         const auto* pad_lock = pad_target ? pad_locked(pad, focused().player) : nullptr;
         g_drawn.pad_lock = pad_lock ? std::optional(cursor_pick(-10, std::uint32_t(pad_lock->id))) : std::nullopt;
         const PadPick pad_foe = pad_target ? pad_attack_pick() : PadPick{};
@@ -557,9 +577,16 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
             if (use.kind == PadPick::kItem) g_drawn.pad_marks.push_back(cursor_pick(-1000, std::uint32_t(use.id)));
             else if (use.kind == PadPick::kThing) g_drawn.pad_marks.push_back(cursor_pick(use.id, 0));
         }
+        // A finger's: the foe the pressed skill, else the big button, goes at, and what the contextual button takes.
+        const PadPick touch_foe = touch_target && !touch_beside() ? touch_foe_pick() : PadPick{};
+        if (touch_target) {
+            if (touch_foe.kind == PadPick::kMonster) g_drawn.pad_marks.push_back(cursor_pick(-10, std::uint32_t(touch_foe.id)));
+            if (touch_interact_pick.kind == PadPick::kItem) g_drawn.pad_marks.push_back(cursor_pick(-1000, std::uint32_t(touch_interact_pick.id)));
+            else if (touch_interact_pick.kind == PadPick::kThing) g_drawn.pad_marks.push_back(cursor_pick(touch_interact_pick.id, 0));
+        }
         // A pad's play names the items at hand without a button; Show Items names them all.
         const bool all_names = !looting() && (alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems));
-        const bool near_names = pad_target && !all_names && !looting();          // the wheel's own names are up
+        const bool near_names = (pad_target || (touch_target && touch_settings.names)) && !all_names && !looting();          // the wheel's own names are up
         g_drawn.name_scale = pad_target ? pad::text_scale(pad_config.text_size) : 1.f;
         g_drawn.names_some = near_names;
         g_drawn.named_items.clear();
@@ -569,7 +596,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                 if (std::hypot(item.x - cam_x, item.y - cam_y) <= kNamedReach) g_drawn.named_items.push_back(std::uint32_t(item.id));
         }
         HeldMark mark;
-        if (held && !gold_box) {
+        if (held && !gold_box && !thumb_bag) {
             const int save_cls = std::max(character.character_class, 0);
             mark = held_mark(*scene, character.items, *held, { inv_open, stash_open, cube_open, belt_up.shown, character.expansion },
                              touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(save_cls)],
@@ -580,15 +607,15 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                       character.name, character.hardcore,
                       cam_x, cam_y, mode,
                       unit.dir, frame_ms, hover_x, hover_y, said_npcs.empty() ? std::span<const UnitState>(view.npc_states) : std::span<const UnitState>(said_npcs),
-                      inv_open ? &character.items : nullptr,
-                      char_open ? &character.stats : nullptr, &character.stats, &character.panel, mode_ms, &character.items,
-                      &hovered_npc, stash_open || cube_open ? &character.items : nullptr, character.expansion, belt_up.shown,
-                      cube_open ? (transmute_down ? 2 : 1) : 0, &npc_menu, &speech, &automap, &store, stat_pressed,
+                      inv_open && !thumb_bag ? &character.items : nullptr,
+                      char_open && !on_page ? &character.stats : nullptr, &character.stats, &character.panel, mode_ms, &character.items,
+                      &hovered_npc, stash_shown || cube_shown ? &character.items : nullptr, character.expansion, belt_up.shown,
+                      cube_shown ? (transmute_down ? 2 : 1) : 0, touch_talks() ? nullptr : &npc_menu, &speech, &automap, thumb_bag ? nullptr : &store, stat_pressed,
                       nullptr, nullptr, nullptr, extra, rate, light.pal ? &light : nullptr, &rain,
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, all_names || near_names,   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, run_toggled(), run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, class_in(mode), npc_ids, object_names, unclickable_npcs);
+                          left_panel_open() && !on_page, (inv_open || tree_open) && !on_page, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, class_in(mode), npc_ids, object_names, unclickable_npcs);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
@@ -599,13 +626,13 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         if (scene->store_buttons.frames_per_direction() > 11) {     // the close buttons, over their panels
             const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
             const auto lay = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
-            if (inv_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, inv_close_down ? 11 : 10), pal, lay.panel_x + 0x12, lay.panel_y + 416);
-            if (char_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, char_close_down ? 11 : 10), pal, panel_dx() + 0x80, panel_dy() + 420);
-            if (stash_open && !cube_open) {
+            if (inv_open && !thumb_bag) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, inv_close_down ? 11 : 10), pal, lay.panel_x + 0x12, lay.panel_y + 416);
+            if (char_open && !on_page) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, char_close_down ? 11 : 10), pal, panel_dx() + 0x80, panel_dy() + 420);
+            if (stash_shown && !cube_open) {
                 const auto spot = d2d::client::stash_close(character.expansion, panel_dx(), panel_foot());
                 blit_at_anchor(framebuffer, scene->store_buttons.frame(0, stash_close_down ? 11 : 10), pal, spot.left, spot.bottom);
             }
-            if (cube_open) {
+            if (cube_shown) {
                 const auto spot = d2d::client::cube_close(panel_dx(), panel_foot());
                 blit_at_anchor(framebuffer, scene->store_buttons.frame(0, cube_close_down ? 11 : 10), pal, spot.left, spot.bottom);
             }
@@ -632,6 +659,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                     blit_at_anchor(framebuffer, art->second.frame(0, frame), pal, fb_width(framebuffer) / 2 - 1 - width / 2 + int(frame) * 0x100, ui_height() / 2 - 0x8c);
             }
         }
+        if (touch_target) hovered_npc = pad_hover_npc(touch_foe.kind == PadPick::kMonster ? touch_foe : touch_interact_pick);
         if (pad_target) hovered_npc = pad_hover_npc(pad_foe.kind == PadPick::kMonster ? pad_foe : pad_action_pick());
         // FUN_00466de0 on the unit the cursor took: a door (IsDoor) not in mode 4 sends C->S 0x3d
         // at most each 500 ms (rules::door_hover_sends); the host switches it between ON and S3.
@@ -653,15 +681,18 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
             }
         }
         // FUN_00454880's panels: the left ones, the right ones (inventory, skill tree), and those that hide the bar.
-        const bool left_up = char_open || quest_log.open || waypoint.open || party.open || hireling.open;
-        const auto bar_span = d2d::rules::monster_bar_span(ui_width(), left_up, inv_open || tree_open, store.npc >= 0 || stash_open || cube_open);
+        const bool left_up = left_page_open();
+        const auto bar_span = d2d::rules::monster_bar_span(ui_width(), left_up, right_side_open(), store.npc >= 0 || stash_open || cube_open);
         // FUN_00452580's gate: no unique label with side-panel state 3 or an NPC talk open (FUN_004b3230).
         const bool talk_open = npc_menu.npc >= 0 || speech.npc >= 0 || store.npc >= 0;
+        if (touch_death_shown() && touch::touch_interface_visible(touch_enabled, last_device))   // dark and red behind the words, as a question's screen
+            (wide ? *wide : framebuffer).box(0, 0, (wide ? *wide : framebuffer).width(), ui_height(), { 26, 6, 4, 255 }, Share{ 3, 7, 10 });
         view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span,
-                      d2d::rules::unique_label_made(view_state(), talk_open));
+                      d2d::rules::unique_label_made(view_state(), talk_open),
+                      touch::touch_interface_visible(touch_enabled, last_device));
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
-        if (net_game && net_game->trade.state != 0) {
+        if (net_game && net_game->trade.state != 0 && !touch_barter().shown() && !touch_trade_ask().window.shown()) {
             std::vector<d2d::d2s::Item> theirs;
             for (const auto& [id, stocked] : net_game->store_items) {
                 theirs.push_back(stocked);
@@ -669,22 +700,19 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                 theirs.back().panel = 100;
             }
             const auto& trade = net_game->trade;
-            std::string with = trade.with_name;
-            if (with.empty())
-                if (const auto partner = net_game->units.find(trade.with); partner != net_game->units.end()) with = partner->second.name;
-            draw_trade(framebuffer, *scene, trade.state, with.empty() ? std::string("Another player") : with, character.name, theirs, trade.ours, trade.their_gold,
+            draw_trade(framebuffer, *scene, trade.state, trade_partner(), character.name, theirs, trade.ours, trade.their_gold,
                        trade.our_gold, nullptr, held ? -1 : mouse.x, held ? -1 : mouse.y, nullptr, character.header.active_difficulty());
         }
         draw_portraits(framebuffer, left_panel_open());
-        use_item::draw(framebuffer, *scene, use_item, held ? &*held : nullptr, mouse.x, mouse.y, frame_ms);
+        if (!touch_work().shown() && !touch_barter().shown()) use_item::draw(framebuffer, *scene, use_item, held ? &*held : nullptr, mouse.x, mouse.y, frame_ms, touch_enabled && last_device == touch::LastDevice::Touch);
         if (gold_box) draw_gold_box(framebuffer, *scene, *gold_box, frame_ms, mouse.x, mouse.y);
-        draw_chat(framebuffer, left_panel_open(), inv_open || tree_open);
+        draw_chat(framebuffer, left_panel_open(), right_side_open());
         if (quest_log_was_open && !quest_log.open) {    // shut by any means (FUN_00455ae0 → FUN_004a28d0)
             quest_log.open = true;
             quest_log_close(quest_log, quest_bits(), quest_state());
         }
         quest_log_was_open = quest_log.open;
-        if (quest_log.open && draw_quest_log(framebuffer, *scene, quest_log, quest_bits(), quest_state(), frame_ms, character.expansion, mouse.x, mouse.y))
+        if (quest_log.open && !on_page && draw_quest_log(framebuffer, *scene, quest_log, quest_bits(), quest_state(), frame_ms, character.expansion, mouse.x, mouse.y))
             questdone_sound = true;                    // cursor_questdone
         for (const int quest : std::exchange(quest_log.watched, {})) send(cmd::QuestWatched{ quest });
         const int tree_panel_right = tree_right();
@@ -695,7 +723,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
             if (index >= 0 && std::size_t(index) < ids.size() && skill_known(character.name, ids[std::size_t(index)]))
                 draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - 0x4c, pad::glyph(pad::Button::North) + " Assign to button");
         }
-        if (waypoint.open)
+        if (waypoint.open && !on_page)
             draw_waypoints(framebuffer, *scene, waypoint, character.header, character.expansion, level->id, mouse.x, mouse.y);
         if (!touch_compact) {
             if (help_button_shown()) draw_help_button(framebuffer, *scene, with_keys(string_id(*scene, 0x1051), keys::kHelp), help_button_down);
@@ -704,7 +732,11 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         }
         if (hostile_to_us() && !stash_open && store.npc < 0 && !message_log && !inv_open && !tree_open && !(net_game && net_game->trade.state > 2)
             && scene->hostile_pic.frames_per_direction() > 0) {
-            const auto [left, bottom] = d2d::rules::hostile_icon(ui_width(), automap.open);
+            auto [left, bottom] = d2d::rules::hostile_icon(ui_width(), automap.open);
+            if (touch_compact) {                             // beside the worn gear's figure, clear of a thumb's buttons
+                left = touch_warning_spot().first - 42 - (wide ? (fb_width(*wide) - ui_width()) / 2 : 0);
+                bottom = 0x2d;
+            }
             blit_half_at_anchor(framebuffer, scene->hostile_pic.frame(0, 0), scene->act_pal.entries().empty() ? scene->pal : scene->act_pal, left, bottom);
         }
         const bool left_open = mini_left();
@@ -724,19 +756,23 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         if (!pad_tips) draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
         draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
-        if (game_menu.open) game_menu.draw(framebuffer, *scene);
+        if (game_menu.open) {
+            const auto& whole = wide ? *wide : framebuffer;
+            if (game_menu.by_touch) whole.darken(0, 0, whole.width(), ui_height(), 3, 10);   // its words are read over any ground
+            game_menu.draw(framebuffer, *scene);
+        }
         if (pad_playing) draw_pad_tabs(framebuffer);
-        if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
-        if (hireling.open && view.merc_sheet)
+        if (party.open && !on_page && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
+        if (hireling.open && view.merc_sheet && !thumb_bag)
             hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y, pad_playing ? &item_tip : nullptr);
         if (pad_playing) { draw_pad_menus(framebuffer); draw_pad_items(framebuffer, mouse, item_tip); }
         draw_pad_hint(framebuffer);
         if (scroll.open) scroll_sound = scroll.draw(framebuffer, *scene, now_ms) || scroll_sound;
-        if (help.open) {
+        if (help.open && !touch_helping()) {
             help.draw(framebuffer, *scene, key_table);
             if (pad_playing) draw_pad_tabs(framebuffer);
         }
-        if (controls.open) controls.draw(framebuffer, *scene, wall_ms);
+        if (controls.open && !controls.by_touch) controls.draw(framebuffer, *scene, wall_ms);
         // A joining pad's pick: down the left, clear of the action in the middle and of the portraits' column.
         const int spare = wide ? (fb_width(*wide) - ui_width()) / 2 : 0;
         const int roster_x = std::max(15, kCoopPortraitX + kCoopPortraitWidth + 8 - spare);
@@ -803,7 +839,7 @@ auto ClientSession::draw_chat(const Canvas& framebuffer, bool left_open, bool ri
         baseline += 15;
     };
     for (const auto& shown : chat_lines) line(shown.text, shown.colour, shown.gold);
-    if (!chat_typing) return;
+    if (!chat_typing || touch_page() == touch::Page::Party || touch_quick_chat()) return;   // those have their own line
     const int screen_w = ui_width(), screen_h = ui_height();
     darken(0x7f, screen_h - 0x67, screen_w - 0xff, 0x2f);
     // FUN_00502970, width W - 0x109. A trailing space stays when it fits

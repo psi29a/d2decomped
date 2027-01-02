@@ -234,10 +234,24 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
         event.tfinger.touchID = 1;
         event.tfinger.fingerID = std::strtoull(args[1].c_str(), nullptr, 10);
         event.tfinger.windowID = SDL_GetWindowID(window.window);
-        event.tfinger.x = std::stof(args[3]) / float(window.view_w);
-        event.tfinger.y = std::stof(args[4]) / float(ui_height());
+        // As a share of the window, its black bars with it, as SDL gives a finger.
+        float window_x = 0, window_y = 0;
+        int window_wide = 1, window_high = 1;
+        SDL_RenderCoordinatesToWindow(window.renderer, std::stof(args[3]), std::stof(args[4]), &window_x, &window_y);
+        SDL_GetWindowSize(window.window, &window_wide, &window_high);
+        event.tfinger.x = window_x / float(std::max(1, window_wide));
+        event.tfinger.y = window_y / float(std::max(1, window_high));
         SDL_PushEvent(&event);
         return std::string("ok\n");
+    });
+    // `touchat <control> [which]`: a touch control's middle as it stands, for `touch`, and its box; what isn't up is an err.
+    channel.on("touchat", [&](const std::vector<std::string>& args) {
+        if (args.size() < 2) return std::string("err touchat <control> [which]\n");
+        std::string which;
+        for (std::size_t word = 2; word < args.size(); ++word) which += (word > 2 ? " " : "") + args[word];
+        const auto box = session.touch_named(args[1], which);
+        if (!box.shown()) return std::string("err touchat: not there\n");
+        return std::format("ok {} {} {} {} {} {}\n", int(box.centre_x()), int(box.centre_y()), int(box.x), int(box.y), int(box.width), int(box.height));
     });
     channel.on("wheel", [&](const std::vector<std::string>& args) {
         if (args.size() < 2) return std::string("err wheel <dy>\n");
@@ -378,6 +392,9 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " touch_page=" + std::to_string(session.touch_input.alternate)
              + " touch_last=" + (session.last_device == touch::LastDevice::Touch ? "1" : "0")
              + " touch_aiming=" + std::to_string(session.touch_input.aiming)
+             + " touch_bag=" + std::to_string(session.touch_bag_up()) + " touch_card=" + std::to_string(session.touch_bag.chosen)
+             + " touch_panel=" + std::to_string(int(session.touch_page())) + " touch_asks=" + std::to_string(int(session.touch_page_ask))   // touch::Page, PageAsk
+             + " touch_planned=" + std::to_string(session.touch_plan.total())
              + " touch_item_finger=" + std::to_string(session.touch_item_finger)
              + " touch_skill=" + std::to_string(session.touch_input.preview.skill)
              + " touch_target=" + std::to_string(session.touch_input.preview.unit)

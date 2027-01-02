@@ -2,7 +2,7 @@
 #pragma once
 
 #include "input/loot_radial.hpp"
-#include "input/touch/input.hpp"
+#include "input/touch/loot_wheel.hpp"
 
 #include <array>
 #include <cstddef>
@@ -24,22 +24,15 @@ struct LootChooser {
     float asked_away = 0;                  // the nearest the hero has come to it, in tiles
     std::vector<LootChoice> choices;
     loot_radial::Model radial{ std::span<const int>{} };
-    std::size_t scroll = 0;
-    std::int64_t finger = -1;
-    float start_x = 0, start_y = 0;
-    int row = -1;
-    bool moved = false;
+    touch::LootWheel wheel;                // a thumb's
 
     // Preserve controller dismissal until routing consumes the closing frame.
     bool controller_closed = false;
     void clear();
     [[nodiscard]] bool take_controller_close();
     void start(std::vector<LootChoice> items, bool use_touch);
-    // The pad's: the places of those `here` refuses go empty; closes on the last.
+    // The places of those `here` refuses go empty; closes on the last.
     void keep(const std::function<bool(int)>& here);
-    [[nodiscard]] static int list_rows();   // as many 48-pixel rows as fit, six at most
-    [[nodiscard]] static touch::Box list_box();
-    [[nodiscard]] int touch_event(std::int64_t id, touch::Phase phase, float x, float y);
 };
 
 } // namespace d2d::client

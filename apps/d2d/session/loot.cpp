@@ -4,13 +4,17 @@
 #include "input/loot_chooser.hpp"
 #include "input/loot_radial.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/touch/feel.hpp"
 #include "input/touch/input.hpp"
+#include "input/touch/layout.hpp"
+#include "input/touch/loot_wheel.hpp"
 #include "items/loot_rank.hpp"
 #include "panels/pad_prompt.hpp"
 #include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
+#include "session/touch_paint.hpp"
 #include "skills/pad.hpp"
 #include <colour_text.hpp>
 #include <d2s_items.hpp>
@@ -49,7 +53,7 @@ auto ClientSession::loot_choices(const PadPlayer& player_pad, const UnitState& u
             choices.push_back({ item.id, item.label, item.rgb });
         if (scene) ranks[item.id] = loot_rank(scene->rules, item.item.code, shown_quality(item.rgb), item.gold > 0);
     }
-    if (!for_touch) std::ranges::stable_sort(choices, std::greater{}, [&](const LootChoice& choice) { return ranks[choice.id]; });
+    std::ranges::stable_sort(choices, std::greater{}, [&](const LootChoice& choice) { return ranks[choice.id]; });
     return choices;
 }
 
@@ -57,6 +61,8 @@ auto ClientSession::open_loot_chooser(const PadPlayer& player_pad, const UnitSta
     auto choices = loot_choices(player_pad, unit, for_touch);
     if (choices.size() < 2) return false;
     loot_chooser.start(std::move(choices), for_touch);
+    if (for_touch) touch_feel(touch::Feel::Click);
+    if (for_touch) loot_chooser.wheel.open(touch::layout_boxes()[touch::kInteract], loot_chooser.choices.size(), touch_get_hold.finger);
     touch_input.clear();
     touch_ground_finger = -1;
     touch_fingers = 0;
@@ -64,15 +70,51 @@ auto ClientSession::open_loot_chooser(const PadPlayer& player_pad, const UnitSta
     return true;
 }
 
-void ClientSession::commit_loot(int item_id) {
-    const auto found = std::ranges::find(view.ground, item_id, &Loot::GroundItem::id);
-    const auto& unit = view.player;
-    if (found != view.ground.end() && pad_field() && !view.dead) {
-        const std::array<pad::Candidate, 1> candidate{ pad::Candidate{ found->id, found->x, found->y } };
-        if (pad::pick_target(unit.x, unit.y, touch_player.face_x, touch_player.face_y, candidate, -1, pad::Aim{ 3.5f, 3.5f, -.2f }) >= 0)
-            send(cmd::Pickup{ item_id });
+/** What the thumb chose on its wheel: the hero walks to it. The slide that opened the wheel shuts it as well. */
+void ClientSession::touch_loot(const touch::LootPick& pick, bool slid) {
+    using Kind = touch::LootPick::Kind;
+    if (pick.kind == Kind::All) { touch_take_all(); return; }
+    const auto asked = [&](int id) { return id == touch_takes_now || std::ranges::contains(touch_takes, id); };
+    auto choice = loot_chooser.choices.begin();
+    if (pick.kind == Kind::Take && pick.index < loot_chooser.choices.size()) choice += std::ptrdiff_t(pick.index);
+    else if (pick.kind == Kind::Next) {
+        const auto left = [&](const LootChoice& one) { return !asked(one.id) && std::ranges::contains(view.ground, one.id, &Loot::GroundItem::id); };
+        if (std::ranges::none_of(loot_chooser.choices, left)) return;
+        choice = std::ranges::find_if(loot_chooser.choices, [&](const LootChoice& one) { return left(one) && bag_takes(one.id); });
+    } else return;
+    if (choice == loot_chooser.choices.end() || !bag_takes(choice->id)) touch_tell("No room in the bag");
+    else {
+        if (!asked(choice->id)) touch_takes.insert(touch_takes.begin(), choice->id);   // the last is the next
+        loot_chooser.wheel.take_one_by_one();
     }
+    if (slid) loot_chooser.clear();
+}
+
+/** Each drop of the wheel that there's room for, one after another: the hero walks to it. */
+void ClientSession::touch_take_all() {
+    touch_takes.clear();
+    touch_takes_now = -1;
+    for (const auto& choice : loot_chooser.choices) if (bag_takes(choice.id)) touch_takes.push_back(choice.id);
+    std::ranges::reverse(touch_takes);
+    if (touch_takes.empty()) touch_tell("No room in the bag");
     loot_chooser.clear();
+}
+
+/** The next one once the last is off the ground, or two seconds went by; a push on the stick ends it. */
+void ClientSession::drive_touch_takes() {
+    if (touch_takes.empty() && touch_takes_now < 0) return;
+    if (!pad_field() || view.dead || touch_input.move_held() || touch_input.aiming) { touch_takes.clear(); touch_takes_now = -1; return; }
+    const auto lies = [&](int id) { return std::ranges::contains(view.ground, id, &Loot::GroundItem::id); };
+    if (touch_takes_now >= 0 && lies(touch_takes_now) && std::int32_t(wall_ms - touch_takes_until) < 0) return;
+    touch_takes_now = -1;
+    while (!touch_takes.empty() && touch_takes_now < 0) {
+        const int next = touch_takes.back();
+        touch_takes.pop_back();
+        if (lies(next) && bag_takes(next)) touch_takes_now = next;
+    }
+    if (touch_takes_now < 0) return;
+    touch_takes_until = wall_ms + 2000;
+    send(cmd::Pickup{ touch_takes_now });
 }
 
 // Loot::take's own ask, on a copy of what's carried; gold, whether the purse is full or the party may share the pile.
@@ -199,41 +241,48 @@ void ClientSession::draw_loot_wheel(const Canvas& framebuffer) const {
 void ClientSession::draw_loot(const Canvas& framebuffer) {
     if (!loot_chooser.open || !scene) return;
     if (last_device == touch::LastDevice::MouseKeyboard || !pad_field() || view.dead) { loot_chooser.clear(); return; }
-    if (!loot_chooser.touch) { draw_loot_wheel(framebuffer); return; }
-    const int width = fb_width(framebuffer), height = ui_height();
-    const auto& font = scene->font_small;
-    const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-    const auto rect = [&](int x, int y, int rect_width, int rect_height) {
-        framebuffer.darken(x + 1, y + 1, x + rect_width - 1, y + rect_height - 1, 1, 3);
-        framebuffer.outline(x, y, x + rect_width, y + rect_height, { 150, 130, 50, 0xFF });
+    if (!loot_chooser.touch) draw_loot_wheel(framebuffer);   // a thumb's own: draw_touch
+}
+
+/** The drops round the Get button, best first from the left, and the name of the one under the thumb. */
+void ClientSession::draw_touch_loot(const TouchPainter& paint) const {
+    using namespace touch_colours;
+    const auto& wheel = loot_chooser.wheel;
+    const auto& large = scene->font24.line_height() > 0 ? scene->font24 : scene->font;
+    const auto whole = wheel.whole(), middle = wheel.centre();
+    paint.disc(whole.centre_x(), whole.centre_y(), std::floor(whole.width * .5f), kDark, .62f);
+    paint.round_button(middle, wheel.on_centre() ? kSecond : kEdgeGold, [](const touch::Box&) {});
+    paint.words_centred(scene->font, middle.centre_x(), std::round(middle.centre_y() - float(scene->font.line_height()) * .5f), wheel.one_by_one() ? "Get" : "All", wheel.on_centre() ? kLit : kPlain);
+    const auto lying = [&](std::size_t index) {
+        const auto found = index < loot_chooser.choices.size() ? std::ranges::find(view.ground, loot_chooser.choices[index].id, &Loot::GroundItem::id) : view.ground.end();
+        return found == view.ground.end() ? nullptr : &*found;
     };
-    const auto label = [&](const LootChoice& choice, int x, int y, int max_width) {
-        std::string remaining = choice.name.empty() ? "Item" : choice.name;
-        for (int line = 0; !remaining.empty() && line < 3; ++line) {
-            std::size_t end = remaining.size();
-            while (end > 1 && font.measure(remaining.substr(0, end)) > max_width) --end;
-            if (end < remaining.size()) {
-                const auto space = remaining.rfind(' ', end);
-                if (space != std::string::npos && space > 0) end = space;
-            }
-            font.draw_tinted(framebuffer, width, height, palette, x, y + line * 12, remaining.substr(0, end), choice.rgb[0], choice.rgb[1], choice.rgb[2]);
-            remaining.erase(0, end);
-            while (!remaining.empty() && remaining.front() == ' ') remaining.erase(remaining.begin());
-        }
-    };
-    auto box = LootChooser::list_box();
-    box.x += float((width - ui_width()) / 2);
-    rect(int(box.x + box.width - 70.f), int(box.y - 48.f), 70, 44);
-    font.draw(framebuffer, width, height, palette, int(box.x + box.width - 64.f), int(box.y - 34.f), "Close");
-    const int rows = LootChooser::list_rows();
-    if (int(loot_chooser.choices.size()) > rows) font.draw(framebuffer, width, height, palette, int(box.x), int(box.y - 28.f), "Swipe to scroll");
-    for (int row = 0; row < rows; ++row) {
-        const auto index = loot_chooser.scroll + std::size_t(row);
-        if (index >= loot_chooser.choices.size()) break;
-        const int y = int(box.y) + row * 48;
-        rect(int(box.x), y, int(box.width), 46);
-        label(loot_chooser.choices[index], int(box.x) + 8, y + 7, int(box.width) - 16);
+    for (int at = 0; at < wheel.places(); ++at) {
+        const auto box = wheel.place(at);
+        const bool lit = wheel.lit() == at;
+        if (wheel.turns(at)) {
+            paint.ground(box);
+            paint.words_centred(large, box.centre_x(), std::round(box.centre_y() - float(large.line_height()) * .5f), "+" + std::to_string(wheel.more()), lit ? kLit : kPlain);
+        } else if (const auto* item = lying(wheel.index(at))) {
+            const auto& choice = loot_chooser.choices[wheel.index(at)];
+            const bool coming = choice.id == touch_takes_now || std::ranges::contains(touch_takes, choice.id);
+            paint.ground(box);
+            paint.item(box, item->item, .08f, true);
+            if (coming) paint.fill(box, kDark, .6f);
+            paint.outline(box, bag_takes(choice.id) ? TouchColour{ choice.rgb[0], choice.rgb[1], choice.rgb[2] } : kFoe, 2);
+        } else continue;
+        if (lit) paint.glow_frame(box);
     }
+    const auto* item = wheel.lit() >= 0 && !wheel.turns(wheel.lit()) ? lying(wheel.index(wheel.lit())) : nullptr;
+    if (!item) return;
+    const auto& choice = loot_chooser.choices[wheel.index(wheel.lit())];
+    const std::string name = wheel_name(*item, choice, scene->rules) + (bag_takes(choice.id) ? "" : ": no room");
+    const auto& font = float(large.measure(name)) < 420.f ? large : scene->font;
+    const float width = float(font.measure(name)) + 28.f, height = float(font.line_height()) + 14.f;
+    const float left = std::clamp(whole.centre_x() - width * .5f, touch::safe_inset.left + 6.f, std::max(touch::safe_inset.left + 6.f, touch::viewport_width - touch::safe_inset.right - width - 6.f));
+    const touch::Box plate{ std::round(left), std::round(std::max(touch::safe_inset.top + 4.f, whole.y - height - 4.f)), std::round(width), std::round(height) };
+    paint.plate(plate, kDimGold, .92f);
+    paint.words_centred(font, plate.centre_x(), plate.y + 7.f, name, TouchPainter::legible(choice.rgb));
 }
 
 } // namespace d2d::client

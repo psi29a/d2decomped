@@ -113,6 +113,9 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
                        const CharSelectUI& select_ui,
                        std::uint32_t elapsed_ms);
 
+// A save's figure as it stands in its slot, its feet at (x, y).
+void draw_save_figure(const Canvas& canvas, const Scene& scene, const d2d::d2s::Header& header, int x, int y, std::uint32_t elapsed_ms);
+
 // The credits (FUN_00431050): their boxes filled as the screen is come to, and EXIT (record 0x2a, Esc too), the one way out.
 struct CreditsUI {
     CreditsColumns columns;
@@ -120,7 +123,7 @@ struct CreditsUI {
     std::string exit_label;
 };
 CreditsUI credits_ui(const Scene& scene);
-void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms);   // since it was come to
+void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms, bool with_exit = true);   // since it was come to
 
 // Character-creation screen — the iconic seven-classes-around-a-campfire
 // scene, loaded by FUN_004326f0. For MVP we blit each class's nu1 (idle)
@@ -152,6 +155,12 @@ void handle_charcreate_click(CharCreateUI& create_ui,
                              const Scene& scene,
                              const Mouse& mouse,
                              std::uint32_t elapsed_ms);
+
+// The fire and the seven classes round it, without the screen's words and buttons.
+void draw_heroes(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CharCreateUI& create_ui, std::uint32_t elapsed_ms);
+// A class's name and what's said of it, by the screen's order.
+struct ClassWords { std::string name, about; };
+[[nodiscard]] ClassWords class_words(const Scene& scene, int shown_class);
 
 void render_charcreate(std::vector<std::uint8_t>& framebuffer,
                        const Scene& scene,
@@ -205,12 +214,12 @@ struct EndgameUI {
 EndgameUI endgame_ui(const Scene& scene, const d2d::d2s::Header& header);
 // Whether the point is on its OK (FUN_0044e460 / FUN_0044e4f0).
 bool endgame_on_ok(int x, int y);
-void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const EndgameUI& endgame);
+void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const EndgameUI& endgame, bool with_ok = true);
 
 // Other Multiplayer (FUN_00430c50, docs/research/re/tcpip-menu.md): the
 // title's background and logo (FUN_0043c4f0) under records 0xff OPEN
 // BATTLE.NET, 0x100 TCP/IP GAME and 0x101 CANCEL. Drawn by render_title.
-TitleUI other_multiplayer_ui(const Scene& scene);
+TitleUI other_multiplayer_ui(const Scene& scene, bool by_touch = false);
 
 // TCP/IP Options (FUN_0042ffe0) and its join box (FUN_00431d20). main.cpp
 // runs the input; this holds the buttons and texts.
@@ -247,6 +256,6 @@ CinematicsUI cinematics_ui(const Scene& scene, int unlocked);
 void render_cinematics(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CinematicsUI& cinematics);
 
 // `coop`: the "coop_lobby" toggle: SINGLE PLAYER reads "SINGLE PLAYER / COOP".
-TitleUI title_ui(const Scene& scene, bool coop = false);
+TitleUI title_ui(const Scene& scene, bool coop = false, bool by_touch = false);   // by_touch: larger buttons, for a finger
 
 }  // namespace d2d::client

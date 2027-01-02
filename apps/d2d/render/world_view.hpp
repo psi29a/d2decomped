@@ -108,7 +108,7 @@ struct Unit {
     int effect = d2d::rules::kNoEffect;  // its fade's draw effect, every layer's (rules::fade_effect)
     const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
     std::uint32_t ball_since = 0;
-    enum class Outline { None, Target, Locked } outline = Outline::None;   // d2d's own: a line round a pad's foe, red; gold with a mark over it, locked
+    enum class Outline { None, Target, Locked, Thumb } outline = Outline::None;   // d2d's own: a line round a pad's foe, red; gold with a mark over it, locked; broad, a thumb's
     std::optional<std::array<std::uint8_t, 3>> hit_flash;   // struck or blocking just now: the shape behind it, in this colour (hit_flash.hpp)
     bool highlight = false;              // under the cursor: drawn at twice its light (FUN_00471ec0)
     bool ghostly = false;                // umod::ghostly: same bright-alpha as `highlight` (unit_draw.c:193)
@@ -245,6 +245,6 @@ void list_unit_shadow(DrawList& list, const Scene::PlayerAnim& anim, int dir_wan
                       int anchor_x, int anchor_y);
 
 // d2d's own: a red line round the composite's shape, dark beyond it (a pad's foe); gold with a mark over it, `locked`.
-void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, bool locked);
+void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, Unit::Outline kind);
 
 }  // namespace d2d::client

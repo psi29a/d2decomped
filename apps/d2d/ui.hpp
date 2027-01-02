@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "frontend/create_rules.hpp"
 #include "frontend/edit_input.hpp"
+#include "input/touch/feel.hpp"
 #include "panels/npc_menu_mouse.hpp"
 #include "scene.hpp"
 
@@ -349,16 +350,6 @@ struct Speech {
 inline constexpr int kSpeechBoxTop = 12 - 5;
 inline constexpr int kSpeechBoxBottom = kSpeechBoxTop + 0x7a;
 
-[[nodiscard]] inline int touch_speech_box_height(int line_count, float top_inset, float bottom_inset) {
-    const int wanted = std::max(0x7a, 24 + std::max(line_count, 0) * 18);
-    const int max_h = std::max(0x7a, int(float(ui_height()) - bottom_inset - 12.f - top_inset - 10.f));
-    return std::min(wanted, max_h);
-}
-
-[[nodiscard]] inline int touch_speech_box_top(int box_h, float top_inset, float bottom_inset) {
-    return std::max(int(top_inset + 10.f), int(float(ui_height()) - bottom_inset - 12.f - float(box_h)));
-}
-
 // FUN_0049d5a0 draws a line whole while it sits in the box, and FUN_00501df0
 // draws one that only partly sits there. The glyph is the cell ending on
 // the baseline. False: the line is clear of the box.
@@ -369,7 +360,7 @@ inline bool speech_line_visible(int baseline, int cell, int box_top = kSpeechBox
 
 Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint32_t now_ms);
 
-void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms, bool touch_layout = false);
+void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms);
 // The quest log's replay: the same lines rising in its panel, with no box behind them.
 void draw_quest_replay(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms);
 
@@ -427,6 +418,8 @@ struct CharCreateUI : Character {
 // Set by run_windowed: D2Win buttons (control type 6) play
 // sfx\cursor\button.wav when pressed (FUN_00501090).
 inline std::function<void()> g_on_button_press;
+// What a touch does, felt in the hand where the device can (main.cpp).
+inline std::function<void(touch::Feel)> g_on_touch_feel;
 
 // A D2Win button's mouse (FUN_00501090 down, FUN_00501150 up): a press on it
 // arms it (`pressed`), and a release over it clicks only when armed, so a

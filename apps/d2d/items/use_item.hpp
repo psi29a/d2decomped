@@ -35,6 +35,7 @@ inline constexpr int kItemX = 0xa7;
 // The instructions (FUN_004bfdd0 kind 1): font16, gold (4), wrapped to 0x12c,
 // each line centred on x 0xa0, the first's bottom at y 0x1e, then 0x14 apart.
 inline constexpr int kTextX = 0xa0, kTextBottom = 0x1e, kTextStep = 0x14, kTextWidth = 0x12c;
+inline constexpr int kLowTextX = 0xfb, kLowTextBottom = 0x138;   // by touch: under the panel, inside the frame that's drawn round it
 // Presses closer than this are dropped (FUN_004bfc50: timeGetTime against 0x7c5488).
 inline constexpr std::uint32_t kPressGapMs = 0x190;
 
@@ -202,7 +203,8 @@ inline void cancel(Panel& panel, Outcome& out) {
 }
 
 // The panel (FUN_004c01e0), `held` the cursor item, drawn in the slot while placed (use_item.cpp).
+// `low`: the instructions under the panel on a dark ground, not over it.
 void draw(const Canvas& framebuffer, const Scene& scene, const Panel& panel, const d2d::d2s::Item* held,
-          int mouse_x, int mouse_y, std::uint32_t now_ms);
+          int mouse_x, int mouse_y, std::uint32_t now_ms, bool low);
 
 }  // namespace d2d::client::use_item
