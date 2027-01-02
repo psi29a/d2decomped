@@ -6,6 +6,7 @@ gaps row; cited in `gdi-driver.md`).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_004de630` | `tile_grid_draw` | 132 bytes (`0x004de630..0x004de6b3`), thiscall `RET 8` (`ECX` view context, stack `tx`, `ty`). Projects `(tx, ty + 5)` via `FUN_00643260` (`sx = (tx - (ty + 5)) << 4`, `sy = (tx + (ty + 5)) << 3`), adds `0x28` to `sy`, asserts `DAT_007a0634` (room) non-null (line `0xdf`), adds `[view+0x3c]` / `[view+0x40]` to `(sx, sy)`, queries `FUN_00619720(room)` (`RET 4`), and when non-null calls `FUN_004de410(ECX=view, tile_list, 1, sx, sy, tx, ty)` (`RET 0x18`). Verified by `tools/emu/tile_grid_draw.py --mutation-check` | not ported |
 | `FUN_004de6c0` | `grid5_step3_call` | 110 bytes (`0x004de6c0..0x004de72d`), thiscall `RET 0x10`, one callee (`FUN_004de630`). Takes object pointer in `ECX` and four stack dwords `(x, y, dx, dy)`. Snaps `bx = trunc_div(x, 5) * 5` and `by = trunc_div(y, 5) * 5` (via signed magic `0x66666667`), then calls `FUN_004de630(ECX, bx, by)`, `FUN_004de630(ECX, bx + dx, by + dy)`, and `FUN_004de630(ECX, bx + 2*dx, by + 2*dy)`. Verified by `tools/emu/grid5_step3_call.py --mutation-check` | not ported |
 
 ## `FUN_004de6c0` (`grid5_step3_call`)
